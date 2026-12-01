@@ -27,6 +27,62 @@ export const SETTINGS = [
     options: () => [[0, "Off"], [1, "On"]],
     summary: v => v ? "random starts" : "" },
 ];
+
+// Modifiers: optional twists that combine freely. Each entry is also a lobby setting (an on/off chip
+// in the "Modifiers" group; `levels` adds choices beyond plain on), and plugs into the rules through
+// the hooks it needs:
+//   setup(g, level)        at newGame, after the board exists (place terrain)
+//   land(s, k, seat, per)  a burst throws `per` dots onto cell k; return true if this mod handled it
+//   afterMove(s, wave)     once the chain reaction is over; wave(cells) adds an animation step
+//   turnStart(s)           when a player's turn begins
+// Terrain lives on the cell as `t`: "rock" (nothing goes there), "bomb", "gold".
+export const SHRINK_ROUNDS = 4;
+export const MODS = [
+  { key: "walls", icon: "🪨", name: "Walls", hint: "Rocks on the board. Nothing grows there and bursts stop at them.",
+    setup: g => scatter(g, "rock", Math.max(2, Math.round(g.size * g.size / 10))) },
+  { key: "bombs", icon: "💣", name: "Bombs", hint: "A burst that hits a bomb sets it off, taking all 8 squares around it.",
+    levels: [[1, "Shown"], [2, "Hidden"]],
+    setup: g => scatter(g, "bomb", Math.max(2, Math.round(g.size * g.size / 18))) },
+  { key: "gold", icon: "👑", name: "Golden square", hint: "Own it when your turn starts and it gains a dot, up to the brink of bursting.",
+    setup: g => scatter(g, "gold", 1, i => ring(g.size, i) > 0 || g.size < 5),
+    turnStart(s) {
+      const x = s.cells.find(c => c.t === "gold");
+      if (x && x.o === s.turn && x.n < s.popAt - 1) x.n++;
+    } },
+  { key: "fort", icon: "🏰", name: "Fortresses", hint: "A blob one dot from bursting can't be taken: a burst only knocks a dot off it.",
+    land(s, k, seat, per) {
+      const x = s.cells[k];
+      if (x.o < 0 || x.o === seat || x.n < Math.max(2, s.popAt - 1)) return false;
+      x.n = Math.max(1, x.n - per);
+      return true;
+    } },
+  { key: "wrap", icon: "🌀", name: "Wraparound", hint: "The edges join up: a burst off one side lands on the other." },
+  { key: "shrink", icon: "⏳", name: "Shrinking board", hint: `Every ${SHRINK_ROUNDS} rounds the outer ring turns to rock, and whatever was on it is lost.`,
+    setup: g => { g.moves = 0; g.ring = 0; g.shrinkAt = SHRINK_ROUNDS * g.players.length; },
+    afterMove(s, wave) {
+      s.moves++;
+      if (s.moves < s.shrinkAt || s.size - 2 * (s.ring + 1) < 2) return;
+      const doomed = s.cells.map((_, i) => i).filter(i => ring(s.size, i) === s.ring);
+      for (const i of doomed) s.cells[i] = { o: -1, n: 0, t: "rock" };
+      s.ring++;
+      s.shrinkAt = s.moves + SHRINK_ROUNDS * s.players.filter(p => !p.out).length;
+      wave(doomed);
+    } },
+];
+for (const m of MODS) SETTINGS.push({
+  key: m.key, label: m.name, icon: m.icon, hint: m.hint, group: "Modifiers", def: 0,
+  options: () => [[0, "Off"], ...(m.levels || [[1, "On"]])],
+  summary: v => v ? `${m.icon} ${m.name}${m.levels ? ` (${m.levels.find(([k]) => k === v)[1].toLowerCase()})` : ""}` : "",
+});
+const modsOn = s => MODS.filter(m => s.mods && s.mods[m.key]);
+
+// How far a cell is from the edge: 0 is the outer ring.
+export const ring = (size, i) => { const r = Math.floor(i / size), c = i % size; return Math.min(r, c, size - 1 - r, size - 1 - c); };
+// Put `count` pieces of terrain on random plain cells (that pass `ok`).
+function scatter(g, t, count, ok = () => true) {
+  const free = shuffle(g.cells.map((_, i) => i).filter(i => !g.cells[i].t && ok(i)));
+  for (const i of free.slice(0, count)) g.cells[i].t = t;
+}
 export function readSettings(st = {}) {
   const out = {};
   for (const d of SETTINGS) {
@@ -49,8 +105,8 @@ export function shuffle(list) {
   }
   return list;
 }
-export function randomStarts(size, players) {
-  const cells = Array.from({ length: size * size }, (_, i) => i);
+export function randomStarts(size, players, ok = () => true) {
+  const cells = Array.from({ length: size * size }, (_, i) => i).filter(ok);
   for (let tries = 0; tries < 300; tries++) {
     const chosen = [];
     const blocked = new Set();
@@ -76,9 +132,11 @@ export function newGame(players, settings) {
     cells: Array.from({ length: size * size }, () => ({ o: -1, n: 0 })),
     players: players.map(p => ({ name: p.name, color: p.color, moved: false, out: false })),
     clock: st.clock ? { left: players.map(() => st.clock * 1000), inc: st.inc * 1000, turnAt: 0 } : null,
+    mods: Object.fromEntries(MODS.filter(m => st[m.key]).map(m => [m.key, st[m.key]])),
   };
+  for (const m of modsOn(game)) if (m.setup) m.setup(game, st[m.key]);
   if (st.randomStart) {
-    const starts = randomStarts(size, players.length);
+    const starts = randomStarts(size, players.length, i => !game.cells[i].t);
     if (starts) starts.forEach((cell, seat) => {
       game.cells[cell] = { o: seat, n: game.popAt - 1 };
       game.players[seat].moved = true;
@@ -118,10 +176,36 @@ export function neighbors(size, i) {
   return out;
 }
 
+// Where a burst from cell i throws its dots: up, down, left, right (across the edges with
+// Wraparound), never onto rock.
+export function links(s, i) {
+  const n = s.size, r = Math.floor(i / n), c = i % n;
+  const out = s.mods && s.mods.wrap
+    ? [((r + n - 1) % n) * n + c, ((r + 1) % n) * n + c, r * n + (c + n - 1) % n, r * n + (c + 1) % n]
+    : neighbors(n, i);
+  return [...new Set(out)].filter(k => k !== i && s.cells[k].t !== "rock");
+}
+// The 8 cells around a bomb, and the bomb itself (wrapping too with Wraparound).
+function blast(s, i) {
+  const n = s.size, r = Math.floor(i / n), c = i % n, wrap = s.mods && s.mods.wrap, out = new Set();
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    let rr = r + dr, cc = c + dc;
+    if (wrap) { rr = (rr + n) % n; cc = (cc + n) % n; } else if (rr < 0 || cc < 0 || rr >= n || cc >= n) continue;
+    if (s.cells[rr * n + cc].t !== "rock") out.add(rr * n + cc);
+  }
+  return [...out];
+}
+// Dots landing on a cell take it over, unless a modifier says otherwise.
+function land(s, k, seat, per) {
+  if (modsOn(s).some(m => m.land && m.land(s, k, seat, per))) return;
+  s.cells[k].n += per;
+  s.cells[k].o = seat;
+}
+
 export function canPlay(s, i) {
   if (s.winner !== -1) return false;
   const c = s.cells[i], p = s.players[s.turn];
-  if (!c || !p || p.out) return false;
+  if (!c || !p || p.out || c.t === "rock") return false;
   return p.moved ? c.o === s.turn : c.o === -1;
 }
 
@@ -142,6 +226,7 @@ export function advance(s) {
     if (p.out) continue;
     if (!p.moved && !s.cells.some(x => x.o === -1)) { p.out = true; if (settle(s)) return; continue; }
     s.turn = t;
+    for (const m of modsOn(s)) if (m.turnStart) m.turnStart(s);
     return;
   }
 }
@@ -160,15 +245,23 @@ export function play(s0, i) {
     // board are lost) and keeps whatever is left over, so pop counts above 4
     // don't destroy dots.
     const per = Math.max(1, Math.floor(s.popAt / 4)), spent = Math.min(s.popAt, 4 * per);
+    const hit = new Set();
     for (const j of full) {
       const x = s.cells[j];
       x.n -= spent;
       if (x.n === 0) x.o = -1;
-      for (const k of neighbors(s.size, j)) { s.cells[k].n += per; s.cells[k].o = seat; }
+      for (const k of links(s, j)) { land(s, k, seat, per); hit.add(k); }
     }
-    waves.push({ cells: clone(s.cells), burst: full });
+    // Bombs that were hit go off: one dot onto each cell around them, taking them over.
+    const boom = [...hit].filter(k => s.cells[k].t === "bomb");
+    for (const b of boom) {
+      delete s.cells[b].t;
+      for (const k of blast(s, b)) land(s, k, seat, 1);
+    }
+    waves.push({ cells: clone(s.cells), burst: full, boom });
     if (settle(s)) break;
   }
+  if (s.winner === -1) for (const m of modsOn(s)) if (m.afterMove) m.afterMove(s, gone => waves.push({ cells: clone(s.cells), burst: [], gone }));
   settle(s);
   s.last = i;
   s.seq++;

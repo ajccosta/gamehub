@@ -28,7 +28,21 @@
 @keyframes cp-grow { from { transform: scale(.4); } to { transform: scale(1); } }
 @keyframes cp-burst { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
 
+/* Modifiers' terrain (rules.js MODS). */
+.cp .terrain { position: absolute; inset: 0; display: grid; place-items: center; font-size: 48cqh; line-height: 1; pointer-events: none; }
+.cp .cell.rock { background: color-mix(in srgb, #7b6f62 55%, var(--cell)); }
+.cp .cell.rock .terrain { font-size: 58cqh; }
+.cp .cell.gold { box-shadow: inset 0 0 0 3px #f2b417, 0 0 10px color-mix(in srgb, #f2b417 60%, transparent); }
+.cp .terrain:has(+ .blob) { place-items: start end; padding: 4%; font-size: 30cqh; z-index: 1; }
+.cp .burst.boom { inset: -40%; animation-duration: .5s; z-index: 2; background: radial-gradient(circle, #fff6 0%, var(--c) 45%, transparent 70%); }
+.cp .cell.doomed { animation: cp-doom 1s ease-in-out infinite; }
+.cp .cell.crumble { animation: cp-crumble .4s ease-out; }
+@keyframes cp-doom { 50% { box-shadow: inset 0 0 0 3px var(--danger); } }
+@keyframes cp-crumble { from { transform: scale(.7) rotate(-8deg); opacity: .3; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .cp .cell.doomed, .cp .cell.crumble { animation: none; }
+  .cp .cell.doomed { box-shadow: inset 0 0 0 3px var(--danger); }
   .cp .blob, .cp .blob.ready, .cp .burst { animation: none; }
   .cp .burst { display: none; }
 }

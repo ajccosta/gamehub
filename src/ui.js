@@ -114,10 +114,13 @@ function renderLobby() {
 }
 
 // One labelled select per settings entry, updated in place (so an open dropdown survives a re-render).
+// Entries with a `group` are chips under that group's heading instead, to switch on and combine.
 function renderSettings(game, st) {
   const box = $("settings"), n = state.room.seats.length;
   if (box.dataset.game !== game.id) { box.dataset.game = game.id; box.replaceChildren(); }
+  const groups = new Map();
   for (const d of game.settings) {
+    if (d.group) { settingChip(box, d, st, n, groups); continue; }
     let field = document.getElementById("setf-" + d.key);
     if (!field) {
       field = el("div", "field"); field.id = "setf-" + d.key;
@@ -136,6 +139,40 @@ function renderSettings(game, st) {
     sel.value = String(st[d.key]);
     field.hidden = !!(d.hidden && d.hidden(st));
   }
+  // Under each group, what the chips that are on do.
+  for (const [g, on] of groups) $("setn-" + g).replaceChildren(...on.map(d => {
+    const p = el("p"); p.append(el("b", null, `${d.icon || ""} ${d.label}: `), d.hint || ""); return p;
+  }));
+}
+// A chip steps through the entry's options (off, on, or more levels) on each tap.
+function settingChip(box, d, st, n, groups) {
+  const gid = d.group.replace(/\W+/g, "-");
+  let field = document.getElementById("setg-" + gid);
+  if (!field) {
+    field = el("div", "field"); field.id = "setg-" + gid;
+    const row = el("div", "set-chips"); row.id = "setr-" + gid;
+    const note = el("div", "note set-notes"); note.id = "setn-" + gid;
+    field.append(el("label", null, d.group), row, note);
+    box.append(field);
+  }
+  if (!groups.has(gid)) groups.set(gid, []);
+  let b = document.getElementById("setc-" + d.key);
+  if (!b) {
+    b = el("button", "ghost small set-chip"); b.id = "setc-" + d.key; b.type = "button";
+    if (d.hint) b.title = d.hint;
+    b.addEventListener("click", () => {
+      const opts = d.options(state.room.seats.length), cur = state.room.settings[state.room.gameId][d.key];
+      const i = opts.findIndex(([v]) => v === cur);
+      setSetting(d.key, opts[(i + 1) % opts.length][0]);
+    });
+    $("setr-" + gid).append(b);
+  }
+  const opts = d.options(n), v = st[d.key], on = v !== d.def, opt = opts.find(([k]) => k === v);
+  b.textContent = `${d.icon ? d.icon + " " : ""}${d.label}${on && opts.length > 2 && opt ? `: ${opt[1]}` : ""}`;
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on);
+  b.hidden = !!(d.hidden && d.hidden(st));
+  if (on && !b.hidden) groups.get(gid).push(d);
 }
 
 export function toggleFacing(on = !facingOn()) { setFacingOn(on); render(); }

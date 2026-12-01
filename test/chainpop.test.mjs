@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  newGame, play, settle, advance, neighbors, counts, canPlay, removePlayer,
+  newGame, play, settle, advance, neighbors, links, counts, canPlay, removePlayer, MODS, SHRINK_ROUNDS,
   clockLeft, retime, randomStarts, readSettings, autoSize, colorFor,
 } from "../src/games/chainpop/rules.js";
 
@@ -43,7 +43,9 @@ test("newGame: empty board, auto size, nobody has moved", () => {
 test("newGame: explicit size and invalid settings fall back to defaults", () => {
   assert.equal(newGame(seats(2), { size: 9 }).size, 9);
   const st = readSettings({ size: 99, popAt: 9, clock: 7, inc: 4, randomStart: 2 });
-  assert.deepEqual(st, { size: 0, popAt: 4, clock: 0, inc: 0, randomStart: 0 });
+  assert.deepEqual(st, { size: 0, popAt: 4, clock: 0, inc: 0, randomStart: 0, walls: 0, bombs: 0, gold: 0, fort: 0, wrap: 0, shrink: 0 });
+  assert.equal(readSettings({ bombs: 2, wrap: 1, fort: 5 }).bombs, 2);
+  assert.equal(readSettings({ bombs: 2, wrap: 1, fort: 5 }).fort, 0);
 });
 
 test("newGame: the first player is random", () => {
@@ -261,4 +263,83 @@ test("hub module: result once one player is left", () => {
   const done = chainpop.removePlayer(g, 0, 0);
   assert.deepEqual(chainpop.result(done), { winners: [1] });
   assert.equal(chainpop.turnOf(done), -1);
+});
+
+// Modifiers. `mods` switches them on for a hand-built board; terrain is placed by hand too.
+function modded(n, mods, blobs = {}, terrain = {}) {
+  const g = setup(n, { size: 5 }, blobs);
+  g.mods = mods;
+  for (const [cell, t] of Object.entries(terrain)) g.cells[cell].t = t;
+  return g;
+}
+
+test("modifiers: each one is a lobby setting in the Modifiers group, and they combine", () => {
+  for (const m of MODS) assert.ok(readSettings({ [m.key]: 1 })[m.key] === 1, m.key);
+  const all = Object.fromEntries(MODS.map(m => [m.key, 1]));
+  const g = newGame(seats(3), { ...all, size: 8, randomStart: 1 });
+  assert.deepEqual(Object.keys(g.mods).sort(), MODS.map(m => m.key).sort());
+  assert.ok(g.cells.some(c => c.t === "rock") && g.cells.some(c => c.t === "bomb"));
+  assert.equal(g.cells.filter(c => c.t === "gold").length, 1);
+  assert.ok(g.cells.every(c => !(c.t && c.o >= 0)), "random starts avoid terrain");
+  assert.deepEqual(newGame(seats(2), {}).mods, {});
+});
+
+test("walls: no playing on rock, and bursts lose the dots thrown at it", () => {
+  const g = modded(2, { walls: 1 }, { 6: [0, 3], 20: [1, 1] }, { 7: "rock" });
+  assert.equal(canPlay(g, 7), false);
+  assert.ok(!links(g, 6).includes(7));
+  const s = play(g, 6).state;
+  assert.equal(s.cells[7].o, -1);
+  assert.equal(s.cells[7].n, 0);
+  assert.equal(s.cells[1].o, 0);
+});
+
+test("wraparound: a burst on the edge lands on the far side", () => {
+  const g = modded(2, { wrap: 1 }, { 0: [0, 3], 12: [1, 1] });
+  assert.deepEqual(links(g, 0).sort((a, b) => a - b), [1, 4, 5, 20]);
+  const s = play(g, 0).state;
+  assert.equal(s.cells[4].o, 0);
+  assert.equal(s.cells[20].o, 0);
+});
+
+test("bombs: a hit bomb takes the 8 cells around it and is used up", () => {
+  const g = modded(2, { bombs: 1 }, { 0: [0, 3], 24: [1, 1] }, { 1: "bomb" });
+  const r = play(g, 0);
+  const s = r.state;
+  assert.equal(s.cells[1].t, undefined);
+  for (const k of [0, 2, 5, 6, 7]) assert.equal(s.cells[k].o, 0, "cell " + k);
+  assert.ok(r.waves.some(w => w.boom && w.boom.includes(1)));
+});
+
+test("fortresses: a blob one dot from bursting only loses a dot", () => {
+  const g = modded(2, { fort: 1 }, { 6: [0, 3], 7: [1, 3], 5: [1, 1] });
+  const s = play(g, 6).state;
+  assert.deepEqual(s.cells[7], { o: 1, n: 2 });
+  assert.deepEqual(s.cells[5], { o: 0, n: 2 }, "small blobs are still taken");
+});
+
+test("golden square: its owner gets a dot when their turn starts, never enough to burst", () => {
+  const g = modded(2, { gold: 1 }, { 0: [0, 1], 12: [1, 1] }, { 12: "gold" });
+  let s = play(g, 0).state;
+  assert.equal(s.turn, 1);
+  assert.equal(s.cells[12].n, 2);
+  s.cells[12].n = 3;
+  s.turn = 0;
+  s = play(s, 0).state;
+  assert.equal(s.cells[12].n, 3);
+});
+
+test("shrinking board: the outer ring turns to rock on schedule", () => {
+  const g = newGame(seats(2), { size: 6, shrink: 1 });
+  g.turn = 0;
+  let s = g;
+  const moves = SHRINK_ROUNDS * 2;
+  // Two players each keep feeding a centre blob.
+  s.cells[14] = { o: 0, n: 1 }; s.cells[21] = { o: 1, n: 1 }; s.players[0].moved = s.players[1].moved = true;
+  for (let k = 0; k < moves - 1; k++) { s = play(s, s.turn === 0 ? 14 : 21).state; s.cells[14].n = s.cells[21].n = 1; s.cells[14].o = 0; s.cells[21].o = 1; }
+  assert.ok(s.cells.every(c => c.t !== "rock"));
+  const r = play(s, s.turn === 0 ? 14 : 21);
+  assert.equal(r.state.ring, 1);
+  assert.ok(r.state.cells.every((c, i) => (c.t === "rock") === (Math.min(i % 6, Math.floor(i / 6), 5 - i % 6, 5 - Math.floor(i / 6)) === 0)));
+  assert.ok(r.waves[r.waves.length - 1].gone.length === 20);
 });

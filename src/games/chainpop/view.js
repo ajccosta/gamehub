@@ -1,6 +1,6 @@
 // Cocó Wars' board. Each new state is replayed from the one on screen, wave by wave, so everyone
 // watches the chain reaction; states arriving meanwhile wait in a queue.
-import { play, canPlay, waveDelays } from "./rules.js";
+import { play, canPlay, waveDelays, ring } from "./rules.js";
 import { el } from "../../utils.js";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -32,20 +32,29 @@ async function pump() {
         animated = true;
         const delays = waveDelays(r.waves, reduced());
         for (let k = 0; k < r.waves.length; k++) {
-          draw(shown, r.waves[k].cells, r.waves[k].burst, g.last, false);
+          draw(shown, r.waves[k].cells, r.waves[k], g.last, false);
           await sleep(delays[k]);
           if (mount !== board) return; // a new game was mounted meanwhile
         }
       }
     }
     shown = g;
-    draw(g, g.cells, [], g.last, true);
+    draw(g, g.cells, {}, g.last, true);
   }
   busy = false;
   if (animated) ctx.redraw(); // lets the hub show the result now that the board has settled
 }
 
-function draw(g, cells, burst, last, settled) {
+// Terrain from the modifiers (rules.js MODS): what each kind looks like. Hidden bombs look plain.
+const TERRAIN = { rock: "🪨", bomb: "💣", gold: "👑" };
+const terrainOf = (g, x) => x.t === "bomb" && g.mods && g.mods.bombs === 2 ? "" : x.t || "";
+
+// The ring that falls within a round, with the Shrinking board.
+const doomedRing = g => g.mods && g.mods.shrink && g.size - 2 * (g.ring + 1) >= 2
+  && g.shrinkAt - g.moves <= g.players.filter(p => !p.out).length ? g.ring : -1;
+
+function draw(g, cells, wave, last, settled) {
+  const burst = wave.burst || [];
   const n = g.size;
   if (board.childElementCount !== n * n) {
     board.style.setProperty("--n", n);
@@ -59,17 +68,24 @@ function draw(g, cells, burst, last, settled) {
   const cur = g.players[g.turn];
   board.style.setProperty("--c", cur ? cur.color : "transparent");
   board.classList.toggle("mine", interactive);
-  const burstSet = new Set(burst);
+  const burstSet = new Set(burst), boomSet = new Set(wave.boom || []), goneSet = new Set(wave.gone || []);
+  const doomed = settled ? doomedRing(g) : -1;
   cells.forEach((x, i) => {
-    const cell = board.children[i];
+    const cell = board.children[i], t = terrainOf(g, x);
+    cell.classList.toggle("rock", t === "rock");
+    cell.classList.toggle("gold", t === "gold");
+    cell.classList.toggle("doomed", doomed >= 0 && t !== "rock" && ring(g.size, i) === doomed);
+    if (goneSet.has(i)) { cell.classList.remove("crumble"); void cell.offsetWidth; cell.classList.add("crumble"); }
     cell.classList.toggle("can", interactive && canPlay(g, i));
     cell.classList.toggle("last", i === last);
-    cell.setAttribute("aria-label", x.o < 0 ? "empty" : `${g.players[x.o].name}, ${x.n} dots`);
+    const what = t === "rock" ? "rock" : t === "bomb" ? "bomb" : t === "gold" ? "golden square" : "";
+    cell.setAttribute("aria-label", (x.o < 0 ? what || "empty" : `${g.players[x.o].name}, ${x.n} dots`) + (x.o >= 0 && what ? `, on a ${what}` : ""));
     const k = Math.min(x.n, g.popAt);
-    const key = x.o < 0 ? "" : x.o + ":" + k;
+    const key = (x.o < 0 ? "" : x.o + ":" + k) + "/" + t;
     if (cell.dataset.k !== key) {
       cell.dataset.k = key;
       cell.replaceChildren();
+      if (t) cell.append(el("span", "terrain", TERRAIN[t]));
       if (x.o >= 0 && x.n > 0) {
         const bl = el("div", "blob" + (k === g.popAt - 1 ? " ready" : ""));
         bl.style.setProperty("--c", g.players[x.o].color);
@@ -82,8 +98,8 @@ function draw(g, cells, burst, last, settled) {
         cell.append(bl);
       }
     }
-    if (burstSet.has(i)) {
-      const fx = el("div", "burst");
+    if (burstSet.has(i) || boomSet.has(i)) {
+      const fx = el("div", boomSet.has(i) ? "burst boom" : "burst");
       fx.style.setProperty("--c", g.players[g.turn].color);
       fx.addEventListener("animationend", () => fx.remove());
       cell.append(fx);

@@ -1,5 +1,5 @@
 // Cocó Wars (id "chainpop", its name before): the hub-facing module (see games/index.js for the shape).
-import { SETTINGS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
+import { SETTINGS, MODS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
 
 // Out of the game, and if it was on time, marked so the strip can say so.
@@ -24,6 +24,7 @@ export default {
     "A blob that reaches the pop count <b>bursts</b>, throwing a dot to each neighbouring square and taking it over. Bursts chain.",
     "Lose all your blobs and you're out. The <b>last player standing</b> wins.",
     "With a clock on, running out of time knocks you out.",
+    ...MODS.map(m => `${m.icon} <b>${m.name}</b> (modifier): ${m.hint}`),
   ],
   settings: SETTINGS,
   newGame(players, settings, now) {
@@ -47,13 +48,18 @@ export default {
   note: (g, i) => g.players[i].flagged ? "out of time" : "",
   status(g, ctx) {
     if (g.winner !== -1) return "Game over";
-    const cur = g.players[g.turn], you = ctx.you(g.turn);
-    if (!ctx.mine.includes(g.turn)) {
-      const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out) ? "You're out. " : "";
-      return `${out}Waiting for ${cur.name}…`;
-    }
-    return `${you ? "Your" : cur.name + "'s"} turn: ${cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square"}`;
+    const line = turnLine(g, ctx), left = g.mods && g.mods.shrink && g.size - 2 * (g.ring + 1) >= 2 ? g.shrinkAt - g.moves : 0;
+    return left ? `${line} · ⏳ edge falls in ${left} move${left > 1 ? "s" : ""}` : line;
   },
   result: g => g.winner === -1 ? null : { winners: g.winner >= 0 ? [g.winner] : [] },
   view,
 };
+
+function turnLine(g, ctx) {
+  const cur = g.players[g.turn], you = ctx.you(g.turn);
+  if (!ctx.mine.includes(g.turn)) {
+    const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out) ? "You're out. " : "";
+    return `${out}Waiting for ${cur.name}…`;
+  }
+  return `${you ? "Your" : cur.name + "'s"} turn: ${cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square"}`;
+}

@@ -176,6 +176,13 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 body:not(.in-game) #app > *, body.in-game :is(header, .banner, .chips, #info, .status, .game-foot), .ui-scale,
 .sheet-in, .toast, .overlay .panel { zoom: var(--ui, 1); }
 
+/* Lobby settings shown as chips (entries with a `group`). */
+.settings .field:has(.set-chips) { grid-column: 1 / -1; }
+.set-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.set-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.set-notes { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.set-notes p { margin: 0; }
+
 /* Results */
 .overlay { position: fixed; inset: 0; background: rgb(10 12 20 / .55); display: grid; place-items: center; padding: 16px; z-index: 5; }
 .overlay .panel { max-width: 380px; width: 100%; text-align: center; align-items: center; }
