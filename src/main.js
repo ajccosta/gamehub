@@ -6,7 +6,7 @@ import { createGame, startGame, backToLobby, addLocalPlayer, resumeHost, reopenH
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
-import { renderHome, renderClocks, confirmTap, markChatRead } from "./ui.js";
+import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing } from "./ui.js";
 
 $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
@@ -31,6 +31,8 @@ $("again").addEventListener("click", backToLobby);
 $("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
 $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
 $("fullscreen").addEventListener("click", toggleFullscreen);
+$("facing-on").addEventListener("change", e => toggleFacing(e.target.checked));
+$("facing-toggle").addEventListener("click", () => toggleFacing());
 for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => {
   const risky = state.role === "host" && state.room && state.room.seats.length > 1;
   if (risky) confirmTap($(id), "Leaving ends it for everyone. Tap again", leave);

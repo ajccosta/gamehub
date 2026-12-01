@@ -88,10 +88,13 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 .share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .big-code { font: 800 40px/1 var(--display); letter-spacing: 6px; }
 .seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.seat { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
+.seat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
 .swatch { width: 26px; height: 26px; border-radius: 50%; flex: none; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18); }
-.seat-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tag { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.seat-name { flex: 1; min-width: 5em; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-pick { flex: none; width: auto; padding: 4px 8px; font-size: 13px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; text-transform: none; letter-spacing: normal; }
+.check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.tag { white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .settings select { width: 100%; }
 .info { color: var(--muted); font-size: 13px; font-weight: 600; margin: 0; }
@@ -162,6 +165,14 @@ body.in-game .chips::-webkit-scrollbar { display: none; }
 body.in-game .chip { flex: none; }
 body.in-game .status { font-size: 16px; flex: none; }
 body.in-game #stage { flex: 1; min-height: 0; container-type: size; overflow: hidden; }
+/* The game draws into #turner, which turns to face whoever's turn it is in pass-and-play (facing.js).
+   Turned sideways it swaps width and height, and it's a size container too, so the game lays itself
+   out for the shape it's really drawn in. */
+body.in-game #stage { position: relative; }
+#turner { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; container-type: size;
+  transform: translate(-50%, -50%) rotate(var(--face, 0deg)); transition: transform .45s ease; }
+#stage.sideways #turner { width: 100cqh; height: 100cqw; }
+@media (prefers-reduced-motion: reduce) { #turner { transition: none; } }
 body.in-game .game-foot { flex: none; }
 /* Chat floats over the corner instead of taking a row. */
 body.in-game .chat { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 3; padding: 10px 16px; box-shadow: 0 6px 24px rgb(0 0 0 / .2); width: auto; max-width: min(360px, calc(100vw - 24px)); }

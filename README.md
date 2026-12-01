@@ -19,6 +19,8 @@ Connections look after themselves. Players ping the host every few seconds and r
 
 On mobile data, phones often can't reach each other directly (carrier NAT), so the data goes through a TURN relay instead. The hub has its own relay, set in `RELAY` in `src/ice.js` and installed on a server with `relay/deploy-relay.sh` (coturn as a systemd service; see the script's header for the ports to open). Browsers only use it when a direct link fails.
 
+Playing with several people around one phone or tablet, each player can say which edge of the screen they sit at (in the lobby), and the board turns to face whoever's turn it is. Turn it off in the lobby or with **Turn board** during a game. This browser remembers the setting and where each player sits.
+
 Every game fits the screen, with the board taking whatever room the player strip leaves. The ⛶ button in the corner goes full screen.
 
 ## Adding a game
