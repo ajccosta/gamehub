@@ -6,17 +6,30 @@
 //   css: URL of the game's stylesheet (optional)
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st), hidden?(st)}]
-//   newGame(players [{name, color}], settings) -> game state (plain JSON)
-//   act(game, seat, action) -> next state, or null if the action isn't allowed
+//   newGame(players [{name, color}], settings, now) -> game state (plain JSON)
+//   act(game, seat, action, now) -> next state, or null if the action isn't allowed
 //   turnOf(game) -> seat index whose move it is, or -1
 //   score(game, seat) -> short text for the player strip ("" for none)
-//   status(game, {mine, you}) -> one line describing what's going on
-//   result(game) -> null while playing, else {winners: [seat], title?: string}
-//   removePlayer(game, seat) -> state with that seat out (they left or were removed)
-//   view: {mount(el, ctx), render(game, ctx)} where ctx = {mine: [seat], act(action), players: seats}
+//   status(game, ctx) -> one line describing what's going on
+//   result(game) -> null while playing, else {winners: [seat], title?, lines?: [string]}
+//   removePlayer(game, seat, now) -> state with that seat out (they left or were removed)
+//   view: {mount(el, ctx), render(game, ctx), busy?()}
+//     ctx = {mine: [seat], seats, you(i), act(action), viewing, now(), redraw()}
+//     busy() true while the view is still animating a move: the result waits for it, and the view
+//     calls ctx.redraw() when it's done.
+// Optional:
+//   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
+//   clock(game, seat, now) -> ms left on that player's clock, or null; shown in the player strip
+//   note(game, seat) -> short text for the player strip ("out of time")
+//   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
+//
+// `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
+// The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS
+// size container: size boards with cqw/cqh and @container queries so they fit any screen.
 import charlatan from "./charlatan/index.js";
+import chainpop from "./chainpop/index.js";
 
-export const GAMES = [charlatan];
+export const GAMES = [charlatan, chainpop];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

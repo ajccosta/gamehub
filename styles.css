@@ -130,3 +130,49 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 .win-title { font: 800 30px/1.1 var(--display); margin: 0; overflow-wrap: anywhere; }
 .result-lines { margin: 0; padding-left: 24px; text-align: left; font-weight: 600; }
 .result-lines:empty { display: none; }
+
+/* Header controls and the connection banner */
+.hdr-right { display: flex; align-items: center; gap: 10px; }
+button.icon { padding: 6px; width: 36px; height: 36px; display: grid; place-items: center; }
+button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fs-off, .fullscreen .fs-on { display: none; }
+.fullscreen .fs-off { display: inline; }
+.tag.off { color: var(--danger); }
+#lost { position: sticky; top: 8px; z-index: 4; }
+
+/* Clocks and per-player boards in the strip */
+.chips { position: relative; }
+button.chip { font: 700 14px/1.5 var(--body); color: var(--ink); cursor: pointer; }
+button.chip:hover { filter: none; border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+.chip.viewing { background: color-mix(in srgb, var(--c) 18%, var(--panel)); }
+.chip .clock { font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; background: var(--bg); border-radius: 999px; padding: 4px 7px; }
+.chip.turn .clock { background: var(--c); color: #fff; }
+.chip .clock.low { background: var(--danger); color: #fff; }
+.chip-note { font-size: 12px; color: var(--danger); font-weight: 700; }
+
+/* In a game the page is exactly one screen: the strip and status on top, the game's #stage takes the
+   rest. #stage is a size container, so a game sizes its board with cqw/cqh or @container queries. */
+body.in-game { height: 100dvh; overflow: hidden; padding-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px)); }
+body.in-game #app { height: 100%; max-width: 1200px; gap: 8px; }
+body.in-game header .logo { font-size: 22px; }
+body.in-game #game { flex: 1; min-height: 0; display: flex; }
+body.in-game .game-col { flex: 1; min-height: 0; gap: 8px; }
+body.in-game .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; padding-bottom: 2px; }
+body.in-game .chips::-webkit-scrollbar { display: none; }
+body.in-game .chip { flex: none; }
+body.in-game .status { font-size: 16px; flex: none; }
+body.in-game #stage { flex: 1; min-height: 0; container-type: size; overflow: hidden; }
+body.in-game .game-foot { flex: none; }
+/* Chat floats over the corner instead of taking a row. */
+body.in-game .chat { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 3; padding: 10px 16px; box-shadow: 0 6px 24px rgb(0 0 0 / .2); width: auto; max-width: min(360px, calc(100vw - 24px)); }
+body.in-game .chat[open] { width: min(360px, calc(100vw - 24px)); padding-bottom: 14px; }
+body.in-game .chat:not([open]) { border-radius: 999px; }
+body.in-game .game-foot { padding-right: 110px; min-height: 46px; }
+@media (max-height: 640px) { body.in-game #info { display: none; } }
+@media (max-height: 480px) { body.in-game header { display: none; } }
+/* Full screen hides the logo; the button stays reachable in the corner. */
+body.fullscreen.in-game header .logo { display: none; }
+body.fullscreen.in-game header { position: fixed; top: max(8px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); z-index: 4; display: flex !important; }
+body.fullscreen.in-game header .code-pill { display: none; }
+body.fullscreen.in-game .chips { margin-right: 48px; }
+body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }

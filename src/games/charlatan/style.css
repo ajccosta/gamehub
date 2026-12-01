@@ -1,7 +1,19 @@
 /* Charlatan the Dice game. Scoped under .ch; uses the hub's color tokens. */
-.ch { display: flex; flex-direction: column; gap: 12px; }
-.ch-tray { background: var(--panel); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.ch-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+/* Fills the hub's #stage (a size container). Tall stage: controls on top, the island takes what's left,
+   scores and costs underneath. Wide stage: everything else in a column on the left, the island on the right. */
+.ch { height: 100%; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.ch-side { display: contents; }
+.ch-side > *, .ch > * { flex: none; }
+.ch .ch-map { flex: 1 1 0; min-height: 140px; order: 1; }
+.ch-scores { order: 2; }
+.ch-costs { order: 3; }
+@container (min-aspect-ratio: 5/4) {
+  .ch { display: grid; grid-template-columns: minmax(280px, 42%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .ch-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; }
+  .ch .ch-map { min-height: 0; }
+}
+.ch-tray { background: var(--panel); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 12px; }
+.ch-dice { display: grid; grid-template-columns: repeat(6, minmax(0, clamp(34px, 10cqh, 72px))); justify-content: center; gap: 8px; }
 .die {
   aspect-ratio: 1; padding: 0; border-radius: 22%; display: grid; place-items: center;
   background: color-mix(in srgb, var(--rc, var(--cell)) 28%, var(--panel)); color: var(--ink);
@@ -16,21 +28,15 @@
 .die.rolling { animation: tumble .45s ease-out; }
 @keyframes tumble { 0% { transform: rotate(-200deg) scale(.5); } 70% { transform: rotate(15deg) scale(1.06); } 100% { transform: none; } }
 .ch-ctrl { display: flex; gap: 10px; flex-wrap: wrap; }
-.ch-ctrl button { flex: 1 1 140px; }
+.ch-ctrl button { flex: 1 1 120px; }
 
-.ch-hand { background: var(--panel); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ch-hand { background: var(--panel); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .ch-res { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .res-chip { background: var(--bg); border-radius: 999px; padding: 4px 10px; font: 700 15px/1.2 var(--display); }
 .ch-built { font-weight: 700; color: var(--accent); }
 .ch-actions, .ch-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
-.ch-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.ch-tab { display: flex; align-items: center; gap: 6px; font: 700 13px/1 var(--body); padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--panel); color: var(--ink); border: 2px solid transparent; }
-.ch-tab .swatch { width: 16px; height: 16px; background: var(--c); }
-.ch-tab.on { border-color: var(--c); }
-.ch-tab.out { opacity: .45; }
-
-.ch-map { width: 100%; background: color-mix(in srgb, #3d8ed8 22%, var(--panel)); border-radius: 18px; display: block; }
+.ch-map { width: 100%; height: 100%; background: color-mix(in srgb, #3d8ed8 22%, var(--panel)); border-radius: 18px; display: block; }
 .ch-map text { text-anchor: middle; font-family: var(--display); font-weight: 800; pointer-events: none; }
 .hex-tile { stroke: var(--panel); stroke-width: 3; opacity: .55; }
 .hex.built .hex-tile { opacity: .9; }
@@ -59,15 +65,16 @@
 .can:hover .spot-shape, .can:focus-visible .spot-shape, .can:hover .shield, .can:focus-visible .shield { fill: color-mix(in srgb, var(--c) 40%, var(--panel)); }
 @keyframes pulse { 50% { opacity: .45; } }
 
-.ch-scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
-.sc { background: var(--panel); border-radius: 8px; min-height: 34px; display: grid; place-items: center; font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; }
+.ch-scores { display: grid; grid-template-columns: repeat(var(--n, 16), minmax(0, 1fr)); gap: 3px; }
+.sc { background: var(--panel); border-radius: 6px; min-height: 28px; display: grid; place-items: center; font: 700 14px/1 var(--display); font-variant-numeric: tabular-nums; overflow: hidden; }
 .sc.neg { color: var(--danger); }
 .sc.zero { color: var(--muted); }
 .sc.total { background: var(--ink); color: var(--panel); }
 
-.ch-costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
-.cost { background: var(--panel); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-.cost-res { letter-spacing: 1px; }
+.ch-costs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.cost { background: var(--panel); border-radius: 10px; padding: 5px 8px; display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; min-width: 0; }
+.cost-res { font-size: 12px; overflow-wrap: anywhere; }
+@container (max-height: 620px) { .cost-pts { display: none; } .ch-dice { gap: 5px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .die.rolling, .can .road-line, .can .spot-shape, .can .shield { animation: none; }

@@ -18,21 +18,30 @@ export function show(screen) {
   $("chat").hidden = screen === "home";
 }
 export function setNetNote(t) { $("net-note").textContent = t; }
+// The connection banner: a message while reconnecting, null once everything is fine again.
+export function setLost(msg) {
+  $("lost").hidden = !msg || !state.room;
+  if (msg) $("lost-text").textContent = msg;
+}
 
-export function receive(room, mine) {
+// `now` is the host's clock when it sent the room, so timed games agree on how much time is left.
+export function receive(room, mine, now) {
   const was = state.room;
-  if (!was || was.phase !== "game" || room.phase !== "game") state.resultDismissed = false;
+  if (!was || was.phase !== "game" || room.phase !== "game") { state.resultDismissed = false; state.viewing = null; }
+  if (now) state.clockOffset = state.role === "host" ? 0 : now - Date.now();
   state.room = room;
   state.mine = mine;
   render();
 }
+export const hostNow = () => Date.now() + state.clockOffset;
 
 export function render() {
   const room = state.room;
   if (!room) return;
   $("hdr-code").textContent = state.role === "host" && !state.peer ? "" : room.code;
   renderChat();
-  if (room.phase === "lobby") { renderLobby(); show("lobby"); $("result").hidden = true; }
+  document.body.classList.toggle("in-game", room.phase === "game");
+  if (room.phase === "lobby") { mounted = null; renderLobby(); show("lobby"); $("result").hidden = true; }
   else { show("game"); renderGame(); }
 }
 
@@ -75,8 +84,8 @@ function renderLobby() {
   $("seats").replaceChildren(...room.seats.map((s, i) => {
     const li = el("li", "seat");
     const host_ = s.ctrl === "host";
-    const tag = !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
-    li.append(swatch(s.color), el("span", "seat-name", s.name), el("span", "tag", tag));
+    const tag = !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
+    li.append(swatch(s.color), el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
     if (host && s.ctrl !== "host") {
       const b = el("button", "ghost small danger", "Remove");
       b.addEventListener("click", () => kick(s.ctrl));
@@ -126,22 +135,33 @@ function swatch(color) { const s = el("span", "swatch"); s.style.background = co
 // "You" only makes sense when this device drives a single seat; with several it's pass-and-play.
 export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i; }
 
-let mounted = null; // {id, el} of the game view currently in #stage
+let mounted = null; // {id} of the game view currently in #stage
 function renderGame() {
   const room = state.room, g = room.game, game = gameById(room.gameId), mine = state.mine;
   const turn = game.turnOf(g), res = game.result(g);
+  const viewing = viewedSeat(game, g, turn);
   $("chips").replaceChildren(...room.seats.map((seat, i) => {
     const out = g.players && g.players[i] && g.players[i].out;
-    const d = el("div", "chip" + (i === turn && !res ? " turn" : "") + (out ? " out" : "") + (!seat.online && !out ? " off" : ""));
+    const pick = !!game.pickPlayer;
+    const d = el(pick ? "button" : "div", "chip" + (i === turn && !res ? " turn" : "") + (out ? " out" : "") + (!seat.online && !out ? " off" : "") + (pick && i === viewing ? " viewing" : ""));
     d.style.setProperty("--c", seat.color);
+    if (pick) { d.type = "button"; d.title = `Show ${seat.name}'s board`; d.addEventListener("click", () => { state.viewing = i === turn ? null : i; render(); }); }
     d.append(swatch(seat.color), el("span", "nm", seat.name + (isYou(i) ? " (you)" : "")));
     const sc = game.score(g, i);
     if (sc !== "") d.append(el("span", "ct", sc));
+    const note = game.note && game.note(g, i);
+    if (note) d.append(el("span", "chip-note", note));
+    if (game.clock) { const c = el("span", "clock"); c.dataset.seat = i; d.append(c); }
     return d;
   }));
+  renderClocks();
+  // The strip is one scrolling line: keep whoever's turn it is in sight.
+  const strip = $("chips"), chip = strip.children[turn];
+  if (chip && !res && (chip.offsetLeft < strip.scrollLeft || chip.offsetLeft + chip.offsetWidth > strip.scrollLeft + strip.clientWidth))
+    strip.scrollLeft = chip.offsetLeft - 8;
   $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length)].filter(Boolean).join(" · ");
   const ctx = {
-    mine, seats: room.seats, you: isYou,
+    mine, seats: room.seats, you: isYou, viewing, now: hostNow, redraw: render,
     act: action => { const t = game.turnOf(state.room.game); if (mine.includes(t)) sendAction(t, action); },
   };
   const st = $("status");
@@ -152,6 +172,7 @@ function renderGame() {
   if (!mounted || mounted.id !== game.id) {
     const stage = $("stage");
     stage.replaceChildren();
+    stage.dataset.game = game.id;
     game.view.mount(stage, ctx);
     mounted = { id: game.id };
   }
@@ -160,7 +181,38 @@ function renderGame() {
   rt.hidden = !(state.role === "host" && offline);
   rt.textContent = offline ? `Remove ${room.seats[turn].name}` : "Remove player";
   rt.onclick = () => confirmTap(rt, "Tap again to remove", () => knockOut(turn));
-  renderResult(game, g, res);
+  // Let the board finish animating the last move before covering it with the result.
+  renderResult(game, g, res && !(game.view.busy && game.view.busy()) ? res : null);
+}
+
+// Games that draw one board per player show the one picked in the strip, else whoever's turn it is.
+function viewedSeat(game, g, turn) {
+  if (!game.pickPlayer) return null;
+  const n = state.room.seats.length, v = state.viewing;
+  if (v !== null && v >= 0 && v < n) return v;
+  if (turn >= 0) return turn;
+  return state.mine.length ? state.mine[0] : 0;
+}
+
+function fmtClock(ms) {
+  if (ms < 10000) return (Math.floor(Math.max(0, ms) / 100) / 10).toFixed(1);
+  const t = Math.ceil(ms / 1000);
+  return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+}
+// Updates the clock pills in place; main.js calls this a few times a second during timed games.
+export function renderClocks() {
+  const room = state.room;
+  if (!room || room.phase !== "game") return;
+  const game = gameById(room.gameId);
+  if (!game.clock) return;
+  const now = hostNow();
+  for (const c of $("chips").querySelectorAll(".clock")) {
+    const ms = game.clock(room.game, Number(c.dataset.seat), now);
+    c.hidden = ms == null;
+    if (ms == null) continue;
+    c.textContent = fmtClock(ms);
+    c.classList.toggle("low", ms < 10000);
+  }
 }
 
 function renderResult(game, g, res) {

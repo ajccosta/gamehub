@@ -1,21 +1,50 @@
 // Host side: the host's tab owns the authoritative room and acts as the server for everyone else.
 // PeerJS is loaded by a classic <script> tag in index.html and used here as the global `Peer`.
 // Nothing here knows any game's rules: it asks the game module (games/index.js) for everything.
+//
+// The room is saved to sessionStorage on every change, so reloading the host's tab (or the browser
+// restoring a discarded tab) reopens the same room under the same code and everyone reconnects.
 import { gameById } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
 import { newCode, peerId, colorFor } from "./utils.js";
+import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake } from "./net.js";
 import { myName, homeError, setNetNote, render, receive } from "./ui.js";
 
 const CHAT_KEEP = 60;
+const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
+const SAVE_KEY = "gh-host", SAVE_MAX_AGE = 6 * 3600e3;
+const isRemote = s => s.ctrl !== "host" && !s.ctrl.startsWith("local-");
 
 export function hostMine(token) {
-  return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token : !state.conns.has(s.ctrl) && (s.ctrl === "host" || s.ctrl.startsWith("local-"))).map(([, i]) => i);
+  return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token : !state.conns.has(s.ctrl) && !isRemote(s)).map(([, i]) => i);
 }
 export function recolor() { state.room.seats.forEach((s, i) => s.color = colorFor(i)); }
 export function broadcast() {
-  for (const [token, c] of state.conns) if (c.open) c.send({ t: "room", room: state.room, mine: hostMine(token) });
-  receive(state.room, hostMine(null));
+  const now = Date.now();
+  for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: state.room, mine: hostMine(token), now });
+  save();
+  receive(state.room, hostMine(null), now);
+}
+function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
+
+function save() {
+  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ room: state.room, localCounter: state.localCounter, at: Date.now() })); } catch {}
+}
+export function forgetHost() { try { sessionStorage.removeItem(SAVE_KEY); } catch {} }
+
+// Reopen a room this tab was hosting before a reload. Returns false when there's nothing to resume.
+export function resumeHost() {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(SAVE_KEY)); } catch {}
+  if (!saved || !saved.room || Date.now() - saved.at > SAVE_MAX_AGE) return false;
+  state.role = "host";
+  state.room = saved.room;
+  state.localCounter = saved.localCounter || 0;
+  for (const s of state.room.seats) if (isRemote(s)) { s.online = false; if (state.room.phase === "lobby") graceDrop(s.ctrl); }
+  broadcast();
+  openHost(true);
+  return true;
 }
 
 export function createGame(gameId) {
@@ -27,29 +56,47 @@ export function createGame(gameId) {
     seats: [{ name: myName(), color: colorFor(0), ctrl: "host", online: true }], game: null, chat: [],
   };
   broadcast();
-  openHost();
+  openHost(false);
 }
 
-function openHost() {
+// `resumed`: the code is already out there, so never swap it for a new one; wait for it instead.
+function openHost(resumed) {
   if (typeof Peer === "undefined") { setNetNote("Online play is unavailable (couldn't load PeerJS). You can still play on this device."); return; }
-  setNetNote("Opening the room online…");
+  if (state.peer) state.peer.destroy();
+  setNetNote(resumed ? "Reopening the room…" : "Opening the room online…");
+  keepAwake(true);
   const peer = state.peer = new Peer(peerId(state.room.code));
-  peer.on("open", () => { setNetNote("Share the code or link. Friends join from their own browser."); render(); });
-  peer.on("error", e => {
-    if (e.type === "unavailable-id") { state.peer.destroy(); state.room.code = newCode(); broadcast(); openHost(); }
-    else if (e.type !== "peer-unavailable") setNetNote("Online connection problem (" + e.type + "). Local players still work.");
+  const rebuild = () => openHost(true);
+  peer.on("open", () => {
+    if (peer !== state.peer) return;
+    peerHealthy();
+    state.hostOpened = true;
+    setNetNote("Share the code or link. Friends join from their own browser.");
+    render();
   });
-  peer.on("disconnected", () => { if (!state.peer.destroyed) state.peer.reconnect(); });
+  peer.on("error", e => {
+    if (peer !== state.peer || e.type === "peer-unavailable") return;
+    if (e.type === "unavailable-id" && !resumed && !state.hostOpened) { state.room.code = newCode(); broadcast(); openHost(false); return; }
+    // After a reload the server may still hold our old registration for a few seconds: keep trying.
+    setNetNote(e.type === "unavailable-id" ? "Waiting for the room code to free up…" : "Reconnecting to the matchmaking server… Local players still work.");
+    healPeer(rebuild);
+  });
+  peer.on("disconnected", () => { if (peer === state.peer) healPeer(rebuild); });
+  peer.on("close", () => { if (peer === state.peer) healPeer(rebuild); });
   peer.on("connection", conn => {
-    conn.on("data", msg => onHostData(conn, msg));
+    conn.lastSeen = Date.now();
+    conn.on("data", msg => { conn.lastSeen = Date.now(); onHostData(conn, msg); });
     conn.on("close", () => onHostClose(conn));
+    conn.on("error", () => onHostClose(conn));
   });
 }
+export const reopenHost = () => openHost(true);
 
 function onHostData(conn, msg) {
   const room = state.room;
   if (!msg || typeof msg !== "object") return;
-  if (msg.t === "hello") {
+  if (msg.t === "ping") send(conn, { t: "pong" });
+  else if (msg.t === "hello") {
     const token = String(msg.token || "").slice(0, 32), name = String(msg.name || "Player").slice(0, 16);
     if (!token) return;
     const old = state.conns.get(token);
@@ -57,6 +104,8 @@ function onHostData(conn, msg) {
     conn.token = token;
     conn.playerName = name;
     state.conns.set(token, conn);
+    clearTimeout(state.dropTimers.get(token));
+    state.dropTimers.delete(token);
     const seat = room.seats.find(s => s.ctrl === token);
     if (seat) { seat.online = true; if (room.phase === "lobby") seat.name = name; }
     else if (room.phase === "lobby" && room.seats.length < gameById(room.gameId).maxPlayers) {
@@ -69,16 +118,40 @@ function onHostData(conn, msg) {
     const seat = room.seats.find(s => s.ctrl === conn.token);
     addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);
   } else if (msg.t === "leave" && conn.token) {
+    state.conns.delete(conn.token);
     dropSeat(conn.token);
     conn.close();
   }
 }
 
+// A dropped connection only marks the seat offline: the player usually comes straight back.
 function onHostClose(conn) {
   if (!conn.token || state.conns.get(conn.token) !== conn) return;
   state.conns.delete(conn.token);
-  if (state.room.phase === "lobby") dropSeat(conn.token);
-  else { const s = state.room.seats.find(s => s.ctrl === conn.token); if (s) s.online = false; broadcast(); }
+  const seat = state.room.seats.find(s => s.ctrl === conn.token);
+  if (!seat) return;
+  seat.online = false;
+  if (state.room.phase === "lobby") graceDrop(conn.token);
+  broadcast();
+}
+function graceDrop(token) {
+  clearTimeout(state.dropTimers.get(token));
+  state.dropTimers.set(token, setTimeout(() => {
+    state.dropTimers.delete(token);
+    const seat = state.room && state.room.seats.find(s => s.ctrl === token);
+    if (seat && !seat.online && state.room.phase === "lobby") dropSeat(token);
+  }, LOBBY_GRACE));
+}
+
+// Called on a timer: close connections that went quiet, so their seats show as offline.
+export function hostHeartbeat() {
+  const now = Date.now();
+  for (const c of state.conns.values()) if (now - c.lastSeen > STALE_AFTER) { c.close(); onHostClose(c); }
+  const room = state.room, game = room && room.phase === "game" ? gameById(room.gameId) : null;
+  if (game && game.tick) {
+    const next = game.tick(room.game, now);
+    if (next) { room.game = next; broadcast(); }
+  }
 }
 
 export function dropSeat(ctrl) {
@@ -92,7 +165,7 @@ export function dropSeat(ctrl) {
 export function hostAct(seat, action) {
   const room = state.room;
   if (room.phase !== "game" || seat < 0) return;
-  const next = gameById(room.gameId).act(room.game, seat, action);
+  const next = gameById(room.gameId).act(room.game, seat, action, Date.now());
   if (!next) return;
   room.game = next;
   broadcast();
@@ -100,7 +173,7 @@ export function hostAct(seat, action) {
 
 export function knockOut(seat) {
   const room = state.room;
-  room.game = gameById(room.gameId).removePlayer(room.game, seat);
+  room.game = gameById(room.gameId).removePlayer(room.game, seat, Date.now());
   broadcast();
 }
 
@@ -129,7 +202,7 @@ export function startGame() {
   const room = state.room, game = gameById(room.gameId);
   if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers) return;
   room.phase = "game";
-  room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color })), room.settings[game.id]);
+  room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color })), room.settings[game.id], Date.now());
   broadcast();
 }
 
@@ -155,6 +228,16 @@ export function addLocalPlayer(rawName) {
 
 export function kick(ctrl) {
   const c = state.conns.get(ctrl);
-  if (c) { c.send({ t: "kicked" }); setTimeout(() => c.close(), 100); state.conns.delete(ctrl); }
+  if (c) { send(c, { t: "kicked" }); setTimeout(() => c.close(), 100); state.conns.delete(ctrl); }
   dropSeat(ctrl);
+}
+
+// The host leaving closes the room for everyone, so tell them rather than letting them retry.
+export function closeRoom() {
+  for (const c of state.conns.values()) send(c, { t: "bye" });
+  for (const t of state.dropTimers.values()) clearTimeout(t);
+  state.dropTimers.clear();
+  state.hostOpened = false;
+  stopHealing();
+  forgetHost();
 }

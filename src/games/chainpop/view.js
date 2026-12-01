@@ -1,0 +1,104 @@
+// Chainpop's board. Each new state is replayed from the one on screen, wave by wave, so everyone
+// watches the chain reaction; states arriving meanwhile wait in a queue.
+import { play, canPlay, waveDelays } from "./rules.js";
+import { el } from "../../utils.js";
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let board, shown, ctx, queue = [], busy = false;
+
+export const view = {
+  mount(stage) {
+    shown = null; queue = []; busy = false;
+    board = el("div", "cp-board");
+    const wrap = el("div", "cp");
+    wrap.append(board);
+    stage.append(wrap);
+  },
+  render(g, c) { ctx = c; queue.push(g); pump(); },
+  busy: () => busy || queue.length > 0,
+};
+
+async function pump() {
+  if (busy) return;
+  busy = true;
+  let animated = false;
+  while (queue.length) {
+    const g = queue.shift(), mount = board;
+    if (shown && shown.winner === -1 && g.seq === shown.seq + 1 && g.last >= 0) {
+      const r = play(shown, g.last);
+      if (r) {
+        animated = true;
+        const delays = waveDelays(r.waves, reduced());
+        for (let k = 0; k < r.waves.length; k++) {
+          draw(shown, r.waves[k].cells, r.waves[k].burst, g.last, false);
+          await sleep(delays[k]);
+          if (mount !== board) return; // a new game was mounted meanwhile
+        }
+      }
+    }
+    shown = g;
+    draw(g, g.cells, [], g.last, true);
+  }
+  busy = false;
+  if (animated) ctx.redraw(); // lets the hub show the result now that the board has settled
+}
+
+function draw(g, cells, burst, last, settled) {
+  const n = g.size;
+  if (board.childElementCount !== n * n) {
+    board.style.setProperty("--n", n);
+    board.replaceChildren(...cells.map((_, i) => {
+      const b = el("button", "cell");
+      b.addEventListener("click", () => { if (b.classList.contains("can")) ctx.act({ type: "pop", cell: i }); });
+      return b;
+    }));
+  }
+  const interactive = settled && !queue.length && g.winner === -1 && ctx.mine.includes(g.turn);
+  const cur = g.players[g.turn];
+  board.style.setProperty("--c", cur ? cur.color : "transparent");
+  board.classList.toggle("mine", interactive);
+  const burstSet = new Set(burst);
+  cells.forEach((x, i) => {
+    const cell = board.children[i];
+    cell.classList.toggle("can", interactive && canPlay(g, i));
+    cell.classList.toggle("last", i === last);
+    cell.setAttribute("aria-label", x.o < 0 ? "empty" : `${g.players[x.o].name}, ${x.n} dots`);
+    const k = Math.min(x.n, g.popAt);
+    const key = x.o < 0 ? "" : x.o + ":" + k;
+    if (cell.dataset.k !== key) {
+      cell.dataset.k = key;
+      cell.replaceChildren();
+      if (x.o >= 0 && x.n > 0) {
+        const bl = el("div", "blob" + (k === g.popAt - 1 ? " ready" : ""));
+        bl.style.setProperty("--c", g.players[x.o].color);
+        bl.style.setProperty("--d", k <= 4 ? "18%" : k <= 6 ? "15%" : "13%");
+        for (const [left, top] of dotLayout(k)) {
+          const dot = el("i", "dot");
+          dot.style.left = left + "%"; dot.style.top = top + "%";
+          bl.append(dot);
+        }
+        cell.append(bl);
+      }
+    }
+    if (burstSet.has(i)) {
+      const fx = el("div", "burst");
+      fx.style.setProperty("--c", g.players[g.turn].color);
+      fx.addEventListener("animationend", () => fx.remove());
+      cell.append(fx);
+    }
+  });
+}
+
+// Dot positions (percent of the blob) for 1–8 dots: dice faces up to 5, then a ring around a centre dot.
+function dotLayout(k) {
+  const fixed = { 1: [[50, 50]], 2: [[33, 50], [67, 50]], 3: [[50, 32], [32, 64], [68, 64]],
+    4: [[33, 33], [67, 33], [33, 67], [67, 67]], 5: [[30, 30], [70, 30], [50, 50], [30, 70], [70, 70]] };
+  if (fixed[k]) return fixed[k];
+  const ring = Array.from({ length: k - 1 }, (_, j) => {
+    const a = -Math.PI / 2 + j * 2 * Math.PI / (k - 1);
+    return [50 + 27 * Math.cos(a), 50 + 27 * Math.sin(a)];
+  });
+  return [[50, 50], ...ring];
+}

@@ -1,9 +1,18 @@
 // Client side: join a host's room over PeerJS (global `Peer`), send actions and chat, and leave.
 // On the host's own device the same calls go straight to host.js.
+//
+// A client only gives up on a room when the host says so ("bye", "kicked") or the player leaves.
+// Anything else (a closed or silent connection, a lost signalling socket, a reload) reconnects on
+// its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, addChat } from "./host.js";
-import { myName, homeError, show, receive } from "./ui.js";
+import { hostAct, addChat, closeRoom } from "./host.js";
+import { healPeer, peerHealthy, stopHealing, keepAwake, PING_EVERY, STALE_AFTER } from "./net.js";
+import { myName, homeError, show, receive, setLost } from "./ui.js";
+
+const JOIN_KEY = "gh-join";
+const OPEN_TIMEOUT = 10000;
+const FIRST_JOIN_TRIES = 3; // "no such room" this many times before a fresh join gives up
 
 export function joinGame(code) {
   code = (code || "").toUpperCase().trim();
@@ -12,52 +21,124 @@ export function joinGame(code) {
   homeError("");
   state.role = "client";
   state.joinCode = code;
+  state.retries = 0;
+  try { sessionStorage.setItem(JOIN_KEY, code); } catch {}
   $("join").disabled = true;
   $("join").textContent = "Joining…";
+  keepAwake(true);
+  openPeer();
+}
+
+// Rejoin the room this tab was in before a reload.
+export function resumeClient() {
+  let code = null;
+  try { code = sessionStorage.getItem(JOIN_KEY); } catch {}
+  if (!code) return false;
+  joinGame(code);
+  return !!state.role;
+}
+
+function openPeer() {
   if (state.peer) state.peer.destroy();
   const peer = state.peer = new Peer();
-  peer.on("open", () => connectToHost());
+  peer.on("open", () => { if (peer === state.peer) { peerHealthy(); connectToHost(); } });
   peer.on("error", e => {
-    if (e.type === "peer-unavailable") clientFail(`No room found with code ${code}. Check the code, or ask the host if their room is still open.`);
-    else clientFail("Couldn't connect (" + e.type + "). Try again.");
+    if (peer !== state.peer || state.role !== "client") return;
+    if (e.type === "peer-unavailable") linkLost("no-room");
+    else if (e.type === "browser-incompatible") fail("This browser can't make peer-to-peer connections.");
+    else { healPeer(openPeer); linkLost(); }
   });
-  peer.on("disconnected", () => { if (!state.peer.destroyed) state.peer.reconnect(); });
+  peer.on("disconnected", () => { if (peer === state.peer) healPeer(openPeer); });
+  peer.on("close", () => { if (peer === state.peer) healPeer(openPeer); });
+}
+export const rebuildClientPeer = openPeer;
+
+function connectToHost() {
+  clearTimeout(state.retryTimer);
+  if (state.hostConn) { const old = state.hostConn; state.hostConn = null; old.close(); }
+  const conn = state.hostConn = state.peer.connect(peerId(state.joinCode), { reliable: true });
+  const opening = setTimeout(() => { if (conn === state.hostConn && !conn.open) linkLost(); }, OPEN_TIMEOUT);
+  conn.on("open", () => {
+    clearTimeout(opening);
+    if (conn !== state.hostConn) return;
+    state.lastHeard = Date.now();
+    conn.send({ t: "hello", name: myName(), token: TOKEN });
+  });
+  conn.on("data", msg => {
+    if (conn !== state.hostConn || !msg) return;
+    state.lastHeard = Date.now();
+    if (msg.t === "room") { state.retries = 0; setLost(null); receive(msg.room, msg.mine, msg.now); }
+    else if (msg.t === "kicked") leave("The host removed you from the room.");
+    else if (msg.t === "bye") leave("The host closed the room.");
+  });
+  conn.on("close", () => { if (conn === state.hostConn) linkLost(); });
+  conn.on("error", () => { if (conn === state.hostConn) linkLost(); });
 }
 
-export function connectToHost() {
-  const hostConn = state.hostConn = state.peer.connect(peerId(state.joinCode), { reliable: true });
-  hostConn.on("open", () => { state.hostConn.send({ t: "hello", name: myName(), token: TOKEN }); $("lost").hidden = true; });
-  hostConn.on("data", msg => {
-    if (msg && msg.t === "room") receive(msg.room, msg.mine);
-    if (msg && msg.t === "kicked") { leave(); homeError("The host removed you from the room."); }
-  });
-  hostConn.on("close", () => { if (state.role === "client" && state.room) { $("lost").hidden = false; if (state.room.phase === "lobby") leave("The host closed the room."); } });
+// Lost the host: retry with backoff. Before we've ever been in the room, "no such room" is final
+// after a few tries (the code is wrong, or the host left while we were away).
+function linkLost(why) {
+  if (state.role !== "client") return;
+  if (why === "no-room" && !state.room && state.retries >= FIRST_JOIN_TRIES - 1) {
+    fail(`No room found with code ${state.joinCode}. Check the code, or ask the host if their room is still open.`);
+    return;
+  }
+  if (!state.room && state.retries >= 5) { fail("Couldn't reach the room. Check your connection and try again."); return; }
+  if (state.room) setLost(why === "no-room" ? "The host is offline. Waiting for them to come back…" : "Lost connection to the host. Reconnecting…");
+  clearTimeout(state.retryTimer);
+  const wait = Math.min(10000, 800 * 2 ** state.retries++);
+  state.retryTimer = setTimeout(retry, wait);
 }
 
-function clientFail(msg) {
-  if (state.room) { $("lost").hidden = false; return; }
+export function retry() {
+  if (state.role !== "client") return;
+  clearTimeout(state.retryTimer);
+  const p = state.peer;
+  if (p && p.open && !p.disconnected) connectToHost();
+  else if (!p || p.destroyed) openPeer();
+  else { try { p.reconnect(); } catch { openPeer(); } }
+}
+export function retryNow() { state.retries = 0; retry(); }
+
+// Called on a timer: ping the host, and treat a silent link as lost.
+export function clientHeartbeat() {
+  const c = state.hostConn;
+  if (!c || !c.open) return;
+  if (Date.now() - state.lastHeard > STALE_AFTER) { state.hostConn = null; c.close(); linkLost(); return; }
+  try { c.send({ t: "ping" }); } catch {}
+}
+// When the tab comes back, check straight away instead of waiting for the next ping to time out.
+export function clientWake() {
+  if (state.role !== "client") return;
+  const c = state.hostConn;
+  if (!c || !c.open || Date.now() - state.lastHeard > PING_EVERY * 2) retryNow();
+}
+
+function fail(msg) {
   leave();
   homeError(msg);
 }
 
-export function reconnect() {
-  if (state.peer && !state.peer.destroyed && state.peer.open) connectToHost();
-  else { const r = state.room; state.room = null; joinGame(state.joinCode); state.room = r; }
-}
-
 export function leave(msg) {
-  if (state.role === "client" && state.hostConn && state.hostConn.open) state.hostConn.send({ t: "leave" });
+  if (state.role === "client" && state.hostConn && state.hostConn.open) try { state.hostConn.send({ t: "leave" }); } catch {}
+  if (state.role === "host") closeRoom();
+  try { sessionStorage.removeItem(JOIN_KEY); } catch {}
+  clearTimeout(state.retryTimer);
+  stopHealing();
+  keepAwake(false);
   const p = state.peer;
   setTimeout(() => p && p.destroy(), 150);
   state.peer = state.hostConn = null;
   state.conns.clear();
   state.role = state.room = null;
   state.mine = [];
+  state.retries = 0;
   $("join").disabled = false;
   $("join").textContent = "Join";
   $("result").hidden = true;
-  $("lost").hidden = true;
+  setLost(null);
   $("hdr-code").textContent = "";
+  document.body.classList.remove("in-game");
   show("home");
   homeError(msg || "");
 }

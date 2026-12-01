@@ -1,0 +1,58 @@
+// Chainpop: the hub-facing module (see games/index.js for the shape).
+import { SETTINGS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
+import { view } from "./view.js";
+
+// Out of the game, and if it was on time, marked so the strip can say so.
+function knockOut(g, seat, now, flagged) {
+  const next = removePlayer(g, seat);
+  if (next === g) return null;
+  if (flagged) { next.players[seat].flagged = true; next.clock.left[seat] = 0; }
+  return retime(g, next, null, now, now);
+}
+
+export default {
+  id: "chainpop",
+  name: "Chainpop",
+  emoji: "🫧",
+  tagline: "Grow blobs, pop chains, take the board.",
+  minPlayers: 2,
+  maxPlayers: 12,
+  css: new URL("./style.css", import.meta.url).href,
+  rules: [
+    "Your first move drops a blob on <b>any empty square</b>. After that, every move adds a dot to <b>one of your own blobs</b>.",
+    "A blob that reaches the pop count <b>bursts</b>, throwing a dot to each neighbouring square and taking it over. Bursts chain.",
+    "Lose all your blobs and you're out. The <b>last player standing</b> wins.",
+    "With a clock on, running out of time knocks you out.",
+  ],
+  settings: SETTINGS,
+  newGame(players, settings, now) {
+    const g = newGame(players, settings);
+    if (g.clock) g.clock.turnAt = now;
+    return g;
+  },
+  // The next player's clock starts once this move's chain reaction has finished animating.
+  act(g, seat, a, now) {
+    if (!a || a.type !== "pop" || seat !== g.turn) return null;
+    if (g.clock && clockLeft(g, seat, now) <= 0) return null;
+    const r = play(g, a.cell);
+    if (!r) return null;
+    return retime(g, r.state, seat, now, now + waveDelays(r.waves).reduce((x, y) => x + y, 0));
+  },
+  tick: (g, now) => g.clock && g.winner === -1 && clockLeft(g, g.turn, now) <= 0 ? knockOut(g, g.turn, now, true) : null,
+  removePlayer: (g, seat, now) => knockOut(g, seat, now, false) || g,
+  turnOf: g => g.winner === -1 ? g.turn : -1,
+  score: (g, i) => g.players[i].moved ? String(counts(g)[i]) : "–",
+  clock: (g, i, now) => g.clock && (!g.players[i].out || g.players[i].flagged) ? clockLeft(g, i, now) : null,
+  note: (g, i) => g.players[i].flagged ? "out of time" : "",
+  status(g, ctx) {
+    if (g.winner !== -1) return "Game over";
+    const cur = g.players[g.turn], you = ctx.you(g.turn);
+    if (!ctx.mine.includes(g.turn)) {
+      const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out) ? "You're out. " : "";
+      return `${out}Waiting for ${cur.name}…`;
+    }
+    return `${you ? "Your" : cur.name + "'s"} turn: ${cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square"}`;
+  },
+  result: g => g.winner === -1 ? null : { winners: g.winner >= 0 ? [g.winner] : [] },
+  view,
+};

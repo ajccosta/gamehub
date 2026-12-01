@@ -1,14 +1,18 @@
-// Entry point: restore the saved name / invite code, then wire up the static buttons.
+// Entry point: restore the saved name / invite code (or the room this tab was in before a reload),
+// wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, backToLobby, addLocalPlayer } from "./host.js";
-import { joinGame, reconnect, leave, sendChat } from "./client.js";
-import { renderHome, confirmTap, markChatRead } from "./ui.js";
+import { createGame, startGame, backToLobby, addLocalPlayer, resumeHost, reopenHost, hostHeartbeat } from "./host.js";
+import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat } from "./client.js";
+import { healPeer, peerNeedsHealing, keepAwake, PING_EVERY } from "./net.js";
+import { toggleFullscreen } from "./screen.js";
+import { renderHome, renderClocks, confirmTap, markChatRead } from "./ui.js";
 
 $("name").value = store.get("gh-name") || "";
 const hashCode = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
 renderHome();
+if (!resumeHost()) resumeClient();
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
 $("join").addEventListener("click", () => joinGame($("join-code").value));
@@ -22,7 +26,8 @@ $("local-name").addEventListener("keydown", e => { if (e.key === "Enter") $("add
 $("start").addEventListener("click", startGame);
 $("again").addEventListener("click", backToLobby);
 $("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
-$("reconnect").addEventListener("click", reconnect);
+$("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
+$("fullscreen").addEventListener("click", toggleFullscreen);
 for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => {
   const risky = state.role === "host" && state.room && state.room.seats.length > 1;
   if (risky) confirmTap($(id), "Leaving ends it for everyone. Tap again", leave);
@@ -41,3 +46,23 @@ $("chat-form").addEventListener("submit", e => {
 });
 $("chat").addEventListener("toggle", () => { if ($("chat").open) markChatRead(); });
 addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-"))) e.preventDefault(); });
+
+// Heartbeats and game clocks. The host also runs the game's `tick` here (e.g. a player running out of time).
+let lastPing = 0;
+setInterval(() => {
+  if (!state.role) return;
+  const now = Date.now();
+  if (state.role === "host") hostHeartbeat();
+  else if (now - lastPing >= PING_EVERY) { lastPing = now; clientHeartbeat(); }
+  if (peerNeedsHealing()) healPeer(state.role === "host" ? reopenHost : rebuildClientPeer);
+  renderClocks();
+}, 250);
+
+// Phones freeze background tabs and drop their sockets: check everything as soon as we're back.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !state.role) return;
+  keepAwake(true);
+  if (peerNeedsHealing()) healPeer(state.role === "host" ? reopenHost : rebuildClientPeer);
+  clientWake();
+});
+addEventListener("online", () => { if (state.role) { if (peerNeedsHealing()) healPeer(state.role === "host" ? reopenHost : rebuildClientPeer); clientWake(); } });

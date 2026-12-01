@@ -10,6 +10,7 @@ export default {
   minPlayers: 1,
   maxPlayers: 8,
   css: new URL("./style.css", import.meta.url).href,
+  pickPlayer: true, // everyone has their own island: the player strip picks whose is shown
   rules: [
     "Everyone builds their own island. On your turn roll the six resource dice <b>up to three times</b>, keeping any dice you like between rolls.",
     "Spend the dice on <b>roads</b>, <b>settlements</b>, <b>cities</b> and <b>knights</b> (costs are under the board). Roads must connect to your network; settlements, cities and knights go in number order.",

@@ -1,0 +1,41 @@
+// Connection upkeep shared by host and client: keeping the PeerJS peer registered with the signalling
+// server, heartbeats, and checking everything again when the tab comes back to the foreground.
+//
+// Two different things can drop:
+// - the signalling socket (peer "disconnected"). Open data connections keep working without it, but
+//   nobody new can connect, so we reconnect the socket, or rebuild the peer if PeerJS gave up on it.
+// - a data connection (closed, or silent). The client notices through heartbeats and reconnects with
+//   backoff; the host marks the seat offline and keeps it for the player to come back to.
+import { state } from "./state.js";
+
+export const PING_EVERY = 3000;   // client -> host
+export const STALE_AFTER = 12000; // no message for this long means the link is dead
+
+let healTimer = null, healTries = 0;
+
+// Get the peer back onto the signalling server. `rebuild` makes a fresh peer when the old one is gone.
+export function healPeer(rebuild) {
+  if (healTimer || !state.role) return;
+  const wait = Math.min(15000, 500 * 2 ** healTries++);
+  healTimer = setTimeout(() => {
+    healTimer = null;
+    const p = state.peer;
+    if (!state.role) return;
+    if (!p || p.destroyed) rebuild();
+    else if (p.disconnected) { try { p.reconnect(); } catch { rebuild(); } }
+  }, wait);
+}
+export function peerHealthy() { healTries = 0; }
+export function stopHealing() { clearTimeout(healTimer); healTimer = null; healTries = 0; }
+export function peerNeedsHealing() { const p = state.peer; return !!state.role && (!p || p.destroyed || p.disconnected); }
+
+// Keep the screen on while in a room: phones that go to sleep drop their connections.
+let wakeLock = null;
+export async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && "wakeLock" in navigator && document.visibilityState === "visible") {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { wakeLock = null; }
+}

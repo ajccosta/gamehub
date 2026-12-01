@@ -8,10 +8,20 @@ export const state = {
   room: null,          // latest room (host: authoritative; client: as last received)
   mine: [],            // seat indexes this device controls
   peer: null,
-  hostConn: null,
-  conns: new Map(),    // host only: token -> DataConnection
+  clockOffset: 0,      // host clock minus ours, so timed games show the same clock everywhere
+  // host only
+  conns: new Map(),    // token -> DataConnection
+  dropTimers: new Map(), // token -> timer that frees an offline player's lobby seat
+  hostOpened: false,   // the room code has been registered at least once (so never change it now)
   localCounter: 0,
+  // client only
+  hostConn: null,
   joinCode: null,
+  lastHeard: 0,        // when the host last sent anything
+  retries: 0,
+  retryTimer: null,
+  // UI
   pickedGame: null,    // game chosen on the home screen before creating a room
   resultDismissed: false,
+  viewing: null,       // seat whose board is shown, for games that draw one board per player
 };
