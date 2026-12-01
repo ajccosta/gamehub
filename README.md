@@ -17,7 +17,7 @@ Rooms run peer to peer (via [PeerJS](https://peerjs.com/)). The host's tab acts 
 
 Connections look after themselves. Players ping the host every few seconds and reconnect on their own when a link drops or goes quiet, with a banner while they do. Reloading a tab, or a phone waking up, puts a player back in their seat, and a reloaded host reopens the same room under the same code. A player who drops out of the lobby keeps their seat for 45 seconds. The screen stays awake while you're in a room.
 
-On mobile data, phones often can't reach each other directly (carrier NAT) and need a TURN relay to pass the data through. The free relays are unreliable, so for dependable play over mobile data add your own TURN credentials in `src/ice.js` (for example a free [Metered](https://www.metered.ca/stun-turn) account: put its credentials URL in `TURN_URL`).
+On mobile data, phones often can't reach each other directly (carrier NAT), so the data goes through a TURN relay instead. The hub has its own relay, set in `RELAY` in `src/ice.js` and installed on a server with `relay/deploy-relay.sh` (coturn as a systemd service; see the script's header for the ports to open). Browsers only use it when a direct link fails.
 
 Every game fits the screen, with the board taking whatever room the player strip leaves. The ⛶ button in the corner goes full screen.
 

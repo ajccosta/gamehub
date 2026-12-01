@@ -10,8 +10,15 @@ export const STUN = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
   { urls: "stun:stun.cloudflare.com:3478" },
 ];
-// PeerJS's free relay: often down or overloaded, but costs nothing to try.
+// Our own relay (coturn on the Oracle VM that also runs The High Way's lobby server), set up by
+// relay/deploy-relay.sh, which reads these values. The browser only uses a relay when a direct
+// link can't be made. The credential is public anyway (it ships in this file); the relay caps
+// bandwidth and refuses to reach private addresses, so it's only good for relaying games.
+export const RELAY = { host: "89.168.67.133", port: 3478, username: "gamehub", credential: "2ea8f68454da835c04bae991" };
+
 export const TURN = [
+  { urls: [`turn:${RELAY.host}:${RELAY.port}?transport=udp`, `turn:${RELAY.host}:${RELAY.port}?transport=tcp`], username: RELAY.username, credential: RELAY.credential },
+  // PeerJS's free relay: often down or overloaded, but costs nothing to try.
   { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" },
 ];
 export const TURN_URL = "";
