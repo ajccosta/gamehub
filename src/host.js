@@ -113,7 +113,8 @@ function onHostData(conn, msg) {
     }
     broadcast();
   } else if (msg.t === "act" && conn.token && room.phase === "game") {
-    hostAct(room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
+    const own = Number.isInteger(msg.seat) && room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token;
+    hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
   } else if (msg.t === "chat" && conn.token) {
     const seat = room.seats.find(s => s.ctrl === conn.token);
     addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);

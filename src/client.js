@@ -143,10 +143,10 @@ export function leave(msg) {
   homeError(msg || "");
 }
 
-// The seat acting is whichever of this device's seats has the turn (pass-and-play can hold several).
+// The seat acting is one of this device's seats (pass-and-play can hold several); the host checks it.
 export function sendAction(seat, action) {
   if (state.role === "host") hostAct(seat, action);
-  else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "act", action });
+  else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "act", action, seat });
 }
 
 export function sendChat(text) {

@@ -14,7 +14,9 @@
 //   result(game) -> null while playing, else {winners: [seat], title?, lines?: [string]}
 //   removePlayer(game, seat, now) -> state with that seat out (they left or were removed)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
-//     ctx = {mine: [seat], seats, you(i), act(action), viewing, now(), redraw()}
+//     ctx = {mine: [seat], seats, you(i), act(action, seat?), viewing, now(), redraw()}
+//     act sends as `seat` (default: turnOf), if it's one of this device's seats (`mine`): games where
+//     players act off-turn (discarding, answering a trade) pass the seat.
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
 // Optional:
@@ -30,8 +32,9 @@
 // size container: size boards with cqw/cqh and @container queries so they fit any screen.
 import charlatan from "./charlatan/index.js";
 import chainpop from "./chainpop/index.js";
+import settlers from "./settlers/index.js";
 
-export const GAMES = [charlatan, chainpop];
+export const GAMES = [charlatan, settlers, chainpop];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

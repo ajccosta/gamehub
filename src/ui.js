@@ -169,7 +169,8 @@ function renderGame() {
   $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length)].filter(Boolean).join(" · ");
   const ctx = {
     mine, seats: room.seats, you: isYou, viewing, now: hostNow, redraw: render,
-    act: action => { const t = game.turnOf(state.room.game); if (mine.includes(t)) sendAction(t, action); },
+    // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
+    act: (action, seat = game.turnOf(state.room.game)) => { if (mine.includes(seat)) sendAction(seat, action); },
   };
   const st = $("status");
   st.replaceChildren();
