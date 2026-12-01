@@ -1,4 +1,4 @@
-// Chainpop's board. Each new state is replayed from the one on screen, wave by wave, so everyone
+// Cocó Wars' board. Each new state is replayed from the one on screen, wave by wave, so everyone
 // watches the chain reaction; states arriving meanwhile wait in a queue.
 import { play, canPlay, waveDelays } from "./rules.js";
 import { el } from "../../utils.js";

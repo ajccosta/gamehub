@@ -1,4 +1,4 @@
-// Chainpop: the hub-facing module (see games/index.js for the shape).
+// Cocó Wars (id "chainpop", its name before): the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
 
@@ -12,7 +12,7 @@ function knockOut(g, seat, now, flagged) {
 
 export default {
   id: "chainpop",
-  name: "Chainpop",
+  name: "Cocó Wars",
   emoji: "🫧",
   stillBoard: true,  // a grid of blobs reads the same from every side
   tagline: "Grow blobs, pop chains, take the board.",

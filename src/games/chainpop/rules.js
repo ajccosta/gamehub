@@ -1,4 +1,4 @@
-// Chainpop rules, from github.com/ajccosta/chainpop (engine.js). Pure: no DOM, no shared state.
+// Cocó Wars rules (first made as Chainpop), from github.com/ajccosta/chainpop (engine.js). Pure: no DOM, no shared state.
 export const PALETTE = ["#e8473f", "#2f7de1", "#24a865", "#f2b417", "#8e5bd8", "#f07c2a", "#17a6a6", "#e0559a", "#7a8a1f", "#5b6bd8"];
 export const colorFor = i => i < PALETTE.length ? PALETTE[i] : `hsl(${Math.round((i * 137.508) % 360)} 68% 52%)`;
 // Board side by player count, informed by bot simulation (docs/bot-simulation.md).

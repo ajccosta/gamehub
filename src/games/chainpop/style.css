@@ -1,4 +1,4 @@
-/* Chainpop. Scoped under .cp; the board is the largest square that fits the hub's #stage. */
+/* Cocó Wars. Scoped under .cp; the board is the largest square that fits the hub's #stage. */
 .cp { height: 100%; display: grid; place-items: center; }
 .cp-board {
   --n: 5; width: calc(min(100cqw, 100cqh) - 10px); aspect-ratio: 1;
