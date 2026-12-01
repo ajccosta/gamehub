@@ -1,0 +1,12 @@
+// Game settings are declared by each game as a list of entries (see games/index.js); these read them.
+export function readSettings(defs, st = {}) {
+  const out = {};
+  for (const d of defs) {
+    const v = Number(st[d.key]);
+    out[d.key] = d.options(2).some(([k]) => k === v) ? v : d.def;
+  }
+  return out;
+}
+export function describeSettings(defs, st, n) {
+  return defs.filter(d => !d.hidden || !d.hidden(st)).map(d => d.summary(st[d.key], n, st)).filter(Boolean).join(" · ");
+}

@@ -1,0 +1,132 @@
+/* Layout: one centered column; the board is the hero, everything else is a thin strip around it. */
+:root {
+  --bg: #e9edf5;
+  --panel: #ffffff;
+  --cell: #dfe4ee;
+  --cell-hover: #d0d7e5;
+  --ink: #1d2233;
+  --muted: #646c82;
+  --line: #cfd5e2;
+  --accent: #2f6fe0;
+  --danger: #d6453c;
+  --display: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141722; --panel: #1d2130; --cell: #282d3f; --cell-hover: #323950;
+    --ink: #eef0f7; --muted: #9aa1b8; --line: #343a50; --accent: #6b9bff; --danger: #ff6e64;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-bottom, 0px));
+}
+[hidden] { display: none !important; }
+#app { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logo { font: 800 30px/1 var(--display); letter-spacing: -0.5px; margin: 0; display: flex; gap: 2px; }
+.code-pill { font: 700 14px/1 var(--display); letter-spacing: 2px; color: var(--muted); }
+
+.panel { background: var(--panel); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+h2 { font: 700 20px/1.2 var(--display); margin: 0; }
+label { font-weight: 700; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > input { flex: 1 1 160px; min-width: 0; }
+input, select {
+  font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line);
+  border-radius: 12px; padding: 10px 12px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button {
+  font: 700 16px/1 var(--display); border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer;
+  background: var(--accent); color: #fff; transition: transform .08s, filter .15s;
+}
+button:hover { filter: brightness(1.08); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
+button.ghost { background: transparent; color: var(--ink); border: 2px solid var(--line); }
+button.small { font-size: 14px; padding: 8px 12px; border-radius: 10px; }
+button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 2px; background: var(--line); }
+.note { color: var(--muted); font-size: 14px; margin: 0; }
+.error { color: var(--danger); font-weight: 600; margin: 0; }
+
+.rules { display: grid; gap: 8px; margin: 0; padding-left: 20px; color: var(--muted); }
+.rules b { color: var(--ink); }
+
+#join-code { text-transform: uppercase; letter-spacing: 3px; font-family: var(--display); font-weight: 700; }
+.logo span:nth-child(1) { color: var(--accent); } .logo span:nth-child(2) { color: #e8473f; }
+
+/* Game picker */
+.game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.game-card {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 2px;
+  text-align: left; padding: 12px; border-radius: 14px; background: var(--bg); color: var(--ink);
+  border: 2px solid var(--line); font: 400 14px/1.3 var(--body);
+}
+button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.game-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.gc-emoji { grid-row: 1 / 4; font-size: 30px; line-height: 1; }
+.gc-name { font: 800 18px/1.1 var(--display); }
+.gc-tag { color: var(--muted); font-size: 13px; }
+.gc-players { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+
+.rules-box summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+.rules-box[open] summary { margin-bottom: 8px; }
+
+/* Lobby */
+.share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.big-code { font: 800 40px/1 var(--display); letter-spacing: 6px; }
+.seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.seat { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
+.swatch { width: 26px; height: 26px; border-radius: 50%; flex: none; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18); }
+.seat-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.settings select { width: 100%; }
+.info { color: var(--muted); font-size: 13px; font-weight: 600; margin: 0; }
+
+/* Game chrome */
+.game-col { display: flex; flex-direction: column; gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px;
+  background: var(--panel); font-weight: 700; font-size: 14px; border: 2px solid transparent; max-width: 100%;
+}
+.chip .swatch { width: 20px; height: 20px; }
+.chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; }
+.chip .ct { font: 700 14px/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip.turn { border-color: var(--c); }
+.chip.out { opacity: .4; text-decoration: line-through; }
+.chip.off .nm::after { content: " · offline"; color: var(--danger); font-weight: 600; font-size: 12px; }
+.status { font: 700 18px/1.3 var(--display); min-height: 1.3em; display: flex; align-items: center; gap: 8px; text-wrap: balance; }
+.status .swatch { width: 18px; height: 18px; }
+.game-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.banner { background: color-mix(in srgb, var(--danger) 14%, var(--panel)); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+/* Chat */
+.chat { gap: 10px; padding: 14px 20px; }
+.chat summary { cursor: pointer; font: 700 16px/1 var(--display); display: flex; align-items: center; gap: 8px; }
+.chat[open] { padding-bottom: 20px; }
+.badge:not(:empty) { background: var(--danger); color: #fff; border-radius: 999px; padding: 3px 7px; font-size: 12px; }
+.chat-log { list-style: none; margin: 10px 0; padding: 0; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.chat-log:empty::before { content: "No messages yet."; color: var(--muted); font-size: 14px; }
+
+/* Results */
+.overlay { position: fixed; inset: 0; background: rgb(10 12 20 / .55); display: grid; place-items: center; padding: 16px; z-index: 5; }
+.overlay .panel { max-width: 380px; width: 100%; text-align: center; align-items: center; }
+.win-row { display: flex; gap: 8px; }
+.win-blob { width: 72px; height: 72px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -8px 0 rgb(0 0 0 / .18); }
+.win-title { font: 800 30px/1.1 var(--display); margin: 0; overflow-wrap: anywhere; }
+.result-lines { margin: 0; padding-left: 24px; text-align: left; font-weight: 600; }
+.result-lines:empty { display: none; }

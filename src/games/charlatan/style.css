@@ -1,0 +1,74 @@
+/* Charlatan the Dice game. Scoped under .ch; uses the hub's color tokens. */
+.ch { display: flex; flex-direction: column; gap: 12px; }
+.ch-tray { background: var(--panel); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ch-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.die {
+  aspect-ratio: 1; padding: 0; border-radius: 22%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--rc, var(--cell)) 28%, var(--panel)); color: var(--ink);
+  border: 3px solid color-mix(in srgb, var(--rc, var(--line)) 70%, var(--line)); container-type: size;
+  box-shadow: inset 0 -5px 0 rgb(0 0 0 / .12);
+}
+.die:disabled { opacity: 1; cursor: default; }
+.die.blank { background: var(--cell); border-color: var(--line); border-style: dashed; box-shadow: none; }
+.die-face { font-size: 52cqh; line-height: 1; }
+.die.kept { border-color: var(--ink); transform: translateY(-4px); box-shadow: inset 0 -5px 0 rgb(0 0 0 / .12), 0 4px 0 var(--ink); }
+.die.used { opacity: .3; filter: grayscale(.8); }
+.die.rolling { animation: tumble .45s ease-out; }
+@keyframes tumble { 0% { transform: rotate(-200deg) scale(.5); } 70% { transform: rotate(15deg) scale(1.06); } 100% { transform: none; } }
+.ch-ctrl { display: flex; gap: 10px; flex-wrap: wrap; }
+.ch-ctrl button { flex: 1 1 140px; }
+
+.ch-hand { background: var(--panel); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ch-res { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.res-chip { background: var(--bg); border-radius: 999px; padding: 4px 10px; font: 700 15px/1.2 var(--display); }
+.ch-built { font-weight: 700; color: var(--accent); }
+.ch-actions, .ch-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.ch-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-tab { display: flex; align-items: center; gap: 6px; font: 700 13px/1 var(--body); padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--panel); color: var(--ink); border: 2px solid transparent; }
+.ch-tab .swatch { width: 16px; height: 16px; background: var(--c); }
+.ch-tab.on { border-color: var(--c); }
+.ch-tab.out { opacity: .45; }
+
+.ch-map { width: 100%; background: color-mix(in srgb, #3d8ed8 22%, var(--panel)); border-radius: 18px; display: block; }
+.ch-map text { text-anchor: middle; font-family: var(--display); font-weight: 800; pointer-events: none; }
+.hex-tile { stroke: var(--panel); stroke-width: 3; opacity: .55; }
+.hex.built .hex-tile { opacity: .9; }
+.hex-icon { font-size: 15px; }
+.knight .shield { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; }
+.knight .val { font-size: 10px; fill: var(--muted); }
+.hex.built .shield { fill: var(--c); stroke: rgb(0 0 0 / .3); }
+.hex.built .val { fill: #fff; }
+.hex.used .shield { fill: color-mix(in srgb, var(--c) 35%, var(--panel)); }
+
+.road-hit { stroke: transparent; stroke-width: 14; stroke-linecap: round; }
+.road-line { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; opacity: .35; }
+.road.built .road-line { stroke: var(--c); opacity: 1; stroke-width: 6; }
+.start { fill: var(--c); stroke: var(--panel); stroke-width: 2; }
+.spot-shape { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; stroke-linejoin: round; }
+.spot .val { font-size: 8.5px; fill: var(--muted); }
+.spot.built .spot-shape { fill: var(--c); stroke: rgb(0 0 0 / .35); }
+.spot.built .val { fill: #fff; }
+
+/* Next pieces in line: dashed when you can't afford them yet, pulsing when you can build them now. */
+.next .road-line, .next .spot-shape, .next .shield { stroke-dasharray: 3 2; stroke: var(--ink); }
+.can { cursor: pointer; outline: none; }
+.can .road-line { stroke: var(--c); opacity: .55; stroke-dasharray: 4 3; animation: pulse 1.1s ease-in-out infinite; }
+.can .spot-shape, .can .shield { stroke: var(--c); stroke-width: 3; animation: pulse 1.1s ease-in-out infinite; }
+.can:hover .road-line, .can:focus-visible .road-line { opacity: 1; }
+.can:hover .spot-shape, .can:focus-visible .spot-shape, .can:hover .shield, .can:focus-visible .shield { fill: color-mix(in srgb, var(--c) 40%, var(--panel)); }
+@keyframes pulse { 50% { opacity: .45; } }
+
+.ch-scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.sc { background: var(--panel); border-radius: 8px; min-height: 34px; display: grid; place-items: center; font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; }
+.sc.neg { color: var(--danger); }
+.sc.zero { color: var(--muted); }
+.sc.total { background: var(--ink); color: var(--panel); }
+
+.ch-costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.cost { background: var(--panel); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.cost-res { letter-spacing: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .die.rolling, .can .road-line, .can .spot-shape, .can .shield { animation: none; }
+}
