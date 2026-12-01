@@ -43,6 +43,8 @@ export const view = {
     // Two areas so the stage can lay them out side by side when it's wide (see style.css).
     const side = el("div", "ch-side");
     side.append(ui.tray, ui.hand, ui.scores, ui.costs);
+    // Each panel on its own: in a tall stage the side column dissolves and they sit around the map.
+    for (const p of side.children) p.classList.add("ui-scale");
     root.append(side, ui.map);
     stage.append(root);
     drawCosts();

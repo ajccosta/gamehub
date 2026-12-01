@@ -7,6 +7,10 @@ import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildC
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
 import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing } from "./ui.js";
+import { onSheet, openSheet } from "./sheets.js";
+import { applyPrefs, renderPrefs } from "./prefs.js";
+
+applyPrefs();
 
 $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
@@ -49,7 +53,10 @@ $("chat-form").addEventListener("submit", e => {
   sendChat($("chat-input").value);
   $("chat-input").value = "";
 });
-$("chat").addEventListener("toggle", () => { if ($("chat").open) markChatRead(); });
+// On a phone, don't pop the keyboard over the messages you opened chat to read.
+onSheet("chat", { open() { markChatRead(); if (matchMedia("(pointer: fine)").matches) $("chat-input").focus(); } });
+onSheet("prefs", { open: renderPrefs });
+$("chat-toast").addEventListener("click", () => openSheet("chat"));
 addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-"))) e.preventDefault(); });
 
 // Heartbeats and game clocks. The host also runs the game's `tick` here (e.g. a player running out of time).

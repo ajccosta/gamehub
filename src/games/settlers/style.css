@@ -6,7 +6,7 @@
 .st-side { display: flex; flex-direction: column; gap: 8px; }
 .st-side > * { flex: none; }
 @container (min-aspect-ratio: 5/4) {
-  .st { display: grid; grid-template-columns: minmax(290px, 38%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .st { display: grid; grid-template-columns: minmax(min(calc(290px * var(--ui, 1)), 55%), min(calc(38% * var(--ui, 1)), 55%)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
   .st-side { min-width: 0; overflow-y: auto; }
   .st-board { height: 100%; order: 0; }
 }

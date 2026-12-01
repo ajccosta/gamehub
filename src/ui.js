@@ -8,12 +8,15 @@ import { pickGame, setSetting, kick, knockOut } from "./host.js";
 import { sendAction } from "./client.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
+import { sheetOpen, closeSheet } from "./sheets.js";
 
 export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
 export function show(screen) {
   for (const id of ["home", "lobby", "game"]) $(id).hidden = id !== screen;
-  $("chat").hidden = screen === "home" || allHere();
+  const noChat = screen === "home" || allHere();
+  $("chat-btn").hidden = noChat;
+  if (noChat && sheetOpen("chat")) closeSheet();
 }
 // Everyone in the room is on this device (and nobody is watching): there's no one to chat with.
 const allHere = () => state.role === "host" && !!state.room && state.conns.size === 0 && state.room.seats.every((_, i) => state.mine.includes(i));
@@ -258,9 +261,12 @@ export function confirmTap(btn, prompt, action) {
   action();
 }
 
-let chatSeen = 0;
+// Chat lives in a sheet off the header. While it's closed, the button counts what you haven't read and
+// the newest message pops up briefly under the header. Messages carry a running id from the host.
+let readUpTo = -1, shownUpTo = -1, toastTimer = 0;
+const lastId = chat => chat.length ? chat[chat.length - 1].id || 0 : 0;
 function renderChat() {
-  const list = $("chat-log"), chat = state.room.chat || [];
+  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat");
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   list.replaceChildren(...chat.map(m => {
     const li = el("li");
@@ -269,9 +275,28 @@ function renderChat() {
     li.append(who, m.text);
     return li;
   }));
-  if (atBottom || chat.length !== chatSeen) list.scrollTop = list.scrollHeight;
-  const unread = $("chat").open ? 0 : Math.max(0, chat.length - chatSeen);
-  if ($("chat").open) chatSeen = chat.length;
+  if (atBottom || lastId(chat) !== shownUpTo) list.scrollTop = list.scrollHeight;
+  // What was already said when you arrived doesn't count as new.
+  if (readUpTo < 0 || open || readUpTo > lastId(chat)) readUpTo = lastId(chat);
+  const newest = chat[chat.length - 1];
+  if (!open && shownUpTo >= 0 && newest && newest.id > shownUpTo && !$("chat-btn").hidden && !fromHere(newest)) toast(newest);
+  shownUpTo = lastId(chat);
+  const unread = chat.filter(m => m.id > readUpTo).length;
   $("chat-count").textContent = unread ? String(unread) : "";
 }
-export function markChatRead() { chatSeen = (state.room && state.room.chat || []).length; $("chat-count").textContent = ""; }
+const fromHere = m => state.mine.some(i => state.room.seats[i] && state.room.seats[i].name === m.name);
+function toast(m) {
+  const t = $("chat-toast"), who = el("b", null, m.name + " ");
+  who.style.color = m.color || "inherit";
+  t.replaceChildren(who, m.text);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, 4000);
+}
+export function markChatRead() {
+  readUpTo = lastId(state.room && state.room.chat || []);
+  $("chat-count").textContent = "";
+  $("chat-toast").hidden = true;
+  const list = $("chat-log");
+  list.scrollTop = list.scrollHeight;
+}

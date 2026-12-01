@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual">
 <title>Game Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,6 +16,13 @@
     <h1 class="logo"><span>Game</span><span>Hub</span></h1>
     <span class="hdr-right">
       <span class="code-pill" id="hdr-code"></span>
+      <button class="ghost small icon" id="chat-btn" type="button" data-sheet="chat" aria-controls="chat" aria-expanded="false" aria-label="Chat" title="Chat" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>
+        <span class="badge" id="chat-count"></span>
+      </button>
+      <button class="ghost small icon" id="prefs-btn" type="button" data-sheet="prefs" aria-controls="prefs" aria-expanded="false" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
       <button class="ghost small icon" id="fullscreen" type="button" aria-label="Full screen" title="Full screen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
       </button>
@@ -103,15 +110,6 @@
     </div>
   </section>
 
-  <details class="panel chat" id="chat" hidden>
-    <summary>Chat <span class="badge" id="chat-count"></span></summary>
-    <ul class="chat-log" id="chat-log"></ul>
-    <form class="row" id="chat-form" autocomplete="off">
-      <input id="chat-input" maxlength="200" placeholder="Say something" aria-label="Chat message">
-      <button class="ghost small">Send</button>
-    </form>
-  </details>
-
   <div class="overlay" id="result" hidden>
     <div class="panel">
       <div class="win-row" id="result-swatches"></div>
@@ -123,6 +121,26 @@
     </div>
   </div>
 </div>
+
+<!-- Sheets: small panels that drop down from the header (sheets.js). -->
+<section class="sheet" id="chat" role="dialog" aria-label="Chat" hidden>
+  <div class="sheet-in">
+    <div class="sheet-head"><h2>Chat</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <ul class="chat-log" id="chat-log"></ul>
+    <form class="chat-form" id="chat-form" autocomplete="off">
+      <input id="chat-input" maxlength="200" placeholder="Say something" aria-label="Chat message" enterkeyhint="send">
+      <button class="small">Send</button>
+    </form>
+  </div>
+</section>
+<section class="sheet" id="prefs" role="dialog" aria-label="Settings" hidden>
+  <div class="sheet-in">
+    <div class="sheet-head"><h2>Settings</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="prefs-list" id="prefs-list"></div>
+    <p class="note">Saved on this device.</p>
+  </div>
+</section>
+<div class="toast" id="chat-toast" role="status" hidden></div>
 
 <script type="module" src="src/main.js"></script>
 </body>

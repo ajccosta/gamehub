@@ -44,7 +44,7 @@ export const view = {
     tool = panel = trade = null; picks = {}; key = "";
     const root = el("div", "st");
     ui.board = svg("svg", { class: "st-board", role: "img", "aria-label": "The island" });
-    ui.side = el("div", "st-side");
+    ui.side = el("div", "st-side ui-scale");
     for (const k of ["bar", "task", "hand", "tools", "players", "log"]) { ui[k] = el("div", "st-" + k); ui.side.append(ui[k]); }
     root.append(ui.side, ui.board);
     stage.append(root);

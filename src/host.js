@@ -182,7 +182,9 @@ export function addChat(name, color, text) {
   text = String(text || "").trim().slice(0, 200);
   if (!text) return;
   const chat = state.room.chat;
-  chat.push({ name: String(name).slice(0, 16), color, text });
+  // A running number, so devices can count what's new even after old messages are dropped.
+  const id = ((chat.length && chat[chat.length - 1].id) || 0) + 1;
+  chat.push({ id, name: String(name).slice(0, 16), color, text });
   if (chat.length > CHAT_KEEP) chat.splice(0, chat.length - CHAT_KEEP);
   broadcast();
 }

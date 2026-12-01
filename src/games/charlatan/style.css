@@ -8,7 +8,7 @@
 .ch-scores { order: 2; }
 .ch-costs { order: 3; }
 @container (min-aspect-ratio: 5/4) {
-  .ch { display: grid; grid-template-columns: minmax(280px, 42%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .ch { display: grid; grid-template-columns: minmax(min(calc(280px * var(--ui, 1)), 55%), min(calc(42% * var(--ui, 1)), 55%)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
   .ch-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-y: auto; }
   .ch .ch-map { min-height: 0; }
 }
