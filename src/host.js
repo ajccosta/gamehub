@@ -7,13 +7,15 @@
 import { gameById } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
-import { newCode, peerId, colorFor } from "./utils.js";
+import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
-import { myName, homeError, setNetNote, render, receive } from "./ui.js";
+import { myName, homeError, setNetNote, setLost, render, receive } from "./ui.js";
+import { becomeClient, leave } from "./client.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
 const SAVE_KEY = "gh-host", SAVE_MAX_AGE = 6 * 3600e3;
+const HANDOVER_WAIT = 5000;          // how long the new host has to say it took the room
 const isRemote = s => s.ctrl !== "host" && !s.ctrl.startsWith("local-");
 
 export function hostMine(token) {
@@ -96,6 +98,8 @@ function onHostData(conn, msg) {
   const room = state.room;
   if (!msg || typeof msg !== "object") return;
   if (msg.t === "ping") send(conn, { t: "pong" });
+  else if (msg.t === "took" && state.handover && conn.token === state.handover.token) handedOver();
+  else if (state.handover && msg.t !== "hello" && msg.t !== "leave") return;  // the room is on its way to its new host
   else if (msg.t === "hello") {
     const token = String(msg.token || "").slice(0, 32), name = String(msg.name || "Player").slice(0, 16);
     if (!token) return;
@@ -169,7 +173,7 @@ export function dropSeat(ctrl) {
 
 export function hostAct(seat, action) {
   const room = state.room;
-  if (room.phase !== "game" || seat < 0) return;
+  if (room.phase !== "game" || seat < 0 || state.handover) return;
   const next = gameById(room.gameId).act(room.game, seat, action, Date.now());
   if (!next) return;
   room.game = next;
@@ -251,4 +255,69 @@ export function closeRoom() {
   state.hostOpened = false;
   stopHealing();
   forgetHost();
+}
+
+// Handing the room to another player. The room code is the host's peer id, so the new host can only
+// register it once this tab lets go: it says it took the room first, so a lost message never leaves
+// the room without a host. Everyone else is told who's taking over, and their usual reconnecting
+// finds the new host under the same code. `staying`: this tab carries on as an ordinary player.
+export const canHost = s => isRemote(s) && !s.left && !!state.conns.get(s.ctrl) && state.conns.get(s.ctrl).open;
+
+export function handOver(token, staying) {
+  const room = state.room, c = state.conns.get(token), seat = room.seats.find(s => s.ctrl === token);
+  if (state.handover || !seat || !canHost(seat)) return;
+  // Leaving takes this device's players with it, as if each had left.
+  if (!staying) for (const ctrl of room.seats.filter(s => !isRemote(s)).map(s => s.ctrl)) dropSeat(ctrl);
+  const handed = JSON.parse(JSON.stringify(room));
+  for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) ? s.ctrl : TOKEN;
+  send(c, { t: "handover", room: handed });
+  for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
+  state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };
+  setNetNote(`Handing the room to ${seat.name}…`);
+  render();
+}
+
+// Leaving hands the room to a random player who's connected, and closes it only when there's nobody.
+export function hostLeave() {
+  const heirs = state.room.seats.filter(canHost);
+  if (!heirs.length) leave();
+  else handOver(heirs[Math.floor(Math.random() * heirs.length)].ctrl, false);
+}
+
+function letGo() {
+  clearTimeout(state.handover.timer);
+  for (const t of state.dropTimers.values()) clearTimeout(t);
+  state.dropTimers.clear();
+  state.conns.clear();
+  state.hostOpened = false;
+  stopHealing();
+  forgetHost();
+}
+function handedOver() {
+  const { name, staying } = state.handover;
+  letGo();
+  state.handover = null;
+  if (staying) becomeClient(name);
+  else leave();
+}
+function handoverFailed() {
+  const { staying } = state.handover;
+  state.handover = null;
+  if (!staying) { leave(); return; }
+  setNetNote("Couldn't hand the room over. You're still the host.");
+  render();
+}
+
+// This tab was handed the room: host it under the same code. Everyone else reconnects to us.
+export function takeRoom(room) {
+  stopHealing();
+  state.role = "host";
+  state.room = room;
+  state.localCounter = 0;
+  state.hostOpened = true;
+  state.nextHost = null;
+  setLost(null);
+  for (const s of room.seats) if (isRemote(s)) { s.online = false; if (room.phase === "lobby") graceDrop(s.ctrl); }
+  broadcast();
+  openHost(true);
 }

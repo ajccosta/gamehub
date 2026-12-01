@@ -4,7 +4,7 @@ import { GAMES, gameById } from "./games/index.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { $, el, store } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canHost, handOver } from "./host.js";
 import { sendAction } from "./client.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -89,6 +89,12 @@ function renderLobby() {
     const host_ = s.ctrl === "host";
     const tag = !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
     li.append(swatch(s.color), el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
+    if (host && canHost(s)) {
+      const h = el("button", "ghost small", "Make host");
+      h.disabled = !!state.handover;
+      h.addEventListener("click", () => confirmTap(h, "Tap again", () => handOver(s.ctrl, true)));
+      li.append(h);
+    }
     if (host && s.ctrl !== "host") {
       const b = el("button", "ghost small danger", "Remove");
       b.addEventListener("click", () => kick(s.ctrl));

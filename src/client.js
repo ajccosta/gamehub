@@ -6,9 +6,9 @@
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, addChat, closeRoom, backToLobby } from "./host.js";
+import { hostAct, addChat, closeRoom, backToLobby, takeRoom } from "./host.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
-import { myName, homeError, show, receive, setLost } from "./ui.js";
+import { myName, homeError, show, receive, setLost, render } from "./ui.js";
 
 const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
@@ -67,7 +67,16 @@ function connectToHost() {
   conn.on("data", msg => {
     if (conn !== state.hostConn || !msg) return;
     state.lastHeard = Date.now();
-    if (msg.t === "room") { state.retries = 0; setLost(null); receive(msg.room, msg.mine, msg.now); }
+    if (msg.t === "room") { state.retries = 0; state.nextHost = null; setLost(null); receive(msg.room, msg.mine, msg.now); }
+    else if (msg.t === "handover" && msg.room) {
+      // We're the new host: say so, then take the room once that's on its way.
+      conn.send({ t: "took" });
+      state.hostConn = null;
+      clearTimeout(state.retryTimer);
+      try { sessionStorage.removeItem(JOIN_KEY); } catch {}
+      setTimeout(() => takeRoom(msg.room), 300);
+    }
+    else if (msg.t === "handover") { state.nextHost = String(msg.to || "Someone").slice(0, 16); state.retries = 0; }
     else if (msg.t === "kicked") leave("The host removed you from the room.");
     else if (msg.t === "bye") leave("The host closed the room.");
   });
@@ -84,10 +93,23 @@ function linkLost(why) {
     return;
   }
   if (!state.room && state.retries >= 5) { fail("Couldn't reach the room. Check your connection and try again."); return; }
-  if (state.room) setLost(why === "no-room" ? "The host is offline. Waiting for them to come back…" : "Lost connection to the host. Reconnecting…");
+  if (state.room) setLost(state.nextHost ? `${state.nextHost} is taking over as host. Reconnecting…` : why === "no-room" ? "The host is offline. Waiting for them to come back…" : "Lost connection to the host. Reconnecting…");
   clearTimeout(state.retryTimer);
   const wait = Math.min(10000, 800 * 2 ** state.retries++);
   state.retryTimer = setTimeout(retry, wait);
+}
+
+// After handing the room to `nextHost`, this tab stays in it as an ordinary player.
+export function becomeClient(nextHost) {
+  state.role = "client";
+  state.joinCode = state.room.code;
+  state.retries = 0;
+  state.nextHost = nextHost;
+  state.mine = [];
+  try { sessionStorage.setItem(JOIN_KEY, state.joinCode); } catch {}
+  setLost(`${nextHost} is taking over as host. Reconnecting…`);
+  render();
+  openPeer();
 }
 
 export function retry() {
@@ -130,7 +152,7 @@ export function leave(msg) {
   setTimeout(() => p && p.destroy(), 150);
   state.peer = state.hostConn = null;
   state.conns.clear();
-  state.role = state.room = null;
+  state.role = state.room = state.nextHost = null;
   state.mine = [];
   state.retries = 0;
   $("join").disabled = false;

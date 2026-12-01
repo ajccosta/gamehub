@@ -13,6 +13,7 @@ export const state = {
   conns: new Map(),    // token -> DataConnection
   dropTimers: new Map(), // token -> timer that frees an offline player's lobby seat
   hostOpened: false,   // the room code has been registered at least once (so never change it now)
+  handover: null,      // {token, name, staying, timer} while handing the room to another player
   localCounter: 0,
   // client only
   hostConn: null,
@@ -20,6 +21,7 @@ export const state = {
   lastHeard: 0,        // when the host last sent anything
   retries: 0,
   retryTimer: null,
+  nextHost: null,      // name of the player taking over as host, while we wait to reach them
   // UI
   pickedGame: null,    // game chosen on the home screen before creating a room
   resultDismissed: false,
