@@ -12,8 +12,10 @@ export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
 export function show(screen) {
   for (const id of ["home", "lobby", "game"]) $(id).hidden = id !== screen;
-  $("chat").hidden = screen === "home";
+  $("chat").hidden = screen === "home" || allHere();
 }
+// Everyone in the room is on this device (and nobody is watching): there's no one to chat with.
+const allHere = () => state.role === "host" && !!state.room && state.conns.size === 0 && state.room.seats.every((_, i) => state.mine.includes(i));
 export function setNetNote(t) { $("net-note").textContent = t; }
 // The connection banner: a message while reconnecting, null once everything is fine again.
 export function setLost(msg) {
@@ -188,13 +190,16 @@ function renderGame() {
     game.view.mount(stage, ctx);
     mounted = { id: game.id };
   }
-  const deg = facingDeg(room.seats, mine, res ? -1 : turn);
-  $("stage").style.setProperty("--face", deg + "deg");
-  $("stage").classList.toggle("sideways", Math.abs(deg) === 90);
+  // Pass-and-play: turn the screen toward whoever's playing, and turn a still board back.
+  const deg = facingDeg(room.seats, mine, res ? -1 : turn), back = game.stillBoard ? -deg : 0;
+  $("game").style.setProperty("--face", deg + "deg");
+  $("game").classList.toggle("sideways", Math.abs(deg) === 90);
+  $("stage").style.setProperty("--face", back + "deg");
+  $("stage").classList.toggle("sideways", Math.abs(back) === 90);
   const ft = $("facing-toggle");
   ft.hidden = !passAndPlay(mine);
   ft.setAttribute("aria-pressed", facingOn());
-  ft.textContent = `Turn board: ${facingOn() ? "on" : "off"}`;
+  ft.textContent = `Face player: ${facingOn() ? "on" : "off"}`;
   game.view.render(g, ctx);
   const rt = $("remove-turn");
   rt.hidden = !(state.role === "host" && offline);

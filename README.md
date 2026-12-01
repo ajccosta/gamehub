@@ -19,13 +19,13 @@ Connections look after themselves. Players ping the host every few seconds and r
 
 On mobile data, phones often can't reach each other directly (carrier NAT), so the data goes through a TURN relay instead. The hub has its own relay, set in `RELAY` in `src/ice.js` and installed on a server with `relay/deploy-relay.sh` (coturn as a systemd service; see the script's header for the ports to open). Browsers only use it when a direct link fails.
 
-Playing with several people around one phone or tablet, each player can say which edge of the screen they sit at (in the lobby), and the board turns to face whoever's turn it is. Turn it off in the lobby or with **Turn board** during a game. This browser remembers the setting and where each player sits.
+Playing with several people around one phone or tablet, each player can say which edge of the screen they sit at (in the lobby), and the screen (player strip, status, buttons and board) turns to face whoever's turn it is. Games whose board reads the same from every side, like Chainpop, keep the board still and turn only the rest. Turn it off in the lobby or with **Face player** during a game. Chat is hidden while everyone in the room is on one device. This browser remembers the setting and where each player sits.
 
 Every game fits the screen, with the board taking whatever room the player strip leaves. The ⛶ button in the corner goes full screen.
 
 ## Adding a game
 
-Each game lives in its own folder under `src/games/` and is listed in `src/games/index.js`. That file documents the interface a game provides: its rules as pure functions over plain JSON state (`newGame`, `act`, `turnOf`, `result`, …), its lobby settings, and a `view` that draws its board. Optional hooks add chess clocks (`clock`, `tick`), notes in the player strip, per-player boards picked from the strip (`pickPlayer`), and holding the result until an animation ends (`view.busy`). The hub handles everything else: the game picker, lobby, settings controls, networking and reconnection, player strip, chat, results, full screen and fitting the board to the screen (the view draws into a CSS size container, so `cqw`/`cqh` units size it). `src/games/charlatan/` and `src/games/chainpop/` are the references.
+Each game lives in its own folder under `src/games/` and is listed in `src/games/index.js`. That file documents the interface a game provides: its rules as pure functions over plain JSON state (`newGame`, `act`, `turnOf`, `result`, …), its lobby settings, and a `view` that draws its board. Optional hooks add chess clocks (`clock`, `tick`), notes in the player strip, per-player boards picked from the strip (`pickPlayer`), a board that stays still when the screen turns for pass-and-play (`stillBoard`), and holding the result until an animation ends (`view.busy`). The hub handles everything else: the game picker, lobby, settings controls, networking and reconnection, player strip, chat, results, full screen and fitting the board to the screen (the view draws into a CSS size container, so `cqw`/`cqh` units size it). `src/games/charlatan/` and `src/games/chainpop/` are the references.
 
 ## Run locally
 

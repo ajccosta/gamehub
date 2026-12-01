@@ -158,21 +158,30 @@ button.chip:hover { filter: none; border-color: color-mix(in srgb, var(--c) 45%,
 body.in-game { height: 100dvh; overflow: hidden; padding-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px)); }
 body.in-game #app { height: 100%; max-width: 1200px; gap: 8px; }
 body.in-game header .logo { font-size: 22px; }
-body.in-game #game { flex: 1; min-height: 0; display: flex; }
-body.in-game .game-col { flex: 1; min-height: 0; gap: 8px; }
+/* In pass-and-play the whole game column turns to face whoever's turn it is (facing.js). Turned
+   sideways it swaps width and height, and puts the strip, status and buttons beside the board. */
+body.in-game #game { flex: 1; min-height: 0; position: relative; container-type: size; }
+body.in-game .game-col { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; min-height: 0; gap: 8px;
+  transform: translate(-50%, -50%) rotate(var(--face, 0deg)); transition: transform .45s ease; }
+body.in-game #game.sideways .game-col { width: 100cqh; height: 100cqw; display: grid; column-gap: 12px;
+  grid-template-columns: minmax(150px, 30%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto; }
+#game.sideways .game-col > * { grid-column: 1; }
+#game.sideways #stage { grid-column: 2; grid-row: 1 / -1; }
+body.in-game #game.sideways .chips { flex-wrap: wrap; overflow: hidden auto; align-content: start; }
+body.in-game #game.sideways .game-foot { padding-right: 0; }
 body.in-game .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; padding-bottom: 2px; }
 body.in-game .chips::-webkit-scrollbar { display: none; }
 body.in-game .chip { flex: none; }
 body.in-game .status { font-size: 16px; flex: none; }
 body.in-game #stage { flex: 1; min-height: 0; container-type: size; overflow: hidden; }
-/* The game draws into #turner, which turns to face whoever's turn it is in pass-and-play (facing.js).
-   Turned sideways it swaps width and height, and it's a size container too, so the game lays itself
-   out for the shape it's really drawn in. */
+/* The game draws into #turner. It turns back against the column for games with a still board
+   (stillBoard), swapping width and height when that's sideways; it's a size container too, so the
+   game lays itself out for the shape it's really drawn in. */
 body.in-game #stage { position: relative; }
 #turner { position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; container-type: size;
   transform: translate(-50%, -50%) rotate(var(--face, 0deg)); transition: transform .45s ease; }
 #stage.sideways #turner { width: 100cqh; height: 100cqw; }
-@media (prefers-reduced-motion: reduce) { #turner { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #turner, body.in-game .game-col { transition: none; } }
 body.in-game .game-foot { flex: none; }
 /* Chat floats over the corner instead of taking a row. */
 body.in-game .chat { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 3; padding: 10px 16px; box-shadow: 0 6px 24px rgb(0 0 0 / .2); width: auto; max-width: min(360px, calc(100vw - 24px)); }

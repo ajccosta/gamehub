@@ -1,12 +1,13 @@
 // Pass-and-play around one device: each player on this device says which edge of the screen they sit
-// at, and the board turns to face whoever's turn it is. Works for every game: the hub rotates the
-// box the game draws into (#turner, see styles.css), so games don't know about it.
+// at, and the game screen (player strip, status, buttons and board) turns to face whoever's turn it
+// is. Works for every game: the hub rotates its own column (see styles.css). A game whose board reads
+// the same from every side sets `stillBoard`, and the hub turns its board back so only the UI moves.
 //
 // Remembered in this browser (localStorage): whether it's on, and each player's side by name, so the
 // same people around the same phone don't have to set it again.
 import { store } from "./utils.js";
 
-// `deg` turns the board so its bottom edge is the player's edge. A new side is one more entry.
+// `deg` turns the screen so its bottom edge is the player's edge. A new side is one more entry.
 export const SIDES = [
   { id: "bottom", icon: "⬇", label: "Bottom", deg: 0 },
   { id: "left", icon: "⬅", label: "Left", deg: 90 },
@@ -30,8 +31,8 @@ export function setSide(name, id) { saved.sides[name] = id; save(); }
 // Only worth it when several players share this device.
 export const passAndPlay = mine => mine.length > 1;
 
-// How far to turn the board now. On someone else's turn it stays facing the last local player,
-// so the board doesn't spin back and forth.
+// How far to turn the screen now. On someone else's turn it stays facing the last local player,
+// so it doesn't spin back and forth.
 let lastDeg = 0;
 export function facingDeg(seats, mine, turn) {
   if (!saved.on || !passAndPlay(mine)) return lastDeg = 0;

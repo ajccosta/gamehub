@@ -14,6 +14,7 @@ export default {
   id: "chainpop",
   name: "Chainpop",
   emoji: "🫧",
+  stillBoard: true,  // a grid of blobs reads the same from every side
   tagline: "Grow blobs, pop chains, take the board.",
   minPlayers: 2,
   maxPlayers: 12,

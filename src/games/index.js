@@ -22,6 +22,8 @@
 //   clock(game, seat, now) -> ms left on that player's clock, or null; shown in the player strip
 //   note(game, seat) -> short text for the player strip ("out of time")
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
+//   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then
+//     turns only its UI toward the player, not the board (facing.js)
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
 // The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS
