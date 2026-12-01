@@ -6,7 +6,8 @@ import { state } from "./state.js";
 import { $, el, store } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut } from "./host.js";
 import { sendAction } from "./client.js";
-import { SIDES, facingOn, setFacingOn, sideOf, setSide, passAndPlay, facingDeg } from "./facing.js";
+import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
+import { seatingPicker } from "./seating.js";
 
 export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
@@ -85,7 +86,6 @@ function renderLobby() {
     const host_ = s.ctrl === "host";
     const tag = !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
     li.append(swatch(s.color), el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
-    if (passAndPlay(mine) && facingOn() && mine.includes(i)) li.append(sidePicker(s.name));
     if (host && s.ctrl !== "host") {
       const b = el("button", "ghost small danger", "Remove");
       b.addEventListener("click", () => kick(s.ctrl));
@@ -95,6 +95,9 @@ function renderLobby() {
   }));
   $("facing-row").hidden = !passAndPlay(mine);
   $("facing-on").checked = facingOn();
+  const seating = passAndPlay(mine) && facingOn();
+  $("seating").hidden = !seating;
+  if (seating) $("seating").replaceChildren(seatingPicker(mine.map(i => room.seats[i]), render));
   const st = room.settings[game.id];
   $("lobby-info").textContent = host ? "" : [game.name, describeSettings(game.settings, st, room.seats.length)].filter(Boolean).join(" · ");
   if (host) {
@@ -132,16 +135,6 @@ function renderSettings(game, st) {
   }
 }
 
-// Where a player on this device sits around it, so the board can turn to face them.
-function sidePicker(name) {
-  const sel = el("select", "side-pick");
-  sel.setAttribute("aria-label", `Where ${name} sits`);
-  sel.title = `Where ${name} sits around the screen`;
-  sel.append(...SIDES.map(s => { const o = el("option", null, `${s.icon} ${s.label}`); o.value = s.id; return o; }));
-  sel.value = sideOf(name).id;
-  sel.addEventListener("change", () => setSide(name, sel.value));
-  return sel;
-}
 export function toggleFacing(on = !facingOn()) { setFacingOn(on); render(); }
 
 function swatch(color) { const s = el("span", "swatch"); s.style.background = color; return s; }

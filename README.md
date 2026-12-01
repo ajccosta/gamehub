@@ -19,7 +19,7 @@ Connections look after themselves. Players ping the host every few seconds and r
 
 On mobile data, phones often can't reach each other directly (carrier NAT), so the data goes through a TURN relay instead. The hub has its own relay, set in `RELAY` in `src/ice.js` and installed on a server with `relay/deploy-relay.sh` (coturn as a systemd service; see the script's header for the ports to open). Browsers only use it when a direct link fails.
 
-Playing with several people around one phone or tablet, each player can say which edge of the screen they sit at (in the lobby), and the screen (player strip, status, buttons and board) turns to face whoever's turn it is. Games whose board reads the same from every side, like Chainpop, keep the board still and turn only the rest. Turn it off in the lobby or with **Face player** during a game. Chat is hidden while everyone in the room is on one device. This browser remembers the setting and where each player sits.
+Playing with several people around one phone or tablet, drag each player to the edge of the screen they sit at (in the lobby, on a drawing of the device), and the screen (player strip, status, buttons and board) turns to face whoever's turn it is. Games whose board reads the same from every side, like Chainpop, keep the board still and turn only the rest. Turn it off in the lobby or with **Face player** during a game. Chat is hidden while everyone in the room is on one device. This browser remembers the setting and where each player sits.
 
 Every game fits the screen, with the board taking whatever room the player strip leaves. The ⛶ button in the corner goes full screen.
 
