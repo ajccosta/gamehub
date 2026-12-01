@@ -1,5 +1,7 @@
 # Game Hub
 
+**Play:** https://ajccosta.github.io/gamehub/
+
 Browser board games to play with friends, peer to peer. Pick a game, open a room, share the code, play. When a game ends, everyone returns to the same room and the host can pick another game.
 
 ## Games
