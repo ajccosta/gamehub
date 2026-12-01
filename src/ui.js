@@ -7,11 +7,7 @@ import { $, el, store } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut } from "./host.js";
 import { sendAction } from "./client.js";
 
-export function myName() {
-  const n = $("name").value.trim().slice(0, 16) || "Player";
-  store.set("gh-name", n);
-  return n;
-}
+export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
 export function show(screen) {
   for (const id of ["home", "lobby", "game"]) $(id).hidden = id !== screen;

@@ -9,6 +9,8 @@ import { toggleFullscreen } from "./screen.js";
 import { renderHome, renderClocks, confirmTap, markChatRead } from "./ui.js";
 
 $("name").value = store.get("gh-name") || "";
+// Remembered in this browser as it's typed, so it's there next visit even if you never joined.
+$("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
 const hashCode = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
 renderHome();
