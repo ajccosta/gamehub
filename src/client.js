@@ -7,11 +7,11 @@
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
 import { hostAct, addChat, closeRoom } from "./host.js";
-import { healPeer, peerHealthy, stopHealing, keepAwake, PING_EVERY, STALE_AFTER } from "./net.js";
+import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
 import { myName, homeError, show, receive, setLost } from "./ui.js";
 
 const JOIN_KEY = "gh-join";
-const OPEN_TIMEOUT = 10000;
+const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
 const FIRST_JOIN_TRIES = 3; // "no such room" this many times before a fresh join gives up
 
 export function joinGame(code) {
@@ -40,7 +40,7 @@ export function resumeClient() {
 
 function openPeer() {
   if (state.peer) state.peer.destroy();
-  const peer = state.peer = new Peer();
+  const peer = state.peer = new Peer(peerOptions());
   peer.on("open", () => { if (peer === state.peer) { peerHealthy(); connectToHost(); } });
   peer.on("error", e => {
     if (peer !== state.peer || state.role !== "client") return;

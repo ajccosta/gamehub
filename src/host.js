@@ -8,7 +8,7 @@ import { gameById } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
 import { newCode, peerId, colorFor } from "./utils.js";
-import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake } from "./net.js";
+import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, render, receive } from "./ui.js";
 
 const CHAT_KEEP = 60;
@@ -65,7 +65,7 @@ function openHost(resumed) {
   if (state.peer) state.peer.destroy();
   setNetNote(resumed ? "Reopening the room…" : "Opening the room online…");
   keepAwake(true);
-  const peer = state.peer = new Peer(peerId(state.room.code));
+  const peer = state.peer = new Peer(peerId(state.room.code), peerOptions());
   const rebuild = () => openHost(true);
   peer.on("open", () => {
     if (peer !== state.peer) return;

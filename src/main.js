@@ -4,7 +4,7 @@ import { state } from "./state.js";
 import { $, store } from "./utils.js";
 import { createGame, startGame, backToLobby, addLocalPlayer, resumeHost, reopenHost, hostHeartbeat } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat } from "./client.js";
-import { healPeer, peerNeedsHealing, keepAwake, PING_EVERY } from "./net.js";
+import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
 import { renderHome, renderClocks, confirmTap, markChatRead } from "./ui.js";
 
@@ -12,6 +12,7 @@ $("name").value = store.get("gh-name") || "";
 const hashCode = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
 renderHome();
+await loadIce();
 if (!resumeHost()) resumeClient();
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
