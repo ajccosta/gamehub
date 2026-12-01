@@ -12,7 +12,7 @@ Browser board games to play with friends, peer to peer. Pick a game, open a room
 
 ## Playing with friends
 
-One player picks a game and clicks **Create room**, then shares the 5-character code or invite link. Everyone else joins from their own browser. The host can also add players on their own device for pass-and-play, switch games in the lobby, and change that game's settings. Each room has a chat.
+One player picks a game and clicks **Create room**, then shares the 5-character code or invite link. Everyone else joins from their own browser. The host can also add players on their own device for pass-and-play, switch games in the lobby, and change that game's settings. Each room has a chat. When a game ends, any player can take the room back to the lobby, and everyone keeps their seat for the next game (someone offline at that moment has the usual 45 seconds to come back).
 
 Rooms run peer to peer (via [PeerJS](https://peerjs.com/)). The host's tab acts as the server, so keep it open until you're done. Anyone who joins mid-game watches, and gets a seat when the room goes back to the lobby.
 

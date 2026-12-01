@@ -245,8 +245,10 @@ function renderResult(game, g, res) {
     : w.length === 1 ? (isYou(w[0]) ? "You win!" : `${seats[w[0]].name} wins!`)
     : `${w.map(i => seats[i].name).join(" & ")} tie!`);
   $("result-lines").replaceChildren(...(res.lines || []).map(t => el("li", null, t)));
-  $("again").hidden = state.role !== "host";
-  $("again-note").hidden = state.role === "host";
+  // Spectators follow whoever sends the room back.
+  const seated = state.mine.length > 0;
+  $("again").hidden = !seated;
+  $("again-note").hidden = seated;
 }
 
 // A button that needs a second tap within 3 s; the first tap shows `prompt`.

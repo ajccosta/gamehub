@@ -2,8 +2,8 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, backToLobby, addLocalPlayer, resumeHost, reopenHost, hostHeartbeat } from "./host.js";
-import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat } from "./client.js";
+import { createGame, startGame, addLocalPlayer, resumeHost, reopenHost, hostHeartbeat } from "./host.js";
+import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
 import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing } from "./ui.js";
@@ -31,7 +31,7 @@ $("add-local").addEventListener("click", () => {
 });
 $("local-name").addEventListener("keydown", e => { if (e.key === "Enter") $("add-local").click(); });
 $("start").addEventListener("click", startGame);
-$("again").addEventListener("click", backToLobby);
+$("again").addEventListener("click", sendLobby);
 $("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
 $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
 $("fullscreen").addEventListener("click", toggleFullscreen);

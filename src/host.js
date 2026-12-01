@@ -118,6 +118,10 @@ function onHostData(conn, msg) {
   } else if (msg.t === "chat" && conn.token) {
     const seat = room.seats.find(s => s.ctrl === conn.token);
     addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);
+  } else if (msg.t === "lobby" && conn.token && room.phase === "game") {
+    // Any seated player can take the room back once the game is over, so nobody waits on the host.
+    const game = gameById(room.gameId);
+    if (room.seats.some(s => s.ctrl === conn.token) && game.result(room.game)) backToLobby();
   } else if (msg.t === "leave" && conn.token) {
     state.conns.delete(conn.token);
     dropSeat(conn.token);
@@ -160,7 +164,7 @@ export function dropSeat(ctrl) {
   const i = room.seats.findIndex(s => s.ctrl === ctrl);
   if (i < 0) return;
   if (room.phase === "lobby") { room.seats.splice(i, 1); recolor(); broadcast(); }
-  else { room.seats[i].online = false; knockOut(i); }
+  else { room.seats[i].online = false; room.seats[i].left = true; knockOut(i); }
 }
 
 export function hostAct(seat, action) {
@@ -209,9 +213,13 @@ export function startGame() {
   broadcast();
 }
 
+// Once a game is over, everyone goes back to the lobby together, in their seats. Anyone offline at that
+// moment (a phone that locked) keeps their seat for the usual lobby grace period.
 export function backToLobby() {
   const room = state.room;
-  room.seats = room.seats.filter(s => s.online);
+  if (room.phase !== "game") return;
+  room.seats = room.seats.filter(s => !s.left);
+  for (const s of room.seats) if (!s.online) graceDrop(s.ctrl);
   // Spectators who arrived mid-game get a seat for the next one.
   for (const [token, c] of state.conns) if (c.open && !room.seats.some(s => s.ctrl === token)) room.seats.push({ name: c.playerName, color: "", ctrl: token, online: true });
   recolor();

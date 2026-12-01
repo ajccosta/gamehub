@@ -6,7 +6,7 @@
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, addChat, closeRoom } from "./host.js";
+import { hostAct, addChat, closeRoom, backToLobby } from "./host.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
 import { myName, homeError, show, receive, setLost } from "./ui.js";
 
@@ -152,4 +152,9 @@ export function sendAction(seat, action) {
 export function sendChat(text) {
   if (state.role === "host") { const s = state.room.seats.find(s => s.ctrl === "host"); addChat(s ? s.name : myName(), s ? s.color : "", text); }
   else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "chat", text });
+}
+
+export function sendLobby() {
+  if (state.role === "host") backToLobby();
+  else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "lobby" });
 }
