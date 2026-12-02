@@ -9,7 +9,6 @@ export default {
   name: "Cascais",
   emoji: "🦊",
   pickPlayer: true,  // everyone grows their own landscape: the player strip picks whose is shown
-  stillBoard: true,  // hexes seen from above, panned and zoomed
   tagline: "Grow a landscape of habitats and fill it with wildlife.",
   minPlayers: 1,
   maxPlayers: 4,

@@ -6,7 +6,6 @@ export default {
   id: "lissabonne",
   name: "Lissabonne",
   emoji: "🏰",
-  stillBoard: true,  // a map seen from above: turning it would only get in the way of panning it
   tagline: "Lay tiles, build cities and roads, claim them.",
   minPlayers: 2,
   maxPlayers: 5,
