@@ -7,7 +7,9 @@
 //   POST BASE/lobbies   {id, token, room}  lists or refreshes that host's room; room: null unlists it
 //
 // Only the peer that holds a room's id, connected here right now with its own PeerJS token, can list
-// it, and a listing goes as soon as that peer disconnects or stops refreshing it.
+// it, and a listing lasts exactly as long as that peer stays connected. Browsers slow the timers of
+// background tabs to about one a minute, so a host's refreshes can't be what keeps it listed: TTL only
+// catches a page that stopped updating its listing without leaving.
 const http = require("node:http");
 const express = require("express");
 const { ExpressPeerServer } = require("peer");
@@ -15,7 +17,9 @@ const { ExpressPeerServer } = require("peer");
 const PORT = Number(process.env.PORT) || 9000;
 const BASE = process.env.BASE || "/gh";
 const ID_PREFIX = "gamehub-v1-";        // peerId() in src/utils.js
-const TTL = 60e3;                       // hosts refresh every 20 s
+const TTL = 15 * 60e3;                  // hosts refresh every minute
+// PeerJS clients ping every 5 s, but a background tab may only manage one a minute: allow three.
+const ALIVE_TIMEOUT = 180e3;
 const MAX_ROOMS = 1000;
 
 const app = express();
@@ -55,7 +59,7 @@ app.post(`${BASE}/lobbies`, (req, res) => {
 });
 app.use((err, req, res, next) => res.sendStatus(err.status || 400));
 
-const peerServer = ExpressPeerServer(server, { path: "/", proxied: true, concurrent_limit: 5000 });
+const peerServer = ExpressPeerServer(server, { path: "/", proxied: true, concurrent_limit: 5000, alive_timeout: ALIVE_TIMEOUT });
 peerServer.on("connection", client => peers.set(client.getId(), client));
 // A peer that reconnects gets a new client before the old socket's goodbye arrives: keep the new one.
 peerServer.on("disconnect", client => {

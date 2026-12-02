@@ -78,6 +78,7 @@ ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
 Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_
 Restart=always
 RestartSec=3
+TimeoutStopSec=5
 
 [Install]
 WantedBy=multi-user.target

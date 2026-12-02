@@ -187,6 +187,9 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 .prefs-list { display: flex; flex-direction: column; gap: 16px; }
 .pref { display: flex; flex-direction: column; gap: 6px; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.slider { display: flex; align-items: center; gap: 12px; }
+.slider input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+.slider output { min-width: 3.5em; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .seg button { flex: 1 1 0; min-width: max-content; }
 .seg button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 

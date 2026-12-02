@@ -8,7 +8,9 @@ import { gameById } from "./games/index.js";
 
 const { secure, host, port, path } = MATCHMAKER;
 const URL_ = `${secure ? "https" : "http"}://${host}:${port}${path}/lobbies`;
-const REFRESH = 20000;      // the server forgets a listing after 60 s without one
+// The listing lasts while this peer is connected to the server; refreshing is only a safety net (the
+// server forgets one after 15 minutes), so it doesn't matter when a background tab's timers slow down.
+const REFRESH = 60000;
 const PUBLIC_KEY = "public-rooms";
 
 let isPublic = true;
