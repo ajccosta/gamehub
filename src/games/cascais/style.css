@@ -1,0 +1,71 @@
+/* Cascais. Scoped under .cs; uses the hub's color tokens. */
+/* Fills the hub's #stage (a size container). Tall stage: the landscape on top, the panel under it.
+   Wide stage: the panel in a column on the left, the landscape on the right. */
+.cs { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.cs-mapwrap { position: relative; flex: 1 1 auto; min-height: 0; order: -1; }
+.cs-side { flex: none; display: flex; flex-direction: column; gap: 8px; max-height: 46cqh; overflow-y: auto; }
+@container (min-aspect-ratio: 5/4) {
+  .cs { display: grid; grid-template-columns: minmax(min(calc(260px * var(--ui, 1)), 48%), min(calc(30% * var(--ui, 1)), 48%)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .cs-side { max-height: none; }
+  .cs-mapwrap { order: 0; }
+}
+
+.cs-map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none;
+  background: color-mix(in srgb, #3f86d4 18%, var(--panel)); border-radius: 18px; }
+.cs-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.cs-zoom button { min-width: 40px; background: var(--panel); }
+.cs-whose { position: absolute; left: 10px; top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--panel);
+  font-size: 13px; font-weight: 700; border-left: 5px solid var(--c); pointer-events: none; }
+
+/* Tiles */
+.cs-tile text { text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.cs-edge { fill: none; stroke: rgb(0 0 0 / .28); stroke-width: 2; stroke-linejoin: round; }
+.cs-slot { fill: rgb(255 255 255 / .55); }
+.cs-token { fill: #f6ecd2; stroke: #5b4a30; stroke-width: 2.5; filter: drop-shadow(0 2px 1.5px rgb(0 0 0 / .45)); }
+.cs-big { font-size: 28px; }
+.cs-one { font-size: 22px; }
+.cs-few { font-size: 15px; }
+.cs-nut { font-size: 11px; }
+.cs .cs-last { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 10 6; opacity: .85; pointer-events: none; }
+
+/* Where the tile can go, and where the token can. */
+.cs .cs-spot { fill: rgb(255 255 255 / .08); stroke: #fff; stroke-width: 3; stroke-dasharray: 8 6; cursor: pointer; outline: none;
+  animation: cs-pulse 1.2s ease-in-out infinite; }
+.cs .cs-spot:hover, .cs .cs-spot:focus-visible { fill: rgb(255 255 255 / .22); }
+.cs .cs-spot.on { fill: transparent; stroke: var(--accent); stroke-dasharray: none; stroke-width: 5; animation: none; }
+.cs .cs-home { fill: color-mix(in srgb, var(--c) 35%, transparent); stroke: #fff; stroke-width: 4; cursor: pointer; outline: none;
+  animation: cs-pulse 1.1s ease-in-out infinite; }
+.cs .cs-home:hover, .cs .cs-home:focus-visible { fill: color-mix(in srgb, var(--c) 70%, transparent); }
+@keyframes cs-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .cs .cs-spot, .cs .cs-home { animation: none; } }
+
+/* The market */
+.cs-market { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px; border-radius: 14px; background: var(--panel); }
+.cs-pair { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cs-mtile { width: 100%; max-width: 70px; aspect-ratio: 0.87; padding: 2px; border-radius: 12px; background: transparent; border: 3px solid transparent; }
+.cs-mtile svg { width: 100%; height: 100%; display: block; }
+.cs-mtile.on { border-color: var(--accent); }
+.cs-mtoken { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; font-size: 22px; line-height: 1; border-radius: 50%;
+  background: #f6ecd2; border: 3px solid #5b4a30; color: inherit; flex: none; }
+.cs-mtoken.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cs-mtoken.marked { background: color-mix(in srgb, var(--accent) 40%, #f6ecd2); transform: scale(.9); }
+.cs-mtoken.gone { visibility: hidden; }
+.cs-market button:disabled { opacity: 1; cursor: default; }
+
+/* This turn */
+.cs-ask { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--panel); }
+.cs-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.cs-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-held { display: flex; align-items: center; gap: 10px; }
+
+/* Scores */
+.cs-cards { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 14px; background: var(--panel); font-size: 14px; }
+.cs-head { font-weight: 800; margin-bottom: 2px; }
+.cs-group summary { display: flex; justify-content: space-between; cursor: pointer; font-weight: 700; padding: 3px 0; }
+.cs-line { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 2px 0; }
+.cs-line .cs-text { grid-column: 2 / 4; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.cs-ic { font-size: 18px; text-align: center; }
+.cs-sw { width: 18px; height: 18px; border-radius: 5px; justify-self: center; }
+.cs-nuts { font-weight: 700; }
+.cs-log { margin: 0; padding: 0 10px; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: var(--muted); }
+.cs-log li:first-child { color: var(--ink); }

@@ -2,6 +2,7 @@
 // Tile art is drawn from the features in rules.js, so every tile kind gets its picture for free.
 import { TILES, spots, claimable, key } from "./rules.js";
 import { el } from "../../utils.js";
+import { camera } from "../camera.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -92,12 +93,12 @@ const place = (k, x, y, r) => svg("use", { href: "#lb-" + k, x: x * T, y: y * T,
 // ---- The view -----------------------------------------------------------------------------------
 let ui = {}, current = null;
 let preview = null, handR = 0, seen = "";      // where this player is trying the tile, and turned how
-let cam = null, auto = true;                    // {x, y, s}: map point in the middle, pixels per unit
+let cam = null;                                 // pans and zooms the map
 const redraw = () => current && view.render(...current);
 
 export const view = {
   mount(stage) {
-    preview = null; handR = 0; seen = ""; cam = null; auto = true;
+    preview = null; handR = 0; seen = "";
     const root = el("div", "lb");
     ui.wrap = el("div", "lb-mapwrap");
     ui.map = svg("svg", { class: "lb-map", role: "img", "aria-label": "The map" });
@@ -106,10 +107,6 @@ export const view = {
     ui.layer = svg("g");
     ui.map.append(defs, ui.layer);
     ui.zoom = el("div", "lb-zoom");
-    const zb = (label, title, fn) => { const b = el("button", "ghost small", label); b.type = "button"; b.title = title; b.addEventListener("click", fn); ui.zoom.append(b); return b; };
-    zb("−", "Zoom out", () => zoomBy(1 / 1.3));
-    zb("+", "Zoom in", () => zoomBy(1.3));
-    ui.fit = zb("Fit", "Show the whole map", () => { auto = true; redraw(); });
     ui.wrap.append(ui.map, ui.zoom);
     const side = el("div", "lb-side ui-scale");
     ui.hand = el("div", "lb-hand");
@@ -117,8 +114,7 @@ export const view = {
     side.append(ui.hand, ui.log);
     root.append(side, ui.wrap);
     stage.append(root);
-    panZoom(ui.map);
-    new ResizeObserver(() => { if (current) { if (auto) fit(current[0]); applyCam(); } }).observe(ui.map);
+    cam = camera(ui.map, ui.zoom);
   },
 
   render(g, ctx) {
@@ -126,12 +122,10 @@ export const view = {
     const mine = !g.done && ctx.mine.includes(g.turn);
     const now = `${Object.keys(g.board).length}:${g.turn}:${g.phase}`;
     if (now !== seen) { seen = now; preview = null; }
-    if (auto || !cam) fit(g);
-    applyCam();
+    cam.show(bounds(g));
     drawBoard(g, ctx, mine);
     drawHand(g, ctx, mine);
     ui.log.replaceChildren(...g.log.slice(-5).reverse().map(t => el("li", null, t)));
-    ui.fit.hidden = auto;
   },
 };
 
@@ -215,61 +209,9 @@ function drawHand(g, ctx, mine) {
   h.append(row, el("p", "lb-hint", mine ? (preview ? "Tap the tile on the map to turn it, then Place." : "Tap a glowing square to try the tile there.") : `${p.name}'s tile`));
 }
 
-// ---- Panning and zooming ------------------------------------------------------------------------
-const MIN_S = 0.16, MAX_S = 2.2;
-function fit(g) {
+// The map's extent with a free square around it, in map units.
+function bounds(g) {
   const xs = [], ys = [];
   for (const at of Object.keys(g.board)) { const [x, y] = at.split(",").map(Number); xs.push(x); ys.push(y); }
-  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2;
-  const w = ui.map.clientWidth || 300, h = ui.map.clientHeight || 300;
-  const s = Math.max(MIN_S, Math.min(1.3, w / ((x1 - x0) * T), h / ((y1 - y0) * T)));
-  cam = { x: (x0 + x1) / 2 * T, y: (y0 + y1) / 2 * T, s };
-}
-function applyCam() {
-  if (!cam) return;
-  const w = ui.map.clientWidth || 300, h = ui.map.clientHeight || 300;
-  ui.map.setAttribute("viewBox", `${cam.x - w / 2 / cam.s} ${cam.y - h / 2 / cam.s} ${w / cam.s} ${h / cam.s}`);
-}
-// Zoom by f keeping the map point under (px, py) (client pixels) where it is.
-function zoomAt(px, py, f) {
-  const b = ui.map.getBoundingClientRect(), dx = px - b.left - b.width / 2, dy = py - b.top - b.height / 2;
-  const mx = cam.x + dx / cam.s, my = cam.y + dy / cam.s;
-  cam.s = Math.max(MIN_S, Math.min(MAX_S, cam.s * f));
-  cam.x = mx - dx / cam.s; cam.y = my - dy / cam.s;
-  auto = false;
-}
-function zoomBy(f) {
-  const b = ui.map.getBoundingClientRect();
-  zoomAt(b.left + b.width / 2, b.top + b.height / 2, f);
-  applyCam(); ui.fit.hidden = false;
-}
-// One finger drags the map, two pinch it, a wheel zooms. A tap that turned into a drag isn't a tap.
-function panZoom(map) {
-  const pts = new Map();
-  let start = null, moved = false;
-  map.addEventListener("pointerdown", e => {
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 1) { start = [e.clientX, e.clientY]; moved = false; }
-  });
-  addEventListener("pointermove", e => {
-    if (!pts.has(e.pointerId) || !cam) return;
-    const prev = pts.get(e.pointerId), now = [e.clientX, e.clientY];
-    if (pts.size === 1) {
-      if (!moved && Math.hypot(now[0] - start[0], now[1] - start[1]) < 8) return;
-      cam.x -= (now[0] - prev[0]) / cam.s; cam.y -= (now[1] - prev[1]) / cam.s;
-    } else {
-      const o = [...pts].find(([id]) => id !== e.pointerId)[1];
-      const d0 = Math.hypot(prev[0] - o[0], prev[1] - o[1]), d1 = Math.hypot(now[0] - o[0], now[1] - o[1]);
-      cam.x -= (now[0] - prev[0]) / 2 / cam.s; cam.y -= (now[1] - prev[1]) / 2 / cam.s;
-      if (d0 > 0) zoomAt((now[0] + o[0]) / 2, (now[1] + o[1]) / 2, d1 / d0);
-    }
-    moved = true; auto = false; ui.fit.hidden = false;
-    pts.set(e.pointerId, now);
-    applyCam();
-  });
-  const up = e => pts.delete(e.pointerId);
-  addEventListener("pointerup", up);
-  addEventListener("pointercancel", up);
-  map.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-  map.addEventListener("wheel", e => { if (!cam) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); applyCam(); ui.fit.hidden = false; }, { passive: false });
+  return { x0: (Math.min(...xs) - 1) * T, x1: (Math.max(...xs) + 2) * T, y0: (Math.min(...ys) - 1) * T, y1: (Math.max(...ys) + 2) * T };
 }
