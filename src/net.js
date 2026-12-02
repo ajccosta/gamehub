@@ -7,7 +7,7 @@
 // - a data connection (closed, or silent). The client notices through heartbeats and reconnects with
 //   backoff; the host marks the seat offline and keeps it for the player to come back to.
 import { state } from "./state.js";
-import { STUN, TURN, TURN_URL } from "./ice.js";
+import { STUN, TURN, TURN_URL, MATCHMAKER } from "./ice.js";
 
 export const PING_EVERY = 3000;   // client -> host
 export const STALE_AFTER = 12000; // no message for this long means the link is dead
@@ -23,7 +23,7 @@ export async function loadIce() {
     if (Array.isArray(extra)) iceServers = [...STUN, ...TURN, ...extra];
   } catch { /* fall back to STUN and static TURN */ }
 }
-export const peerOptions = () => ({ config: { iceServers } });
+export const peerOptions = () => ({ ...MATCHMAKER, config: { iceServers } });
 
 let healTimer = null, healTries = 0;
 

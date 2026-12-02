@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+#
+# Puts the hub's matchmaking server (a PeerJS server) on the same Linux VM as
+# the TURN relay. Players' browsers meet there to find each other's rooms
+# before they link up directly. PeerJS's free server is blocked on some
+# networks (eduroam), so the hub runs its own.
+#
+# It runs as its own systemd service, "gamehub-peer", on 127.0.0.1, and the
+# VM's Caddy (which already serves The High Way's lobby over HTTPS) passes
+# MATCHMAKER.path on to it. Everything else on the VM is left alone.
+#
+#   relay/deploy-matchmaker.sh             deploy to MATCHMAKER.host from src/ice.js
+#   relay/deploy-matchmaker.sh --status    is it up? recent log
+#   relay/deploy-matchmaker.sh --dry-run   print what it would run
+#   relay/deploy-matchmaker.sh --key file  SSH key (default ~/.ssh/thehighway-oracle.key)
+#   relay/deploy-matchmaker.sh --user name SSH user (default ubuntu)
+#
+# Ports: TCP 443 (and 80, for Caddy's certificate) must be open in the Oracle
+# console's security list.
+
+set -euo pipefail
+
+HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+KEY="$HOME/.ssh/thehighway-oracle.key"
+USER_NAME="ubuntu"
+MODE="deploy"
+LOCAL_PORT=9000
+PEER_VERSION=1.0.2
+
+while [ $# -gt 0 ]; do
+  arg="$1"; shift
+  case "$arg" in
+    --key) KEY="${1:?--key needs a file}"; shift ;;
+    --user) USER_NAME="${1:?--user needs a name}"; shift ;;
+    --status) MODE="status" ;;
+    --dry-run) MODE="dry-run" ;;
+    -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) echo "unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+
+read -r HOST SITE PATH_ < <(node --input-type=module -e "
+  const { RELAY, MATCHMAKER: m } = await import('file://$HUB/src/ice.js');
+  console.log(RELAY.host, m.host, m.path);")
+
+SSH=(ssh -o StrictHostKeyChecking=accept-new -i "$KEY" "$USER_NAME@$HOST")
+
+if [ "$MODE" = "status" ]; then
+  exec "${SSH[@]}" "systemctl --no-pager status gamehub-peer | head -5; echo; journalctl -u gamehub-peer --no-pager -n 20"
+fi
+
+REMOTE=$(cat <<EOF
+set -euo pipefail
+if ! command -v node >/dev/null 2>&1; then
+  echo "Installing Node.js..."
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs npm >/dev/null
+fi
+sudo mkdir -p /opt/gamehub-peer
+cd /opt/gamehub-peer
+if [ "\$(node -p "require('./node_modules/peer/package.json').version" 2>/dev/null)" != "$PEER_VERSION" ]; then
+  echo "Installing peer@$PEER_VERSION..."
+  sudo npm install --silent --no-audit --no-fund peer@$PEER_VERSION >/dev/null
+fi
+
+sudo tee /etc/systemd/system/gamehub-peer.service >/dev/null <<UNIT
+[Unit]
+Description=Game Hub matchmaking (PeerJS) server
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/gamehub-peer
+ExecStart=/opt/gamehub-peer/node_modules/.bin/peerjs --port $LOCAL_PORT --path $PATH_ --proxied true --concurrent_limit 5000
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+# It listens on every address, but the VM's iptables only let in what's allowed: Caddy reaches it on loopback.
+sudo systemctl daemon-reload
+sudo systemctl enable gamehub-peer >/dev/null 2>&1
+sudo systemctl restart gamehub-peer
+
+# Route the path to it in Caddy's site block for $SITE, once.
+CF=/etc/caddy/Caddyfile
+if ! grep -q "handle $PATH_/\*" \$CF; then
+  sudo cp \$CF /tmp/Caddyfile.before-gamehub
+  sudo awk -v site="$SITE {" -v route="  handle $PATH_/* {\n    reverse_proxy 127.0.0.1:$LOCAL_PORT\n  }" '
+    \$0 == site { print; print route; next } { print }' /tmp/Caddyfile.before-gamehub | sudo tee \$CF >/dev/null
+  if ! sudo caddy validate --config \$CF --adapter caddyfile >/dev/null 2>&1; then
+    sudo cp /tmp/Caddyfile.before-gamehub \$CF
+    echo "Caddy rejected the new route; left its config as it was." >&2
+    exit 1
+  fi
+  sudo systemctl reload caddy
+fi
+sleep 2
+curl -fsS http://127.0.0.1:$LOCAL_PORT$PATH_/ >/dev/null && systemctl is-active gamehub-peer
+EOF
+)
+
+if [ "$MODE" = "dry-run" ]; then
+  echo "# would run on $USER_NAME@$HOST:"
+  echo "$REMOTE"
+  exit 0
+fi
+
+echo "Setting up the matchmaking server on $HOST..."
+state="$("${SSH[@]}" "bash -s" <<<"$REMOTE" | tail -1)"
+if [ "$state" != "active" ]; then
+  echo "The matchmaking server didn't stay up. Its log:" >&2
+  "${SSH[@]}" "journalctl -u gamehub-peer --no-pager -n 30" >&2 || true
+  exit 1
+fi
+echo "Running behind https://$SITE$PATH_/."
+if curl -fsS -m 8 "https://$SITE$PATH_/" >/dev/null 2>&1; then
+  echo "Reachable from here."
+else
+  echo "Not reachable from here yet: add ingress rules to the VM's security list in the Oracle console:" >&2
+  echo "  TCP 80 and 443, from 0.0.0.0/0." >&2
+fi

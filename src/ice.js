@@ -18,7 +18,11 @@ export const RELAY = { host: "89.168.67.133", port: 3478, username: "gamehub", c
 
 export const TURN = [
   { urls: [`turn:${RELAY.host}:${RELAY.port}?transport=udp`, `turn:${RELAY.host}:${RELAY.port}?transport=tcp`], username: RELAY.username, credential: RELAY.credential },
-  // PeerJS's free relay: often down or overloaded, but costs nothing to try.
-  { urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"], username: "peerjs", credential: "peerjsp" },
 ];
 export const TURN_URL = "";
+
+// The matchmaking (signalling) server peers meet on before they link up: a PeerJS server on the same
+// VM, behind its HTTPS proxy, set up by relay/deploy-matchmaker.sh, which reads these values.
+// PeerJS's own free server (0.peerjs.com) is blocked on some networks, eduroam among them.
+// Everyone in a room must use the same one: a room only exists on the server its host opened it on.
+export const MATCHMAKER = { host: "89-168-67-133.sslip.io", port: 443, path: "/gh", secure: true };

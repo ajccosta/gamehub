@@ -85,7 +85,7 @@ function connectToHost() {
   conn.on("error", () => { if (conn === state.hostConn) linkLost(); });
 }
 
-export const NO_SERVER = "Couldn't reach the matchmaking server. Some school and work networks (eduroam, for one) block it: try mobile data or another Wi-Fi.";
+export const NO_SERVER = "Couldn't reach the matchmaking server. Check your connection, or try mobile data or another Wi-Fi.";
 
 // Lost the host: retry with backoff. Before we've ever been in the room, "no such room" is final
 // after a few tries (the code is wrong, or the host left while we were away).
