@@ -36,7 +36,8 @@ using std::string;
 enum { ROCK = 1, BOMB = 2, GOLD = 3 };
 constexpr int MAXN = 225, MAXP = 16, SHRINK_ROUNDS = 4;
 
-struct Topo { int16_t nb[MAXN * 4]; uint8_t count[MAXN], ring[MAXN]; };
+constexpr int WORDS = (MAXN + 63) / 64;   // a set of cells as bits
+struct Topo { int16_t nb[MAXN * 4]; uint8_t count[MAXN], ring[MAXN]; uint64_t mask[MAXN][WORDS]; };   // mask: the neighbours as bits
 static const Topo* topology(int size, bool wrap) {
   static std::mutex mu;
   static Topo* cache[16][2] = {};
@@ -62,6 +63,7 @@ static const Topo* topology(int size, bool wrap) {
       for (int b = 0; b < a; b++) if (out[b] == out[a]) seen = true;
       if (!seen) t->nb[i * 4 + t->count[i]++] = out[a];
     }
+    for (int a = 0; a < t->count[i]; a++) { int k = t->nb[i * 4 + a]; t->mask[i][k >> 6] |= 1ull << (k & 63); }
   }
   return t;
 }
@@ -90,9 +92,8 @@ static bool diagonal(int size, bool wrap, int a, int b) {
 }
 static int chebyshev(int size, int a, int b) { return std::max(std::abs(a / size - b / size), std::abs(a % size - b % size)); }
 
-static bool settle(Pos& p) {
-  int c[MAXP] = {};
-  for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) c[p.o[i]]++;
+// c: how many cells each player has (play() keeps it up to date through a chain reaction).
+static bool settle(Pos& p, const int* c) {
   int alive = 0, last = -1;
   for (int k = 0; k < p.P; k++) {
     if (!p.out[k] && p.moved[k] && c[k] == 0) p.out[k] = 1;
@@ -100,6 +101,11 @@ static bool settle(Pos& p) {
   }
   if (alive <= 1) { p.winner = alive ? last : -2; return true; }
   return false;
+}
+static bool settle(Pos& p) {
+  int c[MAXP] = {};
+  for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) c[p.o[i]]++;
+  return settle(p, c);
 }
 static void advance(Pos& p) {
   for (int k = 1; k <= p.P; k++) {
@@ -153,21 +159,21 @@ constexpr int NOPENERS = sizeof(OPENERS) / sizeof(OPENERS[0]);
 
 struct Rules { bool on[NOPENERS] = {}; };
 
-static bool canPlay(const Pos& p, int i) {
-  if (p.winner != -1 || p.out[p.turn] || p.t[i] == ROCK) return false;
-  return p.moved[p.turn] ? p.o[i] == p.turn : p.o[i] == -1;
-}
 static int genMoves(const Pos& p, const Rules& R, int* out) {
   int k = 0;
-  for (int i = 0; i < p.N; i++) if (canPlay(p, i)) out[k++] = i;
+  if (p.winner == -1 && !p.out[p.turn]) {   // your own squares, or any empty one for your first; never rock
+    int want = p.moved[p.turn] ? p.turn : -1;
+    for (int i = 0; i < p.N; i++) { out[k] = i; k += (p.o[i] == want) & (p.t[i] != ROCK); }
+  }
   if (p.winner == -1) for (int j = 0; j < NOPENERS; j++) if (R.on[j] && OPENERS[j].can(p)) out[k++] = p.N + j;
   return k;
 }
 
-static void land(Pos& p, int k, int seat, int per) {
-  if (p.fort && p.o[k] >= 0 && p.o[k] != seat && p.n[k] >= std::max(2, p.popAt - 1)) { p.n[k] = std::max(1, p.n[k] - per); return; }
+static void land(Pos& p, int* c, int k, int seat, int per) {
+  int was = p.o[k];
+  if (p.fort && was >= 0 && was != seat && p.n[k] >= std::max(2, p.popAt - 1)) { p.n[k] = std::max(1, p.n[k] - per); return; }
   p.n[k] += per;
-  p.o[k] = seat;
+  if (was != seat) { if (was >= 0) c[was]--; c[seat]++; p.o[k] = seat; }
 }
 static int blast(const Pos& p, int b, int* out) {
   int s = p.size, r = b / s, c = b % s, k = 0;
@@ -187,22 +193,23 @@ static void play(Pos& p, int i) {
   if (!p.moved[seat]) { p.o[i] = seat; p.n[i] = popAt - 1; p.moved[seat] = 1; p.first[seat] = i; p.firstAt[seat] = ++p.drops; } else p.n[i]++;
   p.turns[seat]++;
   const Topo& tp = *p.topo;
-  int full[MAXN], hit[MAXN], nf, nh, boom[MAXN], area[9];
-  uint32_t marks[MAXN] = {};
-  for (int guard = 0, stamp = 1; guard < 2000; guard++, stamp++) {
-    nf = 0;
-    for (int j = 0; j < N; j++) if (p.n[j] >= popAt) full[nf++] = j;
-    if (!nf) break;
+  // Waves of bursts, each over the full cells in board order. After the first, only cells something
+  // landed on (or a burst left) can be full, so those are the ones looked at.
+  int count[MAXP + 1] = {}, *c = count + 1, full[MAXN], hit[MAXN], nf = 0, nh, boom[MAXN], area[9];   // c[-1]: empty cells
+  for (int j = 0; j < N; j++) { c[p.o[j]]++; full[nf] = j; nf += p.n[j] >= popAt; }
+  for (int guard = 0; guard < 2000 && nf; guard++) {
     nh = 0;
+    uint64_t seen[WORDS] = {};
+    auto touch = [&](int k) { uint64_t bit = 1ull << (k & 63); if (!(seen[k >> 6] & bit)) { seen[k >> 6] |= bit; hit[nh++] = k; } };
     for (int f = 0; f < nf; f++) {
       int j = full[f];
       p.n[j] -= p.spent;
-      if (p.n[j] == 0) p.o[j] = -1;
+      if (p.n[j] == 0 && p.o[j] >= 0) { c[p.o[j]]--; p.o[j] = -1; }
       for (int q = 0; q < tp.count[j]; q++) {
         int k = tp.nb[j * 4 + q];
         if (p.t[k] == ROCK) continue;
-        land(p, k, seat, p.per);
-        if (marks[k] != (uint32_t)stamp) { marks[k] = stamp; hit[nh++] = k; }
+        land(p, c, k, seat, p.per);
+        touch(k);
       }
     }
     if (p.bombs) {
@@ -211,22 +218,26 @@ static void play(Pos& p, int i) {
       for (int x = 0; x < nb; x++) {
         p.t[boom[x]] = 0;
         int na = blast(p, boom[x], area);
-        for (int a = 0; a < na; a++) land(p, area[a], seat, 1);
+        for (int a = 0; a < na; a++) { land(p, c, area[a], seat, 1); touch(area[a]); }
       }
     }
-    if (settle(p)) break;
+    if (settle(p, c)) break;
+    for (int f = 0; f < nf; f++) touch(full[f]);
+    std::sort(hit, hit + nh);
+    nf = 0;
+    for (int h = 0; h < nh; h++) if (p.n[hit[h]] >= popAt) full[nf++] = hit[h];
   }
   if (p.winner == -1 && p.shrink) {
     p.moves++;
     if (p.moves >= p.shrinkAt && p.size - 2 * (p.ring + 1) >= 2) {
-      for (int j = 0; j < N; j++) if (tp.ring[j] == p.ring) { p.o[j] = -1; p.n[j] = 0; p.t[j] = ROCK; }
+      for (int j = 0; j < N; j++) if (tp.ring[j] == p.ring) { if (p.o[j] >= 0) c[p.o[j]]--; p.o[j] = -1; p.n[j] = 0; p.t[j] = ROCK; }
       p.ring++;
       int alive = 0;
       for (int k = 0; k < p.P; k++) if (!p.out[k]) alive++;
       p.shrinkAt = p.moves + SHRINK_ROUNDS * alive;
     }
   }
-  settle(p);
+  settle(p, c);
   if (p.winner == -1) advance(p);
 }
 
@@ -253,34 +264,56 @@ static void hash(const Pos& p, uint32_t& ha, uint32_t& hb) {
 
 // The hand-written evaluation (ai.js stats/evaluate), in the same float32 steps.
 constexpr int L = 10;
-static void stats(const Pos& p, float s[][L]) {
+// Every sum is of whole numbers, so counting in ints gives the very floats ai.js adds up one by one.
+// Neighbours are counted with bitmasks of W words (the board's size, rounded up to 64 cells).
+template <int W> static int countStats(const Pos& p, int c[][8]) {
   const Topo& tp = *p.topo;
-  int playable = 0, popAt = p.popAt;
-  for (int q = 0; q < p.P; q++) for (int k = 0; k < L; k++) s[q][k] = 0;
+  const int full = p.popAt - 1;
+  int playable = 0;
+  // all[q + 1]: q's cells (all[0] the empty ones); board: owned and not rock (rocks never count as neighbours)
+  uint64_t all[MAXP + 1][W] = {}, board[W] = {}, ready[W] = {}, rock[W] = {};
   for (int i = 0; i < p.N; i++) {
-    if (p.t[i] != ROCK) playable++;
-    int q = p.o[i];
-    if (q < 0) continue;
-    float* f = s[q];
-    bool ready = p.n[i] >= popAt - 1, threat = false;
-    int enemies = 0, links = 0;
-    for (int j = 0; j < tp.count[i]; j++) {
-      int k = tp.nb[i * 4 + j];
-      if (p.t[k] == ROCK) continue;
-      int ok = p.o[k];
-      if (ok >= 0 && ok != q) { enemies++; if (p.n[k] >= popAt - 1) threat = true; }
-      else if (ok == q && ready && p.n[k] >= popAt - 1) links++;
-    }
-    f[0] += 1; f[1] += p.n[i];
-    if (ready) f[2] += 1;
-    if (threat) f[3] += p.n[i]; else if (ready) f[4] += 1;
-    if (ready) f[5] += enemies;
-    f[6] += links;
-    if (tp.count[i] < 4) f[7] += 1;
+    int w = i >> 6, b = i & 63;
+    rock[w] |= (uint64_t)(p.t[i] == ROCK) << b;
+    ready[w] |= (uint64_t)(p.n[i] >= full) << b;
+    all[p.o[i] + 1][w] |= 1ull << b;
   }
+  for (int w = 0; w < W; w++) {
+    uint64_t cells = w < W - 1 || p.N % 64 == 0 ? ~0ull : (1ull << p.N % 64) - 1;
+    board[w] = cells & ~all[0][w] & ~rock[w];
+    playable += __builtin_popcountll(cells & ~rock[w]);
+  }
+  for (int q = 0; q < p.P; q++) {
+    uint64_t other[W], otherReady[W], mineReady[W];
+    for (int w = 0; w < W; w++) { other[w] = board[w] & ~all[q + 1][w]; otherReady[w] = other[w] & ready[w]; mineReady[w] = board[w] & all[q + 1][w] & ready[w]; }
+    int* f = c[q];
+    for (int w0 = 0; w0 < W; w0++) for (uint64_t left = all[q + 1][w0]; left; left &= left - 1) {
+      int i = w0 * 64 + __builtin_ctzll(left), enemies = 0, links = 0;
+      const uint64_t* nb = tp.mask[i];
+      bool r = ready[w0] >> (i & 63) & 1, threat = false;
+      for (int w = 0; w < W; w++) {
+        enemies += __builtin_popcountll(nb[w] & other[w]);
+        threat |= (nb[w] & otherReady[w]) != 0;
+        links += __builtin_popcountll(nb[w] & mineReady[w]);
+      }
+      f[0]++; f[1] += p.n[i];
+      f[2] += r;
+      if (threat) f[3] += p.n[i]; else f[4] += r;
+      if (r) { f[5] += enemies; f[6] += links; }
+      f[7] += tp.count[i] < 4;
+    }
+  }
+  return playable;
+}
+static void stats(const Pos& p, float s[][L]) {
+  static_assert(WORDS <= 4, "countStats is instantiated for up to 4 words");
+  const int popAt = p.popAt;
+  int c[MAXP][8] = {}, words = (p.N + 63) / 64;
+  int playable = words == 1 ? countStats<1>(p, c) : words == 2 ? countStats<2>(p, c) : words == 3 ? countStats<3>(p, c) : countStats<4>(p, c);
   int m = std::max(1, playable), d = m * std::max(1, popAt - 1);
   for (int q = 0; q < p.P; q++) {
     float* f = s[q];
+    for (int k = 0; k < 8; k++) f[k] = (float)c[q][k];
     f[0] /= m; f[1] /= d; f[2] /= m; f[3] /= d; f[4] /= m; f[5] /= 4 * m; f[6] /= 4 * m; f[7] /= m;
     f[8] = p.out[q] ? 0 : 1; f[9] = p.moved[q];
   }
@@ -348,10 +381,12 @@ static void order(const Pos& p, int* list, int k) {
     }
     score[x] = v;
   }
-  vector<std::pair<int, int>> idx(k);
-  for (int x = 0; x < k; x++) idx[x] = {score[x], list[x]};
-  std::stable_sort(idx.begin(), idx.end(), [](auto& a, auto& b) { return a.first > b.first; });
-  for (int x = 0; x < k; x++) list[x] = idx[x].second;
+  constexpr int TOP = 2 + 4 * 4;   // a burst next to four ready enemies
+  int at[TOP + 2] = {}, sorted[MAXN + NOPENERS];   // a stable counting sort, highest score first
+  for (int x = 0; x < k; x++) at[TOP - score[x] + 1]++;
+  for (int v = 1; v <= TOP + 1; v++) at[v] += at[v - 1];
+  for (int x = 0; x < k; x++) sorted[at[TOP - score[x]]++] = list[x];
+  std::copy(sorted, sorted + k, list);
 }
 
 // search.js, without the clock: a depth budget only.
@@ -393,7 +428,7 @@ struct Search {
     }
     bool max = turnOf(pos) == me;
     double a0 = alpha, b0 = beta, best = max ? -2 : 2;
-    int bestMove = moves[0];
+    int bestMove = k ? moves[0] : 0;   // no move (a seat that can't place): search.js stores undefined, which its Int32Array makes 0
     for (int x = 0; x < k; x++) {
       Pos next = pos;
       play(next, moves[x]);
