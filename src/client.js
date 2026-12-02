@@ -46,7 +46,8 @@ function openPeer() {
     if (peer !== state.peer || state.role !== "client") return;
     if (e.type === "peer-unavailable") linkLost("no-room");
     else if (e.type === "browser-incompatible") fail("This browser can't make peer-to-peer connections.");
-    else { healPeer(openPeer); linkLost(); }
+    // Never got onto the matchmaking server: say so, as some networks block it.
+    else { healPeer(openPeer); linkLost(peer.open ? undefined : "no-server"); }
   });
   peer.on("disconnected", () => { if (peer === state.peer) healPeer(openPeer); });
   peer.on("close", () => { if (peer === state.peer) healPeer(openPeer); });
@@ -84,6 +85,8 @@ function connectToHost() {
   conn.on("error", () => { if (conn === state.hostConn) linkLost(); });
 }
 
+export const NO_SERVER = "Couldn't reach the matchmaking server. Some school and work networks (eduroam, for one) block it: try mobile data or another Wi-Fi.";
+
 // Lost the host: retry with backoff. Before we've ever been in the room, "no such room" is final
 // after a few tries (the code is wrong, or the host left while we were away).
 function linkLost(why) {
@@ -92,6 +95,7 @@ function linkLost(why) {
     fail(`No room found with code ${state.joinCode}. Check the code, or ask the host if their room is still open.`);
     return;
   }
+  if (why === "no-server" && !state.room && state.retries >= FIRST_JOIN_TRIES - 1) { fail(NO_SERVER); return; }
   if (!state.room && state.retries >= 5) { fail("Couldn't reach the room. Check your connection and try again."); return; }
   if (state.room) setLost(state.nextHost ? `${state.nextHost} is taking over as host. Reconnecting…` : why === "no-room" ? "The host is offline. Waiting for them to come back…" : "Lost connection to the host. Reconnecting…");
   clearTimeout(state.retryTimer);

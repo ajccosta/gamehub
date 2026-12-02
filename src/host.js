@@ -10,7 +10,7 @@ import { state } from "./state.js";
 import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, setLost, render, receive } from "./ui.js";
-import { becomeClient, leave } from "./client.js";
+import { becomeClient, leave, NO_SERVER } from "./client.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
@@ -80,7 +80,9 @@ function openHost(resumed) {
     if (peer !== state.peer || e.type === "peer-unavailable") return;
     if (e.type === "unavailable-id" && !resumed && !state.hostOpened) { state.room.code = newCode(); broadcast(); openHost(false); return; }
     // After a reload the server may still hold our old registration for a few seconds: keep trying.
-    setNetNote(e.type === "unavailable-id" ? "Waiting for the room code to free up…" : "Reconnecting to the matchmaking server… Local players still work.");
+    setNetNote(e.type === "unavailable-id" ? "Waiting for the room code to free up…"
+      : state.hostOpened ? "Reconnecting to the matchmaking server… Local players still work."
+      : NO_SERVER + " Local players still work.");
     healPeer(rebuild);
   });
   peer.on("disconnected", () => { if (peer === state.peer) healPeer(rebuild); });
