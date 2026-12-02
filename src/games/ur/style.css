@@ -1,0 +1,95 @@
+/* The Royal Game of Ur. Scoped under .ur. Every square, piece and target sits at (--r, --c) on the
+   3×8 board, --sq wide: lying down (8 across) on a wide stage, the panel underneath; standing up
+   (8 down) on a tall one, the panel beside it. */
+.ur {
+  --sq: min(calc((100cqw - 40px) / 8), calc((100cqh - 96px * var(--ui, 1)) / 3));
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+}
+.ur-board { position: relative; flex: none; width: calc(8 * var(--sq)); height: calc(3 * var(--sq)); }
+.ur-board > * { position: absolute; left: calc(var(--c) * var(--sq)); top: calc(var(--r) * var(--sq)); width: var(--sq); height: var(--sq); }
+.ur-board > .ur-pc, .ur-board > .ur-target {
+  left: calc((var(--c) + .5 + var(--dx, 0)) * var(--sq)); top: calc((var(--r) + .5 + var(--dy, 0)) * var(--sq));
+}
+@container (max-aspect-ratio: 1/1) {
+  .ur { --sq: min(calc((100cqh - 16px) / 8), calc((100cqw - 24px - 128px * var(--ui, 1)) / 3)); flex-direction: row; }
+  .ur-board { width: calc(3 * var(--sq)); height: calc(8 * var(--sq)); }
+  .ur-board > * { left: calc(var(--r) * var(--sq)); top: calc(var(--c) * var(--sq)); }
+  .ur-board > .ur-pc, .ur-board > .ur-target {
+    left: calc((var(--r) + .5 + var(--dx, 0)) * var(--sq)); top: calc((var(--c) + .5 + var(--dy, 0)) * var(--sq));
+  }
+  .ur-panel { flex-direction: column; width: 128px; }
+  .ur-dice { flex-wrap: wrap; justify-content: center; width: 96px; }
+}
+
+/* Squares: shell tiles with a lapis eye, the gap squares are trays for waiting and finished pieces. */
+.ur-sq::before {
+  content: ""; position: absolute; inset: 3%; border-radius: 14%;
+  background: radial-gradient(circle, #2c4f9e 0 9%, transparent 10%), #efe2c0;
+  box-shadow: inset 0 -.06em 0 rgb(0 0 0 / .15); font-size: var(--sq);
+}
+.ur-sq.tray::before { background: transparent; border: 2px dashed var(--line); box-shadow: none; }
+.tray-label { position: absolute; inset: auto 0 6%; text-align: center; font: 700 clamp(9px, calc(var(--sq) * .16), 13px)/1 var(--display); color: var(--muted); }
+.ur-rosette {
+  pointer-events: none;
+  background: center / 84% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='4' fill='%232c4f9e'/%3E%3Ccircle cx='16' cy='16' r='12' fill='%23f3ead3'/%3E%3Cg fill='%232c4f9e'%3E%3Cellipse cx='16' cy='16' rx='2.2' ry='10.5' transform='rotate(22.5 16 16)'/%3E%3Cellipse cx='16' cy='16' rx='2.2' ry='10.5' transform='rotate(67.5 16 16)'/%3E%3Cellipse cx='16' cy='16' rx='2.2' ry='10.5' transform='rotate(112.5 16 16)'/%3E%3Cellipse cx='16' cy='16' rx='2.2' ry='10.5' transform='rotate(157.5 16 16)'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.4' fill='%23f3ead3'/%3E%3Ccircle cx='16' cy='16' r='2.7' fill='%23c8442f'/%3E%3C/svg%3E");
+}
+.ur-rosette.safe { filter: drop-shadow(0 0 calc(var(--sq) * .06) #f2b417); }
+.ur-board.mine { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--turn) 55%, transparent)); }
+
+/* Pieces: a disc in the player's colour with five white dots, like the originals. Small in the trays. */
+.ur-board > .ur-pc {
+  --k: .66; width: calc(var(--sq) * var(--k)); height: calc(var(--sq) * var(--k)); padding: 0; border: 0;
+  transform: translate(-50%, -50%); border-radius: 50%; z-index: 2; cursor: default;
+  background:
+    radial-gradient(circle at 50% 50%, #fff 0 7%, transparent 8%),
+    radial-gradient(circle at 28% 28%, #fff 0 7%, transparent 8%), radial-gradient(circle at 72% 28%, #fff 0 7%, transparent 8%),
+    radial-gradient(circle at 28% 72%, #fff 0 7%, transparent 8%), radial-gradient(circle at 72% 72%, #fff 0 7%, transparent 8%),
+    var(--pc);
+  box-shadow: inset 0 calc(var(--sq) * -.05) 0 rgb(0 0 0 / .25), 0 2px 4px rgb(0 0 0 / .3);
+  transition: left .16s ease-out, top .16s ease-out, width .2s, height .2s;
+}
+.ur-board > .ur-pc:hover, .ur-board > .ur-pc:active { filter: none; transform: translate(-50%, -50%); }
+.ur-board > .ur-pc.small { --k: .25; box-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+.ur-board > .ur-pc.can { cursor: pointer; z-index: 3; animation: ur-pulse 1.1s ease-in-out infinite; }
+.ur-board > .ur-pc.can.small { --k: .3; }
+.ur-board > .ur-pc.hot { animation: none; box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--pc); }
+@keyframes ur-pulse { 50% { box-shadow: 0 0 0 3px var(--panel), 0 0 0 6px var(--pc); } }
+
+/* Where a movable piece would land. */
+.ur-board > .ur-target {
+  width: calc(var(--sq) * .78); height: calc(var(--sq) * .78); padding: 0; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 3px dashed var(--pc); background: color-mix(in srgb, var(--pc) 15%, transparent);
+  z-index: 4; cursor: pointer;
+}
+.ur-board > .ur-target:hover, .ur-board > .ur-target:active, .ur-board > .ur-target.hot {
+  filter: none; transform: translate(-50%, -50%); border-style: solid; background: color-mix(in srgb, var(--pc) 35%, transparent);
+}
+
+/* The panel: four dice, the roll, the Roll button. */
+.ur-panel {
+  display: flex; align-items: center; justify-content: center; gap: 12px; flex: none;
+  background: var(--panel); border-radius: 18px; padding: 8px 14px; box-shadow: inset 0 -4px 0 var(--pc);
+}
+.ur-dice { display: flex; gap: 6px; }
+.ur-die { width: 40px; height: 36px; }
+.ur-die svg { width: 100%; height: 100%; overflow: visible; }
+.ur-die .face { fill: #b98a52; stroke: #6d4a2a; stroke-width: 2; stroke-linejoin: round; }
+.ur-die .edge { fill: none; stroke: #6d4a2a; stroke-width: 1.5; opacity: .6; }
+.ur-die .tip { fill: #6d4a2a; }
+.ur-die.up .tip { fill: #fff; stroke: #6d4a2a; stroke-width: 1; }
+.ur-die.blank .face { fill: var(--cell); stroke: var(--line); stroke-dasharray: 3 2; }
+.ur-die.blank .edge, .ur-die.blank .tip { opacity: 0; }
+.ur-die.spent { opacity: .45; }
+.ur-die.rolling { animation: ur-tumble .6s calc(var(--k, 0) * 40ms) ease-out both; }
+.ur-die.rolling .tip { animation: ur-show .6s steps(1) both; }
+@keyframes ur-tumble { 0% { transform: translateY(-14px) rotate(-240deg) scale(.6); } 70% { transform: rotate(20deg) scale(1.08); } 100% { transform: none; } }
+@keyframes ur-show { 0% { opacity: 0; } 100% { opacity: 1; } }
+.ur-rolled { font: 800 30px/1 var(--display); min-width: 1ch; text-align: center; font-variant-numeric: tabular-nums; }
+.ur-rolled.zero { color: var(--danger); }
+.ur-hint { text-align: center; }
+.ur-hint:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ur-board > .ur-pc { transition: none; }
+  .ur-board > .ur-pc.can, .ur-die.rolling, .ur-die.rolling .tip { animation: none; }
+}
