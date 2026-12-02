@@ -35,8 +35,9 @@
 import charlatan from "./charlatan/index.js";
 import chainpop from "./chainpop/index.js";
 import settlers from "./settlers/index.js";
+import lissabonne from "./lissabonne/index.js";
 
-export const GAMES = [charlatan, settlers, chainpop];
+export const GAMES = [charlatan, settlers, lissabonne, chainpop];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
