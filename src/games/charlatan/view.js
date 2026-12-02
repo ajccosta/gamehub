@@ -1,6 +1,7 @@
 // Charlatan's board: dice tray, resources on hand, the island sheet (SVG) and the score track.
 import { RES, RES_INFO, BUILDINGS, MAP, KNIGHTS, GOLD_TRADE, MAX_ROLLS, pool, canBuild, canPlace, canRoll, total } from "./rules.js";
 import { el } from "../../utils.js";
+import { FACES, face } from "./art.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -17,7 +18,8 @@ const SHAPES = {
   settlement: "M-9,6 L-9,-3 L0,-11 L9,-3 L9,6 Z",
   city: "M-13,8 L-13,-3 L-5,-10 L3,-3 L3,-8 L13,-8 L13,8 Z",
 };
-const resIcon = r => r ? RES_INFO[r].icon : "✨";
+// An element (button, chip) showing resource faces followed by text.
+const withFaces = (node, faces, text = "") => { node.innerHTML = faces.map(r => face(r)).join("") + (text ? " " : ""); node.append(text); return node; };
 
 let root, ui = {};
 let choosing = null;  // {type: "trade"} | {type: "knight", k} while picking a resource
@@ -58,7 +60,7 @@ export const view = {
     const fresh = last && last.key === key && t.rolls > last.rolls;
     ui.dice.replaceChildren(...t.dice.map((d, i) => {
       const b = el("button", "die" + (d ? "" : " blank") + (t.kept[i] && t.rolls < MAX_ROLLS && !t.building ? " kept" : "") + (t.used[i] ? " used" : ""));
-      if (d) { b.style.setProperty("--rc", RES_INFO[d].color); b.append(el("span", "die-face", RES_INFO[d].icon)); b.title = RES_INFO[d].label; }
+      if (d) { b.style.setProperty("--rc", RES_INFO[d].color); b.innerHTML = face(d, { tile: false, cls: "die-face" }); b.title = RES_INFO[d].label; }
       if (fresh && (last.rolls === 0 || !last.kept[i])) b.classList.add("rolling");
       const canKeep = myTurn && t.rolls > 0 && t.rolls < MAX_ROLLS && !t.building && !t.used[i];
       b.disabled = !canKeep;
@@ -92,7 +94,7 @@ function drawHand(g, ctx, myTurn) {
   if (t.rolls === 0) return;
   const res = el("div", "ch-res");
   for (const r of RES) if (have[r]) {
-    const c = el("span", "res-chip", `${RES_INFO[r].icon} ${have[r]}`);
+    const c = withFaces(el("span", "res-chip"), [r], String(have[r]));
     c.title = RES_INFO[r].label;
     res.append(c);
   }
@@ -103,13 +105,15 @@ function drawHand(g, ctx, myTurn) {
   if (!myTurn) return;
 
   const actions = el("div", "ch-actions");
-  const trade = el("button", "ghost small", `Trade ${GOLD_TRADE} ${RES_INFO.gold.icon} → 1`);
+  const trade = el("button", "ghost small", `Trade ${GOLD_TRADE} `);
+  trade.append(...withFaces(el("span"), ["gold"], "→ 1").childNodes);
   trade.disabled = have.gold < GOLD_TRADE;
   trade.onclick = () => { choosing = choosing && choosing.type === "trade" ? null : { type: "trade" }; redraw(); };
   actions.append(trade);
   KNIGHTS.forEach((k, i) => {
     if (!p.knights[i] || p.knightUsed[i]) return;
-    const b = el("button", "ghost small", `Knight ${k.value}: ${resIcon(k.res)}`);
+    const b = el("button", "ghost small", `Knight ${k.value}: `);
+    b.insertAdjacentHTML("beforeend", face(k.res));
     b.title = k.res ? `Use knight ${k.value} as one ${RES_INFO[k.res].label}` : `Use knight ${k.value} as any resource`;
     b.onclick = () => {
       if (k.res) ctx.act({ type: "knight", k: i });
@@ -122,7 +126,7 @@ function drawHand(g, ctx, myTurn) {
     const pick = el("div", "ch-pick");
     pick.append(el("span", "note", choosing.type === "trade" ? "Trade for:" : "Knight becomes:"));
     for (const r of RES) if (r !== "gold") {
-      const b = el("button", "ghost small", `${RES_INFO[r].icon} ${RES_INFO[r].label}`);
+      const b = withFaces(el("button", "ghost small"), [r], RES_INFO[r].label);
       b.onclick = () => { const c = choosing; choosing = null; ctx.act(c.type === "trade" ? { type: "trade", res: r } : { type: "knight", k: c.k, res: r }); };
       pick.append(b);
     }
@@ -152,7 +156,8 @@ function drawMap(g, ctx, seat, interactive) {
   MAP.hexes.forEach((h, i) => {
     const gk = svg("g", { class: "hex" + (p.knights[i] ? " built" : "") + (p.knightUsed[i] ? " used" : "") });
     gk.append(svg("polygon", { points: hexPoints(h.x, h.y, HEX_R - 1.5), fill: h.res ? RES_INFO[h.res].color : "url(#any)", class: "hex-tile" }));
-    const icon = svg("text", { x: h.x, y: h.y - 14, class: "hex-icon" }); icon.textContent = resIcon(h.res);
+    const icon = svg("svg", { x: h.x - 10, y: h.y - 32, width: 20, height: 20, viewBox: "0 0 10 10", class: "hex-icon" });
+    icon.innerHTML = FACES[h.res || "any"];
     const shield = svg("g", { class: "knight" });
     shield.append(svg("path", { d: `M${h.x - 10},${h.y - 3} h20 v9 q0,10 -10,14 q-10,-4 -10,-14 Z`, class: "shield" }));
     const v = svg("text", { x: h.x, y: h.y + 11, class: "val" }); v.textContent = KNIGHTS[i].value;
@@ -203,7 +208,7 @@ function drawCosts() {
   ui.costs.replaceChildren(...Object.entries(BUILDINGS).map(([kind, b]) => {
     const row = el("div", "cost");
     const pts = kind === "road" ? "1 pt" : kind === "knight" ? "1–6 pts" : MAP.spots.filter(s => s.kind === kind).map(s => s.value).join("/") + " pts";
-    row.append(el("b", null, b.label), el("span", "cost-res", Object.entries(b.cost).map(([r, n]) => RES_INFO[r].icon.repeat(n)).join(" ")), el("span", "note cost-pts", pts));
+    row.append(el("b", null, b.label), withFaces(el("span", "cost-res"), Object.entries(b.cost).flatMap(([r, n]) => Array(n).fill(r))), el("span", "note cost-pts", pts));
     return row;
   }));
 }

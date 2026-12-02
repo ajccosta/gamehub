@@ -16,13 +16,15 @@
 .ch-dice { display: grid; grid-template-columns: repeat(6, minmax(0, clamp(34px, 10cqh, 72px))); justify-content: center; gap: 8px; }
 .die {
   aspect-ratio: 1; padding: 0; border-radius: 22%; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--rc, var(--cell)) 28%, var(--panel)); color: var(--ink);
+  background: var(--rc, var(--cell)); color: var(--ink);
   border: 3px solid color-mix(in srgb, var(--rc, var(--line)) 70%, var(--line)); container-type: size;
   box-shadow: inset 0 -5px 0 rgb(0 0 0 / .12);
 }
 .die:disabled { opacity: 1; cursor: default; }
 .die.blank { background: var(--cell); border-color: var(--line); border-style: dashed; box-shadow: none; }
-.die-face { font-size: 52cqh; line-height: 1; }
+.die-face { width: 78%; height: 78%; display: block; }
+.res-ico { width: 1.25em; height: 1.25em; vertical-align: -.3em; display: inline-block; }
+.res-ico + .res-ico { margin-left: 2px; }
 .die.kept { border-color: var(--ink); transform: translateY(-4px); box-shadow: inset 0 -5px 0 rgb(0 0 0 / .12), 0 4px 0 var(--ink); }
 .die.used { opacity: .3; filter: grayscale(.8); }
 .die.rolling { animation: tumble .45s ease-out; }
@@ -40,7 +42,6 @@
 .ch-map text { text-anchor: middle; font-family: var(--display); font-weight: 800; pointer-events: none; }
 .hex-tile { stroke: var(--panel); stroke-width: 3; opacity: .55; }
 .hex.built .hex-tile { opacity: .9; }
-.hex-icon { font-size: 15px; }
 .knight .shield { fill: var(--panel); stroke: var(--muted); stroke-width: 1.5; }
 .knight .val { font-size: 10px; fill: var(--muted); }
 .hex.built .shield { fill: var(--c); stroke: rgb(0 0 0 / .3); }

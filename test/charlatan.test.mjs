@@ -140,3 +140,14 @@ test("a player leaving on their turn passes the dice and doesn't count as a roun
   assert.ok(g.done);
   assert.ok(!winners(g).includes(0));
 });
+
+test("art: every resource has a face, drawn the same in the game and on its card", async () => {
+  const { FACES, face } = await import("../src/games/charlatan/art.js");
+  for (const r of RES) {
+    assert.ok(FACES[r], `no face for ${r}`);
+    assert.ok(face(r).includes(FACES[r]));
+  }
+  assert.ok(FACES.any, "a face for knights that stand in for any resource");
+  const card = GAMES.find(g => g.id === "charlatan").icon;
+  for (const r of ["grain", "ore", "lumber"]) assert.ok(card.includes(FACES[r]), `card draws ${r} from FACES`);
+});
