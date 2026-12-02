@@ -4,7 +4,7 @@
 // its own: the same game in typed arrays. play() here must do exactly what rules.js's play() does;
 // test/chainpop-ai.test.mjs plays random games with every modifier through both to keep them equal.
 // (The AI also sees hidden bombs: it reads the same state the host keeps.)
-import { SHRINK_ROUNDS, MODS, newGame } from "./rules.js";
+import { SHRINK_ROUNDS, MODS, newGame, diagonal } from "./rules.js";
 
 const ROCK = 1, BOMB = 2, GOLD = 3;
 const TERRAIN = { rock: ROCK, bomb: BOMB, gold: GOLD };
@@ -36,20 +36,35 @@ export function encode(g) {
     size: g.size, N: g.size * g.size, popAt: g.popAt, per, spent: Math.min(g.popAt, 4 * per),
     o: Int8Array.from(g.cells, x => x.o), n: Int16Array.from(g.cells, x => x.n), t: Uint8Array.from(g.cells, x => TERRAIN[x.t] || 0),
     moved: Uint8Array.from(g.players, p => p.moved ? 1 : 0), out: Uint8Array.from(g.players, p => p.out ? 1 : 0),
+    first: Int16Array.from(g.players, p => p.first ?? -1), firstAt: Int16Array.from(g.players, p => p.firstAt || 0),
+    turns: Int16Array.from(g.players, p => p.turns || 0), skipped: Uint8Array.from(g.players, p => p.skipped ? 1 : 0),
+    drops: g.drops || 0, swapped: !!g.swapped,
     P: g.players.length, turn: g.turn, winner: g.winner,
     wrap: !!mods.wrap, bombs: !!mods.bombs, gold: !!mods.gold, fort: !!mods.fort, shrink: !!mods.shrink,
     moves: g.moves || 0, ring: g.ring || 0, shrinkAt: g.shrinkAt || 0, topo: topology(g.size, !!mods.wrap),
   };
 }
-const copy = p => ({ ...p, o: p.o.slice(), n: p.n.slice(), t: p.t.slice(), moved: p.moved.slice(), out: p.out.slice() });
+const copy = p => ({ ...p, o: p.o.slice(), n: p.n.slice(), t: p.t.slice(), moved: p.moved.slice(), out: p.out.slice(),
+  first: p.first.slice(), firstAt: p.firstAt.slice(), turns: p.turns.slice(), skipped: p.skipped.slice() });
 
 export function canPlay(p, i) {
   if (p.winner !== -1 || p.out[p.turn] || p.t[i] === ROCK) return false;
   return p.moved[p.turn] ? p.o[i] === p.turn : p.o[i] === -1;
 }
+// rules.js OPENERS as moves past the squares: N swaps, N + 1 skips (same conditions as there).
+const SWAP = p => p.N, SKIP = p => p.N + 1;
+function canSwap(p) { return p.P === 2 && !p.swapped && p.drops === 2 && p.moved[0] && p.moved[1] && p.turns[p.turn] === 1; }
+function canSkip(p) {
+  const me = p.turn;
+  if (p.P <= 2 || !p.moved[me] || p.turns[me] !== 1 || p.skipped[me]) return false;
+  for (let k = 0; k < p.P; k++) if (k !== me && !p.out[k] && p.firstAt[k] > p.firstAt[me] && diagonal(p.size, p.wrap, p.first[k], p.first[me])) return true;
+  return false;
+}
 export function moves(p) {
   const out = [];
   for (let i = 0; i < p.N; i++) if (canPlay(p, i)) out.push(i);
+  if (p.winner === -1 && canSwap(p)) out.push(SWAP(p));
+  if (p.winner === -1 && canSkip(p)) out.push(SKIP(p));
   return out;
 }
 
@@ -99,7 +114,17 @@ let stamp = 0, marks = new Int32Array(256);
 // The position after the player on turn plays cell i (one of moves(p)).
 export function play(p0, i) {
   const p = copy(p0), seat = p.turn, { o, n, t, N, popAt, per, spent } = p, { nb, count } = p.topo;
-  if (!p.moved[seat]) { o[i] = seat; n[i] = popAt - 1; p.moved[seat] = 1; } else n[i]++;
+  if (i === SWAP(p)) {
+    for (let j = 0; j < N; j++) if (o[j] >= 0) o[j] = 1 - o[j];
+    [p.first[0], p.first[1]] = [p.first[1], p.first[0]];
+    [p.firstAt[0], p.firstAt[1]] = [p.firstAt[1], p.firstAt[0]];
+    p.swapped = true;
+    advance(p);
+    return p;
+  }
+  if (i === SKIP(p)) { p.skipped[seat] = 1; advance(p); return p; }
+  if (!p.moved[seat]) { o[i] = seat; n[i] = popAt - 1; p.moved[seat] = 1; p.first[seat] = i; p.firstAt[seat] = ++p.drops; } else n[i]++;
+  p.turns[seat]++;
   if (marks.length < N) marks = new Int32Array(N);
   const full = [], hit = [];
   for (let guard = 0; guard < 2000; guard++) {
@@ -155,7 +180,8 @@ export function hash(p) {
     a = Math.imul(a ^ v, 16777619);
     b = Math.imul(b ^ v, 0x5bd1e995); b ^= b >>> 15;
   }
-  for (let k = 0; k < p.P; k++) { a = Math.imul(a ^ (p.moved[k] | p.out[k] << 1), 16777619); }
+  for (let k = 0; k < p.P; k++) { a = Math.imul(a ^ (p.moved[k] | p.out[k] << 1 | p.skipped[k] << 2 | Math.min(p.turns[k], 2) << 3), 16777619); }
+  if (p.swapped) a = Math.imul(a ^ 0x5a5a, 16777619);
   return [a >>> 0, b >>> 0];
 }
 
@@ -259,10 +285,11 @@ export function order(p, list) {
 // The hook games/index.js documents.
 export const ai = {
   encode, moves, play, turn, result, hash, evaluate, order, features, FEATURES, FEATURE_NAMES,
-  action: cell => ({ type: "pop", cell }),
-  moveOf: a => a && a.type === "pop" ? a.cell : null,
+  // Moves past the squares are rules.js OPENERS. Review positions come from encode(), which knows N.
+  action: (cell, p) => p && cell === SWAP(p) ? { type: "swap" } : p && cell === SKIP(p) ? { type: "skip" } : { type: "pop", cell },
+  moveOf: (a, p) => !a ? null : a.type === "pop" ? a.cell : a.type === "swap" && p ? SWAP(p) : a.type === "skip" && p ? SKIP(p) : null,
   // A square's name in review: column letter, row number from the top ("C4").
-  describe: (cell, p) => String.fromCharCode(65 + cell % p.size) + (Math.floor(cell / p.size) + 1),
+  describe: (cell, p) => cell === SWAP(p) ? "swap" : cell === SKIP(p) ? "skip" : String.fromCharCode(65 + cell % p.size) + (Math.floor(cell / p.size) + 1),
   // Trained networks, each one entry (tools/train.mjs writes the file), e.g.
   //   { id: "v1", name: "Network v1", url: new URL("./nets/v1.json", import.meta.url).href }
   nets: [],

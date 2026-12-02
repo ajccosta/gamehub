@@ -11,6 +11,9 @@ import { loadPublic, setPublic } from "./lobbies.js";
 import { onSheet, openSheet } from "./sheets.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
 import { openReview } from "./review.js";
+import { decodeGame, codeInHash } from "./share.js";
+import { brainsOf } from "./ai/levels.js";
+import { gameById } from "./games/index.js";
 
 applyPrefs();
 
@@ -22,9 +25,25 @@ if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name")
 renderHome();
 await Promise.all([loadIce(), loadPublic()]);
 if (!resumeHost()) resumeClient();
+// A shared game (…/#game=<code>, share.js) opens in the review.
+async function openShared() {
+  const code = codeInHash();
+  if (!code) return;
+  const data = await decodeGame(code);
+  if (data) openReview(data); else homeErrorNote("That game link is damaged or from a newer version.");
+}
+const homeErrorNote = text => { $("home-error").textContent = text; $("home-error").hidden = false; };
+addEventListener("hashchange", openShared);
+openShared();
 if (!state.role) watchRooms();
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
+// A room with one computer opponent already seated, playing the game's newest network if it has one.
+$("vs-ai").addEventListener("click", () => {
+  createGame(state.pickedGame);
+  const brains = brainsOf(gameById(state.pickedGame).ai);
+  addAIPlayer("normal", brains[brains.length - 1].id);
+});
 $("join").addEventListener("click", () => joinGame($("join-code").value));
 $("join-code").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("join-code").value); });
 $("add-local").addEventListener("click", () => {

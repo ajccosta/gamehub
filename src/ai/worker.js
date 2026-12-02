@@ -37,7 +37,7 @@ onmessage = async ({ data: m }) => {
     if (m.job === "move") {
       const level = levelById(m.level), pos = ai.encode(m.game);
       const r = search(ai, pos, { ...level, evaluate, table: tableFor(m.gameId + "/" + m.brain) });
-      postMessage({ id: m.id, action: r.move === null ? null : ai.action(r.move), value: r.value, depth: r.depth, nodes: r.nodes });
+      postMessage({ id: m.id, action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes });
     } else if (m.job === "review") {
       const table = newTable(32);
       for (let k = 0; k < m.history.steps.length; k++) {

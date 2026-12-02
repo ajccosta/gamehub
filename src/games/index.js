@@ -42,7 +42,8 @@
 //       hash(pos) -> [h, check] (32-bit ints)   evaluate(pos, seat) -> -1..1, the hand-written heuristic
 //       order?(pos, moves) -> promising first   chance?(pos) -> [[p, pos]] for dice and the like
 //       features(pos, seat) -> Float32Array, FEATURES (a version: bump it when they change), FEATURE_NAMES
-//       action(move) -> the hub action   moveOf(action) -> move or null   describe?(move, pos) -> "C4"
+//       action(move, pos) -> the hub action   moveOf(action, pos) -> move or null   describe?(move, pos) -> "C4"
+//         (pos is the position the move is played in, for moves that aren't a square)
 //       nets: [{id, name, url}] trained networks (tools/train.mjs) offered besides the heuristic
 //       training.newGame(rand, players?) -> a varied game for self-play and the arena (tools/)
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).

@@ -4,7 +4,7 @@
 //
 //   node tools/train.mjs --game chainpop --out src/games/chainpop/nets/v1.json
 //
-//   --data      folder of self-play runs (default data/<game>): every run whose features match
+//   --data      folder of self-play runs, and its subfolders (default data/<game>): every run whose features match
 //   --hidden    hidden layer sizes (default 64,32)
 //   --target    win | place | mix (half each; default mix)
 //   --epochs    passes over the data (default 10)   --batch   rows a step (default 256)
@@ -30,9 +30,11 @@ let seed = o.seed >>> 0 || 1;
 const rand = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
 
 // --- data
-const runs = readdirSync(dir).filter(f => f.endsWith(".json")).map(f => ({ f, meta: JSON.parse(readFileSync(join(dir, f), "utf8")) }))
+// Runs in the folder and in its subfolders (one per machine when self-play ran on several).
+const dirs = [dir, ...readdirSync(dir).map(f => join(dir, f)).filter(f => statSync(f).isDirectory())];
+const runs = dirs.flatMap(d => readdirSync(d).filter(f => f.endsWith(".json")).map(f => ({ d, meta: JSON.parse(readFileSync(join(d, f), "utf8")) })))
   .filter(r => r.meta.features === ai.FEATURES);
-const files = runs.flatMap(r => r.meta.files.map(x => join(dir, x)));
+const files = runs.flatMap(r => r.meta.files.map(x => join(r.d, x)));
 const total = files.reduce((a, f) => a + statSync(f).size / 4 / W, 0);
 if (!total) { console.error(`no ${ai.FEATURES} data in ${dir}: run tools/selfplay.mjs first`); process.exit(1); }
 const keep = Math.min(1, o["max-rows"] / total);

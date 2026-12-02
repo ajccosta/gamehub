@@ -31,9 +31,9 @@ export const positions = history => [history.start, ...history.steps.map(s => s.
 // the mover), playedValue, loss, depth}, or null for a step that wasn't a move (a player removed).
 export function reviewMove(ai, history, k, opts = {}) {
   const step = history.steps[k], before = positions(history)[k];
-  const played = step && step.action ? ai.moveOf(step.action) : null;
+  if (!step || !step.action) return null;
+  const pos = ai.encode(before), seat = step.seat, legal = ai.moves(pos), played = ai.moveOf(step.action, pos);
   if (played === null) return null;
-  const pos = ai.encode(before), seat = step.seat, legal = ai.moves(pos);
   if (ai.turn(pos) !== seat || !legal.includes(played)) return null;
   const table = opts.table || newTable(opts.mb || 16);
   const r = search(ai, pos, { ms: opts.ms || 500, evaluate: opts.evaluate, table });

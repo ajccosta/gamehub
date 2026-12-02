@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newGame, play, canPlay, MODS } from "../src/games/chainpop/rules.js";
+import { newGame, play, canPlay, MODS, openersFor, opener, diagonal } from "../src/games/chainpop/rules.js";
 import { ai } from "../src/games/chainpop/ai.js";
 import { search } from "../src/ai/search.js";
 
@@ -23,9 +23,13 @@ test("the search copy of the rules plays exactly like rules.js, with every modif
     let g = newGame(players(2 + (round % 4)), st), p = ai.encode(g);
     for (let step = 0; g.winner === -1 && step < 400; step++) {
       const legal = g.cells.map((_, i) => i).filter(i => canPlay(g, i));
-      assert.deepEqual(ai.moves(p), legal, "legal moves");
-      const i = legal[Math.floor(Math.random() * legal.length)];
-      g = play(g, i).state;
+      const extra = openersFor(g).map(r => ai.moveOf({ type: r.type }, p));
+      assert.deepEqual(ai.moves(p), [...legal, ...extra], "legal moves");
+      // Drop diagonally to someone half the time, and take the opening rules when offered, so they come up.
+      const diag = legal.filter(i => !g.players[g.turn].moved && g.players.some(q => diagonal(g.size, g.mods.wrap, q.first, i)));
+      const i = extra.length && Math.random() < 0.5 ? extra[0] : diag.length && Math.random() < 0.5 ? diag[0] : legal[Math.floor(Math.random() * legal.length)];
+      const a = ai.action(i, p);
+      g = a.type === "pop" ? play(g, i).state : opener(g, a.type);
       p = ai.play(p, i);
       same(g, p, `round ${round} step ${step} ${JSON.stringify(st)}`);
     }
@@ -68,4 +72,41 @@ test("features have a fixed length and stay in a sane range", () => {
       p = ai.play(p, m[Math.floor(Math.random() * m.length)]);
     }
   }
+});
+
+test("two players: after the reply, the first player may swap colours once; the other then moves", () => {
+  let g = newGame(players(2), { size: 6 });
+  const a = g.turn, b = 1 - a;
+  g = play(g, 14).state;
+  assert.deepEqual(openersFor(g), [], "not before the reply");
+  g = play(g, 21).state;
+  assert.equal(g.turn, a);
+  assert.deepEqual(openersFor(g).map(r => r.type), ["swap"]);
+  g = opener(g, "swap");
+  assert.equal(g.cells[14].o, b);
+  assert.equal(g.cells[21].o, a);
+  assert.equal(g.players[a].first, 21);
+  assert.equal(g.turn, b);
+  assert.deepEqual(openersFor(g), []);
+  g = play(g, 14).state;
+  assert.deepEqual(openersFor(g), [], "only once");
+});
+
+test("three players: dropped on diagonally, you may skip your second turn once", () => {
+  let g = newGame(players(3), { size: 6 });
+  const a = g.turn;
+  g = play(g, 14).state;          // a at (2,2)
+  g = play(g, 21).state;          // next at (3,3): diagonal to a
+  g = play(g, 0).state;           // the third far away
+  assert.equal(g.turn, a);
+  assert.deepEqual(openersFor(g).map(r => r.type), ["skip"]);
+  g = opener(g, "skip");
+  assert.notEqual(g.turn, a);
+  g = play(g, 21).state; g = play(g, 0).state;
+  assert.equal(g.turn, a);
+  assert.deepEqual(openersFor(g), [], "once only");
+  // Whoever dropped diagonally themselves gets nothing.
+  let h = newGame(players(3), { size: 6 });
+  h = play(h, 14).state; h = play(h, 21).state; h = play(h, 0).state; h = play(h, 14).state;
+  assert.deepEqual(openersFor(h), []);
 });

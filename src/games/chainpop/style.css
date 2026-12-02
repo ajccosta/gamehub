@@ -1,5 +1,9 @@
 /* Cocó Wars. Scoped under .cp; the board is the largest square that fits the hub's #stage. */
-.cp { height: 100%; display: grid; place-items: center; }
+.cp { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+/* The opening rules' buttons (rules.js OPENERS) sit under the board, which makes room for them. */
+.cp-openers { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.cp-openers:empty { display: none; }
+.cp:has(.cp-openers:not(:empty)) .cp-board { width: calc(min(100cqw, 100cqh - 3.4em * var(--ui, 1)) - 10px); }
 .cp-board {
   --n: 5; width: calc(min(100cqw, 100cqh) - 10px); aspect-ratio: 1;
   display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: clamp(2px, 1.2%, 8px);

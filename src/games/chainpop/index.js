@@ -1,5 +1,5 @@
 // Cocó Wars (id "chainpop", its name before): the hub-facing module (see games/index.js for the shape).
-import { SETTINGS, MODS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
+import { SETTINGS, MODS, OPENERS, opener, openersFor, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
@@ -30,6 +30,7 @@ export default {
     "A blob that reaches the pop count <b>bursts</b>, throwing a dot to each neighbouring square and taking it over. Bursts chain.",
     "Lose all your blobs and you're out. The <b>last player standing</b> wins.",
     "With a clock on, running out of time knocks you out.",
+    ...OPENERS.map(r => `<b>${r.type[0].toUpperCase() + r.type.slice(1)}</b>: ${r.hint}`),
     ...MODS.map(m => `${m.icon} <b>${m.name}</b> (modifier): ${m.hint}`),
   ],
   settings: SETTINGS,
@@ -40,8 +41,9 @@ export default {
   },
   // The next player's clock starts once this move's chain reaction has finished animating.
   act(g, seat, a, now) {
-    if (!a || a.type !== "pop" || seat !== g.turn) return null;
+    if (!a || seat !== g.turn) return null;
     if (g.clock && clockLeft(g, seat, now) <= 0) return null;
+    if (a.type !== "pop") { const s = opener(g, a.type); return s && retime(g, s, seat, now, now); }
     const r = play(g, a.cell);
     if (!r) return null;
     return retime(g, r.state, seat, now, now + waveDelays(r.waves).reduce((x, y) => x + y, 0));
@@ -69,5 +71,6 @@ function turnLine(g, ctx) {
     const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out) ? "You're out. " : "";
     return `${out}Waiting for ${cur.name}…`;
   }
-  return `${you ? "Your" : cur.name + "'s"} turn: ${cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square"}`;
+  const or = openersFor(g).map(r => ` or ${r.type}`).join("");
+  return `${you ? "Your" : cur.name + "'s"} turn: ${cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square"}${or}`;
 }

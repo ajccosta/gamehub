@@ -130,7 +130,8 @@ export function newGame(players, settings) {
   const game = {
     size, popAt: st.popAt, seq: 0, turn: randomInt(players.length), winner: -1, last: -1,
     cells: Array.from({ length: size * size }, () => ({ o: -1, n: 0 })),
-    players: players.map(p => ({ name: p.name, color: p.color, moved: false, out: false })),
+    players: players.map(p => ({ name: p.name, color: p.color, moved: false, out: false, first: -1, firstAt: 0, turns: 0 })),
+    drops: 0,
     clock: st.clock ? { left: players.map(() => st.clock * 1000), inc: st.inc * 1000, turnAt: 0 } : null,
     mods: Object.fromEntries(MODS.filter(m => st[m.key]).map(m => [m.key, st[m.key]])),
   };
@@ -139,7 +140,7 @@ export function newGame(players, settings) {
     const starts = randomStarts(size, players.length, i => !game.cells[i].t);
     if (starts) starts.forEach((cell, seat) => {
       game.cells[cell] = { o: seat, n: game.popAt - 1 };
-      game.players[seat].moved = true;
+      Object.assign(game.players[seat], { moved: true, first: cell, firstAt: ++game.drops });
     });
   }
   return game;
@@ -235,7 +236,8 @@ export function advance(s) {
 export function play(s0, i) {
   if (!canPlay(s0, i)) return null;
   const s = clone(s0), seat = s.turn, p = s.players[seat], c = s.cells[i];
-  if (!p.moved) { c.o = seat; c.n = s.popAt - 1; p.moved = true; } else c.n++;
+  if (!p.moved) { c.o = seat; c.n = s.popAt - 1; p.moved = true; p.first = i; p.firstAt = ++s.drops; } else c.n++;
+  p.turns = (p.turns || 0) + 1;
   const waves = [{ cells: clone(s.cells), burst: [] }];
   for (let guard = 0; guard < 2000; guard++) {
     const full = [];
@@ -267,6 +269,53 @@ export function play(s0, i) {
   s.seq++;
   if (s.winner === -1) advance(s);
   return { state: s, waves };
+}
+
+// Diagonal neighbours (across the edges with Wraparound): a burst never reaches them directly.
+export function diagonal(size, wrap, a, b) {
+  if (a < 0 || b < 0) return false;
+  let dr = Math.abs(Math.floor(a / size) - Math.floor(b / size)), dc = Math.abs(a % size - b % size);
+  if (wrap) { dr = Math.min(dr, size - dr); dc = Math.min(dc, size - dc); }
+  return dr === 1 && dc === 1;
+}
+
+// Opening rules against the second dropper's edge (a blob dropped diagonally to yours can't be hit,
+// and bursts into you first). Each is an action besides tapping a square: `can(g)` says whether the
+// player on turn may take it, `apply(s)` changes the (cloned) state; the board shows a button for it.
+// ai.js keeps its own copy of these as extra moves.
+export const OPENERS = [
+  // Two players: once both first blobs are down, the first player may swap colours (take the reply,
+  // give away their own blob); the other player then moves. So the reply has to be fair, not strong.
+  { type: "swap", label: "Swap colours",
+    hint: "Two players: after your opponent drops their first blob, you may swap colours with them instead of moving. They then move.",
+    can: g => g.players.length === 2 && !g.swapped && g.drops === 2 && g.players.every(q => q.moved) && g.players[g.turn].turns === 1,
+    apply(s) {
+      for (const c of s.cells) if (c.o >= 0) c.o = 1 - c.o;
+      const [a, b] = s.players;
+      [a.first, b.first] = [b.first, a.first];
+      [a.firstAt, b.firstAt] = [b.firstAt, a.firstAt];
+      s.swapped = true;
+    } },
+  // Three or more: someone dropped diagonally to your first blob after you; let them burst first.
+  { type: "skip", label: "Skip: let them burst first",
+    hint: "Three or more players: if someone drops their first blob diagonally to yours, you may skip your second turn.",
+    can(g) {
+      const me = g.players[g.turn];
+      return g.players.length > 2 && me.moved && me.turns === 1 && !me.skipped
+        && g.players.some((q, k) => k !== g.turn && !q.out && q.firstAt > me.firstAt && diagonal(g.size, g.mods && g.mods.wrap, q.first, me.first));
+    },
+    apply(s) { s.players[s.turn].skipped = true; } },
+];
+export const openersFor = g => g.winner === -1 ? OPENERS.filter(r => r.can(g)) : [];
+export function opener(s0, type) {
+  const r = OPENERS.find(x => x.type === type);
+  if (!r || s0.winner !== -1 || !r.can(s0)) return null;
+  const s = clone(s0);
+  r.apply(s);
+  s.last = -1;
+  s.seq++;
+  advance(s);
+  return s;
 }
 
 // Take a player out of a running game (left or was removed); their blobs are cleared.

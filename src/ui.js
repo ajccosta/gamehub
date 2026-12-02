@@ -76,6 +76,7 @@ export function renderHome() {
   state.pickedGame = picked.id;
   gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); }, true, true);
   $("create").textContent = `Create room · ${picked.name}`;
+  $("vs-ai").hidden = !picked.ai;
   $("home-rules-title").textContent = `How to play ${picked.name}`;
   rulesList($("home-rules"), picked);
 }

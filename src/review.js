@@ -3,15 +3,17 @@
 // best move was. A graph follows each player's chances, and each player gets an accuracy score.
 //
 // Works for any game with an `ai` hook. It takes {gameId, seats: [{name, color}], history} with the
-// history the host records (host.js `record`): the start, then moves the game's own act replays.
+// history the host records (host.js `record`): the start, then moves the game's own act replays,
+// and `entries` when the analysis comes with it (a shared game, share.js).
 import { gameById } from "./games/index.js";
 import { $, el } from "./utils.js";
 import { review as runReview } from "./ai/client.js";
 import { CLASSES, FORCED, classify, summary, winChance } from "./ai/review.js";
 import { forgetView, render } from "./ui.js";
+import { encodeGame, gameLink, codeInHash } from "./share.js";
 
 const THINK_MS = 400;   // per move: about a minute for a long game, and it fills in as it goes
-let rv = null;          // {game, seats, states, steps, entries, at, best, stop}
+let rv = null;          // {game, gameId, seats, history, states, steps, entries, at, best, stop}
 let kept = null;        // {key, entries} of the last review that finished, so reopening it is instant
 
 export const reviewing = () => !!rv;
@@ -33,8 +35,8 @@ export function openReview(data) {
   closeReview(true);
   const states = replay(game, data.history), steps = data.history.steps.slice(0, states.length - 1);
   const key = data.gameId + JSON.stringify(data.history.steps);
-  const known = kept && kept.key === key ? kept.entries : null;
-  rv = { game, seats: data.seats, states, steps, entries: known ? known.slice() : steps.map(() => undefined), at: states.length - 1, best: false };
+  const known = data.entries && data.entries.length === steps.length ? data.entries : kept && kept.key === key ? kept.entries : null;
+  rv = { game, gameId: data.gameId, history: data.history, seats: data.seats, states, steps, entries: known ? known.slice() : steps.map(() => undefined), at: states.length - 1, best: false };
   $("rv-title").textContent = `Review: ${game.name}`;
   $("review").hidden = false;
   const stage = $("rv-stage");
@@ -60,6 +62,8 @@ export function closeReview(quiet) {
   rv = null;
   $("review").hidden = true;
   $("rv-stage").replaceChildren();
+  // A shared game's link has done its job: a reload shouldn't open it again.
+  if (codeInHash()) history.replaceState(null, "", location.pathname + location.search);
   // The game screen remounts its view, which the review had borrowed.
   forgetView();
   if (!quiet) render();
@@ -68,12 +72,15 @@ export function closeReview(quiet) {
 // The board can't be played on here.
 const ctx = () => ({ mine: [], seats: rv.seats, you: () => false, viewing: null, now: Date.now, redraw() {}, act() {} });
 
-// Shows the position after `at` steps (0 is the start); with `best`, the position before that move,
-// with the best move marked instead.
+// The engine's move was really better than the one played: two moves that both win are both "Best".
+const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED && e.bestName !== e.playedName;
+
+// Shows the position after `at` steps (0 is the start), with the best move marked when the one played
+// wasn't it, as chess sites draw their arrow; with `best`, the position before that move instead.
 function show(at) {
   rv.at = Math.max(0, Math.min(rv.states.length - 1, at));
-  const e = rv.entries[rv.at - 1], best = rv.best && e && classify(e) !== CLASSES[0];
-  if (rv.game.view.hint) rv.game.view.hint(best ? rv.game.ai.action(e.best) : null);
+  const e = rv.entries[rv.at - 1], best = rv.best && missed(e);
+  if (rv.game.view.hint) rv.game.view.hint(missed(e) ? rv.game.ai.action(e.best, rv.game.ai.encode(rv.states[rv.at - 1])) : null);
   rv.game.view.render(rv.states[best ? rv.at - 1 : rv.at], ctx());
   draw(true);
 }
@@ -103,13 +110,13 @@ function drawMove(step, e) {
   if (!e) { box.append(`${seat.name} played.`); return; }
   const c = classify(e);
   box.append(`${seat.name} played ${e.playedName} `, badge(c), el("b", null, c.name));
-  // Only when the engine's move was really better: two moves that both win are both "Best".
-  if (c !== CLASSES[0]) {
-    const t = el("button", "ghost small", rv.best ? "Show what was played" : `Show the best: ${e.bestName}`);
+  if (missed(e)) {
+    box.append(el("span", "rv-best", `${e.bestName} was best`));
+    const t = el("button", "ghost small", rv.best ? "Show what was played" : "Show it before the move");
     t.addEventListener("click", () => { rv.best = !rv.best; show(rv.at); });
     box.append(t);
   }
-  box.append(el("span", "note rv-chance", `Chances: ${pct(e.playedValue)}${c !== CLASSES[0] ? `, best play ${pct(e.value)}` : ""}`));
+  box.append(el("span", "note rv-chance", `Chances: ${pct(e.playedValue)}${missed(e) ? `, best play ${pct(e.value)}` : ""}`));
 }
 const pct = v => Math.round(100 * winChance(v)) + "%";
 
@@ -158,6 +165,7 @@ function drawList(moved) {
     b.dataset.k = key;
     b.classList.toggle("on", k === rv.at - 1);
     b.replaceChildren(swatch(seat.color), el("span", "rv-n", String(k + 1)), s.action ? (e ? e.playedName : "…") : "left");
+    if (missed(e)) b.append(el("span", "rv-alt", `best ${e.bestName}`));
     if (c) b.append(badge(c));
   });
   const on = list.children[rv.at - 1];
@@ -168,6 +176,13 @@ const badge = c => { const b = el("span", "rv-badge", c.mark); b.style.setProper
 function swatch(color) { const s = el("span", "swatch"); s.style.background = color || "var(--line)"; return s; }
 
 $("rv-close").addEventListener("click", () => closeReview());
+// Copies a link to this game (with its analysis once that has finished).
+$("rv-share").addEventListener("click", async () => {
+  const b = $("rv-share"), url = gameLink(await encodeGame({ gameId: rv.gameId, seats: rv.seats, history: rv.history }, rv.entries));
+  try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; }
+  catch { prompt("Link to this game", url); }
+  setTimeout(() => b.textContent = "Share", 2500);
+});
 for (const [id, to] of [["rv-first", () => 0], ["rv-prev", () => rv.at - 1], ["rv-next", () => rv.at + 1], ["rv-last", () => rv.steps.length]])
   $(id).addEventListener("click", () => { rv.best = false; show(to()); });
 addEventListener("keydown", e => {

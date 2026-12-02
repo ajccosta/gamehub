@@ -307,3 +307,5 @@ body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(s
 .rv-step .swatch { width: 12px; height: 12px; box-shadow: none; }
 .rv-step .rv-n { color: var(--muted); font-size: 12px; min-width: 2ch; }
 .rv-step .rv-badge { margin-left: auto; }
+.rv-step .rv-alt { color: #2e9e5b; font-size: 12px; white-space: nowrap; }
+.rv-best { color: #2e9e5b; font-weight: 700; }

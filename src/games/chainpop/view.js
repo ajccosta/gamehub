@@ -1,19 +1,20 @@
 // Cocó Wars' board. Each new state is replayed from the one on screen, wave by wave, so everyone
 // watches the chain reaction; states arriving meanwhile wait in a queue.
-import { play, canPlay, waveDelays, ring } from "./rules.js";
+import { play, canPlay, waveDelays, ring, openersFor } from "./rules.js";
 import { el } from "../../utils.js";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let board, shown, ctx, queue = [], busy = false, hinted = -1;
+let board, openers, shown, ctx, queue = [], busy = false, hinted = -1;
 
 export const view = {
   mount(stage) {
     shown = null; queue = []; busy = false; hinted = -1;
     board = el("div", "cp-board");
     const wrap = el("div", "cp");
-    wrap.append(board);
+    openers = el("div", "cp-openers ui-scale");
+    wrap.append(board, openers);
     stage.append(wrap);
   },
   render(g, c) { ctx = c; queue.push(g); pump(); },
@@ -71,6 +72,17 @@ function draw(g, cells, wave, last, settled) {
   }
   const interactive = settled && !queue.length && g.winner === -1 && ctx.mine.includes(g.turn);
   const cur = g.players[g.turn];
+  // The opening rules the player on turn may use instead of tapping a square (rules.js OPENERS).
+  const extra = interactive ? openersFor(g) : [];
+  if (openers.dataset.k !== extra.map(r => r.type).join()) {
+    openers.dataset.k = extra.map(r => r.type).join();
+    openers.replaceChildren(...extra.map(r => {
+      const b = el("button", "ghost", r.label);
+      b.title = r.hint;
+      b.addEventListener("click", () => ctx.act({ type: r.type }));
+      return b;
+    }));
+  }
   board.style.setProperty("--c", cur ? cur.color : "transparent");
   board.classList.toggle("mine", interactive);
   const burstSet = new Set(burst), boomSet = new Set(wave.boom || []), goneSet = new Set(wave.gone || []);
