@@ -6,7 +6,8 @@ import { createGame, startGame, addLocalPlayer, resumeHost, reopenHost, hostHear
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
-import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing } from "./ui.js";
+import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms } from "./ui.js";
+import { loadPublic, setPublic } from "./lobbies.js";
 import { onSheet, openSheet } from "./sheets.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
 
@@ -18,8 +19,9 @@ $("name").addEventListener("input", () => store.set("gh-name", $("name").value.t
 const hashCode = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
 renderHome();
-await loadIce();
+await Promise.all([loadIce(), loadPublic()]);
 if (!resumeHost()) resumeClient();
+if (!state.role) watchRooms();
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
 $("join").addEventListener("click", () => joinGame($("join-code").value));
@@ -31,6 +33,7 @@ $("add-local").addEventListener("click", () => {
 });
 $("local-name").addEventListener("keydown", e => { if (e.key === "Enter") $("add-local").click(); });
 $("start").addEventListener("click", startGame);
+$("public-on").addEventListener("change", e => setPublic(e.target.checked));
 $("again").addEventListener("click", sendLobby);
 $("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
 $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
@@ -73,6 +76,7 @@ setInterval(() => {
 
 // Phones freeze background tabs and drop their sockets: check everything as soon as we're back.
 document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !state.role) watchRooms();
   if (document.visibilityState !== "visible" || !state.role) return;
   keepAwake(true);
   if (peerNeedsHealing()) healPeer(state.role === "host" ? reopenHost : rebuildClientPeer);

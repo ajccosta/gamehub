@@ -5,15 +5,18 @@ import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { $, el, store } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver } from "./host.js";
-import { sendAction } from "./client.js";
+import { sendAction, joinGame } from "./client.js";
+import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
 import { sheetOpen, closeSheet } from "./sheets.js";
+import { previewOn, stopPreview } from "./preview.js";
 
 export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
 export function show(screen) {
   for (const id of ["home", "lobby", "game"]) $(id).hidden = id !== screen;
+  if (screen !== "home") stopPreview(); else watchRooms();
   const noChat = screen === "home" || allHere();
   $("chat-btn").hidden = noChat;
   if (noChat && sheetOpen("chat")) closeSheet();
@@ -50,12 +53,15 @@ export function render() {
 
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host
 // switches the room's game with them.
-function gameCards(box, selected, onPick, interactive = true) {
+function gameCards(box, selected, onPick, interactive = true, preview = false) {
   box.replaceChildren(...GAMES.map(g => {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id)); b.setAttribute("aria-pressed", g.id === selected); }
-    b.append(el("span", "gc-emoji", g.emoji), el("span", "gc-name", g.name), el("span", "gc-tag", g.tagline),
+    const icon = el("span", "gc-emoji");
+    if (g.icon) icon.innerHTML = g.icon; else icon.textContent = g.emoji;
+    b.append(icon, el("span", "gc-name", g.name), el("span", "gc-tag", g.tagline),
       el("span", "gc-players", g.minPlayers === g.maxPlayers ? `${g.minPlayers} players` : `${g.minPlayers}–${g.maxPlayers} players`));
+    if (preview) previewOn(b, g);
     return b;
   }));
 }
@@ -66,10 +72,42 @@ function rulesList(box, game) {
 export function renderHome() {
   const picked = gameById(state.pickedGame || store.get("gh-game"));
   state.pickedGame = picked.id;
-  gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); });
+  gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); }, true, true);
   $("create").textContent = `Create room · ${picked.name}`;
   $("home-rules-title").textContent = `How to play ${picked.name}`;
   rulesList($("home-rules"), picked);
+}
+
+// The public rooms (lobbies.js), refreshed while the home screen is on screen.
+const ROOMS_EVERY = 5000;
+let roomsLoop = 0;
+export function watchRooms() {
+  const me = ++roomsLoop, live = () => me === roomsLoop && !$("home").hidden && document.visibilityState === "visible";
+  (async () => {
+    while (live()) {
+      let list = null;
+      try { list = await fetchRooms(); } catch {}
+      if (!live()) return;
+      renderOpenRooms(list);
+      await new Promise(r => setTimeout(r, ROOMS_EVERY));
+    }
+  })();
+}
+function renderOpenRooms(list) {
+  const note = $("open-rooms-note");
+  note.hidden = !!(list && list.length);
+  note.textContent = list ? "No open rooms right now. Create one, or join a friend's private room by its code." : "Couldn't reach the matchmaking server.";
+  $("open-rooms").replaceChildren(...(list || []).map(r => {
+    const game = gameById(r.game), li = el("li", "open-room"), icon = el("span", "gc-emoji");
+    if (game.icon) icon.innerHTML = game.icon; else icon.textContent = game.emoji;
+    const what = el("span", "or-what");
+    what.append(el("span", "or-game", game.name), el("span", "or-info",
+      [r.host && `${r.host}'s room`, `${r.players}/${r.max} players`, r.phase === "game" && "playing"].filter(Boolean).join(" · ")));
+    const b = el("button", "ghost small", r.phase === "game" ? "Watch" : "Join");
+    b.addEventListener("click", () => joinGame(r.code));
+    li.append(icon, what, b);
+    return li;
+  }));
 }
 
 function renderLobby() {
@@ -79,6 +117,7 @@ function renderLobby() {
   $("share").hidden = host && !state.peer;
   $("net-note").hidden = !host;
   $("host-controls").hidden = !host;
+  $("public-on").checked = roomsPublic();
   $("wait-note").hidden = host;
   gameCards($("lobby-games"), game.id, pickGame, host);
   $("lobby-rules-title").textContent = `How to play ${game.name}`;
@@ -189,6 +228,8 @@ function swatch(color) { const s = el("span", "swatch"); s.style.background = co
 export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i; }
 
 let mounted = null; // {id} of the game view currently in #stage
+// Another copy of a view was mounted elsewhere (the home screen's preview): mount it afresh next time.
+export function forgetView() { mounted = null; }
 function renderGame() {
   const room = state.room, g = room.game, game = gameById(room.gameId), mine = state.mine;
   const turn = game.turnOf(g), res = game.result(g);

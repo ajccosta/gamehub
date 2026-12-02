@@ -1,4 +1,4 @@
-// Cascais: each player grows their own landscape of hex habitat tiles and fills it with wildlife.
+// Cascanoite: each player grows their own landscape of hex habitat tiles and fills it with wildlife.
 // Pure functions over plain JSON state.
 //
 // Hexes are pointy-topped, in axial coordinates (q, r). Edges and directions are numbered clockwise

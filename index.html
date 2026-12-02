@@ -51,6 +51,11 @@
       <button id="join" class="ghost">Join</button>
     </div>
     <p class="error" id="home-error" hidden></p>
+    <div class="field" id="open-rooms-box">
+      <label>Open rooms</label>
+      <ul class="open-rooms" id="open-rooms"></ul>
+      <p class="note" id="open-rooms-note">Looking for rooms…</p>
+    </div>
     <details class="rules-box">
       <summary id="home-rules-title">How to play</summary>
       <ol class="rules" id="home-rules"></ol>
@@ -76,6 +81,7 @@
     <label class="check" id="facing-row" hidden><input type="checkbox" id="facing-on"> Turn the screen toward whoever's turn it is</label>
     <div id="seating" hidden></div>
     <div id="host-controls" class="field">
+      <label class="check"><input type="checkbox" id="public-on"> Public: list this room under Open rooms, so anyone can join</label>
       <div class="field" id="add-local-row">
         <label for="local-name">Add a player on this device</label>
         <div class="row">
@@ -95,6 +101,11 @@
     <div class="row"><button class="ghost small danger" id="leave-lobby">Leave</button></div>
   </section>
 
+  <!-- Hovering a game card on the home screen: that game played by automatic players (preview.js) -->
+  <aside id="preview" class="preview" hidden aria-hidden="true">
+    <div class="pv-head"><span class="pv-title"></span><span class="pv-status"></span></div>
+    <div class="pv-frame"><div class="pv-screen"></div></div>
+  </aside>
   <!-- Game: the hub draws the strip and status; the game module draws into #stage -->
   <section id="game" hidden>
     <div class="game-col">

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Puts the hub's matchmaking server (a PeerJS server) on the same Linux VM as
+# Puts the hub's matchmaking server (relay/matchmaker-server.cjs: a PeerJS
+# server plus the home screen's list of open rooms) on the same Linux VM as
 # the TURN relay. Players' browsers meet there to find each other's rooms
 # before they link up directly. PeerJS's free server is blocked on some
 # networks (eduroam), so the hub runs its own.
@@ -62,6 +63,8 @@ if [ "\$(node -p "require('./node_modules/peer/package.json').version" 2>/dev/nu
   echo "Installing peer@$PEER_VERSION..."
   sudo npm install --silent --no-audit --no-fund peer@$PEER_VERSION >/dev/null
 fi
+# express comes with peer.
+sudo mv /tmp/gamehub-matchmaker.cjs /opt/gamehub-peer/server.cjs
 
 sudo tee /etc/systemd/system/gamehub-peer.service >/dev/null <<UNIT
 [Unit]
@@ -71,8 +74,8 @@ After=network-online.target
 [Service]
 DynamicUser=yes
 WorkingDirectory=/opt/gamehub-peer
-ExecStart=/opt/gamehub-peer/node_modules/.bin/peerjs --port $LOCAL_PORT --path $PATH_ --proxied true --concurrent_limit 5000
-Environment=NODE_ENV=production
+ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
+Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_
 Restart=always
 RestartSec=3
 
@@ -98,7 +101,7 @@ if ! grep -q "handle $PATH_/\*" \$CF; then
   sudo systemctl reload caddy
 fi
 sleep 2
-curl -fsS http://127.0.0.1:$LOCAL_PORT$PATH_/ >/dev/null && systemctl is-active gamehub-peer
+curl -fsS http://127.0.0.1:$LOCAL_PORT$PATH_/ >/dev/null && curl -fsS http://127.0.0.1:$LOCAL_PORT$PATH_/lobbies >/dev/null && systemctl is-active gamehub-peer
 EOF
 )
 
@@ -109,6 +112,7 @@ if [ "$MODE" = "dry-run" ]; then
 fi
 
 echo "Setting up the matchmaking server on $HOST..."
+"${SSH[@]}" "cat > /tmp/gamehub-matchmaker.cjs" < "$HUB/relay/matchmaker-server.cjs"
 state="$("${SSH[@]}" "bash -s" <<<"$REMOTE" | tail -1)"
 if [ "$state" != "active" ]; then
   echo "The matchmaking server didn't stay up. Its log:" >&2

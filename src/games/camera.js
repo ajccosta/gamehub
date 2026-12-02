@@ -1,6 +1,6 @@
 // A map to drag and pinch: an SVG whose viewBox follows a camera. One finger drags, two pinch, a wheel
 // zooms, and −, + and Fit buttons go in `buttons`. Until the player moves it, the camera keeps the
-// whole map in view. Games share it: Lissabonne's tiles and Cascais's landscapes.
+// whole map in view. Games share it: Lissabonne's tiles and Cascanoite's landscapes.
 import { el } from "../utils.js";
 
 // map: the <svg>. show(bounds) after each render, with bounds {x0, y0, x1, y1} in map units.

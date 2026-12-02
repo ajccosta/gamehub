@@ -1,6 +1,7 @@
 // Charlatan the Dice game: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, newGame, act, removePlayer, winners, total, MAX_ROLLS } from "./rules.js";
 import { view } from "./view.js";
+import { demo } from "./demo.js";
 
 export default {
   id: "charlatan",
@@ -40,4 +41,5 @@ export default {
     return { winners: w, lines: ranked.map(([p]) => `${p.name}: ${total(p)}${p.out ? " (left)" : ""}`) };
   },
   view,
+  demo,
 };

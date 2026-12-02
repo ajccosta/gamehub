@@ -11,6 +11,7 @@ import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, setLost, render, receive } from "./ui.js";
 import { becomeClient, leave, NO_SERVER } from "./client.js";
+import { advertise, relist, unlist } from "./lobbies.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
@@ -26,6 +27,7 @@ export function broadcast() {
   const now = Date.now();
   for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: state.room, mine: hostMine(token), now });
   save();
+  advertise();
   receive(state.room, hostMine(null), now);
 }
 function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
@@ -73,6 +75,7 @@ function openHost(resumed) {
     if (peer !== state.peer) return;
     peerHealthy();
     state.hostOpened = true;
+    relist();
     setNetNote("Share the code or link. Friends join from their own browser.");
     render();
   });
@@ -158,6 +161,7 @@ function graceDrop(token) {
 export function hostHeartbeat() {
   const now = Date.now();
   for (const c of state.conns.values()) if (now - c.lastSeen > STALE_AFTER) { c.close(); onHostClose(c); }
+  advertise();
   const room = state.room, game = room && room.phase === "game" ? gameById(room.gameId) : null;
   if (game && game.tick) {
     const next = game.tick(room.game, now);
@@ -255,6 +259,7 @@ export function closeRoom() {
   for (const t of state.dropTimers.values()) clearTimeout(t);
   state.dropTimers.clear();
   state.hostOpened = false;
+  unlist();
   stopHealing();
   forgetHost();
 }
@@ -275,6 +280,7 @@ export function handOver(token, staying) {
   send(c, { t: "handover", room: handed });
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
   state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };
+  unlist();
   setNetNote(`Handing the room to ${seat.name}…`);
   render();
 }
@@ -292,6 +298,7 @@ function letGo() {
   state.dropTimers.clear();
   state.conns.clear();
   state.hostOpened = false;
+  unlist();
   stopHealing();
   forgetHost();
 }

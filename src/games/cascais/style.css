@@ -1,4 +1,4 @@
-/* Cascais. Scoped under .cs; uses the hub's color tokens. */
+/* Cascanoite. Scoped under .cs; uses the hub's color tokens. */
 /* Fills the hub's #stage (a size container). Tall stage: the landscape on top, the panel under it.
    Wide stage: the panel in a column on the left, the landscape on the right. */
 .cs { height: 100%; display: flex; flex-direction: column; gap: 8px; }

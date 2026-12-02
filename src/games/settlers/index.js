@@ -1,6 +1,7 @@
 // The Settlers of Charlatan: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, newGame, act, removePlayer, turnOf, publicVP, totalVP, handSize } from "./rules.js";
 import { view } from "./view.js";
+import { demo } from "./demo.js";
 
 // One line per phase for the status bar: [what you see on your move, what everyone else sees].
 const STATUS = {
@@ -53,4 +54,5 @@ export default {
     return { winners: [g.winner], lines: ranked.map(i => `${g.players[i].name}: ${totalVP(g, i)} points${g.players[i].out ? " (left)" : ""}`) };
   },
   view,
+  demo,
 };

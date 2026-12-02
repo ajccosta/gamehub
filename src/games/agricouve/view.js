@@ -1,4 +1,4 @@
-// Agricouve's board: the shared action spaces and major improvements, one player's farm (SVG, picked
+// Agricoula's board: the shared action spaces and major improvements, one player's farm (SVG, picked
 // in the player strip) and a panel with what this device is doing now, goods, the kitchen and the log.
 import {
   GOODS, ANIMALS, HOUSE, SPACES, CARDS, MAJORS, VERBS, ROWS, COLS, CELLS, EDGES, HARVESTS, ROUNDS,

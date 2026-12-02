@@ -1,6 +1,7 @@
 // Cocó Wars (id "chainpop", its name before): the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, MODS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
+import { demo } from "./demo.js";
 
 // Out of the game, and if it was on time, marked so the strip can say so.
 function knockOut(g, seat, now, flagged) {
@@ -14,6 +15,10 @@ export default {
   id: "chainpop",
   name: "Cocó Wars",
   emoji: "🫧",
+  // One of its own blobs, three dots from popping.
+  icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#e8473f"/>
+    <path d="M2.4 19.5a14 14 0 0 0 27.2 0 16 16 0 0 1-27.2 0z" fill="rgb(0 0 0 / .18)"/>
+    <circle cx="16" cy="10" r="3" fill="#fff"/><circle cx="10.5" cy="19" r="3" fill="#fff"/><circle cx="21.5" cy="19" r="3" fill="#fff"/></svg>`,
   stillBoard: true,  // a grid of blobs reads the same from every side
   tagline: "Grow blobs, pop chains, take the board.",
   minPlayers: 2,
@@ -53,6 +58,7 @@ export default {
   },
   result: g => g.winner === -1 ? null : { winners: g.winner >= 0 ? [g.winner] : [] },
   view,
+  demo,
 };
 
 function turnLine(g, ctx) {

@@ -1,4 +1,4 @@
-// Agricouve: the farming game. Put your family on action spaces to gather, build, plow, sow and grow
+// Agricoula: the farming game. Put your family on action spaces to gather, build, plow, sow and grow
 // the family, then feed everyone at each harvest. Fourteen rounds; the best-rounded farm wins.
 // Pure functions over plain JSON state.
 //

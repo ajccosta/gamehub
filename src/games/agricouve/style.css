@@ -1,4 +1,4 @@
-/* Agricouve. Scoped under .ag; uses the hub's color tokens. */
+/* Agricoula. Scoped under .ag; uses the hub's color tokens. */
 /* Fills the hub's #stage (a size container). Tall stage: one scrolling column, the farm and panel
    first (the action spaces first while you pick one). Wide stage: the action spaces on the left, the
    farm and panel on the right, each scrolling on its own. */

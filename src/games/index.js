@@ -3,6 +3,7 @@
 //
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
+//   icon: SVG markup drawn instead of the emoji on its card (optional)
 //   css: URL of the game's stylesheet (optional)
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st), hidden?(st), group?, icon?, hint?}]
@@ -28,6 +29,10 @@
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
 //   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then
 //     turns only its UI toward the player, not the board (facing.js)
+//   demo(game, rand) -> {seat, action} or null: a move an automatic player could make now (rand() is
+//     like Math.random). The home screen's hover preview plays a game with it on the game's own view.
+//     It should keep the game moving (end turns, finish phases) and favour moves that show off the
+//     board; one act() refuses is skipped. Kept in the game's demo.js.
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
 // The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS

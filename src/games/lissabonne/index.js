@@ -1,6 +1,7 @@
 // Lissabonne: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, FOLLOWERS, newGame, act, removePlayer } from "./rules.js";
 import { view } from "./view.js";
+import { demo } from "./demo.js";
 
 export default {
   id: "lissabonne",
@@ -36,4 +37,5 @@ export default {
     return { winners: g.winners, lines: ranked.map(i => `${g.players[i].name}: ${g.players[i].score} points`) };
   },
   view,
+  demo,
 };

@@ -84,9 +84,20 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .game-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .gc-emoji { grid-row: 1 / 4; font-size: 30px; line-height: 1; }
+.gc-emoji svg { width: 1em; height: 1em; display: block; }
 .gc-name { font: 800 18px/1.1 var(--display); }
 .gc-tag { color: var(--muted); font-size: 13px; }
 .gc-players { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+
+/* The hover preview (preview.js): the game's view laid out for a real screen, shrunk to fit. */
+.preview { position: fixed; z-index: 20; pointer-events: none; background: var(--panel); border: 2px solid var(--line);
+  border-radius: 16px; padding: 8px; box-shadow: 0 12px 32px rgb(0 0 0 / .25); display: flex; flex-direction: column; gap: 6px; }
+.preview[hidden] { display: none; }
+.pv-head { display: flex; gap: 8px; align-items: baseline; font-size: 13px; min-width: 0; }
+.pv-title { font: 800 15px/1.1 var(--display); flex: none; }
+.pv-status { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-frame { width: 100%; aspect-ratio: 960 / 680; overflow: hidden; border-radius: 10px; background: var(--bg); position: relative; }
+.pv-screen { position: absolute; left: 0; top: 0; container-type: size; transform: scale(var(--pv-scale, .45)); transform-origin: 0 0; }
 
 .rules-box summary { cursor: pointer; font-weight: 700; color: var(--muted); }
 .rules-box[open] summary { margin-bottom: 8px; }
@@ -94,6 +105,13 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 /* Lobby */
 .share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .big-code { font: 800 40px/1 var(--display); letter-spacing: 6px; }
+.open-rooms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+.open-rooms:empty { display: none; }
+.open-room { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
+.open-room .gc-emoji { font-size: 24px; }
+.or-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.or-game { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.or-info { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .seat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
 .swatch { width: 26px; height: 26px; border-radius: 50%; flex: none; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18); }

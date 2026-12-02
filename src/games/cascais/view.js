@@ -1,4 +1,4 @@
-// Cascais's board: the landscape picked in the player strip (drag and pinch it), and a panel with the
+// Cascanoite's board: the landscape picked in the player strip (drag and pinch it), and a panel with the
 // market, what this turn asks for, the scoring cards with that landscape's points, and the log.
 // Tiles are drawn from rules.js's tables, so a new habitat, animal or card shows up by itself.
 import { HABITATS, HAB, ANIMALS, ANIMAL, TILES, spots, homes, threeOf, scores, cardFor, unkey } from "./rules.js";

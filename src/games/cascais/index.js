@@ -1,12 +1,13 @@
-// Cascais: the hub-facing module (see games/index.js for the shape).
+// Cascanoite: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, ANIMAL, ANIMALS, HABITATS, newGame, act, removePlayer, scores } from "./rules.js";
 import { view } from "./view.js";
+import { demo } from "./demo.js";
 
 const PHASE = { pick: "take a tile and a token", token: "place the token" };
 
 export default {
   id: "cascais",
-  name: "Cascais",
+  name: "Cascanoite",
   emoji: "🦊",
   pickPlayer: true,  // everyone grows their own landscape: the player strip picks whose is shown
   tagline: "Grow a landscape of habitats and fill it with wildlife.",
@@ -47,4 +48,5 @@ export default {
     };
   },
   view,
+  demo,
 };

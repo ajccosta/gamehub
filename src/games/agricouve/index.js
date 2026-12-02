@@ -1,12 +1,13 @@
-// Agricouve: the hub-facing module (see games/index.js for the shape).
+// Agricoula: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, SPACES, ROUNDS, HARVESTS, newGame, act, removePlayer, turnOf, scoreSheet, need } from "./rules.js";
 import { view } from "./view.js";
+import { demo } from "./demo.js";
 
 const nextHarvest = g => HARVESTS.find(r => r >= g.round);
 
 export default {
   id: "agricouve",
-  name: "Agricouve",
+  name: "Agricoula",
   emoji: "🥬",
   tagline: "Farm, fence, feed the family, fourteen rounds.",
   minPlayers: 1,
@@ -47,4 +48,5 @@ export default {
     return { winners: g.winners, lines: ranked.map(i => `${g.players[i].name}: ${scoreSheet(g.players[i]).total} points`) };
   },
   view,
+  demo,
 };
