@@ -2,7 +2,7 @@
 
 **Play:** https://ajccosta.github.io/gamehub/
 
-Browser board games to play with friends, peer to peer. Pick a game, open a room, share the code, play. When a game ends, everyone returns to the same room and the host can pick another game. Hover a game on the home screen to watch automatic players play a few moves of it on its real board.
+Browser board games to play with friends, peer to peer. Pick a game, open a room, share the code, play. When a game ends, everyone returns to the same room and the host can pick another game. Hover a game on the home screen (or hold it down for a second on a phone) to watch automatic players play a few moves of it on its real board.
 
 ## Games
 

@@ -8,22 +8,49 @@ import { forgetView } from "./ui.js";
 const NAMES = ["André", "Inês", "Lourenço", "Miguel", "Sofia", "Francisco"];
 const SCREEN = { w: 960, h: 680 };   // the size the view lays itself out for, before shrinking
 const PANEL_W = 520;   // at most; narrower on a small screen
-const OPEN_AFTER = 250, STEP = 1000, REST = 3500, MAX_REFUSED = 25;
+const OPEN_AFTER = 250, HOLD = 900, STEP = 1000, REST = 3500, MAX_REFUSED = 25;
+const SLOP = 10;   // px a held finger may drift before it counts as scrolling
 
 let run = null; // {game, card, g, ctx, timer, refused}
 
-// Make a card show its game's preview while hovered (with a mouse) or focused from the keyboard.
+// Make a card show its game's preview while hovered (with a mouse), focused from the keyboard, or
+// held down for about a second (with a finger); the preview closes when the finger lifts, and that
+// lift doesn't also pick the card.
 export function previewOn(card, game) {
   if (!game.demo) return;
-  let wait = null;
-  const open = () => { clearTimeout(wait); wait = setTimeout(() => startPreview(card, game), OPEN_AFTER); };
+  let wait = null, press = null;
+  const open = after => { clearTimeout(wait); wait = setTimeout(() => startPreview(card, game), after); };
   const close = () => { clearTimeout(wait); if (run && run.card === card) stopPreview(); };
-  card.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") open(); });
-  card.addEventListener("pointerleave", close);
-  card.addEventListener("focus", () => { if (card.matches(":focus-visible")) open(); });
+  card.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") open(OPEN_AFTER); });
+  card.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") close(); });
+  card.addEventListener("focus", () => { if (card.matches(":focus-visible")) open(OPEN_AFTER); });
   card.addEventListener("blur", close);
+  card.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch") return;
+    press = { x: e.clientX, y: e.clientY };
+    open(HOLD);
+  });
+  card.addEventListener("pointermove", e => {
+    if (press && !(run && run.card === card) && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) { press = null; clearTimeout(wait); }
+  });
+  const lift = () => {
+    if (!press) return;
+    press = null;
+    if (run && run.card === card) { swallowClick(); close(); } else clearTimeout(wait);
+  };
+  card.addEventListener("pointerup", lift);
+  card.addEventListener("pointercancel", lift);
+  // No long-press menu or text selection over a held card.
+  card.addEventListener("contextmenu", e => { if (press) e.preventDefault(); });
   // The cards are redrawn when one is picked: keep playing on the new card under the pointer.
   if (run && run.game === game && card.matches(":hover")) { run.card = card; place(card); }
+}
+
+// The click that follows lifting a finger off a previewed card: drop it before it reaches the card.
+function swallowClick() {
+  const eat = e => { e.preventDefault(); e.stopPropagation(); };
+  addEventListener("click", eat, { capture: true, once: true });
+  setTimeout(() => removeEventListener("click", eat, { capture: true }), 400);
 }
 
 export function stopPreview() {
