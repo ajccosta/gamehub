@@ -7,6 +7,17 @@ export default {
   id: "charlatan",
   name: "Charlatan the Dice Game",
   emoji: "🎲",
+  // A resource die seen from a corner: grain on top, ore and lumber on the sides. Each face is drawn
+  // on a 10×10 grid and slanted onto the cube.
+  icon: `<svg viewBox="0 0 32 32" aria-hidden="true">
+    <g transform="matrix(1.3 -.75 1.3 .75 3 9.5)"><rect width="10" height="10" fill="#e8c547"/>
+      <path d="M5 9.2V3" stroke="#9a7417" stroke-width=".6" stroke-linecap="round"/>
+      <g fill="#9a7417"><ellipse cx="5" cy="2" rx=".6" ry="1.1"/>${[3.6, 5.3, 7].map(y => `<ellipse cx="4.1" cy="${y}" rx=".6" ry="1.1" transform="rotate(-35 4.1 ${y})"/><ellipse cx="5.9" cy="${y}" rx=".6" ry="1.1" transform="rotate(35 5.9 ${y})"/>`).join("")}</g></g>
+    <g transform="matrix(1.3 .75 0 1.4 3 9.5)"><rect width="10" height="10" fill="#8c94a6"/>
+      <path d="M1.2 8.5 4.3 2.5 6 5.3 7.2 3.8 9 8.5z" fill="#5d6475"/><path d="M3.4 4.2 4.3 2.5 5.2 4.1 4.3 4.7z" fill="#fff"/></g>
+    <g transform="matrix(1.3 -.75 0 1.4 16 17)"><rect width="10" height="10" fill="#3f9b57"/>
+      <path d="M5 1.5 8.2 7H1.8z" fill="#22603a"/><rect x="4.4" y="7" width="1.2" height="1.8" fill="#6d4a2a"/></g>
+    <path d="M16 2 29 9.5v14L16 31 3 23.5v-14zM3 9.5 16 17l13-7.5M16 17v14" fill="none" stroke="rgb(0 0 0 / .45)" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
   tagline: "Roll resources, build your island.",
   minPlayers: 1,
   maxPlayers: 8,
