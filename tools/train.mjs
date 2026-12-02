@@ -40,7 +40,7 @@ if (!total) { console.error(`no ${ai.FEATURES} data in ${dir}: run tools/selfpla
 const keep = Math.min(1, o["max-rows"] / total);
 let X = new Float32Array(Math.ceil(Math.min(total, o["max-rows"]) * 1.01 + 1000) * F), Y = new Float32Array(X.length / F), n = 0;
 for (const f of files) {
-  const rows = new Float32Array(readFileSync(f).buffer.slice(0));
+  const bytes = readFileSync(f), rows = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + (bytes.length & ~3)));   // a run cut short may end mid-row
   for (let r = 0; r + W <= rows.length; r += W) {
     if (keep < 1 && rand() >= keep) continue;
     if (n === Y.length) break;

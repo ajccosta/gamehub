@@ -6,7 +6,8 @@
 //   g++ -O3 -march=native -pthread -o tools/cpp/chainpop tools/cpp/chainpop.cpp
 //   tools/cpp/chainpop seats --openers swap --depth 7 --games 2000      who wins by turn order
 //   tools/cpp/chainpop selfplay --depth 3 --games 10000 --out data/chainpop/c1   training data
-//                                         (--minutes: stop starting games after that long)
+//                                         (--minutes: stop starting games after that long;
+//                                          --every: checkpoint seconds, default 60)
 //   tools/cpp/chainpop trace < positions.txt                           for the test
 //
 // seats flags: --players 2  --games 1000  --depth 4  --openers swap,skip (any of OPENERS below, or
@@ -610,6 +611,7 @@ static int selfplay(int argc, char** argv) {
   int games = 1000, depth = 3, opening = 2, players = 0;
   unsigned threads = std::thread::hardware_concurrency();
   double explore = 0.05, sample = 0.25, minutes = 0;
+  int every = 60;
   uint64_t seed = std::random_device{}();
   string out = "data/chainpop";
   for (int i = 2; i + 1 < argc; i += 2) {
@@ -618,7 +620,7 @@ static int selfplay(int argc, char** argv) {
     else if (k == "--explore") explore = std::stod(v); else if (k == "--opening") opening = std::stoi(v);
     else if (k == "--sample") sample = std::stod(v); else if (k == "--threads") threads = std::stoi(v);
     else if (k == "--players") players = std::stoi(v); else if (k == "--out") out = v;
-    else if (k == "--minutes") minutes = std::stod(v);
+    else if (k == "--minutes") minutes = std::stod(v); else if (k == "--every") every = std::stoi(v);
     else if (k == "--seed") seed = std::stoull(v);
     else { fprintf(stderr, "unknown flag %s\n", k.c_str()); return 2; }
   }
@@ -631,10 +633,29 @@ static int selfplay(int argc, char** argv) {
   std::atomic<int> next{0};
   std::atomic<long> rows{0}, plies{0}, done{0};
   auto t0 = std::chrono::steady_clock::now();
+  // The run's .json goes down first and is rewritten at every checkpoint (atomically), and each
+  // thread appends its rows at least every `every` seconds: a run stopped any way keeps all but the
+  // last checkpoint's worth, and train.mjs reads it as is.
+  std::mutex metaMu;
+  auto writeMeta = [&]() {
+    std::lock_guard<std::mutex> lock(metaMu);
+    string path = out + "/" + stamp + ".json", tmp = path + ".tmp";
+    FILE* m = fopen(tmp.c_str(), "w");
+    fprintf(m, "{\n \"game\": \"chainpop\",\n \"features\": \"%s\",\n \"columns\": [", FEATURES);
+    for (int k = 0; k < NF; k++) fprintf(m, "\"%s\", ", FEATURE_NAMES[k]);
+    fprintf(m, "\"win\", \"place\"],\n \"player\": \"heuristic@d%d (C++)\",\n \"explore\": %g,\n \"opening\": %d,\n \"sample\": %g,\n \"games\": %ld,\n \"rows\": %ld,\n \"files\": [",
+      depth, explore, opening, sample, (long)done, (long)rows);
+    for (unsigned i = 0; i < threads; i++) fprintf(m, "%s\"%s-%u.f32\"", i ? ", " : "", stamp, i);
+    fprintf(m, "]\n}\n");
+    fclose(m);
+    rename(tmp.c_str(), path.c_str());
+  };
+  writeMeta();
   auto worker = [&](unsigned id) {
     std::mt19937_64 rng(seed * 1000003 + id);
     std::uniform_real_distribution<double> U(0, 1);
     Table T(16);
+    auto saved = std::chrono::steady_clock::now();
     FILE* f = fopen((out + "/" + stamp + "-" + std::to_string(id) + ".f32").c_str(), "wb");
     vector<float> buf;
     for (int g; (g = next++) < games;) {
@@ -667,8 +688,12 @@ static int selfplay(int argc, char** argv) {
         buf.push_back(winner == s ? 1 : winner < 0 ? 0 : -1);
         buf.push_back(P > 1 ? 1 - 2.0 * place[s] / (P - 1) : 0);
       }
-      if (buf.size() > (1 << 20)) { fwrite(buf.data(), 4, buf.size(), f); buf.clear(); }
       rows += seen.size(); plies += ply;
+      if (buf.size() > (1 << 20) || std::chrono::steady_clock::now() - saved > std::chrono::seconds(every)) {
+        fwrite(buf.data(), 4, buf.size(), f); fflush(f); buf.clear();
+        saved = std::chrono::steady_clock::now();
+        writeMeta();
+      }
       long d = ++done;
       if (d % 200 == 0) {
         double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -681,14 +706,7 @@ static int selfplay(int argc, char** argv) {
   vector<std::thread> pool;
   for (unsigned i = 0; i < threads; i++) pool.emplace_back(worker, i);
   for (auto& t : pool) t.join();
-  FILE* m = fopen((out + "/" + stamp + ".json").c_str(), "w");
-  fprintf(m, "{\n \"game\": \"chainpop\",\n \"features\": \"%s\",\n \"columns\": [", FEATURES);
-  for (int k = 0; k < NF; k++) fprintf(m, "\"%s\", ", FEATURE_NAMES[k]);
-  fprintf(m, "\"win\", \"place\"],\n \"player\": \"heuristic@d%d (C++)\",\n \"explore\": %g,\n \"opening\": %d,\n \"sample\": %g,\n \"games\": %d,\n \"rows\": %ld,\n \"files\": [",
-    depth, explore, opening, sample, (int)done, (long)rows);
-  for (unsigned i = 0; i < threads; i++) fprintf(m, "%s\"%s-%u.f32\"", i ? ", " : "", stamp, i);
-  fprintf(m, "]\n}\n");
-  fclose(m);
+  writeMeta();
   double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   fprintf(stderr, "done: %ld games, %ld rows, %.0f s\n", (long)done, (long)rows, secs);
   return 0;
