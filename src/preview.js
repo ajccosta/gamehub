@@ -4,8 +4,8 @@
 import { readSettings } from "./settings.js";
 import { $, el, colorFor } from "./utils.js";
 import { forgetView } from "./ui.js";
+import { AI_NAMES as NAMES } from "./ai/levels.js";
 
-const NAMES = ["André", "Inês", "Lourenço", "Miguel", "Sofia", "Francisco"];
 const SCREEN = { w: 960, h: 680 };   // the size the view lays itself out for, before shrinking
 const PANEL_W = 520;   // at most; narrower on a small screen
 const OPEN_AFTER = 250, HOLD = 900, STEP = 1000, REST = 3500, MAX_REFUSED = 25;

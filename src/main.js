@@ -2,7 +2,7 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, addLocalPlayer, resumeHost, reopenHost, hostHeartbeat, hostLeave, canHost } from "./host.js";
+import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat, hostLeave, canHost } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
@@ -10,6 +10,7 @@ import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watch
 import { loadPublic, setPublic } from "./lobbies.js";
 import { onSheet, openSheet } from "./sheets.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
+import { openReview } from "./review.js";
 
 applyPrefs();
 
@@ -31,6 +32,12 @@ $("add-local").addEventListener("click", () => {
   $("local-name").value = "";
   addLocalPlayer(name);
 });
+$("add-ai").addEventListener("click", () => addAIPlayer($("ai-level").value, $("ai-brain").value));
+$("review-game").addEventListener("click", () => {
+  const room = state.room;
+  openReview({ gameId: room.gameId, seats: room.seats.map(s => ({ name: s.name, color: s.color })), history: room.history });
+});
+$("review-last").addEventListener("click", () => openReview(state.room.last));
 $("local-name").addEventListener("keydown", e => { if (e.key === "Enter") $("add-local").click(); });
 $("start").addEventListener("click", startGame);
 $("public-on").addEventListener("change", e => setPublic(e.target.checked));
@@ -61,7 +68,7 @@ $("chat-form").addEventListener("submit", e => {
 onSheet("chat", { open() { markChatRead(); if (matchMedia("(pointer: fine)").matches) $("chat-input").focus(); } });
 onSheet("prefs", { open: renderPrefs });
 $("chat-toast").addEventListener("click", () => openSheet("chat"));
-addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-"))) e.preventDefault(); });
+addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !s.ai)) e.preventDefault(); });
 
 // Heartbeats and game clocks. The host also runs the game's `tick` here (e.g. a player running out of time).
 let lastPing = 0;

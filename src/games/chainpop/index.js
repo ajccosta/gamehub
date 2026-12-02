@@ -2,6 +2,7 @@
 import { SETTINGS, MODS, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 // Out of the game, and if it was on time, marked so the strip can say so.
 function knockOut(g, seat, now, flagged) {
@@ -59,6 +60,7 @@ export default {
   result: g => g.winner === -1 ? null : { winners: g.winner >= 0 ? [g.winner] : [] },
   view,
   demo,
+  ai,
 };
 
 function turnLine(g, ctx) {

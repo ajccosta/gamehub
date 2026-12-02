@@ -6,11 +6,11 @@ import { el } from "../../utils.js";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let board, shown, ctx, queue = [], busy = false;
+let board, shown, ctx, queue = [], busy = false, hinted = -1;
 
 export const view = {
   mount(stage) {
-    shown = null; queue = []; busy = false;
+    shown = null; queue = []; busy = false; hinted = -1;
     board = el("div", "cp-board");
     const wrap = el("div", "cp");
     wrap.append(board);
@@ -18,6 +18,11 @@ export const view = {
   },
   render(g, c) { ctx = c; queue.push(g); pump(); },
   busy: () => busy || queue.length > 0,
+  // The game review marks a move it suggests (an action, or null for none).
+  hint(a) {
+    hinted = a ? a.cell : -1;
+    if (board) [...board.children].forEach((c, i) => c.classList.toggle("hint", i === hinted));
+  },
 };
 
 async function pump() {
@@ -78,6 +83,7 @@ function draw(g, cells, wave, last, settled) {
     if (goneSet.has(i)) { cell.classList.remove("crumble"); void cell.offsetWidth; cell.classList.add("crumble"); }
     cell.classList.toggle("can", interactive && canPlay(g, i));
     cell.classList.toggle("last", i === last);
+    cell.classList.toggle("hint", i === hinted);
     const what = t === "rock" ? "rock" : t === "bomb" ? "bomb" : t === "gold" ? "golden square" : "";
     cell.setAttribute("aria-label", (x.o < 0 ? what || "empty" : `${g.players[x.o].name}, ${x.n} dots`) + (x.o >= 0 && what ? `, on a ${what}` : ""));
     const k = Math.min(x.n, g.popAt);

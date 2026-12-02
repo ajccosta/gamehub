@@ -33,6 +33,19 @@
 //     like Math.random). The home screen's hover preview plays a game with it on the game's own view.
 //     It should keep the game moving (end turns, finish phases) and favour moves that show off the
 //     board; one act() refuses is skipped. Kept in the game's demo.js.
+//   ai: computer players and game review, kept in the game's ai.js (which imports nothing from the
+//     page, so the search worker and the Node tools load it too). With it the lobby offers computer
+//     seats and a finished game can be reviewed move by move. The search (ai/search.js) works on
+//     the hook's own fast copy of the rules:
+//       encode(game) -> pos   moves(pos) -> [move]   play(pos, move) -> pos   turn(pos) -> seat or -1
+//       result(pos, seat) -> 1 won, -1 lost, 0 nobody won, null still on
+//       hash(pos) -> [h, check] (32-bit ints)   evaluate(pos, seat) -> -1..1, the hand-written heuristic
+//       order?(pos, moves) -> promising first   chance?(pos) -> [[p, pos]] for dice and the like
+//       features(pos, seat) -> Float32Array, FEATURES (a version: bump it when they change), FEATURE_NAMES
+//       action(move) -> the hub action   moveOf(action) -> move or null   describe?(move, pos) -> "C4"
+//       nets: [{id, name, url}] trained networks (tools/train.mjs) offered besides the heuristic
+//       training.newGame(rand, players?) -> a varied game for self-play and the arena (tools/)
+//     view.hint?(action | null) marks a suggested move on the board (the review's best move).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
 // The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS

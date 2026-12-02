@@ -12,15 +12,20 @@ import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions
 import { myName, homeError, setNetNote, setLost, render, receive } from "./ui.js";
 import { becomeClient, leave, NO_SERVER } from "./client.js";
 import { advertise, relist, unlist } from "./lobbies.js";
+import { driveAI } from "./ai/driver.js";
+import { AI_NAMES } from "./ai/levels.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
 const SAVE_KEY = "gh-host", SAVE_MAX_AGE = 6 * 3600e3;
 const HANDOVER_WAIT = 5000;          // how long the new host has to say it took the room
-const isRemote = s => s.ctrl !== "host" && !s.ctrl.startsWith("local-");
+const HISTORY_MAX = 5000;            // steps of a game kept for reviewing it afterwards
+// Computer players (ctrl "ai-N", with `ai: {level, brain}`) are played by whichever tab is hosting.
+const isAI = s => !!s.ai;
+const isRemote = s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !isAI(s);
 
 export function hostMine(token) {
-  return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token : !state.conns.has(s.ctrl) && !isRemote(s)).map(([, i]) => i);
+  return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token : !state.conns.has(s.ctrl) && !isRemote(s) && !isAI(s)).map(([, i]) => i);
 }
 export function recolor() { state.room.seats.forEach((s, i) => s.color = colorFor(i)); }
 export function broadcast() {
@@ -29,6 +34,7 @@ export function broadcast() {
   save();
   advertise();
   receive(state.room, hostMine(null), now);
+  driveAI();
 }
 function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
 
@@ -164,10 +170,11 @@ export function hostHeartbeat() {
   const now = Date.now();
   for (const c of state.conns.values()) if (now - c.lastSeen > STALE_AFTER) { c.close(); onHostClose(c); }
   advertise();
+  driveAI();
   const room = state.room, game = room && room.phase === "game" ? gameById(room.gameId) : null;
   if (game && game.tick) {
     const next = game.tick(room.game, now);
-    if (next) { room.game = next; broadcast(); }
+    if (next) { room.game = next; record(-1, null, next); broadcast(); }
   }
 }
 
@@ -182,16 +189,27 @@ export function dropSeat(ctrl) {
 export function hostAct(seat, action) {
   const room = state.room;
   if (room.phase !== "game" || seat < 0 || state.handover) return;
-  const next = gameById(room.gameId).act(room.game, seat, action, Date.now());
+  const now = Date.now(), next = gameById(room.gameId).act(room.game, seat, action, now);
   if (!next) return;
   room.game = next;
+  record(seat, action, null, now);
   broadcast();
 }
 
 export function knockOut(seat) {
   const room = state.room;
   room.game = gameById(room.gameId).removePlayer(room.game, seat, Date.now());
+  record(seat, null, room.game);
   broadcast();
+}
+
+// Games with a computer player (an `ai` hook) keep their moves, for reviewing them afterwards: the
+// start, then each move as {seat, action, at} (the game replays it with its own act), and anything
+// else that changed the game (a player removed, a clock running out) as the state it led to.
+function record(seat, action, after, at) {
+  const h = state.room.history;
+  if (!h || h.steps.length >= HISTORY_MAX) return;
+  h.steps.push(action ? { seat, action, at } : { seat, state: after });
 }
 
 export function addChat(name, color, text) {
@@ -209,6 +227,8 @@ export function pickGame(id) {
   const room = state.room, game = gameById(id);
   room.gameId = game.id;
   room.settings[game.id] = readSettings(game.settings, room.settings[game.id]);
+  // Only games with an `ai` hook can seat computers.
+  if (!game.ai && room.seats.some(isAI)) { room.seats = room.seats.filter(s => !isAI(s)); recolor(); }
   broadcast();
 }
 
@@ -222,6 +242,7 @@ export function startGame() {
   if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers) return;
   room.phase = "game";
   room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color })), room.settings[game.id], Date.now());
+  room.history = game.ai ? { start: room.game, steps: [] } : null;
   broadcast();
 }
 
@@ -230,13 +251,17 @@ export function startGame() {
 export function backToLobby() {
   const room = state.room;
   if (room.phase !== "game") return;
+  const played = room.seats.map(s => ({ name: s.name, color: s.color }));
   room.seats = room.seats.filter(s => !s.left);
   for (const s of room.seats) if (!s.online) graceDrop(s.ctrl);
   // Spectators who arrived mid-game get a seat for the next one.
   for (const [token, c] of state.conns) if (c.open && !room.seats.some(s => s.ctrl === token)) room.seats.push({ name: c.playerName, color: "", ctrl: token, online: true });
   recolor();
+  // The game just played stays reviewable from the lobby until the next one ends.
+  if (room.history) room.last = { gameId: room.gameId, seats: played, history: room.history };
   room.phase = "lobby";
   room.game = null;
+  room.history = null;
   broadcast();
 }
 
@@ -253,6 +278,17 @@ export function addLocalPlayer(rawName) {
   if (room.seats.length >= gameById(room.gameId).maxPlayers) return;
   const name = rawName.trim().slice(0, 16) || `Player ${room.seats.length + 1}`;
   room.seats.push({ name, color: "", ctrl: "local-" + (++state.localCounter), online: true });
+  recolor();
+  broadcast();
+}
+
+// A computer player: `level` from ai/levels.js LEVELS, `brain` the heuristic or one of the game's networks.
+export function addAIPlayer(level, brain) {
+  const room = state.room;
+  if (room.phase !== "lobby" || room.seats.length >= gameById(room.gameId).maxPlayers || !gameById(room.gameId).ai) return;
+  const taken = new Set(room.seats.map(s => s.name));
+  const name = AI_NAMES.find(n => !taken.has(n)) || `Computer ${room.seats.length + 1}`;
+  room.seats.push({ name, color: "", ctrl: "ai-" + (++state.localCounter), online: true, ai: { level, brain } });
   recolor();
   broadcast();
 }
@@ -284,9 +320,9 @@ export function handOver(token, staying) {
   const room = state.room, c = state.conns.get(token), seat = room.seats.find(s => s.ctrl === token);
   if (state.handover || !seat || !canHost(seat)) return;
   // Leaving takes this device's players with it, as if each had left.
-  if (!staying) for (const ctrl of room.seats.filter(s => !isRemote(s)).map(s => s.ctrl)) dropSeat(ctrl);
+  if (!staying) for (const ctrl of room.seats.filter(s => !isRemote(s) && !isAI(s)).map(s => s.ctrl)) dropSeat(ctrl);
   const handed = JSON.parse(JSON.stringify(room));
-  for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) ? s.ctrl : TOKEN;
+  for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
   send(c, { t: "handover", room: handed });
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
   state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };

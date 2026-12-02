@@ -5,6 +5,8 @@ import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver } from "./host.js";
+import { LEVELS, levelById, brainsOf } from "./ai/levels.js";
+import { openReview, reviewing } from "./review.js";
 import { sendAction, joinGame, sendName } from "./client.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
@@ -22,7 +24,7 @@ export function show(screen) {
   if (noChat && sheetOpen("chat")) closeSheet();
 }
 // Everyone in the room is on this device (and nobody is watching): there's no one to chat with.
-const allHere = () => state.role === "host" && !!state.room && state.conns.size === 0 && state.room.seats.every((_, i) => state.mine.includes(i));
+const allHere = () => state.role === "host" && !!state.room && state.conns.size === 0 && state.room.seats.every((s, i) => state.mine.includes(i) || s.ai);
 export function setNetNote(t) { $("net-note").textContent = t; }
 // The connection banner: a message while reconnecting, null once everything is fine again.
 export function setLost(msg) {
@@ -147,7 +149,7 @@ function renderLobby() {
   $("seats").replaceChildren(...room.seats.map((s, i) => {
     const li = el("li", "seat");
     const host_ = s.ctrl === "host";
-    const tag = !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
+    const tag = s.ai ? computerTag(game, s.ai) : !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
     li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
     if (host && canHost(s)) {
       const h = el("button", "ghost small", "Make host");
@@ -169,16 +171,41 @@ function renderLobby() {
   const seating = passAndPlay(mine) && facingOn();
   $("seating").hidden = !seating;
   if (seating) $("seating").replaceChildren(seatingPicker(mine.map(i => room.seats[i]), render));
+  const last = room.last && gameById(room.last.gameId);
+  $("review-last").hidden = !(last && last.ai);
+  if (last) $("review-last").textContent = `Review the last game of ${last.name}`;
   const st = room.settings[game.id];
   $("lobby-info").textContent = host ? "" : [game.name, describeSettings(game.settings, st, room.seats.length)].filter(Boolean).join(" · ");
   if (host) {
     renderSettings(game, st);
     const n = room.seats.length, full = n >= game.maxPlayers;
     $("add-local-row").hidden = full;
+    $("add-ai-row").hidden = full || !game.ai;
+    if (game.ai) aiChoices(game);
     $("start").disabled = n < game.minPlayers || n > game.maxPlayers;
     $("start").textContent = n < game.minPlayers ? `Need at least ${game.minPlayers} players`
       : n > game.maxPlayers ? `${game.name} takes at most ${game.maxPlayers}` : `Start ${game.name} · ${n} player${n > 1 ? "s" : ""}`;
   }
+}
+
+// "computer · Hard", plus the network it scores positions with when it isn't the hand-written one.
+function computerTag(game, ai) {
+  const brain = game.ai && brainsOf(game.ai).find(b => b.id === ai.brain);
+  return ["computer", levelById(ai.level).name, brain && brain.id !== "heuristic" ? brain.name : ""].filter(Boolean).join(" · ");
+}
+// The level and brain pickers for adding a computer, refilled when the game changes (keeping the picks).
+function aiChoices(game) {
+  const fill = (sel, list, def) => {
+    if (sel.dataset.game === game.id) return;
+    const was = sel.value;
+    sel.dataset.game = game.id;
+    sel.replaceChildren(...list.map(x => { const o = el("option", null, x.name); o.value = x.id; return o; }));
+    sel.value = list.some(x => x.id === was) ? was : def;
+  };
+  fill($("ai-level"), LEVELS, "normal");
+  const brains = brainsOf(game.ai);
+  fill($("ai-brain"), brains, "heuristic");
+  $("ai-brain").hidden = brains.length < 2;
 }
 
 // One labelled select per settings entry, updated in place (so an open dropdown survives a re-render).
@@ -287,6 +314,8 @@ function renderGame() {
   if (turn >= 0 && !res) st.append(swatch(room.seats[turn].color));
   const offline = turn >= 0 && !res && room.seats[turn] && !room.seats[turn].online;
   st.append(game.status(g, ctx) + (offline ? " (offline)" : ""));
+  // The review screen has the game's view meanwhile (views keep one board each): resume after it.
+  if (reviewing()) { mounted = null; renderResult(game, g, res); return; }
   if (!mounted || mounted.id !== game.id) {
     const stage = $("turner");
     stage.replaceChildren();
@@ -352,6 +381,7 @@ function renderResult(game, g, res) {
     : w.length === 1 ? (isYou(w[0]) ? "You win!" : `${seats[w[0]].name} wins!`)
     : `${w.map(i => seats[i].name).join(" & ")} tie!`);
   $("result-lines").replaceChildren(...(res.lines || []).map(t => el("li", null, t)));
+  $("review-game").hidden = !game.ai || !state.room.history;
   // Spectators follow whoever sends the room back.
   const seated = state.mine.length > 0;
   $("again").hidden = !seated;
