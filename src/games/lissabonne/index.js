@@ -7,6 +7,11 @@ export default {
   id: "lissabonne",
   name: "Lissabonne",
   emoji: "🏰",
+  // A tile: a city across the top with its shield, a road running out of it, field around.
+  icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="3" fill="#7fae4f" stroke="rgb(0 0 0 / .2)" stroke-width="1.5"/>
+    <path d="M16 30V17" stroke="#5e5a4e" stroke-width="6"/><path d="M16 30V17" stroke="#efe6cf" stroke-width="3.5"/>
+    <path d="M2 5a3 3 0 0 1 3-3h22a3 3 0 0 1 3 3v4Q16 19 2 9z" fill="#c98b4d" stroke="#7a4e25" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M13.5 4.5h5V7q0 2.6-2.5 3.6Q13.5 9.6 13.5 7z" fill="#2f6fd1" stroke="#fff" stroke-width="1"/></svg>`,
   tagline: "Lay tiles, build cities and roads, claim them.",
   minPlayers: 2,
   maxPlayers: 5,

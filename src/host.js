@@ -124,6 +124,8 @@ function onHostData(conn, msg) {
   } else if (msg.t === "act" && conn.token && room.phase === "game") {
     const own = Number.isInteger(msg.seat) && room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token;
     hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
+  } else if (msg.t === "name" && conn.token) {
+    if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) renameSeat(msg.seat, String(msg.name || ""));
   } else if (msg.t === "chat" && conn.token) {
     const seat = room.seats.find(s => s.ctrl === conn.token);
     addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);
@@ -235,6 +237,14 @@ export function backToLobby() {
   recolor();
   room.phase = "lobby";
   room.game = null;
+  broadcast();
+}
+
+// Players can change their name while the room is in the lobby.
+export function renameSeat(i, rawName) {
+  const room = state.room, seat = room.seats[i], name = rawName.trim().slice(0, 16);
+  if (room.phase !== "lobby" || !seat || !name || seat.name === name) return;
+  seat.name = name;
   broadcast();
 }
 

@@ -9,6 +9,11 @@ export default {
   id: "agricouve",
   name: "Agricoula",
   emoji: "🥬",
+  // A corner of a farm: a plowed field beside a wooden house.
+  icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="3" fill="#6f9f4a"/>
+    <rect x="4.5" y="4.5" width="11" height="23" rx="1.5" fill="#b07a43"/><path d="M7.5 7v18M10 7v18M12.5 7v18" stroke="#6d4a2a" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M18.5 27V17.5h10V27z" fill="#d9a86a" stroke="#7b4f24" stroke-width="1.2"/><path d="M17 18l6.5-6.5L30 18z" fill="#c0453a"/>
+    <path d="M22.3 27v-5.5h2.4V27z" fill="#6d4a2a"/></svg>`,
   tagline: "Farm, fence, feed the family, fourteen rounds.",
   minPlayers: 1,
   maxPlayers: 5,

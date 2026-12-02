@@ -9,6 +9,10 @@ export default {
   id: "cascais",
   name: "Cascanoite",
   emoji: "🦊",
+  // A tile half forest, half river, with a salmon token on it.
+  icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1.5 16 8.8 3.5h14.4L30.5 16z" fill="#2f7a43"/><path d="M1.5 16h29l-7.3 12.5H8.8z" fill="#3f86d4"/>
+    <circle cx="16" cy="16" r="7.5" fill="#f6ecd2" stroke="#5b4a30" stroke-width="2"/>
+    <path d="M11.5 16q4.2-4 8 0q-3.8 4-8 0zM19 16l3-2.6v5.2z" fill="#e0703a"/></svg>`,
   pickPlayer: true,  // everyone grows their own landscape: the player strip picks whose is shown
   tagline: "Grow a landscape of habitats and fill it with wildlife.",
   minPlayers: 1,

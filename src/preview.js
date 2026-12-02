@@ -5,7 +5,7 @@ import { readSettings } from "./settings.js";
 import { $, el, colorFor } from "./utils.js";
 import { forgetView } from "./ui.js";
 
-const NAMES = ["Ana", "Rui", "Inês", "Tiago"];
+const NAMES = ["André", "Inês", "Lourenço", "Miguel", "Sofia", "Francisco"];
 const SCREEN = { w: 960, h: 680 };   // the size the view lays itself out for, before shrinking
 const PANEL_W = 520;   // at most; narrower on a small screen
 const OPEN_AFTER = 250, STEP = 1000, REST = 3500, MAX_REFUSED = 25;
@@ -54,7 +54,8 @@ function startPreview(card, game) {
 function deal() {
   const { game } = run, screen = $("preview").querySelector(".pv-screen");
   const n = Math.min(game.maxPlayers, Math.max(game.minPlayers, 3));
-  const seats = Array.from({ length: n }, (_, i) => ({ name: NAMES[i % NAMES.length], color: colorFor(i), ctrl: "demo", online: true }));
+  const names = [...NAMES].sort(() => Math.random() - .5);
+  const seats = Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], color: colorFor(i), ctrl: "demo", online: true }));
   run.g = game.newGame(seats.map(({ name, color }) => ({ name, color })), readSettings(game.settings), Date.now());
   run.refused = 0;
   run.ctx = { mine: [], seats, you: () => false, viewing: null, now: Date.now, act() {}, redraw() {} };

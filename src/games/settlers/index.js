@@ -18,6 +18,9 @@ export default {
   id: "settlers",
   name: "The Settlers of Charlatan",
   emoji: "🏝️",
+  // A grain field with a settlement on it, as on the board.
+  icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.5 28.6 8.8v14.4L16 30.5 3.4 23.2V8.8z" fill="#e8c547" stroke="#f3e3b3" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M10 22v-6.5l6-5 6 5V22z" fill="#e8473f" stroke="rgb(0 0 0 / .4)" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
   tagline: "Settle the island, trade, and race to ten.",
   minPlayers: 2,
   maxPlayers: 4,

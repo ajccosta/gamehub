@@ -3,9 +3,9 @@
 import { GAMES, gameById } from "./games/index.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
-import { $, el, store } from "./utils.js";
+import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver } from "./host.js";
-import { sendAction, joinGame } from "./client.js";
+import { sendAction, joinGame, sendName } from "./client.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -78,6 +78,24 @@ export function renderHome() {
   rulesList($("home-rules"), picked);
 }
 
+// A seat this device plays, named in place. Renaming this device's own player also changes the name
+// it's remembered by (and rejoins with).
+function nameInput(s) {
+  const input = el("input", "seat-name seat-edit");
+  input.value = s.name;
+  input.maxLength = 16;
+  input.dataset.rename = s.ctrl;
+  input.setAttribute("aria-label", "Name");
+  input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
+  input.addEventListener("change", () => {
+    const name = input.value.trim().slice(0, 16), i = state.room.seats.findIndex(x => x.ctrl === s.ctrl);
+    if (!name || i < 0) { input.value = s.name; return; }
+    if (s.ctrl === "host" || s.ctrl === TOKEN) { $("name").value = name; store.set("gh-name", name); }
+    sendName(i, name);
+  });
+  return input;
+}
+
 // The public rooms (lobbies.js), refreshed while the home screen is on screen.
 const ROOMS_EVERY = 5000;
 let roomsLoop = 0;
@@ -101,8 +119,8 @@ function renderOpenRooms(list) {
     const game = gameById(r.game), li = el("li", "open-room"), icon = el("span", "gc-emoji");
     if (game.icon) icon.innerHTML = game.icon; else icon.textContent = game.emoji;
     const what = el("span", "or-what");
-    what.append(el("span", "or-game", game.name), el("span", "or-info",
-      [r.host && `${r.host}'s room`, `${r.players}/${r.max} players`, r.phase === "game" && "playing"].filter(Boolean).join(" · ")));
+    what.append(el("span", "or-game", r.host ? `${r.host}'s ${game.name}` : game.name), el("span", "or-info",
+      [`${r.players}/${r.max} players`, r.phase === "game" && "playing now"].filter(Boolean).join(" · ")));
     const b = el("button", "ghost small", r.phase === "game" ? "Watch" : "Join");
     b.addEventListener("click", () => joinGame(r.code));
     li.append(icon, what, b);
@@ -123,11 +141,14 @@ function renderLobby() {
   $("lobby-rules-title").textContent = `How to play ${game.name}`;
   rulesList($("lobby-rules"), game);
   $("seat-count").textContent = `Players (${room.seats.length}/${game.maxPlayers})`;
+  // Redrawing the seats mustn't lose a name someone is halfway through typing.
+  const typing = document.activeElement && document.activeElement.dataset.rename;
+  const typed = typing && { value: document.activeElement.value, at: document.activeElement.selectionStart };
   $("seats").replaceChildren(...room.seats.map((s, i) => {
     const li = el("li", "seat");
     const host_ = s.ctrl === "host";
     const tag = !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
-    li.append(swatch(s.color), el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
+    li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
     if (host && canHost(s)) {
       const h = el("button", "ghost small", "Make host");
       h.disabled = !!state.handover;
@@ -141,6 +162,8 @@ function renderLobby() {
     }
     return li;
   }));
+  const again = typing && [...$("seats").querySelectorAll("[data-rename]")].find(e => e.dataset.rename === typing);
+  if (again) { again.value = typed.value; again.focus(); again.setSelectionRange(typed.at, typed.at); }
   $("facing-row").hidden = !passAndPlay(mine);
   $("facing-on").checked = facingOn();
   const seating = passAndPlay(mine) && facingOn();
