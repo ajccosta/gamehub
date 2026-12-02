@@ -1,4 +1,4 @@
-// The C++ engine (tools/cpp/chainpop.cpp) must play, hash, score and search exactly like ai.js and
+// The C++ engine (tools/cpp/chainpop.cpp) must play, hash, score, describe (features) and search exactly like ai.js and
 // search.js: positions from random games with every modifier go through both. Skipped without g++.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,11 +41,14 @@ test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ comp
   assert.equal(out.length, positions.length);
   let searched = 0;
   positions.forEach((p, k) => {
-    const [mv, hs, ev, sr] = out[k].split("|").map(s => s.trim());
+    const [mv, hs, ev, fs, sr] = out[k].split("|").map(s => s.trim());
     const legal = ai.moves(p);
     assert.deepEqual(mv ? mv.split(" ").map(Number) : [], legal, "moves");
     assert.deepEqual(hs.split(" ").map(Number), ai.hash(p), "hash");
     ev.split(" ").map(Number).forEach((v, seat) => assert.ok(Math.abs(v - ai.evaluate(p, seat)) < 1e-12, `evaluate seat ${seat}`));
+    const xs = fs.split(" ").map(Number), F = ai.FEATURE_NAMES.length;
+    assert.equal(xs.length, F * p.P);
+    for (let seat = 0; seat < p.P; seat++) { const js = ai.features(p, seat); xs.slice(seat * F, (seat + 1) * F).forEach((v, j) => assert.equal(Math.fround(v), js[j], `feature ${ai.FEATURE_NAMES[j]} seat ${seat}`)); }
     if (ai.turn(p) >= 0 && legal.length) {
       const r = search(ai, p, { maxDepth: depth, ms: Infinity, table: newTable(16) }), [m, v] = sr.split(" ").map(Number);
       assert.equal(m, r.move, "searched move");

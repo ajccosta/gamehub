@@ -5,6 +5,8 @@
 //
 //   g++ -O3 -march=native -pthread -o tools/cpp/chainpop tools/cpp/chainpop.cpp
 //   tools/cpp/chainpop seats --openers swap --depth 7 --games 2000      who wins by turn order
+//   tools/cpp/chainpop selfplay --depth 3 --games 10000 --out data/chainpop/c1   training data
+//                                         (--minutes: stop starting games after that long)
 //   tools/cpp/chainpop trace < positions.txt                           for the test
 //
 // seats flags: --players 2  --games 1000  --depth 4  --openers swap,skip (any of OPENERS below, or
@@ -298,6 +300,41 @@ static double evaluate(const Pos& p, int me) {
   return std::tanh(4 * v) * 0.9;
 }
 
+// The network's inputs (ai.js features), in the same float32 steps; FEATURES names the version.
+static const char* FEATURES = "chainpop-v1";
+constexpr int NF = 3 * L + 15;
+static void features(const Pos& p, int me, float* x) {
+  float s[MAXP][L];
+  stats(p, s);
+  int playable = 0;
+  for (int i = 0; i < p.N; i++) if (p.t[i] != ROCK) playable++;
+  int opp = -1;
+  auto sz = [&](int q) { return (double)s[q][0] + (double)s[q][1]; };
+  for (int q = 0; q < p.P; q++) if (q != me && !p.out[q] && (opp < 0 || sz(q) > sz(opp))) opp = q;
+  for (int k = 0; k < NF; k++) x[k] = 0;
+  for (int k = 0; k < L; k++) { x[k] = s[me][k]; if (opp >= 0) x[L + k] = s[opp][k]; }
+  int alive = 0, empty = 0;
+  for (int q = 0; q < p.P; q++) {
+    if (!p.out[q]) alive++;
+    if (q != me && q != opp) for (int k = 0; k < L; k++) x[2 * L + k] += s[q][k];
+  }
+  for (int i = 0; i < p.N; i++) if (p.o[i] < 0 && p.t[i] != ROCK) empty++;
+  int plies = 0;
+  for (int k = 0, q = p.turn; k < p.P && q != me; k++, q = (q + 1) % p.P) if (!p.out[q]) plies++;
+  const double rest[15] = { p.P / 12.0, (double)alive / p.P, p.popAt / 8.0, p.size / 15.0, 1 - (double)playable / p.N,
+    (double)empty / std::max(1, playable), p.turn == me ? 1.0 : 0.0, p.turn == opp ? 1.0 : 0.0, (double)plies / p.P,
+    (double)p.wrap, (double)p.bombs, (double)p.gold, (double)p.fort, (double)p.shrink,
+    p.shrink ? std::max(0.0, 1 - (double)(p.shrinkAt - p.moves) / (SHRINK_ROUNDS * p.P)) : 0.0 };
+  for (int k = 0; k < 15; k++) x[3 * L + k] = (float)rest[k];
+}
+static const char* FEATURE_NAMES[NF] = {
+  "me.cells", "me.dots", "me.ready", "me.threatened", "me.safeReady", "me.attacks", "me.readyLinks", "me.edges", "me.alive", "me.moved",
+  "top.cells", "top.dots", "top.ready", "top.threatened", "top.safeReady", "top.attacks", "top.readyLinks", "top.edges", "top.alive", "top.moved",
+  "rest.cells", "rest.dots", "rest.ready", "rest.threatened", "rest.safeReady", "rest.attacks", "rest.readyLinks", "rest.edges", "rest.alive", "rest.moved",
+  "players", "alive", "popAt", "size", "rock", "empty", "meToMove", "topToMove", "pliesToMe",
+  "wrap", "bombs", "gold", "fort", "shrink", "shrinkSoon",
+};
+
 // ai.js order: bursts that reach an enemy, then other bursts, then the rest (stable).
 static void order(const Pos& p, int* list, int k) {
   const Topo& tp = *p.topo;
@@ -485,7 +522,8 @@ static int seats(int argc, char** argv) {
 // For the test: positions in, what the engine makes of them out. Each input line is a position:
 //   size popAt P turn winner drops moves ring shrinkAt wrap bombs gold fort shrink swapped depth
 //   then N times o n t, then P times moved out first firstAt turns skipped
-// Each output line: moves..., "|", hash a b, "|", evaluate for every seat, "|", searched move and value.
+// Each output line: moves..., "|", hash a b, "|", evaluate for every seat, "|", features for every
+// seat, "|", searched move and value.
 static int trace() {
   const Rules R = parseRules("swap,skip");
   for (string line; std::getline(std::cin, line);) {
@@ -504,9 +542,155 @@ static int trace() {
     hash(p, ha, hb);
     printf("| %u %u |", ha, hb);
     for (int q = 0; q < p.P; q++) printf(" %.17g", evaluate(p, q));
+    printf(" |");
+    float x[NF];
+    for (int q = 0; q < p.P; q++) { features(p, q, x); for (int j = 0; j < NF; j++) printf(" %.9g", x[j]); }
     if (turnOf(p) >= 0 && k) { Table T(16); Found fd = search(p, R, T, depth); printf(" | %d %.17g", fd.move, fd.value); }
     printf("\n");
   }
+  return 0;
+}
+
+// ai.js training.newGame: mostly the usual set-up, sometimes another size, pop count, random starts
+// or a few modifiers (rules.js MODS, in their order: walls, bombs, gold, fort, wrap, shrink).
+static Pos trainingGame(std::mt19937_64& rng, int players) {
+  std::uniform_real_distribution<double> U(0, 1);
+  auto pick = [&](int n) { return (int)(rng() % n); };
+  static const int COUNTS[] = {2, 2, 2, 2, 3, 3, 4, 4, 5, 6};
+  int P = players ? players : COUNTS[pick(10)], size = 0, popAt = 4;
+  if (U(rng) < 0.3) size = 4 + pick(6);
+  if (U(rng) < 0.2) popAt = 3 + pick(3);
+  bool randomStart = U(rng) < 0.15, mod[6];
+  for (bool& m : mod) m = U(rng) < 0.08;
+  Pos p = newGame(P, size, popAt, rng);
+  auto scatter = [&](int t, int count, bool ring1) {
+    vector<int> free;
+    for (int i = 0; i < p.N; i++) if (!p.t[i] && (!ring1 || p.topo->ring[i] > 0 || p.size < 5)) free.push_back(i);
+    std::shuffle(free.begin(), free.end(), rng);
+    for (int k = 0; k < count && k < (int)free.size(); k++) p.t[free[k]] = t;
+  };
+  p.wrap = mod[4]; p.bombs = mod[1]; p.gold = mod[2]; p.fort = mod[3]; p.shrink = mod[5];
+  finish(p);
+  if (mod[0]) scatter(ROCK, std::max(2, (int)std::lround(p.N / 10.0)), false);
+  if (mod[1]) scatter(BOMB, std::max(2, (int)std::lround(p.N / 18.0)), false);
+  if (mod[2]) scatter(GOLD, 1, true);
+  if (mod[5]) { p.moves = 0; p.ring = 0; p.shrinkAt = SHRINK_ROUNDS * P; }
+  if (randomStart) {   // rules.js randomStarts: no two starts side by side
+    vector<int> cells;
+    for (int i = 0; i < p.N; i++) if (!p.t[i]) cells.push_back(i);
+    for (int tries = 0; tries < 300; tries++) {
+      std::shuffle(cells.begin(), cells.end(), rng);
+      vector<int> chosen;
+      vector<char> blocked(p.N, 0);
+      for (int i : cells) {
+        if (blocked[i]) continue;
+        chosen.push_back(i);
+        int r = i / p.size, c = i % p.size;
+        blocked[i] = 1;
+        if (r > 0) blocked[i - p.size] = 1;
+        if (r < p.size - 1) blocked[i + p.size] = 1;
+        if (c > 0) blocked[i - 1] = 1;
+        if (c < p.size - 1) blocked[i + 1] = 1;
+        if ((int)chosen.size() == P) break;
+      }
+      if ((int)chosen.size() < P) continue;
+      for (int seat = 0; seat < P; seat++) {
+        int cell = chosen[seat];
+        p.o[cell] = seat; p.n[cell] = popAt - 1; p.moved[seat] = 1; p.first[seat] = cell; p.firstAt[seat] = ++p.drops;
+      }
+      break;
+    }
+  }
+  return p;
+}
+
+// tools/selfplay.mjs in C++: the same rows (features, then "win" and "place" for that player) and the
+// same <stamp>.json beside them, so tools/train.mjs reads both alike.
+static int selfplay(int argc, char** argv) {
+  int games = 1000, depth = 3, opening = 2, players = 0;
+  unsigned threads = std::thread::hardware_concurrency();
+  double explore = 0.05, sample = 0.25, minutes = 0;
+  uint64_t seed = std::random_device{}();
+  string out = "data/chainpop";
+  for (int i = 2; i + 1 < argc; i += 2) {
+    string k = argv[i], v = argv[i + 1];
+    if (k == "--games") games = std::stoi(v); else if (k == "--depth") depth = std::stoi(v);
+    else if (k == "--explore") explore = std::stod(v); else if (k == "--opening") opening = std::stoi(v);
+    else if (k == "--sample") sample = std::stod(v); else if (k == "--threads") threads = std::stoi(v);
+    else if (k == "--players") players = std::stoi(v); else if (k == "--out") out = v;
+    else if (k == "--minutes") minutes = std::stod(v);
+    else if (k == "--seed") seed = std::stoull(v);
+    else { fprintf(stderr, "unknown flag %s\n", k.c_str()); return 2; }
+  }
+  threads = std::max(1u, std::min<unsigned>(threads, games));
+  const Rules R = parseRules("swap,skip");
+  std::system(("mkdir -p '" + out + "'").c_str());
+  char stamp[64];
+  time_t now = time(nullptr);
+  strftime(stamp, sizeof stamp, "%Y-%m-%dT%H-%M-%S-cpp", gmtime(&now));
+  std::atomic<int> next{0};
+  std::atomic<long> rows{0}, plies{0}, done{0};
+  auto t0 = std::chrono::steady_clock::now();
+  auto worker = [&](unsigned id) {
+    std::mt19937_64 rng(seed * 1000003 + id);
+    std::uniform_real_distribution<double> U(0, 1);
+    Table T(16);
+    FILE* f = fopen((out + "/" + stamp + "-" + std::to_string(id) + ".f32").c_str(), "wb");
+    vector<float> buf;
+    for (int g; (g = next++) < games;) {
+      if (minutes > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > minutes * 60) break;
+      Pos pos = trainingGame(rng, players);
+      int P = pos.P, outAt[MAXP], moves[MAXN + NOPENERS], ply = 0;
+      std::fill(outAt, outAt + P, -1);
+      vector<std::pair<int, vector<float>>> seen;
+      for (; turnOf(pos) >= 0 && ply < 3000; ply++) {
+        if (U(rng) < sample)
+          for (int s = 0; s < P; s++) if (result(pos, s) == 2) { vector<float> x(NF); features(pos, s, x.data()); seen.emplace_back(s, std::move(x)); }
+        int k = genMoves(pos, R, moves);
+        int m = ply < opening || U(rng) < explore ? moves[rng() % k] : search(pos, R, T, depth).move;
+        play(pos, m);
+        for (int s = 0; s < P; s++) if (outAt[s] < 0 && result(pos, s) == -1) outAt[s] = ply;
+      }
+      int winner = -1;
+      for (int s = 0; s < P; s++) if (result(pos, s) == 1) winner = s;
+      // lib.mjs places(): the winner, then the last one knocked out … the first.
+      vector<int> order(P), place(P);
+      for (int s = 0; s < P; s++) order[s] = s;
+      std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        if ((a == winner) != (b == winner)) return a == winner;
+        double oa = outAt[a] < 0 ? INFINITY : outAt[a], ob = outAt[b] < 0 ? INFINITY : outAt[b];
+        return oa > ob;
+      });
+      for (int k = 0; k < P; k++) place[order[k]] = k;
+      for (auto& [s, x] : seen) {
+        buf.insert(buf.end(), x.begin(), x.end());
+        buf.push_back(winner == s ? 1 : winner < 0 ? 0 : -1);
+        buf.push_back(P > 1 ? 1 - 2.0 * place[s] / (P - 1) : 0);
+      }
+      if (buf.size() > (1 << 20)) { fwrite(buf.data(), 4, buf.size(), f); buf.clear(); }
+      rows += seen.size(); plies += ply;
+      long d = ++done;
+      if (d % 200 == 0) {
+        double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        fprintf(stderr, "%ld games, %ld rows, %.1f games/s\n", d, (long)rows, d / secs);
+      }
+    }
+    fwrite(buf.data(), 4, buf.size(), f);
+    fclose(f);
+  };
+  vector<std::thread> pool;
+  for (unsigned i = 0; i < threads; i++) pool.emplace_back(worker, i);
+  for (auto& t : pool) t.join();
+  FILE* m = fopen((out + "/" + stamp + ".json").c_str(), "w");
+  fprintf(m, "{\n \"game\": \"chainpop\",\n \"features\": \"%s\",\n \"columns\": [", FEATURES);
+  for (int k = 0; k < NF; k++) fprintf(m, "\"%s\", ", FEATURE_NAMES[k]);
+  fprintf(m, "\"win\", \"place\"],\n \"player\": \"heuristic@d%d (C++)\",\n \"explore\": %g,\n \"opening\": %d,\n \"sample\": %g,\n \"games\": %d,\n \"rows\": %ld,\n \"files\": [",
+    depth, explore, opening, sample, (int)done, (long)rows);
+  for (unsigned i = 0; i < threads; i++) fprintf(m, "%s\"%s-%u.f32\"", i ? ", " : "", stamp, i);
+  fprintf(m, "]\n}\n");
+  fclose(m);
+  double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  fprintf(stderr, "done: %ld games, %ld rows, %.0f s\n", (long)done, (long)rows, secs);
   return 0;
 }
 
@@ -514,6 +698,7 @@ int main(int argc, char** argv) {
   string cmd = argc > 1 ? argv[1] : "";
   if (cmd == "seats") return seats(argc, argv);
   if (cmd == "trace") return trace();
+  if (cmd == "selfplay") return selfplay(argc, argv);
   fprintf(stderr, "usage: chainpop seats [flags] | chainpop trace < positions\n");
   return 2;
 }
