@@ -40,7 +40,8 @@ enum { ROCK = 1, BOMB = 2, GOLD = 3 };
 constexpr int MAXN = 225, MAXP = 16, SHRINK_ROUNDS = 4;
 
 constexpr int WORDS = (MAXN + 63) / 64;   // a set of cells as bits
-struct Topo { int16_t nb[MAXN * 4]; uint8_t count[MAXN], ring[MAXN]; uint64_t mask[MAXN][WORDS]; };   // mask: the neighbours as bits
+// mask: each cell's neighbours as bits; firstCol, lastCol, edge (fewer than 4 neighbours): sets of cells.
+struct Topo { int16_t nb[MAXN * 4]; uint8_t count[MAXN], ring[MAXN]; uint64_t mask[MAXN][WORDS], firstCol[WORDS], lastCol[WORDS], edge[WORDS]; };
 static const Topo* topology(int size, bool wrap) {
   static std::mutex mu;
   static Topo* cache[16][2] = {};
@@ -67,6 +68,10 @@ static const Topo* topology(int size, bool wrap) {
       if (!seen) t->nb[i * 4 + t->count[i]++] = out[a];
     }
     for (int a = 0; a < t->count[i]; a++) { int k = t->nb[i * 4 + a]; t->mask[i][k >> 6] |= 1ull << (k & 63); }
+    uint64_t bit = 1ull << (i & 63);
+    if (c == 0) t->firstCol[i >> 6] |= bit;
+    if (c == size - 1) t->lastCol[i >> 6] |= bit;
+    if (t->count[i] < 4) t->edge[i >> 6] |= bit;
   }
   return t;
 }
@@ -74,7 +79,7 @@ static const Topo* topology(int size, bool wrap) {
 struct Pos {
   int size, N, popAt, per, spent, P, turn, winner, drops, moves, ring, shrinkAt;
   bool wrap, bombs, gold, fort, shrink, swapped;
-  int8_t o[MAXN]; int16_t n[MAXN]; uint8_t t[MAXN];
+  int8_t o[MAXN + 7]; int16_t n[MAXN + 7]; uint8_t t[MAXN + 7];   // + 7: countStats reads 8 cells at a time
   uint8_t moved[MAXP], out[MAXP], skipped[MAXP];
   int16_t first[MAXP], firstAt[MAXP], turns[MAXP];
   const Topo* topo;
@@ -105,9 +110,22 @@ static bool settle(Pos& p, const int* c) {
   if (alive <= 1) { p.winner = alive ? last : -2; return true; }
   return false;
 }
+// How many cells each player has, counted eight at a time (o is a byte each).
+static void owners(const Pos& p, int* c) {
+  constexpr uint64_t B1 = 0x0101010101010101ull, B7 = 0x7f7f7f7f7f7f7f7full;
+  for (int k = 0; k < p.P; k++) c[k] = 0;
+  for (int i = 0; i < p.N; i += 8) {
+    uint64_t ov, valid = p.N - i >= 8 ? ~B7 : ~B7 & ((1ull << 8 * (p.N - i)) - 1);
+    memcpy(&ov, p.o + i, 8);
+    for (int k = 0; k < p.P; k++) {
+      uint64_t x = ov ^ k * B1;   // a zero byte where the cell is k's
+      c[k] += __builtin_popcountll(~(((x & B7) + B7) | x) & valid);
+    }
+  }
+}
 static bool settle(Pos& p) {
-  int c[MAXP] = {};
-  for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) c[p.o[i]]++;
+  int c[MAXP];
+  owners(p, c);
   return settle(p, c);
 }
 static void advance(Pos& p) {
@@ -196,10 +214,13 @@ static void play(Pos& p, int i) {
   if (!p.moved[seat]) { p.o[i] = seat; p.n[i] = popAt - 1; p.moved[seat] = 1; p.first[seat] = i; p.firstAt[seat] = ++p.drops; } else p.n[i]++;
   p.turns[seat]++;
   const Topo& tp = *p.topo;
+  // A position at rest has no full cell, so a move that doesn't fill its own cell bursts nothing: only
+  // the cell played on changed, and nobody lost a cell, so nobody can be out.
+  bool changed = p.n[i] >= popAt;
   // Waves of bursts, each over the full cells in board order. After the first, only cells something
   // landed on (or a burst left) can be full, so those are the ones looked at.
-  int count[MAXP + 1] = {}, *c = count + 1, full[MAXN], hit[MAXN], nf = 0, nh, boom[MAXN], area[9];   // c[-1]: empty cells
-  for (int j = 0; j < N; j++) { c[p.o[j]]++; full[nf] = j; nf += p.n[j] >= popAt; }
+  int c[MAXP], full[MAXN], hit[MAXN], nf = 0, nh, boom[MAXN], area[9];
+  if (changed) { owners(p, c); full[nf++] = i; }
   for (int guard = 0; guard < 2000 && nf; guard++) {
     nh = 0;
     uint64_t seen[WORDS] = {};
@@ -226,21 +247,25 @@ static void play(Pos& p, int i) {
     }
     if (settle(p, c)) break;
     for (int f = 0; f < nf; f++) touch(full[f]);
-    std::sort(hit, hit + nh);
-    nf = 0;
-    for (int h = 0; h < nh; h++) if (p.n[hit[h]] >= popAt) full[nf++] = hit[h];
+    nf = 0;   // the cells touched, in board order
+    for (int w = 0; w < WORDS; w++) for (uint64_t left = seen[w]; left; left &= left - 1) {
+      int k = w * 64 + __builtin_ctzll(left);
+      full[nf] = k; nf += p.n[k] >= popAt;
+    }
   }
   if (p.winner == -1 && p.shrink) {
     p.moves++;
     if (p.moves >= p.shrinkAt && p.size - 2 * (p.ring + 1) >= 2) {
+      if (!changed) owners(p, c);
       for (int j = 0; j < N; j++) if (tp.ring[j] == p.ring) { if (p.o[j] >= 0) c[p.o[j]]--; p.o[j] = -1; p.n[j] = 0; p.t[j] = ROCK; }
       p.ring++;
       int alive = 0;
       for (int k = 0; k < p.P; k++) if (!p.out[k]) alive++;
       p.shrinkAt = p.moves + SHRINK_ROUNDS * alive;
+      changed = true;
     }
   }
-  settle(p, c);
+  if (changed) settle(p, c);
   if (p.winner == -1) advance(p);
 }
 
@@ -268,43 +293,118 @@ static void hash(const Pos& p, uint32_t& ha, uint32_t& hb) {
 // The hand-written evaluation (ai.js stats/evaluate), in the same float32 steps.
 constexpr int L = 10;
 // Every sum is of whole numbers, so counting in ints gives the very floats ai.js adds up one by one.
-// Neighbours are counted with bitmasks of W words (the board's size, rounded up to 64 cells).
-template <int W> static int countStats(const Pos& p, int c[][8]) {
+// Cells are sets of bits, W words of 64 (the board's size, rounded up), and the neighbour counts are
+// made for all cells at once: nb(x, d) is the set of cells whose neighbour in direction d is in x.
+#define INLINE inline __attribute__((always_inline))
+template <int W> static INLINE void down(const uint64_t* x, int k, uint64_t* out) {   // out[i] = x[i + k]
+  int q = k >> 6, r = k & 63;
+  for (int i = 0; i < W; i++) {
+    uint64_t lo = i + q < W ? x[i + q] : 0, hi = i + q + 1 < W ? x[i + q + 1] : 0;
+    out[i] = r ? lo >> r | hi << (64 - r) : lo;
+  }
+}
+template <int W> static INLINE void up(const uint64_t* x, int k, uint64_t* out) {     // out[i] = x[i - k]
+  int q = k >> 6, r = k & 63;
+  for (int i = 0; i < W; i++) {
+    uint64_t hi = i - q >= 0 ? x[i - q] : 0, lo = i - q - 1 >= 0 ? x[i - q - 1] : 0;
+    out[i] = r ? hi << r | lo >> (64 - r) : hi;
+  }
+}
+// Directions as topology() lists them: up, down, left, right; on a wrapped board around the edge.
+template <int W, int d> static INLINE void nb(const Pos& p, const uint64_t* x, uint64_t* out) {
+  const Topo& tp = *p.topo;
+  const int s = p.size, N = p.N;
+  uint64_t a[W], b[W] = {};
+  if constexpr (d == 0) { up<W>(x, s, a); if (p.wrap) down<W>(x, N - s, b); }
+  else if constexpr (d == 1) { down<W>(x, s, a); if (p.wrap) up<W>(x, N - s, b); }
+  else if constexpr (d == 2) {
+    up<W>(x, 1, a);
+    for (int w = 0; w < W; w++) a[w] &= ~tp.firstCol[w];
+    if (p.wrap) { down<W>(x, s - 1, b); for (int w = 0; w < W; w++) b[w] &= tp.firstCol[w]; }
+  } else {
+    down<W>(x, 1, a);
+    for (int w = 0; w < W; w++) a[w] &= ~tp.lastCol[w];
+    if (p.wrap) { up<W>(x, s - 1, b); for (int w = 0; w < W; w++) b[w] &= tp.lastCol[w]; }
+  }
+  for (int w = 0; w < W; w++) out[w] = a[w] | b[w];
+}
+template <int W> static INLINE int count(const uint64_t* a, const uint64_t* b) {
+  int k = 0;
+  for (int w = 0; w < W; w++) k += __builtin_popcountll(a[w] & b[w]);
+  return k;
+}
+// Sum of the dots on the cells in `set`, from the dots' bit-planes.
+template <int W> static INLINE int dotsIn(const uint64_t (*dots)[W], int planes, const uint64_t* set) {
+  int k = 0;
+  for (int b = 0; b < planes; b++) k += count<W>(dots[b], set) << b;
+  return k;
+}
+// Built a word at a time in registers: the owner (o + 1, 0 for nobody) and the dots as bit-planes, OP
+// of them for the owner (enough for p.P players) and DP for the dots (more dots are counted cell by cell).
+template <int W, int OP, int DP = 3> static int countStats(const Pos& p, int c[][8]) {
   const Topo& tp = *p.topo;
   const int full = p.popAt - 1;
-  int playable = 0;
-  // all[q + 1]: q's cells (all[0] the empty ones); board: owned and not rock (rocks never count as neighbours)
-  uint64_t all[MAXP + 1][W] = {}, board[W] = {}, ready[W] = {}, rock[W] = {};
-  for (int i = 0; i < p.N; i++) {
-    int w = i >> 6, b = i & 63;
-    rock[w] |= (uint64_t)(p.t[i] == ROCK) << b;
-    ready[w] |= (uint64_t)(p.n[i] >= full) << b;
-    all[p.o[i] + 1][w] |= 1ull << b;
-  }
+  uint64_t owner[OP][W] = {}, dots[DP][W] = {}, ready[W] = {}, rock[W] = {}, cells[W], big = 0;
+  // Eight cells at a time: o, t a byte each, n two bytes; gather8 / gather4 collect bit 0 of each.
+  static_assert(ROCK == 1 && BOMB == 2 && GOLD == 3, "rock: bit 0 set, bit 1 clear");
+  constexpr uint64_t B1 = 0x0101010101010101ull, B7 = 0x7f7f7f7f7f7f7f7full, L1 = 0x0001000100010001ull;
+  auto gather8 = [](uint64_t v) { return (v & B1) * 0x0102040810204080ull >> 56; };
+  auto gather4 = [](uint64_t v) { return (v & L1) * (1ull << 48 | 1ull << 33 | 1ull << 18 | 1ull << 3) >> 48 & 15; };
+  const uint64_t toReady = (0x8000ull - full) * L1;   // bit 15 of each n: n >= full
   for (int w = 0; w < W; w++) {
-    uint64_t cells = w < W - 1 || p.N % 64 == 0 ? ~0ull : (1ull << p.N % 64) - 1;
-    board[w] = cells & ~all[0][w] & ~rock[w];
-    playable += __builtin_popcountll(cells & ~rock[w]);
+    uint64_t op[OP] = {}, dp[DP] = {}, rd = 0, rk = 0;
+    for (int b = 0, i = w * 64, e = std::min(64, p.N - w * 64); b < e; b += 8, i += 8) {
+      uint64_t ov, tv, n0, n1;
+      memcpy(&ov, p.o + i, 8); memcpy(&tv, p.t + i, 8); memcpy(&n0, p.n + i, 8); memcpy(&n1, p.n + i + 4, 8);
+      ov = ((ov & B7) + B1) ^ (ov & ~B7);   // o + 1 in each byte: 0 for nobody
+      for (int x = 0; x < OP; x++) op[x] |= gather8(ov >> x) << b;
+      for (int x = 0; x < DP; x++) dp[x] |= (gather4(n0 >> x) | gather4(n1 >> x) << 4) << b;
+      rd |= (gather4((n0 + toReady) >> 15) | gather4((n1 + toReady) >> 15) << 4) << b;
+      rk |= gather8(tv & ~(tv >> 1)) << b;
+      big |= (n0 | n1) & ((0xffffull << DP & 0xffff) * L1);
+    }
+    cells[w] = w < W - 1 || p.N % 64 == 0 ? ~0ull : (1ull << p.N % 64) - 1;
+    for (int x = 0; x < OP; x++) owner[x][w] = op[x];
+    for (int x = 0; x < DP; x++) dots[x][w] = dp[x];
+    ready[w] = rd; rock[w] = rk;
+  }
+  // board: owned and not rock (rocks never count as neighbours)
+  uint64_t board[W];
+  int playable = 0;
+  for (int w = 0; w < W; w++) {
+    uint64_t owned = 0;
+    for (int x = 0; x < OP; x++) owned |= owner[x][w];
+    board[w] = owned & ~rock[w] & cells[w];
+    playable += __builtin_popcountll(cells[w] & ~rock[w]);
   }
   for (int q = 0; q < p.P; q++) {
-    uint64_t other[W], otherReady[W], mineReady[W];
-    for (int w = 0; w < W; w++) { other[w] = board[w] & ~all[q + 1][w]; otherReady[w] = other[w] & ready[w]; mineReady[w] = board[w] & all[q + 1][w] & ready[w]; }
-    int* f = c[q];
-    for (int w0 = 0; w0 < W; w0++) for (uint64_t left = all[q + 1][w0]; left; left &= left - 1) {
-      int i = w0 * 64 + __builtin_ctzll(left), enemies = 0, links = 0;
-      const uint64_t* nb = tp.mask[i];
-      bool r = ready[w0] >> (i & 63) & 1, threat = false;
-      for (int w = 0; w < W; w++) {
-        enemies += __builtin_popcountll(nb[w] & other[w]);
-        threat |= (nb[w] & otherReady[w]) != 0;
-        links += __builtin_popcountll(nb[w] & mineReady[w]);
-      }
-      f[0]++; f[1] += p.n[i];
-      f[2] += r;
-      if (threat) f[3] += p.n[i]; else f[4] += r;
-      if (r) { f[5] += enemies; f[6] += links; }
-      f[7] += tp.count[i] < 4;
+    uint64_t mine[W], other[W], otherReady[W], mineReady[W], threatened[W] = {}, near[W];
+    for (int w = 0; w < W; w++) {
+      uint64_t m = cells[w];
+      for (int x = 0; x < OP; x++) m &= (q + 1) >> x & 1 ? owner[x][w] : ~owner[x][w];
+      mine[w] = m;
+      other[w] = board[w] & ~m; otherReady[w] = other[w] & ready[w]; mineReady[w] = board[w] & m & ready[w];
     }
+    int* f = c[q];
+    auto look = [&](auto dir) {
+      constexpr int d = decltype(dir)::value;
+      nb<W, d>(p, other, near); f[5] += count<W>(mineReady, near);         // enemies next to my ready cells
+      nb<W, d>(p, mineReady, near); f[6] += count<W>(mineReady, near);     // my ready cells next to each other
+      nb<W, d>(p, otherReady, near);
+      for (int w = 0; w < W; w++) threatened[w] |= near[w];                // next to an enemy about to burst
+    };
+    using std::integral_constant;
+    look(integral_constant<int, 0>()); look(integral_constant<int, 2>());
+    if (!(p.wrap && p.size == 2)) { look(integral_constant<int, 1>()); look(integral_constant<int, 3>()); }   // 2×2 wrapped: up is down, left is right
+    for (int w = 0; w < W; w++) threatened[w] &= mine[w];
+    f[0] = count<W>(mine, mine); f[2] = count<W>(mine, ready);
+    if (!big) { f[1] = dotsIn<W>(dots, DP, mine); f[3] = dotsIn<W>(dots, DP, threatened); }
+    else for (int i = 0; i < p.N; i++) {
+      bool m = mine[i >> 6] >> (i & 63) & 1, t = threatened[i >> 6] >> (i & 63) & 1;
+      f[1] += m * p.n[i]; f[3] += t * p.n[i];
+    }
+    for (int w = 0; w < W; w++) f[4] += __builtin_popcountll(mine[w] & ready[w] & ~threatened[w]);
+    f[7] = count<W>(mine, tp.edge);
   }
   return playable;
 }
@@ -312,7 +412,13 @@ static void stats(const Pos& p, float s[][L]) {
   static_assert(WORDS <= 4, "countStats is instantiated for up to 4 words");
   const int popAt = p.popAt;
   int c[MAXP][8] = {}, words = (p.N + 63) / 64;
-  int playable = words == 1 ? countStats<1>(p, c) : words == 2 ? countStats<2>(p, c) : words == 3 ? countStats<3>(p, c) : countStats<4>(p, c);
+  auto run = [&](auto words) {   // owner planes: 2 hold up to 3 players, 5 any number
+    constexpr int W = decltype(words)::value;
+    return p.P < 4 ? countStats<W, 2>(p, c) : countStats<W, 5>(p, c);
+  };
+  using std::integral_constant;
+  int playable = words == 1 ? run(integral_constant<int, 1>()) : words == 2 ? run(integral_constant<int, 2>())
+    : words == 3 ? run(integral_constant<int, 3>()) : run(integral_constant<int, 4>());
   int m = std::max(1, playable), d = m * std::max(1, popAt - 1);
   for (int q = 0; q < p.P; q++) {
     float* f = s[q];
