@@ -18,7 +18,8 @@ const compiler = ["g++", "clang++"].find(c => spawnSync(c, ["--version"]).status
 
 const line = (p, depth) => pack(p, depth).join(" ");
 
-// Positions from random games with every modifier, the same every run.
+// Positions from random games with every modifier. The moves come from a seed, but newGame deals the board with
+// crypto randomness, so the positions differ from run to run.
 function randomPositions(games, every = 0.25) {
   let seed = 7;
   const rand = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32);
@@ -37,7 +38,7 @@ function randomPositions(games, every = 0.25) {
 
 test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ compiler" }, () => {
   const bin = join(mkdtempSync(join(tmpdir(), "chainpop-")), "chainpop");
-  execFileSync(compiler, ["-std=c++17", "-O2", "-pthread", "-o", bin, SRC]);
+  execFileSync(compiler, ["-std=c++17", "-O2", "-ffp-contract=off", "-pthread", "-o", bin, SRC]);
   const { positions } = randomPositions(60);
   const depth = 3, out = execFileSync(bin, ["trace"], { input: positions.map(p => line(p, depth)).join("\n") + "\n", maxBuffer: 1 << 28 })
     .toString().trim().split("\n");

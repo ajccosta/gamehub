@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 for src in tools/cpp/*.cpp; do
   game=$(basename "$src" .cpp)
   out=src/games/$game/engine.wasm.js
-  em++ -std=c++17 -O3 --no-entry -fno-exceptions -o "$out" "$src" \
+  em++ -std=c++17 -O3 -ffp-contract=off --no-entry -fno-exceptions -o "$out" "$src" \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sSINGLE_FILE=1 -sENVIRONMENT=web,worker,node \
     -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2GB -sEXPORTED_FUNCTIONS=_malloc,_free \
     -sEXPORTED_RUNTIME_METHODS=HEAP32,HEAPF32,HEAPF64

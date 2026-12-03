@@ -4,7 +4,25 @@
 //   {features: "<the game's FEATURES>", layers: [{in, out, act: "relu"|"tanh"|"linear", w: [out*in], b: [out]}], ...}
 // Plain loops over Float32Arrays: small enough to run hundreds of thousands of times a second.
 
-const ACT = { relu: x => x > 0 ? x : 0, tanh: Math.tanh, linear: x => x };
+// tanh made of + - * / only, which IEEE 754 rounds the same in every language: Math.tanh and C's tanh
+// differ in the last bit, which is enough for the C++ engine to break a tie between two moves the other
+// way. Both engines use this one (chainpop.cpp has the same steps). e^2a = (e^t)^256 with t = a/128,
+// e^t - 1 from its series, then squared up 8 times as (1 + m)^2 - 1 = m (2 + m).
+const SERIES = [];
+for (let k = 1, c = 1; k <= 9; k++) SERIES.push(c /= k);   // 1/k!
+export function tanh(x) {
+  const a = x < 0 ? -x : x;
+  if (!(a <= 20)) return a > 20 ? (x < 0 ? -1 : 1) : x;   // tanh(20) is 1 in doubles; NaN stays NaN
+  const t = a / 128;
+  let m = SERIES[8];
+  for (let k = 7; k >= 0; k--) m = m * t + SERIES[k];
+  m *= t;
+  for (let k = 0; k < 8; k++) m = m * (2 + m);
+  const r = m / (m + 2);
+  return x < 0 ? -r : r;
+}
+
+const ACT = { relu: x => x > 0 ? x : 0, tanh, linear: x => x };
 
 export function loadNet(json) {
   const layers = json.layers.map(l => {

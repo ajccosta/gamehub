@@ -5,6 +5,7 @@
 // test/chainpop-ai.test.mjs plays random games with every modifier through both to keep them equal.
 // (The AI also sees hidden bombs: it reads the same state the host keeps.)
 import { SHRINK_ROUNDS, MODS, newGame, diagonal } from "./rules.js";
+import { tanh } from "../../ai/net.js";
 
 const ROCK = 1, BOMB = 2, GOLD = 3;
 const TERRAIN = { rock: ROCK, bomb: BOMB, gold: GOLD };
@@ -173,13 +174,17 @@ export function result(p, me) {
   if (p.winner !== -1 || p.out[me]) return -1;
   return null;
 }
+// Each cell is mixed on its own and the mixes XORed together, so the C++ engine can keep the cells'
+// share up to date as they change instead of going over the board at every position.
+const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return h ^ h >>> 16; };
 export function hash(p) {
-  let a = 0x811c9dc5 ^ p.turn, b = 0x9e3779b9 ^ (p.turn * 31);
+  let ca = 0, cb = 0;
   for (let i = 0; i < p.N; i++) {
     const v = ((p.o[i] + 1) | (p.n[i] << 5) | (p.t[i] << 13)) + i * 0x10000;
-    a = Math.imul(a ^ v, 16777619);
-    b = Math.imul(b ^ v, 0x5bd1e995); b ^= b >>> 15;
+    ca ^= fmix(v); cb ^= fmix(v + 0x9e3779b9);
   }
+  let a = Math.imul(0x811c9dc5 ^ p.turn ^ ca, 16777619), b = Math.imul(0x9e3779b9 ^ (p.turn * 31) ^ cb, 0x5bd1e995);
+  b ^= b >>> 15;
   for (let k = 0; k < p.P; k++) { a = Math.imul(a ^ (p.moved[k] | p.out[k] << 1 | p.skipped[k] << 2 | Math.min(p.turns[k], 2) << 3), 16777619); }
   if (p.swapped) a = Math.imul(a ^ 0x5a5a, 16777619);
   return [a >>> 0, b >>> 0];
@@ -240,7 +245,7 @@ export function evaluate(p, me) {
   v += (p.turn === me ? 1 : -1) * 0.8 * (p.turn === me ? a[5] : b[5]);
   // Before anyone has a blob, nothing is decided.
   if (!a[9] || !b[9]) v *= 0.5;
-  return Math.tanh(4 * v) * 0.9;
+  return tanh(4 * v) * 0.9;
 }
 
 // The network's inputs: my numbers, the strongest other player's, everyone else's added up, then the

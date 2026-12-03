@@ -6,7 +6,7 @@
 //     (the cp_* functions at the end; engine.js wraps them), which the computer players and the review use;
 //   - native, for research runs that need many deep games (is the opening fair?) and self-play data:
 //
-//   g++ -O3 -march=native -pthread -o tools/cpp/chainpop tools/cpp/chainpop.cpp
+//   g++ -O3 -march=native -ffp-contract=off -pthread -o tools/cpp/chainpop tools/cpp/chainpop.cpp
 //   tools/cpp/chainpop seats --openers swap --depth 7 --games 2000      who wins by turn order
 //   tools/cpp/chainpop selfplay --depth 3 --games 10000 --out data/chainpop/c1   training data
 //                                         (--minutes: stop starting games after that long;
@@ -18,9 +18,11 @@
 // Each finished game prints "G <place in turn order of the winner, -1 nobody> <openers used>", so a
 // run cut short still counts; a summary follows at the end.
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -79,11 +81,29 @@ static const Topo* topology(int size, bool wrap) {
 struct Pos {
   int size, N, popAt, per, spent, P, turn, winner, drops, moves, ring, shrinkAt;
   bool wrap, bombs, gold, fort, shrink, swapped;
+  uint32_t ca, cb;   // the cells' share of hash(), kept up to date by every change to a cell (flip)
   int8_t o[MAXN + 7]; int16_t n[MAXN + 7]; uint8_t t[MAXN + 7];   // + 7: countStats reads 8 cells at a time
   uint8_t moved[MAXP], out[MAXP], skipped[MAXP];
   int16_t first[MAXP], firstAt[MAXP], turns[MAXP];
   const Topo* topo;
 };
+// Pos next = pos, but only the cells the board has (and the 7 read past them): a whole Pos is sized for
+// the largest board.
+static void copy(Pos& d, const Pos& s) {
+  const size_t m = s.N + 7;
+  memcpy((void*)&d, &s, offsetof(Pos, o));
+  memcpy(d.o, s.o, m); memcpy(d.n, s.n, 2 * m); memcpy(d.t, s.t, m);
+  memcpy((void*)d.moved, s.moved, sizeof(Pos) - offsetof(Pos, moved));
+}
+
+// hash() mixes each cell on its own and XORs them together, so a change to a cell is two flips of
+// that cell's mix (out with the old, in with the new) instead of a pass over the board.
+static inline uint32_t fmix(uint32_t h) { h ^= h >> 16; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; return h ^ h >> 16; }
+static inline void flip(Pos& p, int i) {
+  uint32_t v = (uint32_t)((p.o[i] + 1) | (p.n[i] << 5) | (p.t[i] << 13)) + i * 0x10000u;
+  p.ca ^= fmix(v); p.cb ^= fmix(v + 0x9e3779b9u);
+}
+static void rehash(Pos& p) { p.ca = p.cb = 0; for (int i = 0; i < p.N; i++) flip(p, i); }
 
 static void finish(Pos& p) {
   p.N = p.size * p.size;
@@ -139,7 +159,7 @@ static void advance(Pos& p) {
     }
     p.turn = t;
     if (p.gold) {
-      for (int x = 0; x < p.N; x++) if (p.t[x] == GOLD) { if (p.o[x] == t && p.n[x] < p.popAt - 1) p.n[x]++; break; }
+      for (int x = 0; x < p.N; x++) if (p.t[x] == GOLD) { if (p.o[x] == t && p.n[x] < p.popAt - 1) { flip(p, x); p.n[x]++; flip(p, x); } break; }
     }
     return;
   }
@@ -159,6 +179,7 @@ static const Opener OPENERS[] = {
   { "swap", [](const Pos& p) { return p.P == 2 && !p.swapped && p.drops == 2 && p.turns[0] == 1 && p.turns[1] == 1; },
     [](Pos& p) {
       for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) p.o[i] = 1 - p.o[i];
+      rehash(p);
       std::swap(p.first[0], p.first[1]); std::swap(p.firstAt[0], p.firstAt[1]);
       p.swapped = true;
       advance(p);
@@ -183,8 +204,17 @@ struct Rules { bool on[NOPENERS] = {}; };
 static int genMoves(const Pos& p, const Rules& R, int* out) {
   int k = 0;
   if (p.winner == -1 && !p.out[p.turn]) {   // your own squares, or any empty one for your first; never rock
-    int want = p.moved[p.turn] ? p.turn : -1;
-    for (int i = 0; i < p.N; i++) { out[k] = i; k += (p.o[i] == want) & (p.t[i] != ROCK); }
+    // Eight cells at a time, as owners() counts them: a high bit where o is `want` and t isn't rock.
+    constexpr uint64_t B1 = 0x0101010101010101ull, B7 = 0x7f7f7f7f7f7f7f7full;
+    const uint64_t want = (uint64_t)(uint8_t)(p.moved[p.turn] ? p.turn : -1) * B1, rock = ROCK * B1;
+    for (int i = 0; i < p.N; i += 8) {
+      uint64_t ov, tv;
+      memcpy(&ov, p.o + i, 8); memcpy(&tv, p.t + i, 8);
+      uint64_t x = ov ^ want, r = tv ^ rock;
+      uint64_t hit = ~(((x & B7) + B7) | x) & (((r & B7) + B7) | r) & ~B7;
+      if (p.N - i < 8) hit &= (1ull << 8 * (p.N - i)) - 1;
+      for (; hit; hit &= hit - 1) out[k++] = i + (__builtin_ctzll(hit) >> 3);
+    }
   }
   if (p.winner == -1) for (int j = 0; j < NOPENERS; j++) if (R.on[j] && OPENERS[j].can(p)) out[k++] = p.N + j;
   return k;
@@ -211,9 +241,12 @@ static int blast(const Pos& p, int b, int* out) {
 static void play(Pos& p, int i) {
   int seat = p.turn, N = p.N, popAt = p.popAt;
   if (i >= N) { OPENERS[i - N].apply(p); return; }
+  flip(p, i);
   if (!p.moved[seat]) { p.o[i] = seat; p.n[i] = popAt - 1; p.moved[seat] = 1; p.first[seat] = i; p.firstAt[seat] = ++p.drops; } else p.n[i]++;
+  flip(p, i);
   p.turns[seat]++;
   const Topo& tp = *p.topo;
+  // (A chain or a shrink rehashes the board at the end; so only a quiet move's cell is flipped.)
   // A position at rest has no full cell, so a move that doesn't fill its own cell bursts nothing: only
   // the cell played on changed, and nobody lost a cell, so nobody can be out.
   bool changed = p.n[i] >= popAt;
@@ -265,7 +298,7 @@ static void play(Pos& p, int i) {
       changed = true;
     }
   }
-  if (changed) settle(p, c);
+  if (changed) { rehash(p); settle(p, c); }   // a chain or a shrink: cheaper to hash it all again than cell by cell
   if (p.winner == -1) advance(p);
 }
 
@@ -279,15 +312,26 @@ static int result(const Pos& p, int me) {
 }
 static inline uint32_t imul(uint32_t a, uint32_t b) { return a * b; }
 static void hash(const Pos& p, uint32_t& ha, uint32_t& hb) {
-  uint32_t a = 0x811c9dc5u ^ (uint32_t)p.turn, b = 0x9e3779b9u ^ (uint32_t)(p.turn * 31);
-  for (int i = 0; i < p.N; i++) {
-    uint32_t v = (uint32_t)(((p.o[i] + 1) | (p.n[i] << 5) | (p.t[i] << 13)) + i * 0x10000);
-    a = imul(a ^ v, 16777619u);
-    b = imul(b ^ v, 0x5bd1e995u); b ^= b >> 15;
-  }
+  uint32_t a = imul(0x811c9dc5u ^ (uint32_t)p.turn ^ p.ca, 16777619u), b = imul(0x9e3779b9u ^ (uint32_t)(p.turn * 31) ^ p.cb, 0x5bd1e995u);
+  b ^= b >> 15;
   for (int k = 0; k < p.P; k++) a = imul(a ^ (uint32_t)(p.moved[k] | p.out[k] << 1 | p.skipped[k] << 2 | std::min<int>(p.turns[k], 2) << 3), 16777619u);
   if (p.swapped) a = imul(a ^ 0x5a5au, 16777619u);
   ha = a; hb = b;
+}
+
+// net.js tanh: + - * / only, so it rounds like the JavaScript's (std::tanh and Math.tanh differ in the
+// last bit, enough to break a tie between moves the other way). Built without fused multiply-adds
+// (-ffp-contract=off) for the same reason.
+static double tanhSame(double x) {
+  static const auto S = [] { std::array<double, 9> s{}; double c = 1; for (int k = 1; k <= 9; k++) s[k - 1] = c /= k; return s; }();
+  double a = x < 0 ? -x : x;
+  if (!(a <= 20)) return a > 20 ? (x < 0 ? -1 : 1) : x;
+  double t = a / 128, m = S[8];
+  for (int k = 7; k >= 0; k--) m = m * t + S[k];
+  m *= t;
+  for (int k = 0; k < 8; k++) m = m * (2 + m);
+  double r = m / (m + 2);
+  return x < 0 ? -r : r;
 }
 
 // The hand-written evaluation (ai.js stats/evaluate), in the same float32 steps.
@@ -440,7 +484,7 @@ static double evaluate(const Pos& p, int me) {
   for (int k = 0; k < 8; k++) v += W[k] * ((double)a[k] - (double)b[k]);
   v += (p.turn == me ? 1 : -1) * 0.8 * (double)(p.turn == me ? a[5] : b[5]);
   if (!a[9] || !b[9]) v *= 0.5;
-  return std::tanh(4 * v) * 0.9;
+  return tanhSame(4 * v) * 0.9;
 }
 
 // The network's inputs (ai.js features), in the same float32 steps; FEATURES names the version.
@@ -510,7 +554,7 @@ struct Net {
       for (int o = 0; o < L.out; o++) {
         double s = L.b[o];
         for (int i = 0, k = o * L.in; i < L.in; i++, k++) s += (double)L.w[k] * a[i];
-        y[o] = (float)(L.act == 0 ? (s > 0 ? s : 0) : L.act == 1 ? std::tanh(s) : s);
+        y[o] = (float)(L.act == 0 ? (s > 0 ? s : 0) : L.act == 1 ? tanhSame(s) : s);
       }
       std::swap(a, y);
     }
@@ -526,11 +570,13 @@ static double nowMs() { return std::chrono::duration<double, std::milli>(std::ch
 #endif
 
 // search.js: alpha-beta, deepened a move at a time until the time (ms) or depth budget runs out.
+// search.js keeps a table as five arrays; here each slot is one 16-byte entry, so a probe is one cache line.
+struct Entry { uint32_t check; float value; int32_t move; int8_t depth; uint8_t flag; };
 struct Table {
-  uint32_t mask; vector<uint32_t> check; vector<float> value; vector<int8_t> depth; vector<uint8_t> flag; vector<int32_t> move;
+  uint32_t mask; vector<Entry> e;
   explicit Table(double mb = 16) {
     uint32_t size = 1u << std::max(10, (int)std::floor(std::log2(mb * 1048576 / 16)));
-    mask = size - 1; check.assign(size, 0); value.assign(size, 0); depth.assign(size, -1); flag.assign(size, 0); move.assign(size, 0);
+    mask = size - 1; e.assign(size, Entry{0, 0, 0, -1, 0});
   }
 };
 enum { EXACT = 1, LOWER = 2, UPPER = 3 };
@@ -555,10 +601,11 @@ struct Search {
     hash(pos, h, check);
     uint32_t slot = (h ^ salt) & T.mask;
     int ttMove = -1;
-    if (T.check[slot] == check && T.depth[slot] >= 0) {
-      ttMove = T.move[slot];
-      if (T.depth[slot] >= depth) {
-        double v = T.value[slot]; int f = T.flag[slot];
+    Entry& E = T.e[slot];
+    if (E.check == check && E.depth >= 0) {
+      ttMove = E.move;
+      if (E.depth >= depth) {
+        double v = E.value; int f = E.flag;
         if (f == EXACT) return v;
         if (f == LOWER && v > alpha) alpha = v;
         else if (f == UPPER && v < beta) beta = v;
@@ -575,7 +622,8 @@ struct Search {
     double a0 = alpha, b0 = beta, best = max ? -2 : 2;
     int bestMove = k ? moves[0] : 0;   // no move (a seat that can't place): search.js stores undefined, which its Int32Array makes 0
     for (int x = 0; x < k; x++) {
-      Pos next = pos;
+      Pos next;
+      copy(next, pos);
       play(next, moves[x]);
       double v = ab(next, depth - 1, alpha, beta, ply + 1);
       if (stopped) return 0;
@@ -583,11 +631,7 @@ struct Search {
       if (max) { if (v > alpha) alpha = v; } else if (v < beta) beta = v;
       if (alpha >= beta) break;
     }
-    T.check[slot] = check;
-    T.value[slot] = (float)best;
-    T.depth[slot] = (int8_t)std::min(127, depth);
-    T.flag[slot] = best <= a0 ? UPPER : best >= b0 ? LOWER : EXACT;
-    T.move[slot] = bestMove;
+    E = Entry{check, (float)best, bestMove, (int8_t)std::min(127, depth), (uint8_t)(best <= a0 ? UPPER : best >= b0 ? LOWER : EXACT)};
     return best;
   }
 };
@@ -600,7 +644,8 @@ struct Found { int move; double value; int depth; long nodes; };   // move -1: n
 static bool rootSearch(Search& S, const Pos& pos, const int* moves, int k, int depth, bool all, double* values) {
   double best = -3;
   for (int x = 0; x < k; x++) {
-    Pos next = pos;
+    Pos next;
+    copy(next, pos);
     play(next, moves[x]);
     double v = S.ab(next, depth - 1, all ? -2 : best, 2, 1);
     if (S.stopped) return false;
@@ -673,6 +718,7 @@ template <class Next> static int readPos(Pos& p, Next next) {
   for (int k = 0; k < p.P; k++) {
     p.moved[k] = next(); p.out[k] = next(); p.first[k] = next(); p.firstAt[k] = next(); p.turns[k] = next(); p.skipped[k] = next();
   }
+  rehash(p);
   return depth;
 }
 
@@ -718,7 +764,8 @@ EMSCRIPTEN_KEEPALIVE double cp_search_at(const int* packed, Table* T, const Net*
   uint32_t h, check;
   hash(p, h, check);
   uint32_t slot = (h ^ S.salt) & T->mask;
-  out[0] = v; out[1] = T->check[slot] == check && T->depth[slot] >= 0 ? T->move[slot] : -1;
+  const Entry& E = T->e[slot];
+  out[0] = v; out[1] = E.check == check && E.depth >= 0 ? E.move : -1;
   return S.nodes;
 }
 EMSCRIPTEN_KEEPALIVE double cp_value_at(const int* packed, int me, int depth, double ms, Table* T, const Net* net) {
@@ -735,6 +782,7 @@ static Pos newGame(int P, int size, int popAt, std::mt19937_64& rng) {
   finish(p);
   for (int i = 0; i < p.N; i++) p.o[i] = -1;
   for (int k = 0; k < P; k++) p.first[k] = -1;
+  rehash(p);
   return p;
 }
 
@@ -890,6 +938,7 @@ static Pos trainingGame(std::mt19937_64& rng, int players) {
       break;
     }
   }
+  rehash(p);
   return p;
 }
 
