@@ -36,6 +36,12 @@ In Cocó Wars the host can add computer players in the lobby (**Add a computer p
 
 The computer is a game-tree search (`src/ai/search.js`): alpha-beta to as many moves ahead as its time allows, deepening one move at a time, with a table that remembers positions it has already scored, averaging over chance (dice) where a game has it. With several opponents it assumes they all play against it. Where it stops looking, it scores the position with an evaluation: a hand-written heuristic, or a small neural network (`src/ai/net.js`, a few fully connected layers in plain JS). Each game provides its side of this in its `ai.js` (see `src/games/index.js`), so the same engine, lobby seats and review work for every game that has one.
 
+A game can also ship the same search compiled from C++ to WebAssembly, which the players and the review then use (Cocó Wars does: `tools/cpp/chainpop.cpp`, about ten times the positions a second of the JavaScript, so it looks two or three moves further in the same time). The JavaScript stays as the reference the C++ is tested against and as the fallback. The built `src/games/<game>/engine.wasm.js` is committed, so the site needs no build; after changing the C++, rebuild it with Emscripten (`brew install emscripten`) and run the tests:
+
+```sh
+tools/cpp/build.sh
+```
+
 Networks are trained offline with Node (20 or newer, no packages), using every core:
 
 ```sh

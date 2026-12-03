@@ -46,6 +46,9 @@
 //         (pos is the position the move is played in, for moves that aren't a square)
 //       nets: [{id, name, url}] trained networks (tools/train.mjs) offered besides the heuristic
 //       training.newGame(rand, players?) -> a varied game for self-play and the arena (tools/)
+//       engine?() -> promise of a compiled engine (ai/engine.js): the search, encode and rules redone
+//         in C++ (tools/cpp/<game>.cpp, built to WebAssembly by tools/cpp/build.sh) for speed. The
+//         computer players and the review use it when it loads, else the JavaScript search.
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.

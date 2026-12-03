@@ -1,5 +1,6 @@
 // The C++ engine (tools/cpp/chainpop.cpp) must play, hash, score, describe (features) and search exactly like ai.js and
-// search.js: positions from random games with every modifier go through both. Skipped without g++.
+// search.js: positions from random games with every modifier go through both. Natively (skipped without g++) and as
+// the WebAssembly build the browser runs (engine.wasm.js, from tools/cpp/build.sh).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -7,35 +8,36 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ai } from "../src/games/chainpop/ai.js";
-import { search, newTable } from "../src/ai/search.js";
+import { search, valueAt, newTable } from "../src/ai/search.js";
+import { loadNet, netEvaluator } from "../src/ai/net.js";
+import { pack, load } from "../src/games/chainpop/engine.js";
 
 const SRC = new URL("../tools/cpp/chainpop.cpp", import.meta.url).pathname;
 const compiler = ["g++", "clang++"].find(c => spawnSync(c, ["--version"]).status === 0);
 
-function line(p, depth) {
-  const head = [p.size, p.popAt, p.P, p.turn, p.winner, p.drops, p.moves, p.ring, p.shrinkAt,
-    +p.wrap, +p.bombs, +p.gold, +p.fort, +p.shrink, +p.swapped, depth];
-  const cells = [], seats = [];
-  for (let i = 0; i < p.N; i++) cells.push(p.o[i], p.n[i], p.t[i]);
-  for (let k = 0; k < p.P; k++) seats.push(p.moved[k], p.out[k], p.first[k], p.firstAt[k], p.turns[k], p.skipped[k]);
-  return [...head, ...cells, ...seats].join(" ");
-}
+const line = (p, depth) => pack(p, depth).join(" ");
 
-test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ compiler" }, () => {
-  const bin = join(mkdtempSync(join(tmpdir(), "chainpop-")), "chainpop");
-  execFileSync(compiler, ["-std=c++17", "-O2", "-pthread", "-o", bin, SRC]);
+// Positions from random games with every modifier, the same every run.
+function randomPositions(games, every = 0.25) {
   let seed = 7;
   const rand = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32);
   const positions = [];
-  for (let g = 0; g < 60; g++) {
+  for (let g = 0; g < games; g++) {
     let pos = ai.encode(ai.training.newGame(rand, g % 4 === 0 ? 3 : 0));
     for (let ply = 0; ai.turn(pos) >= 0 && ply < 400; ply++) {
-      if (rand() < 0.25) positions.push(pos);
+      if (rand() < every) positions.push(pos);
       const legal = ai.moves(pos);
       pos = ai.play(pos, legal[Math.floor(rand() * legal.length)]);
     }
     positions.push(pos);
   }
+  return { positions, rand };
+}
+
+test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ compiler" }, () => {
+  const bin = join(mkdtempSync(join(tmpdir(), "chainpop-")), "chainpop");
+  execFileSync(compiler, ["-std=c++17", "-O2", "-pthread", "-o", bin, SRC]);
+  const { positions } = randomPositions(60);
   const depth = 3, out = execFileSync(bin, ["trace"], { input: positions.map(p => line(p, depth)).join("\n") + "\n", maxBuffer: 1 << 28 })
     .toString().trim().split("\n");
   assert.equal(out.length, positions.length);
@@ -57,4 +59,33 @@ test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ comp
     }
   });
   assert.ok(searched > 100);
+});
+
+test("the WebAssembly engine searches, values and loads networks like search.js", async () => {
+  const E = await load(), { positions, rand } = randomPositions(12, 0.1);
+  const json = { features: ai.FEATURES, layers: [
+    { in: ai.FEATURE_NAMES.length, out: 6, act: "relu", w: Array.from({ length: 6 * ai.FEATURE_NAMES.length }, () => rand() - 0.5), b: [0.1, 0, 0, -0.1, 0, 0.2] },
+    { in: 6, out: 1, act: "tanh", w: [0.5, -0.4, 0.3, 0.2, -0.1, 0.6], b: [0] },
+  ] };
+  const brains = [[undefined, undefined], [netEvaluator(ai, loadNet(json)), E.loadNet(json)]];
+  const table = E.newTable(16);
+  let searched = 0;
+  try {
+    positions.forEach((p, k) => {
+      if (ai.turn(p) < 0 || !ai.moves(p).length) return;
+      const [evaluate, net] = brains[k % 2], depth = 2, me = k % p.P, x = rand();
+      const js = search(ai, p, { maxDepth: depth, ms: Infinity, evaluate, table: newTable(16) });
+      const wasm = E.search(p, { maxDepth: depth, ms: Infinity, net });
+      assert.equal(wasm.move, js.move, "searched move");
+      assert.ok(Math.abs(wasm.value - js.value) < 1e-6, `searched value ${wasm.value} ${js.value}`);
+      assert.equal(wasm.depth, js.depth);
+      const hot = { maxDepth: 1, ms: Infinity, temperature: 0.1, rand: () => x };
+      assert.equal(E.search(p, { ...hot, net, table }).move, search(ai, p, { ...hot, evaluate }).move, "temperature pick");
+      const v = valueAt(ai, p, me, depth, { evaluate }), w = E.valueAt(p, me, depth, { net, table });
+      assert.ok(Math.abs(v - w) < 1e-6, `valueAt ${v} ${w}`);
+      searched++;
+    });
+  } finally { table.free(); }
+  assert.ok(searched > 20, `${searched}`);
+  assert.throws(() => E.loadNet({ ...json, features: "chainpop-v0" }));
 });

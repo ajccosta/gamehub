@@ -1,7 +1,7 @@
 // Reviewing a finished game, move by move, the way chess sites do: for each move, the engine finds
 // the best move in that position, then scores the move that was played on the same footing (the same
 // depth). The gap between the two, as a share of the mover's winning chances, says how good it was.
-import { search, valueAt, newTable } from "./search.js";
+import { jsEngine } from "./engine.js";
 
 // From best to worst; a move goes in the first class whose `loss` (in winning chances, 0–1) it's
 // within. One entry per class: the review's badges, colours and counts all read this list.
@@ -35,12 +35,16 @@ export function reviewMove(ai, history, k, opts = {}) {
   const pos = ai.encode(before), seat = step.seat, legal = ai.moves(pos), played = ai.moveOf(step.action, pos);
   if (played === null) return null;
   if (ai.turn(pos) !== seat || !legal.includes(played)) return null;
-  const table = opts.table || newTable(opts.mb || 16);
-  const r = search(ai, pos, { ms: opts.ms || 500, evaluate: opts.evaluate, table });
+  const engine = opts.engine || jsEngine(ai), net = opts.net;
+  const table = opts.table || engine.newTable(opts.mb || 16);
+  try { return rate(ai, engine, net, table, pos, k, seat, legal, played, opts.ms || 500); } finally { if (!opts.table) table.free(); }
+}
+function rate(ai, engine, net, table, pos, k, seat, legal, played, ms) {
+  const r = engine.search(pos, { ms, net, table });
   // As deep as the best move was searched; but when that settled the game (a win found at once), as
   // deep as it takes to settle the played move too, so a slower win isn't judged by the heuristic.
   const depth = Math.abs(r.value) > 0.95 ? 64 : r.depth - 1;
-  const playedValue = played === r.move ? r.value : valueAt(ai, ai.play(pos, played), seat, depth, { evaluate: opts.evaluate, table, ms: 2 * (opts.ms || 500) });
+  const playedValue = played === r.move ? r.value : engine.valueAt(ai.play(pos, played), seat, depth, { net, table, ms: 2 * ms });
   const loss = Math.max(0, winChance(r.value) - winChance(playedValue));
   return { k, seat, played, best: r.move, legal: legal.length, value: r.value, playedValue, loss, depth: r.depth,
     playedName: ai.describe ? ai.describe(played, pos) : String(played), bestName: ai.describe ? ai.describe(r.move, pos) : String(r.move) };
