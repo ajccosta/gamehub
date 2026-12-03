@@ -30,23 +30,30 @@ export const loadAi = async gameId => {
 //   heuristic@d3          the game's hand-written heuristic, 3 moves deep
 //   net=nets/v1.json@50ms a trained network, 50 ms a move
 //   heuristic@20000n      20 000 positions a move (the same on any machine)
+//   wasm:heuristic@300ms  any of those searched by the game's compiled engine (its ai.engine)
 //   random                any legal move
 //   demo                  the game's home-screen player (demo.js), where its positions are the game's
 //                         state; a move it picks that the hook prunes becomes the hook's first choice
-export function makeAgent(ai, spec) {
-  const [what, budget = "d2"] = spec.split("@");
+export async function makeAgent(ai, spec) {
+  const [player, budget = "d2"] = spec.split("@");
+  const compiled = player.startsWith("wasm:"), what = compiled ? player.slice(5) : player;
   if (what === "random") return { spec, move: (pos, rand) => { const m = ai.moves(pos); return m[Math.floor(rand() * m.length)]; } };
   if (what === "demo") return { spec, move(pos, rand) {
     const legal = ai.moves(pos), d = ai.demo(pos, rand), m = d && ai.moveOf(d.action, pos);
     return legal.includes(m) ? m : (ai.order ? ai.order(pos, legal) : legal)[0];
   } };
-  let evaluate = ai.evaluate;
-  if (what.startsWith("net=")) evaluate = netEvaluator(ai, loadNet(JSON.parse(readFileSync(what.slice(4), "utf8"))));
-  else if (what !== "heuristic") throw new Error("unknown player " + spec);
-  const opts = { evaluate, table: newTable(16), ms: Infinity };
+  const net = what.startsWith("net=") ? JSON.parse(readFileSync(what.slice(4), "utf8")) : null;
+  if (!net && what !== "heuristic") throw new Error("unknown player " + spec);
+  const opts = { ms: Infinity };
   const b = /^(?:d(\d+)|(\d+)ms|(\d+)n)$/.exec(budget);
   if (!b) throw new Error("bad budget " + budget);
   if (b[1]) opts.maxDepth = +b[1]; else if (b[2]) opts.ms = +b[2]; else opts.nodes = +b[3];
+  if (compiled) {
+    if (!ai.engine) throw new Error("no compiled engine for " + spec);
+    const E = await ai.engine(), table = E.newTable(16), loaded = net && E.loadNet(net);
+    return { spec, move: pos => E.search(pos, { ...opts, net: loaded, table }).move };
+  }
+  Object.assign(opts, { evaluate: net ? netEvaluator(ai, loadNet(net)) : ai.evaluate, table: newTable(16) });
   return { spec, move: pos => search(ai, pos, opts).move };
 }
 

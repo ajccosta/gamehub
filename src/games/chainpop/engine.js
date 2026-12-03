@@ -3,7 +3,7 @@
 // (test/chainpop-cpp.test.mjs), only several times faster, so a computer player looks further ahead in
 // the same time. ai.js stays the reference the C++ is checked against, and the fallback.
 import { FEATURES } from "./ai.js";
-import { loadNet } from "../../ai/net.js";
+import { wasmEngine } from "../../ai/wasm.js";
 
 // A position as the C++ reads it (readPos there): settings, then the squares, then the players.
 export function pack(p, depth = 0) {
@@ -14,56 +14,5 @@ export function pack(p, depth = 0) {
   return a;
 }
 
-const ACTS = ["relu", "tanh", "linear"];   // net.js activations, numbered as chainpop.cpp's Net
-
 let loading = null;
-export const load = () => loading ||= import("./engine.wasm.js").then(m => m.default()).then(engine);
-
-// The engine interface of ai/engine.js.
-function engine(M) {
-  const out = M._malloc(4 * 8);
-  const withPos = (p, f) => {
-    const a = pack(p), ptr = M._malloc(4 * a.length);
-    M.HEAP32.set(a, ptr >> 2);
-    try { return f(ptr); } finally { M._free(ptr); }
-  };
-  const newTable = (mb = 16) => ({ ptr: M._cp_table(mb), free() { M._cp_free_table(this.ptr); } });
-  // A table for one call when none is given.
-  const withTable = (opts, f) => {
-    if (opts.table) return f(opts.table);
-    const t = newTable(opts.mb || 16);
-    try { return f(t); } finally { t.free(); }
-  };
-  return {
-    name: "wasm",
-    newTable,
-    loadNet(json) {
-      if (json.features !== FEATURES) throw new Error(`network was trained on ${json.features}, the game now gives ${FEATURES}`);
-      loadNet(json);   // checks the layers' sizes
-      const shape = json.layers.flatMap(l => [l.in, l.out, ACTS.indexOf(l.act)]);
-      const params = Float32Array.from(json.layers.flatMap(l => [...l.w, ...l.b]));
-      const s = M._malloc(4 * shape.length), w = M._malloc(4 * params.length);
-      M.HEAP32.set(shape, s >> 2); M.HEAPF32.set(params, w >> 2);
-      const ptr = M._cp_net(json.layers.length, s, w);
-      M._free(s); M._free(w);
-      return { ptr, free() { M._cp_free_net(ptr); } };
-    },
-    search(pos, opts = {}) {
-      const { ms = 1000, maxDepth = 64, temperature = 0, rand = Math.random, net, reduce = true } = opts;
-      withTable(opts, t => withPos(pos, p => M._cp_search(p, t.ptr, net ? net.ptr : 0, maxDepth, ms, temperature, temperature > 0 ? rand() : 0, +reduce, out)));
-      const [move, value, depth, nodes] = M.HEAPF64.subarray(out >> 3, (out >> 3) + 4);
-      return { move: move < 0 ? null : move, value, depth, nodes };
-    },
-    // One subtree of a search spread over several workers (parallel.js): pos searched `depth` deep
-    // for `me` in the window (alpha, beta), `ply` moves below the root: {value, move (best found,
-    // -1 none), nodes}, or null if `ms` ran out first (`soft` lets it finish anyway). `reduce` as search.js's.
-    searchAt(pos, me, depth, opts = {}) {
-      const { alpha = -2, beta = 2, ply = 0, soft = false, ms = Infinity, net, reduce = true } = opts;
-      const nodes = withTable(opts, t => withPos(pos, p => M._cp_search_at(p, t.ptr, net ? net.ptr : 0, me, depth, alpha, beta, ply, +soft, ms, +reduce, out)));
-      return nodes < 0 ? null : { value: M.HEAPF64[out >> 3], move: M.HEAPF64[(out >> 3) + 1], nodes };
-    },
-    valueAt(pos, me, depth, opts = {}) {
-      return withTable(opts, t => withPos(pos, p => M._cp_value_at(p, me, depth, opts.ms ?? Infinity, t.ptr, opts.net ? opts.net.ptr : 0)));
-    },
-  };
-}
+export const load = () => loading ||= import("./engine.wasm.js").then(m => m.default()).then(M => wasmEngine(M, { pack, FEATURES }));

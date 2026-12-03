@@ -27,7 +27,7 @@ if (isMainThread) {
   console.log(`A scores ${(100 * score).toFixed(1)}% ± ${(196 * se).toFixed(1)} (95%)` + (o.players == 2 ? `, about ${Math.round(elo)} Elo ${elo >= 0 ? "above" : "below"} B` : ""));
   if (Math.abs(score - 0.5) < 1.96 * se) console.log("Not a clear difference yet: play more games.");
 } else {
-  const o = workerData, ai = await loadAi(o.game), A = makeAgent(ai, o.a), B = makeAgent(ai, o.b);
+  const o = workerData, ai = await loadAi(o.game), A = await makeAgent(ai, o.a), B = await makeAgent(ai, o.b);
   for (let g = o.job.first; g < o.games; g += o.job.step) {
     // Seats alternate, and game by game who starts on which seat swaps.
     const side = seat => (seat + g) % 2 === 0 ? "a" : "b";

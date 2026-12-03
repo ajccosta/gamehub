@@ -32,7 +32,7 @@ if (isMainThread) {
   const o = workerData, base = await loadAi(o.game), rand = Math.random;
   // Without openers: the same engine, never offered the moves past the squares.
   const ai = o.openers === "off" ? { ...base, moves: p => base.moves(p).filter(m => m < p.N) } : base;
-  const agent = makeAgent(ai, o.player);
+  const agent = await makeAgent(ai, o.player);
   for (let g = 0; g < o.job.games; g++) {
     let pos = ai.encode(newGame(Array.from({ length: o.players }, (_, i) => ({ name: "P" + i, color: "" })), {}));
     const used = [], start = pos.turn;

@@ -402,6 +402,8 @@ export const ai = {
     return null;
   },
   describe(m, p) { const k = KIND_OF[m]; return k.name(m - k.base, p); },
+  // The same search compiled from C++ (tools/cpp/settlers.cpp): many times the positions a second.
+  engine: () => import("./engine.js").then(m => m.load()),
   nets: [],
   training: {
     newGame(rand, players) {

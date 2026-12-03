@@ -43,7 +43,7 @@ if (isMainThread) {
   writeFileSync(`${out}/${stamp}.json`, JSON.stringify(meta, null, 1));
   console.log(`\ndone: ${games} games, ${rows} rows in ${fmtTime((Date.now() - t0) / 1000)}`);
 } else {
-  const o = workerData, ai = await loadAi(o.game), agent = makeAgent(ai, o.player), rand = Math.random;
+  const o = workerData, ai = await loadAi(o.game), agent = await makeAgent(ai, o.player), rand = Math.random;
   const F = ai.FEATURE_NAMES.length, W = F + 2, fd = openSync(o.job.file, "w");
   let buf = new Float32Array(W * 4096), used = 0, sent = { games: 0, rows: 0, plies: 0 };
   const flush = () => { if (used) writeSync(fd, new Uint8Array(buf.buffer, 0, used * 4 * W)); used = 0; };
