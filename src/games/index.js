@@ -61,8 +61,9 @@ import lissabonne from "./lissabonne/index.js";
 import agricouve from "./agricouve/index.js";
 import cascais from "./cascais/index.js";
 import ur from "./ur/index.js";
+import snakes from "./snakes/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, chainpop];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, snakes, chainpop];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
