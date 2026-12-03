@@ -11,9 +11,10 @@
 // work) is expanded; others are jobs. Many small jobs keep every worker busy: a 14-move-deep search
 // ran about twice as fast with jobs of 1/1000 of it as with 1/50. Idle workers take the dearest job
 // waiting, preferring the worker that searched that subtree last pass (its table remembers it). The
-// value found is the same as one worker's; the move can differ between equally good ones.
+// value found is the same as one worker's (with `reduce` off: reductions make values depend on the
+// order moves were searched in); the move can differ between equally good ones.
 //
-// searchers[i](pos, me, depth, {alpha, beta, ply, soft, ms}) -> promise of {value, move, nodes}, or
+// searchers[i](pos, me, depth, {alpha, beta, ply, soft, ms, reduce}) -> promise of {value, move, nodes}, or
 // null when out of time (searchAt, in worker i). Returns {move, value, depth, nodes} like search().
 const now = () => (typeof performance !== "undefined" ? performance : Date).now();
 
@@ -35,7 +36,7 @@ const cutOff = w => { for (; w; w = w.up) if (w.cut) return true; return false; 
 
 export async function parallelSearch(ai, pos, opts, searchers) {
   const t0 = now(), { ms = 1000, maxDepth = 64, temperature = 0, rand = Math.random } = opts;
-  const me = ai.turn(pos), W = searchers.length, { grain = 1 / (125 * W), minJob = 20000 } = opts;
+  const me = ai.turn(pos), W = searchers.length, { grain = 1 / (125 * W), minJob = 20000, reduce } = opts;
   let moves = ai.moves(pos);
   if (!moves.length) return { move: null, value: 0, depth: 0, nodes: 0 };
   if (ai.order) moves = ai.order(pos, moves.slice());
@@ -53,7 +54,7 @@ export async function parallelSearch(ai, pos, opts, searchers) {
     // One subtree for one worker, with the parent's window when it starts.
     const job = (p, path, d, win, ply, c) => run(c, owner.get(path), async w => {
       if (stopped || cutOff(win)) return null;
-      const r = await searchers[w](p, me, d, { alpha: win.alpha, beta: win.beta, ply, soft, ms: soft ? Infinity : t0 + ms - now() });
+      const r = await searchers[w](p, me, d, { alpha: win.alpha, beta: win.beta, ply, soft, ms: soft ? Infinity : t0 + ms - now(), reduce });
       if (!r) { stopped = true; return null; }
       owner.set(path, w); spent.set(path, r.nodes); nodes += r.nodes;
       if (r.move >= 0) bestAt.set(path, r.move);

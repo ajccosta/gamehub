@@ -49,17 +49,17 @@ function engine(M) {
       return { ptr, free() { M._cp_free_net(ptr); } };
     },
     search(pos, opts = {}) {
-      const { ms = 1000, maxDepth = 64, temperature = 0, rand = Math.random, net } = opts;
-      withTable(opts, t => withPos(pos, p => M._cp_search(p, t.ptr, net ? net.ptr : 0, maxDepth, ms, temperature, temperature > 0 ? rand() : 0, out)));
+      const { ms = 1000, maxDepth = 64, temperature = 0, rand = Math.random, net, reduce = true } = opts;
+      withTable(opts, t => withPos(pos, p => M._cp_search(p, t.ptr, net ? net.ptr : 0, maxDepth, ms, temperature, temperature > 0 ? rand() : 0, +reduce, out)));
       const [move, value, depth, nodes] = M.HEAPF64.subarray(out >> 3, (out >> 3) + 4);
       return { move: move < 0 ? null : move, value, depth, nodes };
     },
     // One subtree of a search spread over several workers (parallel.js): pos searched `depth` deep
     // for `me` in the window (alpha, beta), `ply` moves below the root: {value, move (best found,
-    // -1 none), nodes}, or null if `ms` ran out first (`soft` lets it finish anyway).
+    // -1 none), nodes}, or null if `ms` ran out first (`soft` lets it finish anyway). `reduce` as search.js's.
     searchAt(pos, me, depth, opts = {}) {
-      const { alpha = -2, beta = 2, ply = 0, soft = false, ms = Infinity, net } = opts;
-      const nodes = withTable(opts, t => withPos(pos, p => M._cp_search_at(p, t.ptr, net ? net.ptr : 0, me, depth, alpha, beta, ply, +soft, ms, out)));
+      const { alpha = -2, beta = 2, ply = 0, soft = false, ms = Infinity, net, reduce = true } = opts;
+      const nodes = withTable(opts, t => withPos(pos, p => M._cp_search_at(p, t.ptr, net ? net.ptr : 0, me, depth, alpha, beta, ply, +soft, ms, +reduce, out)));
       return nodes < 0 ? null : { value: M.HEAPF64[out >> 3], move: M.HEAPF64[(out >> 3) + 1], nodes };
     },
     valueAt(pos, me, depth, opts = {}) {

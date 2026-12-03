@@ -40,7 +40,8 @@ test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ comp
   const bin = join(mkdtempSync(join(tmpdir(), "chainpop-")), "chainpop");
   execFileSync(compiler, ["-std=c++17", "-O2", "-ffp-contract=off", "-pthread", "-o", bin, SRC]);
   const { positions } = randomPositions(60);
-  const depth = 3, out = execFileSync(bin, ["trace"], { input: positions.map(p => line(p, depth)).join("\n") + "\n", maxBuffer: 1 << 28 })
+  // Every tenth position 4 deep, so the search reaches the late-move reductions (3 deep and more below the root).
+  const depth = k => k % 10 ? 3 : 4, out = execFileSync(bin, ["trace"], { input: positions.map((p, k) => line(p, depth(k))).join("\n") + "\n", maxBuffer: 1 << 28 })
     .toString().trim().split("\n");
   assert.equal(out.length, positions.length);
   let searched = 0;
@@ -54,7 +55,7 @@ test("C++ engine matches ai.js and search.js", { skip: !compiler && "no C++ comp
     assert.equal(xs.length, F * p.P);
     for (let seat = 0; seat < p.P; seat++) { const js = ai.features(p, seat); xs.slice(seat * F, (seat + 1) * F).forEach((v, j) => assert.equal(Math.fround(v), js[j], `feature ${ai.FEATURE_NAMES[j]} seat ${seat}`)); }
     if (ai.turn(p) >= 0 && legal.length) {
-      const r = search(ai, p, { maxDepth: depth, ms: Infinity, table: newTable(16) }), [m, v] = sr.split(" ").map(Number);
+      const r = search(ai, p, { maxDepth: depth(k), ms: Infinity, table: newTable(16) }), [m, v] = sr.split(" ").map(Number);
       assert.equal(m, r.move, "searched move");
       assert.ok(Math.abs(v - r.value) < 1e-6, "searched value");
       searched++;
@@ -97,7 +98,7 @@ test("the WebAssembly engine searched by several workers finds the same value", 
   let searched = 0, split = 0;
   for (const [k, p] of positions.entries()) {
     if (ai.turn(p) < 0 || !ai.moves(p).length) continue;
-    const one = E.search(p, { maxDepth: 4, ms: Infinity }), x = rand();
+    const one = E.search(p, { maxDepth: 4, ms: Infinity, reduce: false }), x = rand();
     // n workers' stand-ins, each with its own table as each worker has; grain 0 splits every node it can, the
     // others only where it pays (rarely, this shallow).
     for (const [n, grain] of [[1, undefined], [3, undefined], [3, 0]]) {
@@ -105,7 +106,7 @@ test("the WebAssembly engine searched by several workers finds the same value", 
       let jobs = 0;
       const searchers = tables.map(table => async (at, me, depth, o) => (jobs++, E.searchAt(at, me, depth, { ...o, table })));
       try {
-        const r = await parallelSearch(ai, p, { maxDepth: 4, ms: Infinity, grain, minJob: grain === 0 ? 0 : undefined }, searchers);
+        const r = await parallelSearch(ai, p, { maxDepth: 4, ms: Infinity, grain, minJob: grain === 0 ? 0 : undefined, reduce: false }, searchers);
         assert.ok(Math.abs(r.value - one.value) < 1e-6, `position ${k}, ${n} workers, grain ${grain}: ${r.value} ${one.value}`);
         assert.equal(r.depth, one.depth);
         if (grain === 0 && jobs > 4 * ai.moves(p).length) split++;

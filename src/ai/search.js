@@ -6,6 +6,13 @@
 // else is assumed to play against the player thinking, which turns the game into two sides again
 // and keeps alpha-beta's pruning. Positions already searched are remembered in a transposition
 // table of fixed size: that table is where the memory budget goes (depth costs time, not memory).
+// Moves are tried best first: the one the table remembers, then the two that last cut a search
+// short at the same depth below the root ("killers"), then the game's own order. After the first,
+// a move is searched with a null window: it only has to show it's no better than the best so far,
+// which cuts far more, and is searched again in full only if it is. With `reduce` (the default),
+// moves from the fourth on are first searched a move shallower, and again at full depth if they
+// look better: fewer positions for much the same play, but values that depend on the order moves
+// were searched in.
 // Positions where chance moves (dice, draws) average over the outcomes (expectimax), if the hook has
 // `chance`. At the depth limit, `evaluate(pos, me)` scores the position: the game's hand-written
 // heuristic, or a trained network (net.js).
@@ -14,6 +21,7 @@
 
 const STOP = Symbol("stop");
 const EXACT = 1, LOWER = 2, UPPER = 3;
+const EPS = 1e-6;   // a null window's width: no two values that matter are this close
 const now = () => (typeof performance !== "undefined" ? performance : Date).now();
 
 // A transposition table taking about `mb` megabytes, kept between searches of the same game.
@@ -27,6 +35,7 @@ export function newTable(mb = 16) {
 //   ms, nodes, maxDepth   the budget (default 1 s, unlimited, 64)
 //   evaluate              leaf scores (default ai.evaluate)
 //   table                 a newTable() to reuse; else one of `mb` megabytes (default 16)
+//   reduce                late moves searched a move shallower first (default true)
 //   temperature, rand     above 0: pick among the moves at random, weighted by how good each is
 //                         (softmax over values / temperature): weaker, livelier players
 // Returns {move, value, depth, nodes, ms, values: [[move, value]] (with temperature)}.
@@ -72,7 +81,7 @@ export function valueAt(ai, pos, me, depth, opts = {}) {
 function makeCtx(ai, me, opts, deadline, maxNodes) {
   const evaluate = opts.evaluate || ai.evaluate, table = opts.table || newTable(opts.mb || 16);
   const salt = Math.imul(me + 1, 0x9e3779b1);
-  const ctx = { nodes: 0, soft: false };
+  const ctx = { nodes: 0, soft: false, reduce: opts.reduce ?? true, killers: [] };
   // Won or lost sooner is surer: a win now beats a win in five moves, a loss later beats a loss now.
   const settled = (r, ply) => r > 0 ? r - ply * 1e-3 : r < 0 ? r + ply * 1e-3 : 0;
   ctx.leaf = pos => { const r = ai.result(pos, me); return r !== null ? r : evaluate(pos, me); };
@@ -101,14 +110,28 @@ function makeCtx(ai, me, opts, deadline, maxNodes) {
     }
     let moves = ai.moves(pos);
     if (ai.order) moves = ai.order(pos, moves);
-    if (ttMove !== null && moves.includes(ttMove)) moves = [ttMove, ...moves.filter(m => m !== ttMove)];
+    const killers = ctx.killers[ply] ??= [], first = [];
+    for (const m of [ttMove, ...killers]) if (m !== null && !first.includes(m) && moves.includes(m)) first.push(m);
+    if (first.length) moves = [...first, ...moves.filter(m => !first.includes(m))];
     const max = ai.turn(pos) === me, a0 = alpha, b0 = beta;
     let best = max ? -2 : 2, bestMove = moves[0];
-    for (const m of moves) {
-      const v = ab(ai.play(pos, m), depth - 1, alpha, beta, ply + 1);
+    for (let x = 0; x < moves.length; x++) {
+      const m = moves[x], next = ai.play(pos, m);
+      let v;
+      if (x === 0) v = ab(next, depth - 1, alpha, beta, ply + 1);
+      else {
+        const lo = max ? alpha : Math.max(alpha, beta - EPS), hi = max ? Math.min(beta, alpha + EPS) : beta;
+        const r = ctx.reduce && x >= 3 && depth >= 3 ? 1 : 0;
+        v = ab(next, depth - 1 - r, lo, hi, ply + 1);
+        if (r && (max ? v > alpha : v < beta)) v = ab(next, depth - 1, lo, hi, ply + 1);
+        if (v > alpha && v < beta && hi - lo < beta - alpha) v = ab(next, depth - 1, alpha, beta, ply + 1);
+      }
       if (max ? v > best : v < best) { best = v; bestMove = m; }
       if (max) { if (v > alpha) alpha = v; } else if (v < beta) beta = v;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        if (killers[0] !== m) { killers[1] = killers[0]; killers[0] = m; }
+        break;
+      }
     }
     table.check[slot] = check;
     table.value[slot] = best;
@@ -123,11 +146,14 @@ function makeCtx(ai, me, opts, deadline, maxNodes) {
 }
 
 // One pass at the root. With `all`, every move gets an exact value (for picking at random by value);
-// otherwise only the best one does, which prunes far more.
+// otherwise only the best one does, which prunes far more: after the first, a move is searched with
+// a null window just above the best so far, and again in full only if it beats it.
 function rootSearch(ctx, pos, moves, depth, all) {
   let best = -3, bestMove = moves[0], values = [];
   for (const m of moves) {
-    const v = ctx.ab(ctx.play(pos, m), depth - 1, all ? -2 : best, 2, 1);
+    const next = ctx.play(pos, m);
+    let v = ctx.ab(next, depth - 1, all ? -2 : best, all || best < -2 ? 2 : best + EPS, 1);
+    if (!all && best >= -2 && v > best) v = ctx.ab(next, depth - 1, best, 2, 1);
     values.push([m, v]);
     if (v > best) { best = v; bestMove = m; }
   }

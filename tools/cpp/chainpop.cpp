@@ -580,11 +580,15 @@ struct Table {
   }
 };
 enum { EXACT = 1, LOWER = 2, UPPER = 3 };
+static const double EPS = 1e-6;   // search.js: a null window's width
 struct Search {
   const Rules& R; Table& T; int me; uint32_t salt; const Net* net; long nodes = 0;
   double deadline = INFINITY;   // out of time: `stopped`, and every call returns at once (search.js throws STOP)
-  bool soft = false, stopped = false;
-  Search(const Rules& r, Table& t, int m, const Net* n = nullptr) : R(r), T(t), me(m), salt(imul(m + 1, 0x9e3779b1u)), net(n) {}
+  bool soft = false, stopped = false, reduce = true;
+  int killers[256][2];   // by ply, -1 none (search.js's ctx.killers; plies stay far below 256)
+  Search(const Rules& r, Table& t, int m, const Net* n = nullptr) : R(r), T(t), me(m), salt(imul(m + 1, 0x9e3779b1u)), net(n) {
+    std::fill(&killers[0][0], &killers[0][0] + 512, -1);
+  }
   double evaluateAt(const Pos& pos) {
     if (!net) return evaluate(pos, me);
     float x[NF];
@@ -614,9 +618,10 @@ struct Search {
     }
     int moves[MAXN + NOPENERS], k = genMoves(pos, R, moves);
     order(pos, moves, k);
-    if (ttMove >= 0) {
-      int* at = std::find(moves, moves + k, ttMove);
-      if (at != moves + k) std::rotate(moves, at, at + 1);
+    int* kill = killers[ply], first = 0;
+    for (int m : {ttMove, kill[0], kill[1]}) {   // to the front in this order, the rest keeping theirs
+      int* at = m >= 0 ? std::find(moves + first, moves + k, m) : moves + k;
+      if (at != moves + k) std::rotate(moves + first, at, at + 1), first++;
     }
     bool max = turnOf(pos) == me;
     double a0 = alpha, b0 = beta, best = max ? -2 : 2;
@@ -625,11 +630,22 @@ struct Search {
       Pos next;
       copy(next, pos);
       play(next, moves[x]);
-      double v = ab(next, depth - 1, alpha, beta, ply + 1);
+      double v;
+      if (x == 0) v = ab(next, depth - 1, alpha, beta, ply + 1);
+      else {
+        double lo = max ? alpha : std::max(alpha, beta - EPS), hi = max ? std::min(beta, alpha + EPS) : beta;
+        int r = reduce && x >= 3 && depth >= 3 ? 1 : 0;
+        v = ab(next, depth - 1 - r, lo, hi, ply + 1);
+        if (!stopped && r && (max ? v > alpha : v < beta)) v = ab(next, depth - 1, lo, hi, ply + 1);
+        if (!stopped && v > alpha && v < beta && hi - lo < beta - alpha) v = ab(next, depth - 1, alpha, beta, ply + 1);
+      }
       if (stopped) return 0;
       if (max ? v > best : v < best) { best = v; bestMove = moves[x]; }
       if (max) { if (v > alpha) alpha = v; } else if (v < beta) beta = v;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        if (kill[0] != moves[x]) kill[1] = kill[0], kill[0] = moves[x];
+        break;
+      }
     }
     E = Entry{check, (float)best, bestMove, (int8_t)std::min(127, depth), (uint8_t)(best <= a0 ? UPPER : best >= b0 ? LOWER : EXACT)};
     return best;
@@ -637,17 +653,18 @@ struct Search {
 };
 // search.js search() options: temperature above 0 picks among the moves at random (softmax over their
 // values), with `rnd` standing in for its one rand() call.
-struct Opts { int maxDepth = 64; double ms = INFINITY, temperature = 0, rnd = 0; const Net* net = nullptr; };
+struct Opts { int maxDepth = 64; double ms = INFINITY, temperature = 0, rnd = 0; const Net* net = nullptr; bool reduce = true; };
 struct Found { int move; double value; int depth; long nodes; };   // move -1: none to play
 // search.js rootSearch: one pass over the root moves, values[x] for moves[x]. With `all` every value
-// is exact; otherwise only the best is, the rest are bounds below it. False if it ran out of time.
+// is exact; otherwise only the best is, the rest are bounds below it (null windows). False if it ran out of time.
 static bool rootSearch(Search& S, const Pos& pos, const int* moves, int k, int depth, bool all, double* values) {
   double best = -3;
   for (int x = 0; x < k; x++) {
     Pos next;
     copy(next, pos);
     play(next, moves[x]);
-    double v = S.ab(next, depth - 1, all ? -2 : best, 2, 1);
+    double v = S.ab(next, depth - 1, all ? -2 : best, all || best < -2 ? 2 : best + EPS, 1);
+    if (!S.stopped && !all && best >= -2 && v > best) v = S.ab(next, depth - 1, best, 2, 1);
     if (S.stopped) return false;
     values[x] = v;
     if (v > best) best = v;
@@ -657,7 +674,7 @@ static bool rootSearch(Search& S, const Pos& pos, const int* moves, int k, int d
 static Found search(const Pos& pos, const Rules& R, Table& T, const Opts& o) {
   double t0 = nowMs();
   Search S(R, T, turnOf(pos), o.net);
-  S.deadline = t0 + o.ms;
+  S.deadline = t0 + o.ms; S.reduce = o.reduce;
   int moves[MAXN + NOPENERS], k = genMoves(pos, R, moves);
   if (!k) return {-1, S.leaf(pos), 0, 0};
   order(pos, moves, k);
@@ -747,18 +764,18 @@ EMSCRIPTEN_KEEPALIVE Net* cp_net(int layers, const int* shape, const float* para
 }
 EMSCRIPTEN_KEEPALIVE void cp_free_net(Net* n) { delete n; }
 // out: move (-1 none), value, depth, nodes.
-EMSCRIPTEN_KEEPALIVE void cp_search(const int* packed, Table* T, const Net* net, int maxDepth, double ms, double temperature, double rnd, double* out) {
-  Opts o; o.maxDepth = maxDepth; o.ms = ms; o.temperature = temperature; o.rnd = rnd; o.net = net;
+EMSCRIPTEN_KEEPALIVE void cp_search(const int* packed, Table* T, const Net* net, int maxDepth, double ms, double temperature, double rnd, int reduce, double* out) {
+  Opts o; o.maxDepth = maxDepth; o.ms = ms; o.temperature = temperature; o.rnd = rnd; o.net = net; o.reduce = reduce;
   Found f = search(unpack(packed), BROWSER, *T, o);
   out[0] = f.move; out[1] = f.value; out[2] = f.depth; out[3] = f.nodes;
 }
 // One subtree of a search spread over several workers (parallel.js): pos searched depth moves deep
 // for me in the window (alpha, beta), ply moves below the root. out: value, then the best move found
 // there (-1 none). Returns the nodes searched, or -1 if it ran out of time.
-EMSCRIPTEN_KEEPALIVE double cp_search_at(const int* packed, Table* T, const Net* net, int me, int depth, double alpha, double beta, int ply, int soft, double ms, double* out) {
+EMSCRIPTEN_KEEPALIVE double cp_search_at(const int* packed, Table* T, const Net* net, int me, int depth, double alpha, double beta, int ply, int soft, double ms, int reduce, double* out) {
   Pos p = unpack(packed);
   Search S(BROWSER, *T, me, net);
-  S.deadline = nowMs() + ms; S.soft = soft;
+  S.deadline = nowMs() + ms; S.soft = soft; S.reduce = reduce;
   double v = S.ab(p, depth, alpha, beta, ply);
   if (S.stopped) return -1;
   uint32_t h, check;
