@@ -2,6 +2,9 @@
 //   newTable(mb) -> table (free() it when done)   loadNet(json) -> net
 //   search(pos, {ms, maxDepth, temperature, rand, table, net}) -> {move, value, depth, nodes}
 //   valueAt(pos, me, depth, {ms, table, net}) -> value
+//   searchMoves?(pos, moves, depth, {alpha, all, soft, ms, table, net}) -> {values, nodes} or null (out of
+//     time): one root pass over a share of the moves, so several workers can search a position
+//     together (parallel.js). Compiled engines have it; the JavaScript one searches in one worker.
 // A game whose hook has engine() (a compiled one: games/index.js) gets that; otherwise, or if it
 // fails to load, the JavaScript search below. Both give the same answers; the compiled one faster.
 import { search, valueAt, newTable } from "./search.js";

@@ -1,5 +1,11 @@
-// The page's side of the search worker (worker.js): ask for a computer's move, or review a game.
-// Moves and reviews get a worker each, so reviewing never holds up a computer that's playing.
+// The page's side of the search workers (worker.js): ask for a computer's move, or review a game.
+// Reviews get their own worker, so reviewing never holds up a computer that's playing. A computer's
+// move is searched by a pool of workers together (parallel.js) where the game's engine allows it
+// (a compiled one), else by one worker.
+import { gameById } from "../games/index.js";
+import { levelById } from "./levels.js";
+import { parallelSearch } from "./parallel.js";
+
 let ids = 0;
 const workers = {};
 function worker(kind) {
@@ -10,14 +16,28 @@ function worker(kind) {
   }
   return workers[kind];
 }
-
-// The move a computer playing `seat` makes in `game` ({action, value, depth} or an error).
-export function think(gameId, game, level, brain) {
-  const w = worker("move"), id = ++ids;
+// One job's answer.
+function ask(w, msg) {
+  const id = ++ids;
   return new Promise((resolve, reject) => {
     w.waiting.set(id, d => { w.waiting.delete(id); if (d.error) reject(new Error(d.error)); else resolve(d); });
-    w.postMessage({ id, job: "move", gameId, game, level, brain });
+    w.postMessage({ id, ...msg });
   });
+}
+
+// One worker per core but one (the page's), at most 8: past that a search gains little for the memory.
+export const POOL = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
+const pool = () => Array.from({ length: POOL }, (_, i) => worker("search" + i));
+const parallel = new Map();   // gameId -> promise: can its engine search in shares
+
+// The move a computer playing `seat` makes in `game` ({action, value, depth, nodes} or an error).
+export async function think(gameId, game, level, brain) {
+  if (!parallel.has(gameId)) parallel.set(gameId, POOL > 1 ? ask(pool()[0], { job: "parallel", gameId }).then(d => d.result, () => false) : Promise.resolve(false));
+  if (!await parallel.get(gameId)) return ask(worker("move"), { job: "move", gameId, game, level, brain });
+  const ai = gameById(gameId).ai, pos = ai.encode(game);
+  const searchers = pool().map(w => (moves, depth, o) => ask(w, { job: "moves", gameId, brain, pos, moves, depth, ...o }).then(d => d.result));
+  const r = await parallelSearch(ai, pos, levelById(level), searchers);
+  return { action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes };
 }
 
 // Reviews a game move by move: onEntry(k, entry) as each is done, onDone() at the end. Returns a

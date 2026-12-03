@@ -595,6 +595,21 @@ struct Search {
 // values), with `rnd` standing in for its one rand() call.
 struct Opts { int maxDepth = 64; double ms = INFINITY, temperature = 0, rnd = 0; const Net* net = nullptr; };
 struct Found { int move; double value; int depth; long nodes; };   // move -1: none to play
+// search.js rootSearch: one pass over the root moves, values[x] for moves[x]. With `all` every value
+// is exact; otherwise only those above `alpha` and the best so far are, the rest are bounds below
+// them. False if it ran out of time.
+static bool rootSearch(Search& S, const Pos& pos, const int* moves, int k, int depth, bool all, double* values, double alpha = -3) {
+  double best = alpha;
+  for (int x = 0; x < k; x++) {
+    Pos next = pos;
+    play(next, moves[x]);
+    double v = S.ab(next, depth - 1, all ? -2 : best, 2, 1);
+    if (S.stopped) return false;
+    values[x] = v;
+    if (v > best) best = v;
+  }
+  return true;
+}
 static Found search(const Pos& pos, const Rules& R, Table& T, const Opts& o) {
   double t0 = nowMs();
   Search S(R, T, turnOf(pos), o.net);
@@ -608,15 +623,9 @@ static Found search(const Pos& pos, const Rules& R, Table& T, const Opts& o) {
   double doneValues[MAXN + NOPENERS], values[MAXN + NOPENERS];
   for (int depth = 1; depth <= o.maxDepth; depth++) {
     S.soft = depth == 1;   // the first pass always finishes, so there's always a move
+    if (!rootSearch(S, pos, moves, k, depth, all, values)) break;
     double best = -3; int bestMove = moves[0];
-    for (int x = 0; x < k && !S.stopped; x++) {
-      Pos next = pos;
-      play(next, moves[x]);
-      double v = S.ab(next, depth - 1, all ? -2 : best, 2, 1);
-      values[x] = v;
-      if (v > best) { best = v; bestMove = moves[x]; }
-    }
-    if (S.stopped) break;
+    for (int x = 0; x < k; x++) if (values[x] > best) { best = values[x]; bestMove = moves[x]; }
     done = {bestMove, best, depth, S.nodes};
     std::copy(moves, moves + k, doneMoves); std::copy(values, values + k, doneValues); nv = k;
     int* at = std::find(moves, moves + k, bestMove);
@@ -697,6 +706,15 @@ EMSCRIPTEN_KEEPALIVE void cp_search(const int* packed, Table* T, const Net* net,
   Opts o; o.maxDepth = maxDepth; o.ms = ms; o.temperature = temperature; o.rnd = rnd; o.net = net;
   Found f = search(unpack(packed), BROWSER, *T, o);
   out[0] = f.move; out[1] = f.value; out[2] = f.depth; out[3] = f.nodes;
+}
+// One root pass over these moves (a share of them, for several workers: parallel.js), only
+// looking for moves better than alpha.
+// values: one per move; returns the nodes searched, or -1 if it ran out of time.
+EMSCRIPTEN_KEEPALIVE double cp_search_moves(const int* packed, Table* T, const Net* net, const int* moves, int k, int depth, double alpha, int all, int soft, double ms, double* values) {
+  Pos p = unpack(packed);
+  Search S(BROWSER, *T, turnOf(p), net);
+  S.deadline = nowMs() + ms; S.soft = soft;
+  return rootSearch(S, p, moves, k, depth, all, values, alpha) ? S.nodes : -1;
 }
 EMSCRIPTEN_KEEPALIVE double cp_value_at(const int* packed, int me, int depth, double ms, Table* T, const Net* net) {
   return valueAt(unpack(packed), me, depth, BROWSER, *T, ms, net);

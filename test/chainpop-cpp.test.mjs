@@ -11,6 +11,7 @@ import { ai } from "../src/games/chainpop/ai.js";
 import { search, valueAt, newTable } from "../src/ai/search.js";
 import { loadNet, netEvaluator } from "../src/ai/net.js";
 import { pack, load } from "../src/games/chainpop/engine.js";
+import { parallelSearch } from "../src/ai/parallel.js";
 
 const SRC = new URL("../tools/cpp/chainpop.cpp", import.meta.url).pathname;
 const compiler = ["g++", "clang++"].find(c => spawnSync(c, ["--version"]).status === 0);
@@ -88,4 +89,28 @@ test("the WebAssembly engine searches, values and loads networks like search.js"
   } finally { table.free(); }
   assert.ok(searched > 20, `${searched}`);
   assert.throws(() => E.loadNet({ ...json, features: "chainpop-v0" }));
+});
+
+test("the WebAssembly engine searched in shares (several workers) finds the same value", async () => {
+  const E = await load(), { positions, rand } = randomPositions(12, 0.1);
+  // Workers stand-ins: each its own table, as each worker has.
+  const pool = n => Array.from({ length: n }, () => E.newTable(4));
+  let searched = 0;
+  for (const [k, p] of positions.entries()) {
+    if (ai.turn(p) < 0 || !ai.moves(p).length) continue;
+    const one = E.search(p, { maxDepth: 3, ms: Infinity }), x = rand();
+    for (const n of [1, 3]) {
+      const tables = pool(n), searchers = tables.map(table => async (moves, depth, o) => E.searchMoves(p, moves, depth, { ...o, table }));
+      try {
+        const r = await parallelSearch(ai, p, { maxDepth: 3, ms: Infinity }, searchers);
+        assert.ok(Math.abs(r.value - one.value) < 1e-6, `position ${k}, ${n} workers: ${r.value} ${one.value}`);
+        assert.equal(r.depth, one.depth);
+        if (n === 1) assert.equal(r.move, one.move, "one worker is search() exactly");
+        const hot = { maxDepth: 1, ms: Infinity, temperature: 0.1, rand: () => x };
+        assert.equal((await parallelSearch(ai, p, hot, searchers)).move, E.search(p, hot).move, "temperature pick");
+      } finally { for (const t of tables) t.free(); }
+    }
+    searched++;
+  }
+  assert.ok(searched > 20, `${searched}`);
 });

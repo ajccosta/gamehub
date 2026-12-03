@@ -54,6 +54,18 @@ function engine(M) {
       const [move, value, depth, nodes] = M.HEAPF64.subarray(out >> 3, (out >> 3) + 4);
       return { move: move < 0 ? null : move, value, depth, nodes };
     },
+    // One root pass at `depth` over `moves` (a share of the position's moves, for one of several
+    // workers), looking for moves better than `alpha`: {values: one per move, exact with `all`, else
+    // exact only above alpha for the best so far; nodes}, or null if `ms` ran out first (`soft` lets
+    // the pass finish anyway).
+    searchMoves(pos, moves, depth, opts = {}) {
+      const { alpha = -3, all = false, soft = false, ms = Infinity, net } = opts, mv = M._malloc(4 * moves.length), vals = M._malloc(8 * moves.length);
+      M.HEAP32.set(moves, mv >> 2);
+      try {
+        const nodes = withTable(opts, t => withPos(pos, p => M._cp_search_moves(p, t.ptr, net ? net.ptr : 0, mv, moves.length, depth, alpha, +all, +soft, ms, vals)));
+        return nodes < 0 ? null : { values: Array.from(M.HEAPF64.subarray(vals >> 3, (vals >> 3) + moves.length)), nodes };
+      } finally { M._free(mv); M._free(vals); }
+    },
     valueAt(pos, me, depth, opts = {}) {
       return withTable(opts, t => withPos(pos, p => M._cp_value_at(p, me, depth, opts.ms ?? Infinity, t.ptr, opts.net ? opts.net.ptr : 0)));
     },

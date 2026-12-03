@@ -2,6 +2,10 @@
 // game is reviewed. Messages (client.js sends them):
 //   {id, job: "move", gameId, game, level, brain}     -> {id, action, value, depth, nodes}
 //   {id, job: "review", gameId, history, ms, brain}   -> {id, entry, k} per move, then {id, done: true}
+//   {id, job: "moves", gameId, brain, pos, moves, depth, alpha, all, soft, ms}
+//                                                     -> {id, result}: one share of a search spread
+//                                                        over several workers (parallel.js)
+//   {id, job: "parallel", gameId}                     -> {id, result}: whether "moves" works there
 //   {job: "cancel", id}                                stops a review between moves
 // It loads the game's ai.js straight from its folder; the networks a game lists are fetched on demand.
 // The search itself is the game's engine (engine.js): compiled to WebAssembly where the game has one.
@@ -38,7 +42,11 @@ onmessage = async ({ data: m }) => {
   if (m.job === "cancel") { cancelled.add(m.id); return; }
   try {
     const { ai, engine } = await hookFor(m.gameId), net = await netFor(ai, engine, m.brain);
-    if (m.job === "move") {
+    if (m.job === "parallel") postMessage({ id: m.id, result: !!engine.searchMoves });
+    else if (m.job === "moves") {
+      const { pos, moves, depth, alpha, all, soft, ms } = m;
+      postMessage({ id: m.id, result: engine.searchMoves(pos, moves, depth, { alpha, all, soft, ms, net, table: tableFor(engine, m.gameId + "/" + m.brain, 16) }) });
+    } else if (m.job === "move") {
       const level = levelById(m.level), pos = ai.encode(m.game);
       const r = engine.search(pos, { ...level, net, table: tableFor(engine, m.gameId + "/" + m.brain) });
       postMessage({ id: m.id, action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes });
