@@ -35,7 +35,7 @@ export async function think(gameId, game, level, brain) {
   if (!parallel.has(gameId)) parallel.set(gameId, POOL > 1 ? ask(pool()[0], { job: "parallel", gameId }).then(d => d.result, () => false) : Promise.resolve(false));
   if (!await parallel.get(gameId)) return ask(worker("move"), { job: "move", gameId, game, level, brain });
   const ai = gameById(gameId).ai, pos = ai.encode(game);
-  const searchers = pool().map(w => (moves, depth, o) => ask(w, { job: "moves", gameId, brain, pos, moves, depth, ...o }).then(d => d.result));
+  const searchers = pool().map(w => (at, me, depth, o) => ask(w, { job: "at", gameId, brain, pos: at, me, depth, ...o }).then(d => d.result));
   const r = await parallelSearch(ai, pos, levelById(level), searchers);
   return { action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes };
 }

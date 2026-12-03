@@ -54,17 +54,13 @@ function engine(M) {
       const [move, value, depth, nodes] = M.HEAPF64.subarray(out >> 3, (out >> 3) + 4);
       return { move: move < 0 ? null : move, value, depth, nodes };
     },
-    // One root pass at `depth` over `moves` (a share of the position's moves, for one of several
-    // workers), looking for moves better than `alpha`: {values: one per move, exact with `all`, else
-    // exact only above alpha for the best so far; nodes}, or null if `ms` ran out first (`soft` lets
-    // the pass finish anyway).
-    searchMoves(pos, moves, depth, opts = {}) {
-      const { alpha = -3, all = false, soft = false, ms = Infinity, net } = opts, mv = M._malloc(4 * moves.length), vals = M._malloc(8 * moves.length);
-      M.HEAP32.set(moves, mv >> 2);
-      try {
-        const nodes = withTable(opts, t => withPos(pos, p => M._cp_search_moves(p, t.ptr, net ? net.ptr : 0, mv, moves.length, depth, alpha, +all, +soft, ms, vals)));
-        return nodes < 0 ? null : { values: Array.from(M.HEAPF64.subarray(vals >> 3, (vals >> 3) + moves.length)), nodes };
-      } finally { M._free(mv); M._free(vals); }
+    // One subtree of a search spread over several workers (parallel.js): pos searched `depth` deep
+    // for `me` in the window (alpha, beta), `ply` moves below the root: {value, move (best found,
+    // -1 none), nodes}, or null if `ms` ran out first (`soft` lets it finish anyway).
+    searchAt(pos, me, depth, opts = {}) {
+      const { alpha = -2, beta = 2, ply = 0, soft = false, ms = Infinity, net } = opts;
+      const nodes = withTable(opts, t => withPos(pos, p => M._cp_search_at(p, t.ptr, net ? net.ptr : 0, me, depth, alpha, beta, ply, +soft, ms, out)));
+      return nodes < 0 ? null : { value: M.HEAPF64[out >> 3], move: M.HEAPF64[(out >> 3) + 1], nodes };
     },
     valueAt(pos, me, depth, opts = {}) {
       return withTable(opts, t => withPos(pos, p => M._cp_value_at(p, me, depth, opts.ms ?? Infinity, t.ptr, opts.net ? opts.net.ptr : 0)));

@@ -596,10 +596,9 @@ struct Search {
 struct Opts { int maxDepth = 64; double ms = INFINITY, temperature = 0, rnd = 0; const Net* net = nullptr; };
 struct Found { int move; double value; int depth; long nodes; };   // move -1: none to play
 // search.js rootSearch: one pass over the root moves, values[x] for moves[x]. With `all` every value
-// is exact; otherwise only those above `alpha` and the best so far are, the rest are bounds below
-// them. False if it ran out of time.
-static bool rootSearch(Search& S, const Pos& pos, const int* moves, int k, int depth, bool all, double* values, double alpha = -3) {
-  double best = alpha;
+// is exact; otherwise only the best is, the rest are bounds below it. False if it ran out of time.
+static bool rootSearch(Search& S, const Pos& pos, const int* moves, int k, int depth, bool all, double* values) {
+  double best = -3;
   for (int x = 0; x < k; x++) {
     Pos next = pos;
     play(next, moves[x]);
@@ -707,14 +706,20 @@ EMSCRIPTEN_KEEPALIVE void cp_search(const int* packed, Table* T, const Net* net,
   Found f = search(unpack(packed), BROWSER, *T, o);
   out[0] = f.move; out[1] = f.value; out[2] = f.depth; out[3] = f.nodes;
 }
-// One root pass over these moves (a share of them, for several workers: parallel.js), only
-// looking for moves better than alpha.
-// values: one per move; returns the nodes searched, or -1 if it ran out of time.
-EMSCRIPTEN_KEEPALIVE double cp_search_moves(const int* packed, Table* T, const Net* net, const int* moves, int k, int depth, double alpha, int all, int soft, double ms, double* values) {
+// One subtree of a search spread over several workers (parallel.js): pos searched depth moves deep
+// for me in the window (alpha, beta), ply moves below the root. out: value, then the best move found
+// there (-1 none). Returns the nodes searched, or -1 if it ran out of time.
+EMSCRIPTEN_KEEPALIVE double cp_search_at(const int* packed, Table* T, const Net* net, int me, int depth, double alpha, double beta, int ply, int soft, double ms, double* out) {
   Pos p = unpack(packed);
-  Search S(BROWSER, *T, turnOf(p), net);
+  Search S(BROWSER, *T, me, net);
   S.deadline = nowMs() + ms; S.soft = soft;
-  return rootSearch(S, p, moves, k, depth, all, values, alpha) ? S.nodes : -1;
+  double v = S.ab(p, depth, alpha, beta, ply);
+  if (S.stopped) return -1;
+  uint32_t h, check;
+  hash(p, h, check);
+  uint32_t slot = (h ^ S.salt) & T->mask;
+  out[0] = v; out[1] = T->check[slot] == check && T->depth[slot] >= 0 ? T->move[slot] : -1;
+  return S.nodes;
 }
 EMSCRIPTEN_KEEPALIVE double cp_value_at(const int* packed, int me, int depth, double ms, Table* T, const Net* net) {
   return valueAt(unpack(packed), me, depth, BROWSER, *T, ms, net);

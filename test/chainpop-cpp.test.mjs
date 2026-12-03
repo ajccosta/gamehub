@@ -91,26 +91,28 @@ test("the WebAssembly engine searches, values and loads networks like search.js"
   assert.throws(() => E.loadNet({ ...json, features: "chainpop-v0" }));
 });
 
-test("the WebAssembly engine searched in shares (several workers) finds the same value", async () => {
+test("the WebAssembly engine searched by several workers finds the same value", async () => {
   const E = await load(), { positions, rand } = randomPositions(12, 0.1);
-  // Workers stand-ins: each its own table, as each worker has.
-  const pool = n => Array.from({ length: n }, () => E.newTable(4));
-  let searched = 0;
+  let searched = 0, split = 0;
   for (const [k, p] of positions.entries()) {
     if (ai.turn(p) < 0 || !ai.moves(p).length) continue;
-    const one = E.search(p, { maxDepth: 3, ms: Infinity }), x = rand();
-    for (const n of [1, 3]) {
-      const tables = pool(n), searchers = tables.map(table => async (moves, depth, o) => E.searchMoves(p, moves, depth, { ...o, table }));
+    const one = E.search(p, { maxDepth: 4, ms: Infinity }), x = rand();
+    // n workers' stand-ins, each with its own table as each worker has; grain 0 splits every node it can, the
+    // others only where it pays (rarely, this shallow).
+    for (const [n, grain] of [[1, undefined], [3, undefined], [3, 0]]) {
+      const tables = Array.from({ length: n }, () => E.newTable(4));
+      let jobs = 0;
+      const searchers = tables.map(table => async (at, me, depth, o) => (jobs++, E.searchAt(at, me, depth, { ...o, table })));
       try {
-        const r = await parallelSearch(ai, p, { maxDepth: 3, ms: Infinity }, searchers);
-        assert.ok(Math.abs(r.value - one.value) < 1e-6, `position ${k}, ${n} workers: ${r.value} ${one.value}`);
+        const r = await parallelSearch(ai, p, { maxDepth: 4, ms: Infinity, grain, minJob: grain === 0 ? 0 : undefined }, searchers);
+        assert.ok(Math.abs(r.value - one.value) < 1e-6, `position ${k}, ${n} workers, grain ${grain}: ${r.value} ${one.value}`);
         assert.equal(r.depth, one.depth);
-        if (n === 1) assert.equal(r.move, one.move, "one worker is search() exactly");
+        if (grain === 0 && jobs > 4 * ai.moves(p).length) split++;
         const hot = { maxDepth: 1, ms: Infinity, temperature: 0.1, rand: () => x };
         assert.equal((await parallelSearch(ai, p, hot, searchers)).move, E.search(p, hot).move, "temperature pick");
       } finally { for (const t of tables) t.free(); }
     }
     searched++;
   }
-  assert.ok(searched > 20, `${searched}`);
+  assert.ok(searched > 20 && split > 10, `${searched} searched, ${split} split below the root`);
 });
