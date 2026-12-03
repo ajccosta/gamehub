@@ -32,7 +32,7 @@ export function broadcast() {
   const now = Date.now();
   for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: state.room, mine: hostMine(token), now });
   save();
-  advertise();
+  advertise(true);
   receive(state.room, hostMine(null), now);
   driveAI();
 }

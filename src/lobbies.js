@@ -11,23 +11,30 @@ const URL_ = `${secure ? "https" : "http"}://${host}:${port}${path}/lobbies`;
 // The listing lasts while this peer is connected to the server; refreshing is only a safety net (the
 // server forgets one after 15 minutes), so it doesn't matter when a background tab's timers slow down.
 const REFRESH = 60000;
+// A room nothing has happened in for this long was left open in a forgotten tab: it comes off the list
+// until something happens in it again.
+const IDLE = 20 * 60e3;
 const PUBLIC_KEY = "public-rooms";
 
 let isPublic = true;
 export const loadPublic = async () => { isPublic = await idbGet(PUBLIC_KEY, true) !== false; };
 export const roomsPublic = () => isPublic;
-export function setPublic(on) { isPublic = on; idbSet(PUBLIC_KEY, on); advertise(); }
+export function setPublic(on) { isPublic = on; idbSet(PUBLIC_KEY, on); advertise(true); }
 
-// What the list shows about a room, or null when it shouldn't be listed.
-function listing() {
+// What the list shows about a room, or null when it shouldn't be listed: private, idle, or showing
+// the result of a game that's over (until it's back in the lobby).
+function listing(now) {
   const room = state.room;
-  if (!isPublic || state.role !== "host" || !room || state.handover) return null;
-  const game = gameById(room.gameId), hostSeat = room.seats.find(s => s.ctrl === "host");
+  if (!isPublic || state.role !== "host" || !room || state.handover || now - activeAt > IDLE) return null;
+  const game = gameById(room.gameId);
+  if (room.phase === "game" && room.game && game.result(room.game)) return null;
+  const hostSeat = room.seats.find(s => s.ctrl === "host");
   return { code: room.code, game: game.id, host: hostSeat ? hostSeat.name : "", players: room.seats.filter(s => !s.left).length,
     max: game.maxPlayers, phase: room.phase };
 }
 
 let sent = null, sentAt = 0;   // last listing the server has (JSON), and when
+let activeAt = Date.now();     // when something last happened in the room
 function post(room) {
   const p = state.peer, token = p && (p.options || p._options || {}).token;
   if (!p || !p.open || !token) return false;
@@ -35,10 +42,12 @@ function post(room) {
   return true;
 }
 
-// The host calls this on every room change and on its heartbeat; it only talks to the server when
-// the listing changed or is due a refresh.
-export function advertise() {
-  const now = Date.now(), want = listing(), json = JSON.stringify(want);
+// The host calls this on every room change (`changed`) and on its heartbeat; it only talks to the
+// server when the listing changed or is due a refresh.
+export function advertise(changed = false) {
+  const now = Date.now();
+  if (changed) activeAt = now;
+  const want = listing(now), json = JSON.stringify(want);
   if (json === sent && (!want || now - sentAt < REFRESH)) return;
   if (!want && sent === null) { sent = json; return; }      // never listed: nothing to take down
   if (post(want)) { sent = json; sentAt = now; }

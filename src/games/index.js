@@ -8,7 +8,8 @@
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
-//     combine): each tap steps to the next option, and `hint` explains the ones that are on
+//     combine): each tap steps to the next option, the first option is off,
+//     and `hint` explains the ones that are on
 //   newGame(players [{name, color}], settings, now) -> game state (plain JSON)
 //   act(game, seat, action, now) -> next state, or null if the action isn't allowed
 //   turnOf(game) -> seat index whose move it is, or -1

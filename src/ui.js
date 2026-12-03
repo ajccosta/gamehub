@@ -240,7 +240,8 @@ function renderSettings(game, st) {
     const p = el("p"); p.append(el("b", null, `${d.icon || ""} ${d.label}: `), d.hint || ""); return p;
   }));
 }
-// A chip steps through the entry's options (off, on, or more levels) on each tap.
+// A chip steps through the entry's options (off, on, or more levels) on each tap, and is lit whenever
+// it isn't on the first (off), whatever the default.
 function settingChip(box, d, st, n, groups) {
   const gid = d.group.replace(/\W+/g, "-");
   let field = document.getElementById("setg-" + gid);
@@ -263,7 +264,7 @@ function settingChip(box, d, st, n, groups) {
     });
     $("setr-" + gid).append(b);
   }
-  const opts = d.options(n), v = st[d.key], on = v !== d.def, opt = opts.find(([k]) => k === v);
+  const opts = d.options(n), v = st[d.key], on = v !== opts[0][0], opt = opts.find(([k]) => k === v);
   b.textContent = `${d.icon ? d.icon + " " : ""}${d.label}${on && opts.length > 2 && opt ? `: ${opt[1]}` : ""}`;
   b.classList.toggle("on", on);
   b.setAttribute("aria-pressed", on);
