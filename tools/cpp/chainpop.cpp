@@ -155,8 +155,8 @@ static bool firstReplyIn(const Pos& p, int (*near)(const Pos&, int, int)) {
 }
 static void skipTurn(Pos& p) { p.skipped[p.turn] = 1; advance(p); }
 static const Opener OPENERS[] = {
-  // rules.js: once both first blobs are down, the first player may swap colours; the other then moves.
-  { "swap", [](const Pos& p) { return p.P == 2 && !p.swapped && p.drops == 2 && p.moved[0] && p.moved[1] && p.turns[p.turn] == 1; },
+  // rules.js: once both first blobs are down, the first player (only) may swap colours; the other then moves.
+  { "swap", [](const Pos& p) { return p.P == 2 && !p.swapped && p.drops == 2 && p.turns[0] == 1 && p.turns[1] == 1; },
     [](Pos& p) {
       for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) p.o[i] = 1 - p.o[i];
       std::swap(p.first[0], p.first[1]); std::swap(p.firstAt[0], p.firstAt[1]);

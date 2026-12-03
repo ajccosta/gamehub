@@ -82,6 +82,9 @@ test("two players: after the reply, the first player may swap colours once; the 
   g = play(g, 21).state;
   assert.equal(g.turn, a);
   assert.deepEqual(openersFor(g).map(r => r.type), ["swap"]);
+  const kept = play(g, 14).state;  // the first player moves instead: the second never gets to swap
+  assert.equal(kept.turn, b);
+  assert.deepEqual(openersFor(kept), []);
   g = opener(g, "swap");
   assert.equal(g.cells[14].o, b);
   assert.equal(g.cells[21].o, a);

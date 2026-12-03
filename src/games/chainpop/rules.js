@@ -285,10 +285,10 @@ export function diagonal(size, wrap, a, b) {
 // ai.js keeps its own copy of these as extra moves.
 export const OPENERS = [
   // Two players: once both first blobs are down, the first player may swap colours (take the reply,
-  // give away their own blob); the other player then moves. So the reply has to be fair, not strong.
+  // give away their own blob), on their second turn and never later; the other player then moves. So the reply has to be fair, not strong.
   { type: "swap", label: "Swap colours",
     hint: "Two players: after your opponent drops their first blob, you may swap colours with them instead of moving. They then move.",
-    can: g => g.players.length === 2 && !g.swapped && g.drops === 2 && g.players.every(q => q.moved) && g.players[g.turn].turns === 1,
+    can: g => g.players.length === 2 && !g.swapped && g.drops === 2 && g.players.every(q => q.turns === 1),
     apply(s) {
       for (const c of s.cells) if (c.o >= 0) c.o = 1 - c.o;
       const [a, b] = s.players;

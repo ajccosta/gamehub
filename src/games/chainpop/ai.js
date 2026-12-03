@@ -53,7 +53,7 @@ export function canPlay(p, i) {
 }
 // rules.js OPENERS as moves past the squares: N swaps, N + 1 skips (same conditions as there).
 const SWAP = p => p.N, SKIP = p => p.N + 1;
-function canSwap(p) { return p.P === 2 && !p.swapped && p.drops === 2 && p.moved[0] && p.moved[1] && p.turns[p.turn] === 1; }
+function canSwap(p) { return p.P === 2 && !p.swapped && p.drops === 2 && p.turns[0] === 1 && p.turns[1] === 1; }
 function canSkip(p) {
   const me = p.turn;
   if (p.P <= 2 || !p.moved[me] || p.turns[me] !== 1 || p.skipped[me]) return false;
