@@ -287,9 +287,15 @@ export function order(p, list) {
   return list.sort((x, y) => score.get(y) - score.get(x));
 }
 
+// The moves worth searching past the depth limit: bursts that reach an enemy, in moves() order.
+export function noisy(p) {
+  const { o, n, popAt } = p, { nb, count } = p.topo;
+  return moves(p).filter(i => n[i] >= popAt - 1 && Array.from({ length: count[i] }, (_, q) => nb[i * 4 + q]).some(k => o[k] >= 0 && o[k] !== p.turn));
+}
+
 // The hook games/index.js documents.
 export const ai = {
-  encode, moves, play, turn, result, hash, evaluate, order, features, FEATURES, FEATURE_NAMES,
+  encode, moves, play, turn, result, hash, evaluate, order, noisy, features, FEATURES, FEATURE_NAMES,
   // The same search compiled from tools/cpp/chainpop.cpp, several times faster.
   engine: () => import("./engine.js").then(m => m.load()),
   // Moves past the squares are rules.js OPENERS. Review positions come from encode(), which knows N.

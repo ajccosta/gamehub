@@ -15,13 +15,16 @@
 // were searched in.
 // Positions where chance moves (dice, draws) average over the outcomes (expectimax), if the hook has
 // `chance`. At the depth limit, `evaluate(pos, me)` scores the position: the game's hand-written
-// heuristic, or a trained network (net.js).
+// heuristic, or a trained network (net.js). If the hook has `noisy` (captures and the like), the
+// search first plays on through those moves for up to QUIESCE more moves ("quiescence"), each side
+// free to stop at the evaluation instead, so a leaf isn't scored in the middle of an exchange.
 //
 // Values are from the searching player's side: 1 won, -1 lost, in between unsure.
 
 const STOP = Symbol("stop");
 const EXACT = 1, LOWER = 2, UPPER = 3;
 const EPS = 1e-6;   // a null window's width: no two values that matter are this close
+const QUIESCE = 4;   // moves of noisy play past the depth limit
 const now = () => (typeof performance !== "undefined" ? performance : Date).now();
 
 // A transposition table taking about `mb` megabytes, kept between searches of the same game.
@@ -89,7 +92,21 @@ function makeCtx(ai, me, opts, deadline, maxNodes) {
     if ((++ctx.nodes & 255) === 0 && !ctx.soft && (now() > deadline || ctx.nodes > maxNodes)) throw STOP;
     const r = ai.result(pos, me);
     if (r !== null) return settled(r, ply);
-    if (depth <= 0) return evaluate(pos, me);
+    if (depth <= 0) {
+      const stand = evaluate(pos, me), noisy = depth > -QUIESCE && ai.noisy ? ai.noisy(pos) : [];
+      if (!noisy.length) return stand;
+      const max = ai.turn(pos) === me;
+      let best = stand;
+      if (max ? best >= beta : best <= alpha) return best;
+      if (max) alpha = Math.max(alpha, best); else beta = Math.min(beta, best);
+      for (const m of noisy) {
+        const v = ab(ai.play(pos, m), depth - 1, alpha, beta, ply + 1);
+        if (max ? v > best : v < best) best = v;
+        if (max) { if (v > alpha) alpha = v; } else if (v < beta) beta = v;
+        if (alpha >= beta) break;
+      }
+      return best;
+    }
     const outcomes = ai.chance && ai.chance(pos);
     if (outcomes) {
       let v = 0;
