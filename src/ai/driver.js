@@ -8,11 +8,13 @@ import { think } from "./client.js";
 
 const MIN_WAIT = 700;   // ms between a move landing and a computer answering it
 let thinking = null;    // the game state a computer is answering, while it thinks
+let answering = null;   // the game state computers off their turn are answering (a trade offer), while they wait
 
 export function driveAI() {
   const room = state.room;
   if (state.role !== "host" || !room || room.phase !== "game" || state.handover) return;
   const game = gameById(room.gameId), g = room.game, turn = game.turnOf(g), seat = room.seats[turn];
+  if (game.ai && game.ai.respond && answering !== g) answerOffers(room, game, g);
   if (!game.ai || turn < 0 || !seat || !seat.ai || game.result(g) || thinking === g) return;
   const job = thinking = g, t0 = Date.now();
   think(game.id, g, seat.ai.level, seat.ai.brain).then(r => {
@@ -25,4 +27,17 @@ export function driveAI() {
     };
     go();
   }, e => { console.error("computer player", e); if (thinking === job) thinking = null; });
+}
+
+// Computers not on the move answer what asks them (a trade offer) through the game's ai.respond,
+// one at a time and after a moment, like a player reading it.
+function answerOffers(room, game, g) {
+  const i = room.seats.findIndex((seat, i) => seat && seat.ai && game.ai.respond(g, i));
+  if (i < 0) return;
+  answering = g;
+  setTimeout(() => {
+    if (answering !== g) return;
+    answering = null;
+    if (state.room === room && room.game === g) hostAct(i, game.ai.respond(g, i));
+  }, MIN_WAIT);
 }

@@ -20,7 +20,10 @@ export function args(defaults) {
 
 export const loadAi = async gameId => {
   if (!/^[a-z0-9]+$/.test(gameId)) throw new Error("bad game id " + gameId);
-  return (await import(`../src/games/${gameId}/ai.js`)).ai;
+  const ai = (await import(`../src/games/${gameId}/ai.js`)).ai;
+  // The home screen's automatic player, where the game has one, as a yardstick (`demo`).
+  const demo = await import(`../src/games/${gameId}/demo.js`).then(m => m.demo, () => null);
+  return demo ? { ...ai, demo } : ai;
 };
 
 // A player, as text: what it scores positions with, then @ and how long it thinks.
@@ -28,9 +31,15 @@ export const loadAi = async gameId => {
 //   net=nets/v1.json@50ms a trained network, 50 ms a move
 //   heuristic@20000n      20 000 positions a move (the same on any machine)
 //   random                any legal move
+//   demo                  the game's home-screen player (demo.js), where its positions are the game's
+//                         state; a move it picks that the hook prunes becomes the hook's first choice
 export function makeAgent(ai, spec) {
   const [what, budget = "d2"] = spec.split("@");
   if (what === "random") return { spec, move: (pos, rand) => { const m = ai.moves(pos); return m[Math.floor(rand() * m.length)]; } };
+  if (what === "demo") return { spec, move(pos, rand) {
+    const legal = ai.moves(pos), d = ai.demo(pos, rand), m = d && ai.moveOf(d.action, pos);
+    return legal.includes(m) ? m : (ai.order ? ai.order(pos, legal) : legal)[0];
+  } };
   let evaluate = ai.evaluate;
   if (what.startsWith("net=")) evaluate = netEvaluator(ai, loadNet(JSON.parse(readFileSync(what.slice(4), "utf8"))));
   else if (what !== "heuristic") throw new Error("unknown player " + spec);
@@ -50,17 +59,30 @@ export function places(P, winner, outAt) {
   return place;
 }
 
+// Chance (dice, draws) settled by its odds, for hooks that have it.
+function luck(ai, pos, rand) {
+  for (let o; ai.chance && (o = ai.chance(pos));) {
+    let r = rand(), k = 0;
+    while (k < o.length - 1 && (r -= o[k][0]) > 0) k++;
+    pos = o[k][1];
+  }
+  return pos;
+}
+
 // Plays one game between `agents` (one per seat) from the game's training set-ups. onPly(pos, ply)
-// sees each position before its move; `players` fixes the seat count. Returns {winner, places, plies}.
+// sees each position before its move; `players` fixes the seat count. Games with hidden information
+// (a hook with viewAs) show each seat the position as it sees it. Returns {winner, places, plies}.
 export function playGame(ai, agents, rand, { explore = 0, opening = 0, maxPlies = 3000, players, onPly } = {}) {
-  let pos = ai.encode(ai.training.newGame(rand, players));
+  let pos = luck(ai, ai.encode(ai.training.newGame(rand, players)), rand);
   const P = pos.P, outAt = {};
   let ply = 0;
   for (; ai.turn(pos) >= 0 && ply < maxPlies; ply++) {
+    const seat = ai.turn(pos);
+    if (ai.viewAs) pos = ai.viewAs(pos, seat);
     if (onPly) onPly(pos, ply);
-    const seat = ai.turn(pos), legal = ai.moves(pos);
+    const legal = ai.moves(pos);
     const move = ply < opening || rand() < explore ? legal[Math.floor(rand() * legal.length)] : agents(seat).move(pos, rand);
-    pos = ai.play(pos, move);
+    pos = luck(ai, ai.play(pos, move), rand);
     for (let s = 0; s < P; s++) if (outAt[s] === undefined && ai.result(pos, s) === -1) outAt[s] = ply;
   }
   const winner = [...Array(P).keys()].find(s => ai.result(pos, s) === 1) ?? -1;

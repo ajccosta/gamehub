@@ -120,7 +120,23 @@ export const edgeMid = e => mid(VERTS, EDGES[e]);
 
 // ---- Small helpers ------------------------------------------------------------------------------
 export const clone = o => JSON.parse(JSON.stringify(o));
-export const defaultRng = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
+// Randomness comes from a seed kept in the state, stirred with the host's clock on each action, so the
+// rules stay pure and every device that replays an action (the review does) gets the same dice.
+// Where the rules take `rng` it may also be a function n -> 0..n-1, as the tests pass.
+function rand32(s) {
+  s = (s + 0x6D2B79F5) | 0;
+  let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return [s, (t ^ (t >>> 14)) >>> 0];
+}
+const stir = (seed, now) => (seed ^ (Math.floor(now || 0) % 4294967296)) | 0;
+// n -> 0..n-1 drawn from g.seed, advancing it.
+function seeded(g, now) {
+  g.seed = stir(g.seed || 0, now);
+  return n => { let r; [g.seed, r] = rand32(g.seed); return Math.floor(r / 4294967296 * n); };
+}
+const rngFor = (g, rng) => typeof rng === "function" ? rng : seeded(g, rng);
 function shuffle(list, rng) {
   for (let i = list.length - 1; i > 0; i--) { const j = rng(i + 1); [list[i], list[j]] = [list[j], list[i]]; }
   return list;
@@ -135,7 +151,8 @@ const other = (e, v) => EDGES[e].a === v ? EDGES[e].b : EDGES[e].a;
 const alive = g => g.players.map((p, i) => i).filter(i => !g.players[i].out);
 
 // ---- A new game ---------------------------------------------------------------------------------
-export function newGame(players, settings, rng = defaultRng) {
+export function newGame(players, settings, now = 0) {
+  const g0 = { seed: 0x5e771e }, rng = rngFor(g0, now);
   const tiles = shuffle(Object.entries(LAYOUT.tiles).flatMap(([t, n]) => Array(n).fill(t)), rng);
   const land = tiles.map((t, i) => t === "desert" ? -1 : i).filter(i => i >= 0);
   // Numbers anywhere, except 6s and 8s never side by side.
@@ -165,7 +182,7 @@ export function newGame(players, settings, rng = defaultRng) {
     setup: { order: order.concat(order.slice().reverse()), i: 0, v: -1 },
     dice: null, discard: {}, offer: null, free: 0, back: null, devPlayed: false,
     army: -1, longest: -1, longestLen: [],
-    winner: -1, log: [],
+    winner: -1, log: [], seed: g0.seed,
   };
 }
 
@@ -456,7 +473,8 @@ function awards(g) {
   g.longest = best >= ROAD_MIN && leaders.length === 1 ? leaders[0] : -1;
 }
 
-function settle(g) {
+// After every action: the awards, and whether the player on turn has won.
+export function settle(g) {
   awards(g);
   if (g.phase !== "setup" && g.winner === -1 && totalVP(g, g.turn) >= g.target) { g.winner = g.turn; g.phase = "done"; }
   if (g.log.length > 30) g.log.splice(0, g.log.length - 30);
@@ -469,12 +487,12 @@ export function turnOf(g) {
   return g.turn;
 }
 
-export function act(g, seat, a, rng = defaultRng) {
+export function act(g, seat, a, now = 0) {
   const def = a && ACTIONS[a.type];
   if (!def || g.winner !== -1 || !def.phases.includes(g.phase) || !g.players[seat] || g.players[seat].out) return null;
   if (def.who === "turn" && seat !== g.turn) return null;
   const next = clone(g);
-  if (!def.run(next, seat, a, rng)) return null;
+  if (!def.run(next, seat, a, rngFor(next, now))) return null;
   settle(next);
   return next;
 }

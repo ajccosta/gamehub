@@ -2,6 +2,7 @@
 import { SETTINGS, newGame, act, removePlayer, turnOf, publicVP, totalVP, handSize } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 // One line per phase for the status bar: [what you see on your move, what everyone else sees].
 const STATUS = {
@@ -32,8 +33,8 @@ export default {
     "Settlements are 1 point, cities 2, the <b>longest road</b> (5+) and <b>largest army</b> (3+ knights) 2 each. First to the target on their turn wins.",
   ],
   settings: SETTINGS,
-  newGame: (players, settings) => newGame(players, settings),
-  act: (g, seat, a) => act(g, seat, a),
+  newGame: (players, settings, now) => newGame(players, settings, now),
+  act: (g, seat, a, now) => act(g, seat, a, now),
   removePlayer: (g, seat) => removePlayer(g, seat),
   turnOf,
   score: (g, i) => String(publicVP(g, i)),
@@ -58,4 +59,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };

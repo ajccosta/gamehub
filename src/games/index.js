@@ -50,6 +50,10 @@
 //       engine?() -> promise of a compiled engine (ai/engine.js): the search, encode and rules redone
 //         in C++ (tools/cpp/<game>.cpp, built to WebAssembly by tools/cpp/build.sh) for speed. The
 //         computer players and the review use it when it loads, else the JavaScript search.
+//       viewAs?(pos, seat) -> pos as that seat sees it, for games with hidden cards (the arena asks each
+//         seat's view before it decides; encode already takes the view of the seat on turn)
+//       respond?(game, seat) -> an action or null: what a computer seat off its turn does now (answer
+//         a trade offer, say). The driver plays it after a moment; the search never sees it.
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
