@@ -24,10 +24,15 @@ export function tanh(x) {
 
 const ACT = { relu: x => x > 0 ? x : 0, tanh, linear: x => x };
 
+// Float32 numbers below this are subnormal: weight decay leaves many weights there, and x86 works them
+// out tens of times slower. They are zero to the net's output, so they load as 0 (engine.h's Net does too).
+const MIN_NORMAL = 1.1754943508222875e-38;
+const params = a => Float32Array.from(a, v => Math.abs(Math.fround(v)) < MIN_NORMAL ? 0 : v);
+
 export function loadNet(json) {
   const layers = json.layers.map(l => {
     if (l.w.length !== l.in * l.out || l.b.length !== l.out || !ACT[l.act]) throw new Error("bad layer");
-    return { in: l.in, out: l.out, act: l.act, f: ACT[l.act], w: Float32Array.from(l.w), b: Float32Array.from(l.b), y: new Float32Array(l.out) };
+    return { in: l.in, out: l.out, act: l.act, f: ACT[l.act], w: params(l.w), b: params(l.b), y: new Float32Array(l.out) };
   });
   return { ...json, layers };
 }

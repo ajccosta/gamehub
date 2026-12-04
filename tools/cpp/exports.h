@@ -12,15 +12,18 @@ using GameT = std::remove_cv_t<decltype(GAME)>;
 extern "C" {
 EMSCRIPTEN_KEEPALIVE Table* engine_table(double mb) { return new Table(mb); }
 EMSCRIPTEN_KEEPALIVE void engine_free_table(Table* t) { delete t; }
+// net.js loadNet: subnormal weights (weight decay leaves many) are zero, and tens of times slower on x86.
+static float normal(float v) { return std::fpclassify(v) == FP_SUBNORMAL ? 0.0f : v; }
 // layers times (in, out, act), then each layer's weights and biases.
 EMSCRIPTEN_KEEPALIVE Net* engine_net(int layers, const int* shape, const float* params) {
   Net* net = new Net();
   for (int l = 0; l < layers; l++) {
     Net::Layer L{shape[3 * l], shape[3 * l + 1], shape[3 * l + 2], {}, {}};
     L.w.resize(L.in * L.out);
-    for (int o = 0; o < L.out; o++) for (int i = 0; i < L.in; i++) L.w[i * L.out + o] = params[o * L.in + i];
+    for (int o = 0; o < L.out; o++) for (int i = 0; i < L.in; i++) L.w[i * L.out + o] = normal(params[o * L.in + i]);
     params += L.in * L.out;
-    L.b.assign(params, params + L.out); params += L.out;
+    for (int o = 0; o < L.out; o++) L.b.push_back(normal(params[o]));
+    params += L.out;
     net->layers.push_back(std::move(L));
   }
   return net;
