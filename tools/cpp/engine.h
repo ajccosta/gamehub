@@ -11,6 +11,8 @@
 //   void hash(const Pos&, uint32_t&, uint32_t&)   ai.hash
 //   double evaluate(const Pos&, int me)           ai.evaluate
 //   void features(const Pos&, int me, float* x)   ai.features (for a network)
+// and may give
+//   int noisy(const Pos&, int* out)               ai.noisy: the moves searched past the depth limit
 // and the browser's build includes exports.h after it.
 #pragma once
 #include <algorithm>
@@ -77,6 +79,10 @@ struct Table {
 };
 enum { EXACT = 1, LOWER = 2, UPPER = 3 };
 static const double EPS = 1e-6;   // search.js: a null window's width
+static const int QUIESCE = 4;     // search.js: moves of noisy play past the depth limit
+// G::noisy if the game has it, else none.
+template <class G> static auto noisyOf(const G& g, const typename G::Pos& p, int* out, int) -> decltype(g.noisy(p, out)) { return g.noisy(p, out); }
+template <class G> static int noisyOf(const G&, const typename G::Pos&, int*, long) { return 0; }
 
 template <class G> struct Search {
   using Pos = typename G::Pos;
@@ -98,7 +104,25 @@ template <class G> struct Search {
     if ((++nodes & 255) == 0 && !soft && ((deadline < INFINITY && nowMs() > deadline) || nodes > maxNodes)) { stopped = true; return 0; }
     int r = g.result(pos, me);
     if (r != 2) return r > 0 ? r - ply * 1e-3 : r < 0 ? r + ply * 1e-3 : 0;
-    if (depth <= 0) return evaluate(pos);
+    if (depth <= 0) {   // search.js quiescence: play on through the noisy moves, either side free to stop
+      double stand = evaluate(pos);
+      int moves[G::MAXMOVES], k = depth > -QUIESCE ? noisyOf(g, pos, moves, 0) : 0;
+      if (!k) return stand;
+      bool max = g.turn(pos) == me;
+      double best = stand;
+      if (max ? best >= beta : best <= alpha) return best;
+      if (max) alpha = std::max(alpha, best); else beta = std::min(beta, best);
+      for (int x = 0; x < k; x++) {
+        Pos next;
+        g.play(next, pos, moves[x]);
+        double v = ab(next, depth - 1, alpha, beta, ply + 1);
+        if (stopped) return 0;
+        if (max ? v > best : v < best) best = v;
+        if (max) { if (v > alpha) alpha = v; } else if (v < beta) beta = v;
+        if (alpha >= beta) break;
+      }
+      return best;
+    }
     double prob[G::MAXCHANCE];
     if (int n = g.chances(pos, prob)) {   // expectimax: the outcomes' values, weighted by their odds
       double v = 0;
