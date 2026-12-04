@@ -753,10 +753,11 @@ static Pos trainingGame(std::mt19937_64& rng, int players) {
   return p;
 }
 
-// tools/selfplay.mjs in C++: the same rows (features, then "win" and "place" for that player) and the
-// same <stamp>.json beside them, so tools/train.mjs reads both alike.
+// tools/selfplay.mjs in C++: the same rows (features, then "win", "place", "search" and "game" for that
+// player) and the same <stamp>.json beside them, so tools/train.mjs reads both alike. --label is how
+// deep the search that scores each written-down position looks (default: --depth).
 static int selfplay(int argc, char** argv) {
-  int games = 1000, depth = 3, opening = 2, players = 0;
+  int games = 1000, depth = 3, opening = 2, players = 0, label = -1;
   unsigned threads = std::thread::hardware_concurrency();
   double explore = 0.05, sample = 0.25, minutes = 0;
   int every = 60;
@@ -769,10 +770,11 @@ static int selfplay(int argc, char** argv) {
     else if (k == "--sample") sample = std::stod(v); else if (k == "--threads") threads = std::stoi(v);
     else if (k == "--players") players = std::stoi(v); else if (k == "--out") out = v;
     else if (k == "--minutes") minutes = std::stod(v); else if (k == "--every") every = std::stoi(v);
-    else if (k == "--seed") seed = std::stoull(v);
+    else if (k == "--seed") seed = std::stoull(v); else if (k == "--label") label = std::stoi(v);
     else { fprintf(stderr, "unknown flag %s\n", k.c_str()); return 2; }
   }
   threads = std::max(1u, std::min<unsigned>(threads, games));
+  if (label < 0) label = depth;
   const Rules R = parseRules("swap,skip");
   std::system(("mkdir -p '" + out + "'").c_str());
   char stamp[64];
@@ -791,8 +793,8 @@ static int selfplay(int argc, char** argv) {
     FILE* m = fopen(tmp.c_str(), "w");
     fprintf(m, "{\n \"game\": \"chainpop\",\n \"features\": \"%s\",\n \"columns\": [", FEATURES);
     for (int k = 0; k < NF; k++) fprintf(m, "\"%s\", ", FEATURE_NAMES[k]);
-    fprintf(m, "\"win\", \"place\"],\n \"player\": \"heuristic@d%d (C++)\",\n \"explore\": %g,\n \"opening\": %d,\n \"sample\": %g,\n \"games\": %ld,\n \"rows\": %ld,\n \"files\": [",
-      depth, explore, opening, sample, (long)done, (long)rows);
+    fprintf(m, "\"win\", \"place\", \"search\", \"game\"],\n \"player\": \"heuristic@d%d (C++)\",\n \"label\": %d,\n \"explore\": %g,\n \"opening\": %d,\n \"sample\": %g,\n \"games\": %ld,\n \"rows\": %ld,\n \"files\": [",
+      depth, label, explore, opening, sample, (long)done, (long)rows);
     for (unsigned i = 0; i < threads; i++) fprintf(m, "%s\"%s-%u.f32\"", i ? ", " : "", stamp, i);
     fprintf(m, "]\n}\n");
     fclose(m);
@@ -811,10 +813,14 @@ static int selfplay(int argc, char** argv) {
       Pos pos = trainingGame(rng, players);
       int P = pos.P, outAt[MAXP], moves[MAXN + NOPENERS], ply = 0;
       std::fill(outAt, outAt + P, -1);
-      vector<std::pair<int, vector<float>>> seen;
+      vector<std::pair<int, vector<float>>> seen;   // features, then what a search makes of the position
       for (; turnOf(pos) >= 0 && ply < 3000; ply++) {
         if (U(rng) < sample)
-          for (int s = 0; s < P; s++) if (result(pos, s) == 2) { vector<float> x(NF); features(pos, s, x.data()); seen.emplace_back(s, std::move(x)); }
+          for (int s = 0; s < P; s++) if (result(pos, s) == 2) {
+            vector<float> x(NF + 1); features(pos, s, x.data());
+            x[NF] = (float)valueAt(ChainPop{R}, pos, s, label, T, INFINITY, nullptr);
+            seen.emplace_back(s, std::move(x));
+          }
         int k = genMoves(pos, R, moves);
         int m = ply < opening || U(rng) < explore ? moves[rng() % k] : search(ChainPop{R}, pos, T, depth).move;
         play(pos, m);
@@ -832,9 +838,11 @@ static int selfplay(int argc, char** argv) {
       });
       for (int k = 0; k < P; k++) place[order[k]] = k;
       for (auto& [s, x] : seen) {
-        buf.insert(buf.end(), x.begin(), x.end());
+        buf.insert(buf.end(), x.begin(), x.begin() + NF);
         buf.push_back(winner == s ? 1 : winner < 0 ? 0 : -1);
         buf.push_back(P > 1 ? 1 - 2.0 * place[s] / (P - 1) : 0);
+        buf.push_back(x[NF]);
+        buf.push_back((float)g);
       }
       rows += seen.size(); plies += ply;
       if (buf.size() > (1 << 20) || std::chrono::steady_clock::now() - saved > std::chrono::seconds(every)) {

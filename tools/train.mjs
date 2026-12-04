@@ -6,10 +6,13 @@
 //
 //   --data      folder of self-play runs, and its subfolders (default data/<game>): every run whose features match
 //   --hidden    hidden layer sizes (default 64,32)
-//   --target    win | place | mix (half each; default mix)
+//   --target    what to learn, a mix of the runs' label columns: win, place, search (what a search scored the
+//               position), mix (win and place, half each; the default), or weights like search=0.7,win=0.3
+//               (runs without a column it needs are skipped)
 //   --epochs    passes over the data (default 10)   --batch   rows a step (default 256)
 //   --lr        Adam's step size (default 0.001)     --decay   weight decay (default 0.0001)
-//   --val       share kept aside to check on (default 0.05)
+//   --val       share of games kept aside to check on (default 0.05): whole games, so the check never sees a
+//               position from a game it trained on
 //   --max-rows  use at most this many rows, picked at random (default 5 000 000)
 //   --name      what the lobby calls it (default: the file name)
 //   --out       where to write it (required)
@@ -23,7 +26,9 @@ import { args, loadAi, fmtTime } from "./lib.mjs";
 const o = args({ game: "chainpop", data: "", hidden: "64,32", target: "mix", epochs: 10, batch: 256, lr: 0.001, decay: 0.0001,
   val: 0.05, "max-rows": 5e6, name: "", out: "", seed: 1 });
 if (!o.out) { console.error("--out is required (e.g. src/games/chainpop/nets/v1.json)"); process.exit(1); }
-const ai = await loadAi(o.game), F = ai.FEATURE_NAMES.length, W = F + 2, dir = o.data || `data/${o.game}`;
+const ai = await loadAi(o.game), F = ai.FEATURE_NAMES.length, dir = o.data || `data/${o.game}`;
+const NAMED = { mix: "win=0.5,place=0.5", win: "win=1", place: "place=1", search: "search=1" };
+const target = (NAMED[o.target] || o.target).split(",").map(t => { const [c, w] = t.split("="); return [c, +w]; });
 
 // A seeded random source, so a run can be repeated.
 let seed = o.seed >>> 0 || 1;
@@ -32,24 +37,40 @@ const rand = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
 // --- data
 // Runs in the folder and in its subfolders (one per machine when self-play ran on several).
 const dirs = [dir, ...readdirSync(dir).map(f => join(dir, f)).filter(f => statSync(f).isDirectory())];
+// A run's columns are the features, then its labels: win and place, and in newer runs search and game.
 const runs = dirs.flatMap(d => readdirSync(d).filter(f => f.endsWith(".json")).map(f => ({ d, meta: JSON.parse(readFileSync(join(d, f), "utf8")) })))
-  .filter(r => r.meta.features === ai.FEATURES);
-const files = runs.flatMap(r => r.meta.files.map(x => join(r.d, x)));
-const total = files.reduce((a, f) => a + statSync(f).size / 4 / W, 0);
+  .filter(r => r.meta.features === ai.FEATURES)
+  .map(r => { const at = c => r.meta.columns.indexOf(c, F); return { ...r, W: r.meta.columns.length, game: at("game"), label: target.map(([c, w]) => [at(c), w]) }; })
+  .filter(r => r.label.every(([k]) => k >= 0));
+const files = runs.flatMap(r => r.meta.files.map(x => ({ run: r, path: join(r.d, x) })));
+const total = files.reduce((a, f) => a + statSync(f.path).size / 4 / f.run.W, 0);
 if (!total) { console.error(`no ${ai.FEATURES} data in ${dir}: run tools/selfplay.mjs first`); process.exit(1); }
 const keep = Math.min(1, o["max-rows"] / total);
-let X = new Float32Array(Math.ceil(Math.min(total, o["max-rows"]) * 1.01 + 1000) * F), Y = new Float32Array(X.length / F), n = 0;
-for (const f of files) {
-  const bytes = readFileSync(f), rows = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + (bytes.length & ~3)));   // a run cut short may end mid-row
+// Each row's game decides its side of the split: a hash of (file, game), so the held-out games are the
+// same whatever --max-rows picks. Older runs have no game column; a file holds whole games (one thread's),
+// so there the file is the unit. Too few games for --val still keeps the one game hashed lowest aside.
+const gameHash = (file, game) => {
+  let h = Math.imul(file + 1, 0x9e3779b1) ^ Math.imul(game + 1, 0x85ebca6b) ^ Math.imul(o.seed, 0xc2b2ae35);
+  h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+};
+const cap = Math.ceil(Math.min(total, o["max-rows"]) * 1.01 + 1000);
+let X = new Float32Array(cap * F), Y = new Float32Array(cap), H = new Float64Array(cap), n = 0;
+files.forEach(({ run, path }, fi) => {
+  const W = run.W, bytes = readFileSync(path), rows = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + (bytes.length & ~3)));   // a run cut short may end mid-row
   for (let r = 0; r + W <= rows.length; r += W) {
     if (keep < 1 && rand() >= keep) continue;
     if (n === Y.length) break;
     X.set(rows.subarray(r, r + F), n * F);
-    const win = rows[r + F], place = rows[r + F + 1];
-    Y[n++] = o.target === "win" ? win : o.target === "place" ? place : (win + place) / 2;
+    let y = 0;
+    for (const [k, w] of run.label) y += w * rows[r + k];
+    H[n] = gameHash(fi, run.game >= 0 ? rows[r + run.game] : 0);
+    Y[n++] = y;
   }
-}
-console.log(`${n} rows from ${runs.length} self-play run(s) (${files.length} files), target ${o.target}`);
+});
+const skipped = dirs.length && runs.length < dirs.flatMap(d => readdirSync(d).filter(f => f.endsWith(".json"))).length;
+console.log(`${n} rows from ${runs.length} self-play run(s) (${files.length} files), target ${target.map(([c, w]) => `${c}=${w}`).join(",")}` +
+  (skipped ? " (runs without those columns or features skipped)" : ""));
 
 // Standardise each feature; constant ones stay as they are.
 const mean = new Float32Array(F), std = new Float32Array(F);
@@ -58,9 +79,13 @@ for (let i = 0; i < n; i++) for (let j = 0; j < F; j++) std[j] += (X[i * F + j] 
 for (let j = 0; j < F; j++) std[j] = Math.sqrt(std[j]) > 1e-6 ? Math.sqrt(std[j]) : 1;
 for (let i = 0; i < n; i++) for (let j = 0; j < F; j++) X[i * F + j] = (X[i * F + j] - mean[j]) / std[j];
 
-const order = Array.from({ length: n }, (_, i) => i);
-for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-const nVal = Math.max(1, Math.floor(n * o.val)), valRows = order.slice(0, nVal), trainRows = order.slice(nVal);
+const valRows = [], trainRows = [];
+let lo = Infinity;
+for (let i = 0; i < n; i++) lo = Math.min(lo, H[i]);
+const cut = lo < o.val ? o.val : lo + 1e-12;   // no game under --val: the one hashed lowest
+for (let i = 0; i < n; i++) (H[i] < cut ? valRows : trainRows).push(i);
+const nVal = valRows.length;
+if (!nVal || !trainRows.length) { console.error(`${nVal} held-out rows of ${n}: too few games for --val ${o.val}`); process.exit(1); }
 
 // --- network: relu hidden layers, one tanh output
 const sizes = [F, ...String(o.hidden).split(",").filter(Boolean).map(Number), 1];
@@ -151,7 +176,7 @@ for (let o_ = 0; o_ < first.out; o_++) for (let i = 0; i < F; i++) {
   w0[k] = first.w[k] / std[i];
   b0[o_] -= first.w[k] * mean[i] / std[i];
 }
-const round = a => Array.from(a, x => +x.toPrecision(7));
+const round = a => Array.from(a, x => Math.abs(Math.fround(x)) < 1.1754943508222875e-38 ? 0 : +x.toPrecision(7));   // net.js: no subnormals
 const net = {
   features: ai.FEATURES, name: o.name || basename(o.out, ".json"), target: o.target, rows: n, trained: new Date().toISOString(),
   layers: layers.map((L, k) => ({ in: L.in, out: L.out, act: L.act, w: round(k ? L.w : w0), b: round(k ? L.b : b0) })),
