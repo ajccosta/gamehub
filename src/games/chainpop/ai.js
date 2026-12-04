@@ -235,15 +235,18 @@ function strongestOther(p, s, me) {
 // The hand-written evaluation: me against the strongest other player, from -1 (lost) to 1 (won).
 // Owning dots that are safe and ready to burst is good; owning dots next to an enemy ready to burst
 // is bad (they go next time it bursts); being on turn with a ready blob next to an enemy is good.
-// The weights are hand-picked; W[3] was tuned in play (-1.8 beat -1.2 by about 13 Elo over 16,000 games).
-const W = [1.2, 0.8, 0.2, -1.8, 0.5, 0.6, 0.3, 0.1];
+// The weights started hand-picked and were tuned in play, a few at a time, each change kept only if it
+// won over thousands of 50 ms games: together they beat the old weights by 38 Elo over 20,000 games (W[6]
+// ended at 0: blob links add nothing once the rest is counted).
+// TURN weighs being on turn with a ready blob next to an enemy.
+const W = [1.2, 0.8, 0.2, -1.8, 0.35, 0.6, 0, 0.05], TURN = 1.2;
 export function evaluate(p, me) {
   const { s } = stats(p), opp = strongestOther(p, s, me);
   if (opp < 0) return 0.9;
   const a = s[me], b = s[opp];
   let v = 0;
   for (let k = 0; k < W.length; k++) v += W[k] * (a[k] - b[k]);
-  v += (p.turn === me ? 1 : -1) * 0.8 * (p.turn === me ? a[5] : b[5]);
+  v += (p.turn === me ? 1 : -1) * TURN * (p.turn === me ? a[5] : b[5]);
   // Before anyone has a blob, nothing is decided.
   if (!a[9] || !b[9]) v *= 0.5;
   return tanh(4 * v) * 0.9;

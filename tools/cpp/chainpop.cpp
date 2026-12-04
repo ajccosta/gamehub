@@ -456,7 +456,8 @@ static void stats(const Pos& p, float s[][L]) {
     f[8] = p.out[q] ? 0 : 1; f[9] = p.moved[q];
   }
 }
-static const double W[8] = {1.2, 0.8, 0.2, -1.8, 0.5, 0.6, 0.3, 0.1};
+// Same weights as ai.js's evaluate.
+static const double W[8] = {1.2, 0.8, 0.2, -1.8, 0.35, 0.6, 0, 0.05}, TURN = 1.2;
 static double evaluate(const Pos& p, int me) {
   float s[MAXP][L];
   stats(p, s);
@@ -467,7 +468,7 @@ static double evaluate(const Pos& p, int me) {
   const float *a = s[me], *b = s[opp];
   double v = 0;
   for (int k = 0; k < 8; k++) v += W[k] * ((double)a[k] - (double)b[k]);
-  v += (p.turn == me ? 1 : -1) * 0.8 * (double)(p.turn == me ? a[5] : b[5]);
+  v += (p.turn == me ? 1 : -1) * TURN * (double)(p.turn == me ? a[5] : b[5]);
   if (!a[9] || !b[9]) v *= 0.5;
   return tanhSame(4 * v) * 0.9;
 }
