@@ -252,23 +252,62 @@ export function evaluate(p, me) {
   return tanh(4 * v) * 0.9;
 }
 
+// What the counts above can't show: ready cells that touch burst together, one setting off the next.
+// Per player, each a share of the board like the counts:
+//   chain    the largest group of touching ready cells
+//   capture  the most enemy dots one burst takes: those in enemy cells next to the group it sets off
+// (cells it captures that are ready burst on in turn; the search sees that, these don't).
+const CHAIN = ["chain", "capture"];
+let group = new Int32Array(0), seen = new Int32Array(0), stack = new Int32Array(0);
+function chains(p, playable) {
+  const { o, n, N, popAt, P } = p, { nb, count } = p.topo, ready = i => n[i] >= popAt - 1;
+  if (group.length < N) { group = new Int32Array(N); seen = new Int32Array(N); stack = new Int32Array(N); }
+  group.fill(0, 0, N); seen.fill(0, 0, N);
+  const c = Array.from({ length: P }, () => new Float32Array(CHAIN.length));
+  let id = 0;
+  for (let i = 0; i < N; i++) {
+    const q = o[i];
+    if (q < 0 || group[i] || !ready(i)) continue;
+    let top = 0, cells = 0, dots = 0;
+    group[i] = ++id; stack[top++] = i;
+    while (top) {
+      const j = stack[--top];
+      cells++;
+      for (let e = 0; e < count[j]; e++) {
+        const k = nb[j * 4 + e], ok = o[k];
+        if (ok === q) { if (!group[k] && ready(k)) { group[k] = id; stack[top++] = k; } }
+        else if (ok >= 0 && seen[k] !== id) { seen[k] = id; dots += n[k]; }
+      }
+    }
+    const f = c[q];
+    if (cells > f[0]) f[0] = cells;
+    if (dots > f[1]) f[1] = dots;
+  }
+  const m = Math.max(1, playable);
+  for (const f of c) { f[0] /= m; f[1] /= m * Math.max(1, popAt - 1); }
+  return c;
+}
+
 // The network's inputs: my numbers, the strongest other player's, everyone else's added up, then the
 // game around us. Changing this list means retraining: bump FEATURES so old networks are refused.
-export const FEATURES = "chainpop-v1";
+export const FEATURES = "chainpop-v2";
+const PER = [...PER_PLAYER, ...CHAIN];
 export const FEATURE_NAMES = [
-  ...PER_PLAYER.map(k => "me." + k), ...PER_PLAYER.map(k => "top." + k), ...PER_PLAYER.map(k => "rest." + k),
+  ...PER.map(k => "me." + k), ...PER.map(k => "top." + k), ...PER.map(k => "rest." + k),
   "players", "alive", "popAt", "size", "rock", "empty", "meToMove", "topToMove", "pliesToMe",
   "wrap", "bombs", "gold", "fort", "shrink", "shrinkSoon",
 ];
 export function features(p, me) {
-  const { s, playable } = stats(p), opp = strongestOther(p, s, me), L = PER_PLAYER.length;
+  const { s, playable } = stats(p), c = chains(p, playable), opp = strongestOther(p, s, me), L = PER.length;
   const x = new Float32Array(FEATURE_NAMES.length);
-  x.set(s[me], 0);
-  if (opp >= 0) x.set(s[opp], L);
+  // Player q's numbers added into x from `at`.
+  const add = (q, at) => { for (const f of [s[q], c[q]]) for (let k = 0; k < f.length; k++) x[at++] += f[k]; };
+  add(me, 0);
+  if (opp >= 0) add(opp, L);
   let alive = 0, empty = 0;
   for (let q = 0; q < p.P; q++) {
     if (!p.out[q]) alive++;
-    if (q !== me && q !== opp) for (let k = 0; k < L; k++) x[2 * L + k] += s[q][k];
+    if (q !== me && q !== opp) add(q, 2 * L);
   }
   for (let i = 0; i < p.N; i++) if (p.o[i] < 0 && p.t[i] !== ROCK) empty++;
   let plies = 0;

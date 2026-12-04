@@ -473,23 +473,57 @@ static double evaluate(const Pos& p, int me) {
   return tanhSame(4 * v) * 0.9;
 }
 
+// ai.js chains: per player the largest group of touching ready cells and the most enemy dots one
+// burst takes, as shares of the board.
+constexpr int LC = 2;
+static void chains(const Pos& p, int playable, float c[][LC]) {
+  const Topo& tp = *p.topo;
+  const int popAt = p.popAt;
+  int group[MAXN] = {}, seen[MAXN] = {}, stack[MAXN], best[MAXP][LC] = {}, id = 0;
+  auto ready = [&](int i) { return p.n[i] >= popAt - 1; };
+  for (int i = 0; i < p.N; i++) {
+    int q = p.o[i];
+    if (q < 0 || group[i] || !ready(i)) continue;
+    int top = 0, cells = 0, dots = 0;
+    group[i] = ++id; stack[top++] = i;
+    while (top) {
+      int j = stack[--top];
+      cells++;
+      for (int e = 0; e < tp.count[j]; e++) {
+        int k = tp.nb[j * 4 + e], ok = p.o[k];
+        if (ok == q) { if (!group[k] && ready(k)) { group[k] = id; stack[top++] = k; } }
+        else if (ok >= 0 && seen[k] != id) { seen[k] = id; dots += p.n[k]; }
+      }
+    }
+    best[q][0] = std::max(best[q][0], cells); best[q][1] = std::max(best[q][1], dots);
+  }
+  int m = std::max(1, playable), d = m * std::max(1, popAt - 1);
+  for (int q = 0; q < p.P; q++) { c[q][0] = (float)best[q][0]; c[q][0] /= m; c[q][1] = (float)best[q][1]; c[q][1] /= d; }
+}
+
 // The network's inputs (ai.js features), in the same float32 steps; FEATURES names the version.
-static const char* FEATURES = "chainpop-v1";
-constexpr int NF = 3 * L + 15;
+static const char* FEATURES = "chainpop-v2";
+constexpr int LP = L + LC, NF = 3 * LP + 15;
 static void features(const Pos& p, int me, float* x) {
-  float s[MAXP][L];
+  float s[MAXP][L], c[MAXP][LC];
   stats(p, s);
   int playable = 0;
   for (int i = 0; i < p.N; i++) if (p.t[i] != ROCK) playable++;
+  chains(p, playable, c);
   int opp = -1;
   auto sz = [&](int q) { return (double)s[q][0] + (double)s[q][1]; };
   for (int q = 0; q < p.P; q++) if (q != me && !p.out[q] && (opp < 0 || sz(q) > sz(opp))) opp = q;
   for (int k = 0; k < NF; k++) x[k] = 0;
-  for (int k = 0; k < L; k++) { x[k] = s[me][k]; if (opp >= 0) x[L + k] = s[opp][k]; }
+  auto add = [&](int q, int at) {   // player q's numbers added into x from `at`
+    for (int k = 0; k < L; k++) x[at + k] += s[q][k];
+    for (int k = 0; k < LC; k++) x[at + L + k] += c[q][k];
+  };
+  add(me, 0);
+  if (opp >= 0) add(opp, LP);
   int alive = 0, empty = 0;
   for (int q = 0; q < p.P; q++) {
     if (!p.out[q]) alive++;
-    if (q != me && q != opp) for (int k = 0; k < L; k++) x[2 * L + k] += s[q][k];
+    if (q != me && q != opp) add(q, 2 * LP);
   }
   for (int i = 0; i < p.N; i++) if (p.o[i] < 0 && p.t[i] != ROCK) empty++;
   int plies = 0;
@@ -498,12 +532,12 @@ static void features(const Pos& p, int me, float* x) {
     (double)empty / std::max(1, playable), p.turn == me ? 1.0 : 0.0, p.turn == opp ? 1.0 : 0.0, (double)plies / p.P,
     (double)p.wrap, (double)p.bombs, (double)p.gold, (double)p.fort, (double)p.shrink,
     p.shrink ? std::max(0.0, 1 - (double)(p.shrinkAt - p.moves) / (SHRINK_ROUNDS * p.P)) : 0.0 };
-  for (int k = 0; k < 15; k++) x[3 * L + k] = (float)rest[k];
+  for (int k = 0; k < 15; k++) x[3 * LP + k] = (float)rest[k];
 }
 static const char* FEATURE_NAMES[NF] = {
-  "me.cells", "me.dots", "me.ready", "me.threatened", "me.safeReady", "me.attacks", "me.readyLinks", "me.edges", "me.alive", "me.moved",
-  "top.cells", "top.dots", "top.ready", "top.threatened", "top.safeReady", "top.attacks", "top.readyLinks", "top.edges", "top.alive", "top.moved",
-  "rest.cells", "rest.dots", "rest.ready", "rest.threatened", "rest.safeReady", "rest.attacks", "rest.readyLinks", "rest.edges", "rest.alive", "rest.moved",
+  "me.cells", "me.dots", "me.ready", "me.threatened", "me.safeReady", "me.attacks", "me.readyLinks", "me.edges", "me.alive", "me.moved", "me.chain", "me.capture",
+  "top.cells", "top.dots", "top.ready", "top.threatened", "top.safeReady", "top.attacks", "top.readyLinks", "top.edges", "top.alive", "top.moved", "top.chain", "top.capture",
+  "rest.cells", "rest.dots", "rest.ready", "rest.threatened", "rest.safeReady", "rest.attacks", "rest.readyLinks", "rest.edges", "rest.alive", "rest.moved", "rest.chain", "rest.capture",
   "players", "alive", "popAt", "size", "rock", "empty", "meToMove", "topToMove", "pliesToMe",
   "wrap", "bombs", "gold", "fort", "shrink", "shrinkSoon",
 };
