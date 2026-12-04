@@ -17,7 +17,9 @@ EMSCRIPTEN_KEEPALIVE Net* engine_net(int layers, const int* shape, const float* 
   Net* net = new Net();
   for (int l = 0; l < layers; l++) {
     Net::Layer L{shape[3 * l], shape[3 * l + 1], shape[3 * l + 2], {}, {}};
-    L.w.assign(params, params + L.in * L.out); params += L.in * L.out;
+    L.w.resize(L.in * L.out);
+    for (int o = 0; o < L.out; o++) for (int i = 0; i < L.in; i++) L.w[i * L.out + o] = params[o * L.in + i];
+    params += L.in * L.out;
     L.b.assign(params, params + L.out); params += L.out;
     net->layers.push_back(std::move(L));
   }
