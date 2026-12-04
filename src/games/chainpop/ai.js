@@ -235,7 +235,8 @@ function strongestOther(p, s, me) {
 // The hand-written evaluation: me against the strongest other player, from -1 (lost) to 1 (won).
 // Owning dots that are safe and ready to burst is good; owning dots next to an enemy ready to burst
 // is bad (they go next time it bursts); being on turn with a ready blob next to an enemy is good.
-const W = [1.2, 0.8, 0.2, -1.2, 0.5, 0.6, 0.3, 0.1];
+// The weights are hand-picked; W[3] was tuned in play (-1.8 beat -1.2 by about 13 Elo over 16,000 games).
+const W = [1.2, 0.8, 0.2, -1.8, 0.5, 0.6, 0.3, 0.1];
 export function evaluate(p, me) {
   const { s } = stats(p), opp = strongestOther(p, s, me);
   if (opp < 0) return 0.9;

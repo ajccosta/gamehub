@@ -456,7 +456,7 @@ static void stats(const Pos& p, float s[][L]) {
     f[8] = p.out[q] ? 0 : 1; f[9] = p.moved[q];
   }
 }
-static const double W[8] = {1.2, 0.8, 0.2, -1.2, 0.5, 0.6, 0.3, 0.1};
+static const double W[8] = {1.2, 0.8, 0.2, -1.8, 0.5, 0.6, 0.3, 0.1};
 static double evaluate(const Pos& p, int me) {
   float s[MAXP][L];
   stats(p, s);
