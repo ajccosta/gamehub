@@ -1,13 +1,12 @@
 // Open rooms: the list on the home screen, kept by the matchmaking server (relay/matchmaker-server.cjs).
 // A host lists its room there while it's public; a private room is only found by its code. Whether this
 // device's rooms are public is remembered in IndexedDB.
-import { MATCHMAKER } from "./ice.js";
+import { serverURL, peerToken } from "./net.js";
 import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
 import { gameById } from "./games/index.js";
 
-const { secure, host, port, path } = MATCHMAKER;
-const URL_ = `${secure ? "https" : "http"}://${host}:${port}${path}/lobbies`;
+const URL_ = serverURL("/lobbies");
 // The listing lasts while this peer is connected to the server; refreshing is only a safety net (the
 // server forgets one after 15 minutes), so it doesn't matter when a background tab's timers slow down.
 const REFRESH = 60000;
@@ -36,7 +35,7 @@ function listing(now) {
 let sent = null, sentAt = 0;   // last listing the server has (JSON), and when
 let activeAt = Date.now();     // when something last happened in the room
 function post(room) {
-  const p = state.peer, token = p && (p.options || p._options || {}).token;
+  const p = state.peer, token = p && peerToken(p);
   if (!p || !p.open || !token) return false;
   fetch(URL_, { method: "POST", body: JSON.stringify({ id: p.id, token, room }), keepalive: true }).catch(() => { sent = null; });
   return true;

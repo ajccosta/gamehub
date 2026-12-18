@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
 # Puts the hub's matchmaking server (relay/matchmaker-server.cjs: a PeerJS
-# server plus the home screen's list of open rooms) on the same Linux VM as
-# the TURN relay. Players' browsers meet there to find each other's rooms
-# before they link up directly. PeerJS's free server is blocked on some
-# networks (eduroam), so the hub runs its own.
+# server, the home screen's list of open rooms, and pipes for players who
+# can't link up any other way) on the same Linux VM as the TURN relay.
+# Players' browsers meet there to find each other's rooms before they link
+# up directly. PeerJS's free server is blocked on some networks (eduroam), so
+# the hub runs its own.
 #
 # It runs as its own systemd service, "gamehub-peer", on 127.0.0.1, and the
 # VM's Caddy (which already serves The High Way's lobby over HTTPS) passes
@@ -12,6 +13,7 @@
 #
 #   relay/deploy-matchmaker.sh             deploy to MATCHMAKER.host from src/ice.js
 #   relay/deploy-matchmaker.sh --status    is it up? recent log
+#   relay/deploy-matchmaker.sh --reports [days]  how players got through (src/link.js), last 7 days
 #   relay/deploy-matchmaker.sh --dry-run   print what it would run
 #   relay/deploy-matchmaker.sh --key file  SSH key (default ~/.ssh/thehighway-oracle.key)
 #   relay/deploy-matchmaker.sh --user name SSH user (default ubuntu)
@@ -27,6 +29,7 @@ USER_NAME="ubuntu"
 MODE="deploy"
 LOCAL_PORT=9000
 PEER_VERSION=1.0.2
+DAYS=7
 
 while [ $# -gt 0 ]; do
   arg="$1"; shift
@@ -34,6 +37,7 @@ while [ $# -gt 0 ]; do
     --key) KEY="${1:?--key needs a file}"; shift ;;
     --user) USER_NAME="${1:?--user needs a name}"; shift ;;
     --status) MODE="status" ;;
+    --reports) MODE="reports"; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then DAYS="$1"; shift; fi ;;
     --dry-run) MODE="dry-run" ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -48,6 +52,23 @@ SSH=(ssh -o StrictHostKeyChecking=accept-new -i "$KEY" "$USER_NAME@$HOST")
 
 if [ "$MODE" = "status" ]; then
   exec "${SSH[@]}" "systemctl --no-pager status gamehub-peer | head -5; echo; journalctl -u gamehub-peer --no-pager -n 20"
+fi
+
+# Each report is a line "report {json}" in the service's journal.
+if [ "$MODE" = "reports" ]; then
+  "${SSH[@]}" "journalctl -u gamehub-peer -o cat --no-pager --since '-$DAYS days' | sed -n 's/^report //p'" | node -e '
+    const rows = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    const tally = (title, key) => {
+      const m = new Map();
+      for (const r of rows) { const k = key(r); if (k) m.set(k, (m.get(k) || 0) + 1); }
+      console.log(title);
+      for (const [k, n] of [...m].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(5)}  ${k}`);
+    };
+    console.log(`${rows.length} joins in the last '"$DAYS"' days\n`);
+    const device = r => `${r.mobile ? "phone" : "computer"}${r.net ? " on " + r.net : ""}`;
+    tally("By device: how they got through", r => `${device(r).padEnd(22)} ${r.ok ? r.via + (r.mine ? " (" + r.mine + ")" : "") : r.gone ? "host gone" : "FAILED"}`);
+    tally("\nFailures: what WebRTC found (ours | the host'"'"'s)", r => !r.ok && !r.gone && `${device(r).padEnd(22)} ${r.ice || "-"}: ${(r.local || []).join(" ")} | ${(r.remote || []).join(" ")}`);'
+  exit 0
 fi
 
 REMOTE=$(cat <<EOF

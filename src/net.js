@@ -12,6 +12,17 @@ import { STUN, TURN, TURN_URL, MATCHMAKER } from "./ice.js";
 export const PING_EVERY = 3000;   // client -> host
 export const STALE_AFTER = 12000; // no message for this long means the link is dead
 
+// `?net=pipe` or `?net=relay` in the page's address forces that way through (link.js), for testing.
+export const NET = typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("net") || "";
+
+// An address on the matchmaking server; `socket` for a WebSocket one.
+export function serverURL(route, socket) {
+  const { secure, host, port, path } = MATCHMAKER;
+  return `${socket ? (secure ? "wss" : "ws") : (secure ? "https" : "http")}://${host}:${port}${path}${route}`;
+}
+// The secret PeerJS shares with the server for this peer: proves to it that we hold the peer's id.
+export const peerToken = p => (p.options || p._options || {}).token;
+
 // Options for every `new Peer(...)`. main.js awaits loadIce() once before opening any peer.
 let iceServers = [...STUN, ...TURN];
 export async function loadIce() {
@@ -23,7 +34,7 @@ export async function loadIce() {
     if (Array.isArray(extra)) iceServers = [...STUN, ...TURN, ...extra];
   } catch { /* fall back to STUN and static TURN */ }
 }
-export const peerOptions = () => ({ ...MATCHMAKER, config: { iceServers } });
+export const peerOptions = () => ({ ...MATCHMAKER, config: { iceServers, ...(NET === "relay" && { iceTransportPolicy: "relay" }) } });
 
 let healTimer = null, healTries = 0;
 

@@ -8,6 +8,7 @@ import { gameById } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
 import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
+import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, setLost, render, receive } from "./ui.js";
 import { becomeClient, leave, NO_SERVER } from "./client.js";
@@ -80,6 +81,7 @@ function openHost(resumed) {
   peer.on("open", () => {
     if (peer !== state.peer) return;
     peerHealthy();
+    if (!peer.pipe) peer.pipe = listenPipe(peer, accept);
     state.hostOpened = true;
     relist();
     setNetNote("Share the code or link. Friends join from their own browser.");
@@ -96,12 +98,14 @@ function openHost(resumed) {
   });
   peer.on("disconnected", () => { if (peer === state.peer) healPeer(rebuild); });
   peer.on("close", () => { if (peer === state.peer) healPeer(rebuild); });
-  peer.on("connection", conn => {
-    conn.lastSeen = Date.now();
-    conn.on("data", msg => { conn.lastSeen = Date.now(); onHostData(conn, msg); });
-    conn.on("close", () => onHostClose(conn));
-    conn.on("error", () => onHostClose(conn));
-  });
+  peer.on("connection", accept);
+}
+// A player's link, over WebRTC or a pipe (pipe.js).
+function accept(conn) {
+  conn.lastSeen = Date.now();
+  conn.on("data", msg => { conn.lastSeen = Date.now(); onHostData(conn, msg); });
+  conn.on("close", () => onHostClose(conn));
+  conn.on("error", () => onHostClose(conn));
 }
 export const reopenHost = () => openHost(true);
 

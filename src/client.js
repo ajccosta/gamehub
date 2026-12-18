@@ -1,4 +1,5 @@
 // Client side: join a host's room over PeerJS (global `Peer`), send actions and chat, and leave.
+// The link to the host itself comes from link.js, which falls back to a pipe when WebRTC can't connect.
 // On the host's own device the same calls go straight to host.js.
 //
 // A client only gives up on a room when the host says so ("bye", "kicked") or the player leaves.
@@ -7,6 +8,7 @@
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
 import { hostAct, addChat, closeRoom, backToLobby, takeRoom, renameSeat } from "./host.js";
+import { dial } from "./link.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
 import { myName, homeError, show, receive, setLost, render } from "./ui.js";
 
@@ -57,7 +59,7 @@ export const rebuildClientPeer = openPeer;
 function connectToHost() {
   clearTimeout(state.retryTimer);
   if (state.hostConn) { const old = state.hostConn; state.hostConn = null; old.close(); }
-  const conn = state.hostConn = state.peer.connect(peerId(state.joinCode), { reliable: true });
+  const conn = state.hostConn = dial(state.peer, peerId(state.joinCode));
   const opening = setTimeout(() => { if (conn === state.hostConn && !conn.open) linkLost(); }, OPEN_TIMEOUT);
   conn.on("open", () => {
     clearTimeout(opening);
