@@ -7,7 +7,7 @@ import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver } from "./host.js";
 import { LEVELS, levelById, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
-import { sendAction, joinGame, sendName } from "./client.js";
+import { sendAction, sendLive, joinGame, sendName } from "./client.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -41,6 +41,12 @@ export function receive(room, mine, now) {
   state.mine = mine;
   render();
 }
+// Another device's live data for the game on screen (see ctx.live).
+export function liveIn(seat, data) {
+  const room = state.room, game = room && room.phase === "game" && mounted && gameById(room.gameId);
+  if (game && game.view.live) game.view.live(seat, data);
+}
+
 export const hostNow = () => Date.now() + state.clockOffset;
 
 export function render() {
@@ -310,6 +316,8 @@ function renderGame() {
     mine, seats: room.seats, you: isYou, viewing, now: hostNow, redraw: render,
     // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
     act: (action, seat = game.turnOf(state.room.game)) => { if (mine.includes(seat)) sendAction(seat, action); },
+    // Passes `data` to the other devices' view.live without changing the game (where a mallet is).
+    live: (data, seat) => { if (mine.includes(seat)) sendLive(seat, data); },
   };
   const st = $("status");
   st.replaceChildren();

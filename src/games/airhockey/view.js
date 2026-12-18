@@ -1,0 +1,135 @@
+// Air hockey's table. Every frame it runs the puck on from the last state to the host's clock (the
+// same simulation the rules use), moves this device's mallets after its pointers and, when one meets
+// the puck, sends the hit and shows its result at once instead of waiting for the host. Other
+// players' mallets arrive on the live channel. The table stands up on a tall stage and lies down on a
+// wide one, always with this device's goal nearest.
+import { W, H, PR, MR, MAL_V, snap, keepIn, home, stepTo, advance, act } from "./rules.js";
+import { table, puck, mallet } from "./art.js";
+import { el } from "../../utils.js";
+
+const SEND_MS = 40, HIT_GAP = 50, PRED_MS = 1000, GOAL_MS = 1100;
+const NS = "http://www.w3.org/2000/svg";
+
+let root, svg, layer, puckEl, ring, malEls, scoreEl, msgEl, ctx, G, raf = 0, last = 0;
+let pred, sim, mal, remote, flip;
+
+const group = (parent, inner) => { const g = document.createElementNS(NS, "g"); g.innerHTML = inner; parent.append(g); return g; };
+const put = (node, x, y) => node.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+// This device's sides that a person plays (not the computer).
+const mySides = () => G ? ctx.mine.filter(i => i < 2 && !G.robot[i]) : [];
+
+export const view = {
+  mount(stage, c) {
+    ctx = c; G = null; pred = null; sim = null;
+    mal = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y, sent: 0, hit: 0 }));
+    remote = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y }));
+    root = el("div", "ah");
+    svg = document.createElementNS(NS, "svg");
+    svg.classList.add("ah-table");
+    layer = group(svg, table());
+    ring = group(layer, `<circle r="${PR + 3}" class="ah-ring"/>`);
+    puckEl = group(layer, puck(PR));
+    malEls = [group(layer, ""), group(layer, "")];
+    scoreEl = el("div", "ah-score ui-scale");
+    msgEl = el("div", "ah-msg");
+    root.append(svg, scoreEl, msgEl);
+    stage.append(root);
+    for (const type of ["pointerdown", "pointermove"]) svg.addEventListener(type, pointer);
+    new ResizeObserver(() => orient()).observe(root);
+  },
+  render(g, c) {
+    ctx = c;
+    G = g;
+    if (pred && (g.t >= pred.at || g.done)) pred = null;
+    malEls.forEach((m, i) => { const c = g.players[i].color || "#888"; if (m.dataset.color !== c) { m.dataset.color = c; m.innerHTML = mallet(MR, c); } });
+    orient();
+    if (!raf) { last = 0; raf = requestAnimationFrame(frame); }
+  },
+  live(seat, data) {
+    if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y) || !remote[seat]) return;
+    const p = keepIn(seat, data.x, data.y);
+    remote[seat].tx = p.x; remote[seat].ty = p.y;
+  },
+};
+
+// Table units to the screen: standing or lying, turned so this device's goal is nearest.
+function orient() {
+  if (!G || !root) return;
+  const sides = mySides();
+  const wide = root.clientWidth > root.clientHeight * 1.1;
+  flip = sides.includes(1) && !sides.includes(0);
+  const m = wide ? (flip ? [0, -1, 1, 0, 0, W] : [0, 1, -1, 0, H, 0]) : (flip ? [-1, 0, 0, -1, W, H] : [1, 0, 0, 1, 0, 0]);
+  layer.setAttribute("transform", `matrix(${m.join(" ")})`);
+  svg.setAttribute("viewBox", wide ? `-6 -6 ${H + 12} ${W + 12}` : `-6 -6 ${W + 12} ${H + 12}`);
+}
+
+// A pointer moves the mallet of the side whose half it is on (or this device's only side).
+function pointer(e) {
+  const sides = mySides();
+  if (!sides.length) return;
+  const ctm = layer.getScreenCTM();
+  if (!ctm) return;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+  const side = sides.length === 1 ? sides[0] : p.y > H / 2 ? 0 : 1;
+  if (!sides.includes(side)) return;
+  const k = keepIn(side, p.x, p.y);
+  mal[side].tx = k.x; mal[side].ty = k.y;
+  if (e.type === "pointerdown") e.preventDefault();
+}
+
+function frame(time) {
+  raf = 0;
+  if (!root.isConnected || !G) return;
+  const now = ctx.now(), dt = last ? Math.min(50, time - last) : 16;
+  last = time;
+  if (pred && now - pred.made > PRED_MS) pred = null;
+  const base = pred ? pred.s : G;
+  if (!sim || sim.base !== base) sim = { base, s: advance(base, base.t) };
+  const s = stepTo(sim.s, snap(now));
+  for (const side of mySides()) moveMine(side, s, base, now, dt);
+  draw(s, now);
+  raf = requestAnimationFrame(frame);
+}
+
+// Follows the pointer at a mallet's top speed, tells the others where it is, and hits the puck.
+function moveMine(side, s, base, now, dt) {
+  const m = mal[side], max = MAL_V * dt;
+  let dx = m.tx - m.x, dy = m.ty - m.y;
+  const d = Math.hypot(dx, dy);
+  if (d > max) { dx *= max / d; dy *= max / d; }
+  m.x += dx; m.y += dy;
+  m.vx = m.vx * .5 + dx / dt * .5; m.vy = m.vy * .5 + dy / dt * .5;
+  if (now - m.sent >= SEND_MS && (m.sx !== m.x || m.sy !== m.y)) {
+    m.sent = now; m.sx = m.x; m.sy = m.y;
+    ctx.live({ x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 }, side);
+  }
+  const p = s.puck;
+  if (s.done || s.t <= s.serveAt || now - m.hit < HIT_GAP || Math.hypot(p.x - m.x, p.y - m.y) >= PR + MR) return;
+  const a = { t: "hit", at: s.t, x: m.x, y: m.y, vx: m.vx, vy: m.vy };
+  const next = act(base, side, a, now);
+  if (!next) return;
+  m.hit = now;
+  pred = { s: next, at: a.at, made: now };
+  sim = { base: next, s: advance(next, next.t) };
+  ctx.act(a, side);
+}
+
+function draw(s, now) {
+  const mine = mySides();
+  put(puckEl, s.puck.x, s.puck.y);
+  put(ring, s.puck.x, s.puck.y);
+  ring.classList.toggle("on", !s.done && s.t <= s.serveAt);
+  for (const side of [0, 1]) {
+    let m;
+    if (s.robot[side]) m = s.mal[side];
+    else if (mine.includes(side)) m = mal[side];
+    else { m = remote[side]; m.x += (m.tx - m.x) * .35; m.y += (m.ty - m.y) * .35; }
+    put(malEls[side], m.x, m.y);
+  }
+  // The score, this device's side first, and a word after a goal.
+  const near = flip ? 1 : 0, far = 1 - near, col = i => G.players[i].color || "#888";
+  const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
+  if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
+  const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) ? "Goal!" : mine.length ? "Conceded" : `${G.players[l.side].name} scores`) : "";
+  if (msgEl.textContent !== msg) msgEl.textContent = msg;
+}

@@ -7,10 +7,10 @@
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, addChat, closeRoom, backToLobby, takeRoom, renameSeat } from "./host.js";
+import { hostAct, hostLive, addChat, closeRoom, backToLobby, takeRoom, renameSeat } from "./host.js";
 import { dial } from "./link.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
-import { myName, homeError, show, receive, setLost, render } from "./ui.js";
+import { myName, homeError, show, receive, setLost, render, liveIn } from "./ui.js";
 
 const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
@@ -70,7 +70,8 @@ function connectToHost() {
   conn.on("data", msg => {
     if (conn !== state.hostConn || !msg) return;
     state.lastHeard = Date.now();
-    if (msg.t === "room") { state.retries = 0; state.nextHost = null; setLost(null); receive(msg.room, msg.mine, msg.now); }
+    if (msg.t === "live") liveIn(msg.seat, msg.data);
+    else if (msg.t === "room") { state.retries = 0; state.nextHost = null; setLost(null); receive(msg.room, msg.mine, msg.now); }
     else if (msg.t === "handover" && msg.room) {
       // We're the new host: say so, then take the room once that's on its way.
       conn.send({ t: "took" });
@@ -175,6 +176,11 @@ export function leave(msg) {
 export function sendAction(seat, action) {
   if (state.role === "host") hostAct(seat, action);
   else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "act", action, seat });
+}
+
+export function sendLive(seat, data) {
+  if (state.role === "host") hostLive(seat, data, null);
+  else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "live", seat, data });
 }
 
 export function sendName(seat, name) {

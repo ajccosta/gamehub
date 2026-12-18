@@ -10,7 +10,7 @@ import { state } from "./state.js";
 import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
 import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
-import { myName, homeError, setNetNote, setLost, render, receive } from "./ui.js";
+import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
 import { becomeClient, leave, NO_SERVER } from "./client.js";
 import { advertise, relist, unlist } from "./lobbies.js";
 import { driveAI } from "./ai/driver.js";
@@ -134,6 +134,8 @@ function onHostData(conn, msg) {
   } else if (msg.t === "act" && conn.token && room.phase === "game") {
     const own = Number.isInteger(msg.seat) && room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token;
     hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
+  } else if (msg.t === "live" && conn.token && room.phase === "game") {
+    if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) hostLive(msg.seat, msg.data, conn);
   } else if (msg.t === "name" && conn.token) {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) renameSeat(msg.seat, String(msg.name || ""));
   } else if (msg.t === "chat" && conn.token) {
@@ -198,6 +200,15 @@ export function hostAct(seat, action) {
   room.game = next;
   record(seat, action, null, now);
   broadcast();
+}
+
+// Live data (ctx.live) goes to every other device as it is: it isn't part of the game, so it isn't
+// kept, recorded or checked beyond its size.
+const LIVE_MAX = 300;
+export function hostLive(seat, data, from) {
+  if (state.room.phase !== "game" || JSON.stringify(data).length > LIVE_MAX) return;
+  for (const c of state.conns.values()) if (c !== from && c.open) send(c, { t: "live", seat, data });
+  liveIn(seat, data);
 }
 
 export function knockOut(seat) {

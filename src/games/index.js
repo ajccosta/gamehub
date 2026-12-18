@@ -18,9 +18,12 @@
 //   result(game) -> null while playing, else {winners: [seat], title?, lines?: [string]}
 //   removePlayer(game, seat, now) -> state with that seat out (they left or were removed)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
-//     ctx = {mine: [seat], seats, you(i), act(action, seat?), viewing, now(), redraw()}
+//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw()}
 //     act sends as `seat` (default: turnOf), if it's one of this device's seats (`mine`): games where
 //     players act off-turn (discarding, answering a trade) pass the seat.
+//     live(data, seat) hands view.live?(seat, data) on every other device the data, small and plain
+//     JSON, without touching the game: for what changes many times a second and needn't be kept (where
+//     a player's mallet is). Nothing checks or orders it against moves.
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
 // Optional:
@@ -68,8 +71,9 @@ import agricouve from "./agricouve/index.js";
 import cascais from "./cascais/index.js";
 import ur from "./ur/index.js";
 import snakes from "./snakes/index.js";
+import airhockey from "./airhockey/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, snakes, chainpop];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, snakes, chainpop, airhockey];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

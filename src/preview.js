@@ -69,9 +69,10 @@ function startPreview(card, game) {
   screen.style.width = SCREEN.w + "px";
   screen.style.height = SCREEN.h + "px";
   const w = Math.min(PANEL_W, innerWidth - 24);
-  box.style.setProperty("--pv-scale", w / SCREEN.w);
   box.style.width = w + "px";
   box.hidden = false;
+  // The frame is the panel less its padding.
+  box.style.setProperty("--pv-scale", box.querySelector(".pv-frame").clientWidth / SCREEN.w);
   place(card);
   run = { game, card, timer: null };
   deal();
@@ -85,7 +86,7 @@ function deal() {
   const seats = Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], color: colorFor(i), ctrl: "demo", online: true }));
   run.g = game.newGame(seats.map(({ name, color }) => ({ name, color })), readSettings(game.settings), Date.now());
   run.refused = 0;
-  run.ctx = { mine: [], seats, you: () => false, viewing: null, now: Date.now, act() {}, redraw() {} };
+  run.ctx = { mine: [], seats, you: () => false, viewing: null, now: Date.now, act() {}, live() {}, redraw() {} };
   forgetView();
   screen.replaceChildren();
   game.view.mount(screen, run.ctx);
