@@ -1,0 +1,49 @@
+/* Hive. Scoped under .hv; uses the hub's colour tokens. Fills the hub's #stage (a size container).
+   Tall stage: the map on top, the hands under it. Wide stage: the hands in a column on the left. */
+.hv { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.hv-mapwrap { position: relative; flex: 1 1 auto; min-height: 0; order: -1; }
+.hv-side { flex: none; display: flex; flex-direction: column; gap: 8px; max-height: 42cqh; overflow-y: auto; }
+@container (min-aspect-ratio: 5/4) {
+  .hv { display: grid; grid-template-columns: minmax(min(calc(230px * var(--ui, 1)), 42%), min(calc(26% * var(--ui, 1)), 42%)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .hv-side { max-height: none; justify-content: center; }
+  .hv-mapwrap { order: 0; }
+}
+
+.hv-map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none;
+  background: color-mix(in srgb, #c9a45c 18%, var(--panel)); border-radius: 18px; }
+.hv-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.hv-zoom button { min-width: 40px; background: var(--panel); }
+
+/* Tiles: the light or dark hexagon rimmed in the player's colour, the bug on it. */
+.hv-pc { transition: transform .4s cubic-bezier(.3, .7, .3, 1); outline: none; }
+.hv-tile { stroke-width: 4; stroke-linejoin: round; filter: drop-shadow(0 3px 2px rgb(0 0 0 / .35)); }
+.hv-pc.can { cursor: pointer; }
+.hv-pc.can .hv-tile { animation: hv-pulse 1.2s ease-in-out infinite; }
+.hv-pc.on .hv-tile, .hv-pc:focus-visible .hv-tile { stroke: var(--accent) !important; stroke-width: 7; animation: none; }
+.hv-pc.new .hv-in { animation: hv-pop .35s ease-out; }
+@keyframes hv-pulse { 50% { stroke-width: 8; } }
+@keyframes hv-pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+.hv-last { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 9 7; opacity: .45; pointer-events: none; }
+.hv-last.to { opacity: 0; }
+.hv-target { fill: color-mix(in srgb, var(--pc) 18%, transparent); stroke: var(--pc); stroke-width: 4; stroke-dasharray: 10 7;
+  cursor: pointer; outline: none; }
+.hv-target:hover, .hv-target:focus-visible { fill: color-mix(in srgb, var(--pc) 40%, transparent); stroke-dasharray: none; }
+@media (prefers-reduced-motion: reduce) {
+  .hv-pc { transition: none; }
+  .hv-pc.can .hv-tile, .hv-pc.new .hv-in { animation: none; }
+}
+
+/* The hands. */
+.hv-hand { padding: 8px 10px; border-radius: 14px; background: var(--panel); box-shadow: inset 4px 0 0 var(--pc); }
+.hv-hand.turn { outline: 2px solid var(--pc); }
+.hv-name { font: 700 14px/1.2 var(--display); margin-bottom: 4px; }
+.hv-bugs { display: flex; flex-wrap: wrap; gap: 4px; }
+.hv-bug { display: flex; align-items: center; gap: 2px; padding: 2px 6px 2px 2px; min-height: 0; border-radius: 10px; }
+.hv-bug:disabled { opacity: 1; cursor: default; }
+.hv-bug.empty { opacity: .3; }
+.hv-bug.on { background: color-mix(in srgb, var(--pc) 30%, transparent); outline: 2px solid var(--pc); }
+.hv-bug:not(:disabled) .hv-chip { filter: drop-shadow(0 0 3px var(--pc)); }
+.hv-chip { width: 34px; height: 34px; display: block; }
+.hv-count { font: 700 13px/1 var(--display); min-width: 1.6em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hv-hint { margin: 0; text-align: center; }
