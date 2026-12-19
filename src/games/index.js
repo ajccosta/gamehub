@@ -78,7 +78,9 @@ import airhockey from "./airhockey/index.js";
 import pool from "./pool/index.js";
 import soccer, { buttonSoccer } from "./soccer/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer];
+import azulem from "./azulem/index.js";
+
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
