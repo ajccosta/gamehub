@@ -2,6 +2,7 @@
 import { SETTINGS, FOLLOWERS, newGame, act, removePlayer } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 export default {
   id: "lissabonne",
@@ -43,4 +44,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };
