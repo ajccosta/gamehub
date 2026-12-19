@@ -86,8 +86,9 @@ import azulem from "./azulem/index.js";
 import cantanhede from "./cantanhede/index.js";
 import setubal from "./setubal/index.js";
 import pandemonio from "./pandemonio/index.js";
+import ribatejo from "./ribatejo/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio, ribatejo];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
