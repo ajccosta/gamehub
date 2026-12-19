@@ -252,9 +252,12 @@ export function setSetting(key, value) {
   broadcast();
 }
 
+// True when a game that wants a device per player has extra players on the host's.
+export const sharesDevice = (room, game) => !!game.onePerDevice && room.seats.some(s => s.ctrl.startsWith("local-"));
+
 export function startGame() {
   const room = state.room, game = gameById(room.gameId);
-  if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers) return;
+  if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers || sharesDevice(room, game)) return;
   room.phase = "game";
   room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color })), room.settings[game.id], Date.now());
   room.history = game.ai ? { start: room.game, steps: [] } : null;
@@ -290,7 +293,7 @@ export function renameSeat(i, rawName) {
 
 export function addLocalPlayer(rawName) {
   const room = state.room;
-  if (room.seats.length >= gameById(room.gameId).maxPlayers) return;
+  if (room.seats.length >= gameById(room.gameId).maxPlayers || gameById(room.gameId).onePerDevice) return;
   const name = rawName.trim().slice(0, 16) || `Player ${room.seats.length + 1}`;
   room.seats.push({ name, color: "", ctrl: "local-" + (++state.localCounter), online: true });
   recolor();

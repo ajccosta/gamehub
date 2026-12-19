@@ -31,6 +31,8 @@
 //   clock(game, seat, now) -> ms left on that player's clock, or null; shown in the player strip
 //   note(game, seat) -> short text for the player strip ("out of time")
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
+//   onePerDevice: true when each player needs a screen of their own (a real-time game where everyone
+//     steers at once): the lobby then offers no extra players on the host's device
 //   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then
 //     turns only its UI toward the player, not the board (facing.js)
 //   demo(game, rand) -> {seat, action} or null: a move an automatic player could make now (rand() is
@@ -74,8 +76,9 @@ import hive from "./hive/index.js";
 import snakes from "./snakes/index.js";
 import airhockey from "./airhockey/index.js";
 import pool from "./pool/index.js";
+import soccer, { buttonSoccer } from "./soccer/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

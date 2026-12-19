@@ -1,0 +1,18 @@
+/* Soccer and Button Soccer. Scoped under .sc: the pitch fills the stage, the score sits in a corner and
+   a word after a goal across the middle. */
+.sc { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; outline: none; }
+.sc-pitch { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sc-me { fill: none; stroke: #fff; stroke-width: 1; opacity: .85; }
+.sc-can { fill: none; stroke: #fff; stroke-width: 1; opacity: 0; }
+.on > .sc-can { animation: sc-pulse .6s ease-in-out infinite alternate; }
+@keyframes sc-pulse { from { opacity: .25; } to { opacity: .95; } }
+.sc-score {
+  position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 2px;
+  font: 700 24px/1 var(--display); pointer-events: none; text-shadow: 0 0 4px var(--bg);
+}
+.sc-msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font: 800 clamp(24px, 9cqmin, 64px) var(--display); color: var(--ink);
+  text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg);
+}
+.sc-msg:empty { display: none; }

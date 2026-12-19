@@ -4,7 +4,7 @@ import { GAMES, gameById } from "./games/index.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { $, el, store, TOKEN } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut, canHost, handOver } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canHost, handOver, sharesDevice } from "./host.js";
 import { LEVELS, levelById, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, joinGame, sendName } from "./client.js";
@@ -186,11 +186,13 @@ function renderLobby() {
   if (host) {
     renderSettings(game, st);
     const n = room.seats.length, full = n >= game.maxPlayers;
-    $("add-local-row").hidden = full;
+    $("add-local-row").hidden = full || !!game.onePerDevice;
     $("add-ai-row").hidden = full || !game.ai;
     if (game.ai) aiChoices(game);
-    $("start").disabled = n < game.minPlayers || n > game.maxPlayers;
+    const shared = sharesDevice(room, game);
+    $("start").disabled = n < game.minPlayers || n > game.maxPlayers || shared;
     $("start").textContent = n < game.minPlayers ? `Need at least ${game.minPlayers} players`
+      : shared ? `${game.name} needs a device per player: remove the extra players here`
       : n > game.maxPlayers ? `${game.name} takes at most ${game.maxPlayers}` : `Start ${game.name} · ${n} player${n > 1 ? "s" : ""}`;
   }
 }
