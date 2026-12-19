@@ -2,6 +2,7 @@
 import { SETTINGS, SPACES, ROUNDS, HARVESTS, newGame, act, removePlayer, turnOf, scoreSheet, need } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 const nextHarvest = g => HARVESTS.find(r => r >= g.round);
 
@@ -54,4 +55,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };
