@@ -12,7 +12,7 @@ import { onSheet, openSheet } from "./sheets.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
 import { openReview } from "./review.js";
 import { decodeGame, codeInHash } from "./share.js";
-import { brainsOf } from "./ai/levels.js";
+import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
 
 applyPrefs();
@@ -42,7 +42,7 @@ $("create").addEventListener("click", () => createGame(state.pickedGame));
 $("vs-ai").addEventListener("click", () => {
   createGame(state.pickedGame);
   const brains = brainsOf(gameById(state.pickedGame).ai);
-  addAIPlayer("normal", brains[brains.length - 1].id);
+  addAIPlayer(defaultLevel(gameById(state.pickedGame).ai).id, brains[brains.length - 1].id);
 });
 $("join").addEventListener("click", () => joinGame($("join-code").value));
 $("join-code").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("join-code").value); });

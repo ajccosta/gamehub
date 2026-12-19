@@ -10,7 +10,8 @@
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
 //     combine): each tap steps to the next option, the first option is off,
 //     and `hint` explains the ones that are on
-//   newGame(players [{name, color}], settings, now) -> game state (plain JSON)
+//   newGame(players [{name, color, ai?}], settings, now) -> game state (plain JSON); `ai` ({level,
+//     brain}) marks a computer seat
 //   act(game, seat, action, now) -> next state, or null if the action isn't allowed
 //   turnOf(game) -> seat index whose move it is, or -1
 //   score(game, seat) -> short text for the player strip ("" for none)
@@ -65,6 +66,9 @@
 //         for every seat)
 //       respond?(game, seat) -> an action or null: what a computer seat off its turn does now (answer
 //         a trade offer, say). The driver plays it after a moment; the search never sees it.
+//     A real-time game plays its computer seats inside its own rules (newGame sees their `ai`) and gives
+//     only levels: [{id, name, def?}], the choices the lobby offers in place of ai/levels.js LEVELS. With
+//     no search there is no review.
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.

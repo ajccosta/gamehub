@@ -5,7 +5,7 @@ import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver, sharesDevice } from "./host.js";
-import { LEVELS, levelById, brainsOf } from "./ai/levels.js";
+import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, joinGame, sendName } from "./client.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
@@ -200,7 +200,7 @@ function renderLobby() {
 // "computer · Hard", plus the network it scores positions with when it isn't the hand-written one.
 function computerTag(game, ai) {
   const brain = game.ai && brainsOf(game.ai).find(b => b.id === ai.brain);
-  return ["computer", levelById(ai.level).name, brain && brain.id !== "heuristic" ? brain.name : ""].filter(Boolean).join(" · ");
+  return ["computer", levelOf(game.ai, ai.level).name, brain && brain.id !== "heuristic" ? brain.name : ""].filter(Boolean).join(" · ");
 }
 // The level and brain pickers for adding a computer, refilled when the game changes (keeping the picks).
 function aiChoices(game) {
@@ -211,7 +211,7 @@ function aiChoices(game) {
     sel.replaceChildren(...list.map(x => { const o = el("option", null, x.name); o.value = x.id; return o; }));
     sel.value = list.some(x => x.id === was) ? was : def;
   };
-  fill($("ai-level"), LEVELS, "normal");
+  fill($("ai-level"), levelsOf(game.ai), defaultLevel(game.ai).id);
   const brains = brainsOf(game.ai);
   fill($("ai-brain"), brains, "heuristic");
   $("ai-brain").hidden = brains.length < 2;

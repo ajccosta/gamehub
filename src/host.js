@@ -14,7 +14,7 @@ import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from 
 import { becomeClient, leave, NO_SERVER } from "./client.js";
 import { advertise, relist, unlist } from "./lobbies.js";
 import { driveAI } from "./ai/driver.js";
-import { AI_NAMES } from "./ai/levels.js";
+import { AI_NAMES, reviewable } from "./ai/levels.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
@@ -259,8 +259,8 @@ export function startGame() {
   const room = state.room, game = gameById(room.gameId);
   if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers || sharesDevice(room, game)) return;
   room.phase = "game";
-  room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color })), room.settings[game.id], Date.now());
-  room.history = game.ai ? { start: room.game, steps: [] } : null;
+  room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color, ...(s.ai && { ai: s.ai }) })), room.settings[game.id], Date.now());
+  room.history = reviewable(game) ? { start: room.game, steps: [] } : null;
   broadcast();
 }
 
@@ -300,7 +300,7 @@ export function addLocalPlayer(rawName) {
   broadcast();
 }
 
-// A computer player: `level` from ai/levels.js LEVELS, `brain` the heuristic or one of the game's networks.
+// A computer player: `level` from ai/levels.js levelsOf(game.ai), `brain` the heuristic or one of the game's networks.
 export function addAIPlayer(level, brain) {
   const room = state.room;
   if (room.phase !== "lobby" || room.seats.length >= gameById(room.gameId).maxPlayers || !gameById(room.gameId).ai) return;

@@ -3,6 +3,7 @@ import { newGame, act, tick, removePlayer, SETTINGS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 const name = (g, i, ctx) => ctx && ctx.you(i) ? "You" : g.players[i].name;
 
@@ -18,7 +19,7 @@ export default {
   rules: [
     "Move your <b>mallet</b> on your own half of the table (drag with a finger, or just move the mouse) and hit the <b>puck</b> into the goal at the far end.",
     "The puck bounces off the rim and slows down slowly. After a goal it waits a moment on the half of whoever let it in.",
-    "First to the number of goals set in the lobby wins. Alone, you play the <b>computer</b>; two players on one phone each take an end.",
+    "First to the number of goals set in the lobby wins. Alone, you play the <b>computer</b>; add one in the lobby to pick how well it plays. Two players on one phone each take an end.",
   ],
   settings: SETTINGS,
   newGame: (players, settings, now) => newGame(players, settings, now),
@@ -44,4 +45,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };

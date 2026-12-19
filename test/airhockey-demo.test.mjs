@@ -7,7 +7,7 @@ const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color
 test("demo plays a game to the end", () => {
   for (let round = 0; round < 4; round++) {
     const start = round * 7919;
-    let g = hockey.newGame(players(1 + round % 2), { target: 5, skill: round % 3 }, start), steps = 0;
+    let g = hockey.newGame(players(1 + round % 2), { target: 5 }, start), steps = 0;
     while (!g.done) {
       assert.ok(++steps < 5000, "game never ended");
       const m = hockey.demo(g, Math.random);

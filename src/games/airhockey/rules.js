@@ -17,13 +17,33 @@ const REACH = PR + MR + 6;              // how far from the puck a hit may be: d
 const EARLY = 500, LATE = 3000;         // how far a hit's time may be from the host's clock
 const FOLD_LAG = 1000, FOLD_EVERY = 3000;
 const HOME = 20;                        // how far in front of its goal a mallet guards
+const MISREAD_MS = 500;                 // how long the computer keeps misjudging the same way
 export const TARGETS = [5, 7, 10];
-export const SKILLS = [["Gentle", 0.12], ["Steady", 0.2], ["Sharp", 0.3]];
+
+// The computer's levels, weakest first; the lobby offers them for computer seats (ai.js), and the
+// computer that plays alone players or takes over from one who left plays the `def` one.
+//   speed    its mallet's top speed (a person's is MAL_V)
+//   look     how often (ms) it looks at the table again: how late it reacts
+//   foresee  how far ahead (ms) it works out where a puck coming at it will cross its guard line,
+//            bounces off the rim included; 0 guards the line from its goal to the puck as it is now
+//   err      how far (table units) it may misjudge where it should guard
+//   shots    how many of SHOTS it picks from
+//   miss     how far (table units) its aim may be off
+export const LEVELS = [
+  { id: "beginner", name: "Beginner", speed: .1, look: 240, foresee: 0, err: 26, shots: 1, miss: 10 },
+  { id: "gentle", name: "Gentle", speed: .14, look: 160, foresee: 0, err: 18, shots: 3, miss: 7 },
+  { id: "steady", name: "Steady", speed: .18, look: 120, foresee: 300, err: 17, shots: 3, miss: 4, def: true },
+  { id: "sharp", name: "Sharp", speed: .25, look: 80, foresee: 600, err: 13, shots: 5, miss: 2 },
+  { id: "pro", name: "Pro", speed: MAL_V, look: 40, foresee: 1500, err: 11, shots: 5, miss: 0 },
+];
+const levelOf = id => LEVELS.find(l => l.id === id) || LEVELS.find(l => l.def);
+
+// Where the computer shoots: at x (a fraction of the goal mouth from its middle), straight or banked
+// off the left (-1) or right (1) rim.
+const SHOTS = [{ x: 0 }, { x: -.3 }, { x: .3 }, { x: .2, bank: -1 }, { x: -.2, bank: 1 }];
 
 export const SETTINGS = [
   { key: "target", label: "Goals to win", def: 7, options: () => TARGETS.map(v => [v, String(v)]), summary: v => `first to ${v}` },
-  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, name]),
-    summary: (v, n) => n === 1 ? `${SKILLS[v][0].toLowerCase()} computer` : "" },
 ];
 
 export const snap = t => Math.floor(t / DT) * DT;
@@ -41,16 +61,18 @@ export function keepIn(side, x, y) {
 // At rest on the half of the side that just let a goal in (or, at the start, either).
 const serveSpot = side => ({ x: W / 2, y: side === 0 ? H * .75 : H * .25, vx: 0, vy: 0 });
 
+// Players with `ai` ({level}) are computer seats from the lobby; one player alone gets a computer too.
 export function newGame(players, settings, now) {
-  const t = snap(now), solo = players.length < 2;
+  const t = snap(now);
   const all = players.slice(0, 2).map(p => ({ ...p }));
-  if (solo) all.push({ name: "Computer", color: "#8a8f98", computer: true });
+  if (all.length < 2) all.push({ name: "Computer", color: "#8a8f98", computer: true });
+  const robot = all.map(p => !!(p.ai || p.computer));
   return {
     players: all,
     target: TARGETS.includes(settings.target) ? settings.target : 7,
-    skill: SKILLS[settings.skill] ? settings.skill : 1,
+    level: all.map(p => levelOf(p.ai && p.ai.level).id),
     t, puck: serveSpot((t / DT) % 2), serveAt: t + START_MS,
-    robot: [false, solo], mal: [home(0), home(1)],
+    robot, mal: [home(0), home(1)],
     score: [0, 0], last: null, done: false, winner: -1,
   };
 }
@@ -89,28 +111,97 @@ export function moveMallet(m, side, p) {
   return touch;
 }
 
-// A triangle wave in -1..1 with the given period: where the computer aims in the goal mouth.
-const wave = (t, period) => { const f = (t % period) / period; return f < .5 ? 4 * f - 1 : 3 - 4 * f; };
+// A number in 0..1 that every device draws the same from the state's time and k.
+function draw(t, k) {
+  let h = Math.imul((t % 1e9) ^ Math.imul(k + 1, 0x9e3779b9), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
-// The computer's mallet for one step: it attacks a puck on its own half from behind (going round it
-// first if it's in front), otherwise it guards the line from its goal to the puck. Every few seconds
-// it backs off, so a puck it pinned against the rim comes free.
-function moveRobot(s, side) {
-  const m = s.mal[side], p = s.puck, dir = side === 0 ? -1 : 1; // dir: which way it attacks, in y
-  const ownHalf = side === 0 ? p.y > H / 2 - 2 : p.y < H / 2 + 2;
-  const coming = -dir * p.vy;
-  const backOff = Math.floor(s.t / 1600) % 4 === 3;
-  let tx, ty;
-  if (s.t > s.serveAt && ownHalf && coming < .15 && !backOff) {
-    const gx = W / 2 + wave(s.t, 3600) * GOAL * .35, gy = goalLine(1 - side);
-    const dx = gx - p.x, dy = gy - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-    if ((m.y - p.y) * dir > -2) { tx = p.x + (m.x < p.x ? -1 : 1) * (PR + MR + 3); ty = p.y - dir * (PR + MR); }
-    else { tx = p.x + dx / d * 6; ty = p.y + dy / d * 6; }
-  } else {
-    const gy = goalLine(side), dy = p.y - gy, k = Math.abs(dy) > HOME ? HOME / Math.abs(dy) : 1;
-    tx = W / 2 + (p.x - W / 2) * k; ty = gy + dir * HOME;
+// Where the puck p, left alone, crosses the line y = ly within `ms`, bouncing off the rim as step()
+// does; null if it doesn't get there in time or goes in a goal first.
+function crossing(p, ly, ms) {
+  let x = p.x, y = p.y, vx = p.vx, vy = p.vy;
+  for (let t = 0; t < ms; t += DT) {
+    const ny = y + vy * DT;
+    if ((y - ly) * (ny - ly) <= 0 && vy !== 0) return x + vx * DT * (ly - y) / (vy * DT);
+    x += vx * DT; y = ny; vx *= FRICTION; vy *= FRICTION;
+    if (x < PR) { x = 2 * PR - x; vx = -vx * WALL_E; } else if (x > W - PR) { x = 2 * (W - PR) - x; vx = -vx * WALL_E; }
+    if (inMouth(x)) { if (y < 0 || y > H) return null; }
+    else {
+      if (y < PR) { y = 2 * PR - y; vy = -vy * WALL_E; } else if (y > H - PR) { y = 2 * (H - PR) - y; vy = -vy * WALL_E; }
+    }
   }
-  const to = keepIn(side, tx, ty), max = SKILLS[s.skill][1] * DT;
+  return null;
+}
+
+// Where a computer of `side` aims shot number n, off by `off`: a point in the far goal, or that
+// point's mirror in the rim it banks off.
+function aimFor(side, n, off) {
+  const sh = SHOTS[n], gx = W / 2 + sh.x * GOAL + off;
+  return { x: sh.bank < 0 ? 2 * PR - gx : sh.bank > 0 ? 2 * (W - PR) - gx : gx, y: goalLine(1 - side) };
+}
+// Which shot to play from puck p. Against a person (whose mallet isn't in the state) any of the
+// level's shots; against a computer the one whose path passes furthest from its mallet.
+function pickShot(s, side, lv) {
+  if (!s.robot[1 - side]) return Math.floor(draw(s.t, side) * lv.shots);
+  const p = s.puck, them = s.mal[1 - side];
+  const gap = n => {
+    const aim = aimFor(side, n, 0);
+    let x = p.x + (aim.x - p.x) * (them.y - p.y) / (aim.y - p.y);
+    if (x < PR) x = 2 * PR - x; else if (x > W - PR) x = 2 * (W - PR) - x;
+    return Math.abs(x - them.x);
+  };
+  let best = 0;
+  for (let n = 1; n < lv.shots; n++) if (gap(n) > gap(best)) best = n;
+  return best;
+}
+
+// The computer's mallet for one step. Every `look` ms it looks at the table and decides: attack a puck
+// on its own half that isn't coming at it fast, picking a shot, or guard where the puck will cross its
+// guard line (as far as it foresees). Between looks it attacks the puck where it is, from behind
+// (going round it first if it's in front), and guards where it last decided. Every few seconds it
+// backs off, so a puck it pinned against the rim comes free.
+function moveRobot(s, side) {
+  const m = s.mal[side], p = s.puck, lv = levelOf(s.level && s.level[side]), dir = side === 0 ? -1 : 1; // dir: which way it attacks, in y
+  const gy = goalLine(side);
+  if (!(s.t < m.next)) {
+    m.next = s.t + lv.look;
+    const ownHalf = side === 0 ? p.y > H / 2 - 2 : p.y < H / 2 + 2, coming = -dir * p.vy;
+    const backOff = Math.floor(s.t / 1600) % 4 === 3;
+    if (s.t > s.serveAt && ownHalf && coming < .15 && !backOff) {
+      if (m.shot === undefined) { m.shot = pickShot(s, side, lv); m.off = (draw(s.t, side + 2) * 2 - 1) * lv.miss; }
+    } else {
+      delete m.shot;
+      // It guards HOME in front of its goal; a level that foresees drops into the goal mouth once the puck
+      // is behind that.
+      m.gy = gy + dir * (dir * (p.y - gy) > HOME || !lv.foresee ? HOME : MR);
+      const at = lv.foresee && coming > .02 ? crossing(p, m.gy, lv.foresee) : null;
+      const k = Math.abs(p.y - gy) > HOME ? HOME / Math.abs(p.y - gy) : 1;
+      const wrong = (draw(Math.floor(s.t / MISREAD_MS), side + 4) * 2 - 1) * lv.err;
+      m.gx = clamp((at === null ? W / 2 + (p.x - W / 2) * k : at) + wrong, W / 2 - GOAL / 2 - PR, W / 2 + GOAL / 2 + PR);
+    }
+  }
+  let tx, ty;
+  if (m.shot !== undefined) {
+    const aim = aimFor(side, m.shot, m.off);
+    const dx = aim.x - p.x, dy = aim.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / d, uy = dy / d;
+    // Behind the puck is the far side from the aim; it gets there going round the puck, not through it.
+    if ((m.x - p.x) * ux + (m.y - p.y) * uy > -(PR + MR) * .7) {
+      tx = p.x - ux * (PR + MR + 3) + (m.x < p.x ? -1 : 1) * (PR + MR) * Math.abs(uy);
+      ty = p.y - uy * (PR + MR + 3);
+      // A puck in a corner or against its end rim has no room behind it: knock it into the rim from where
+      // it is, then stand back so it comes off.
+      const k = keepIn(side, tx, ty);
+      if (Math.abs(k.x - tx) + Math.abs(k.y - ty) > 3) {
+        const ex = p.x - m.x, ey = p.y - m.y, e = Math.sqrt(ex * ex + ey * ey) || 1;
+        if (e < PR + MR + .05) m.back = s.t + 300;
+        const f = s.t < m.back ? -12 : 6;
+        tx = (f < 0 ? m.x : p.x) + ex / e * f; ty = (f < 0 ? m.y : p.y) + ey / e * f;
+      }
+    } else { tx = p.x + ux * 6; ty = p.y + uy * 6; }
+  } else { tx = m.gx === undefined ? W / 2 : m.gx; ty = m.gy === undefined ? gy + dir * HOME : m.gy; }
+  const to = keepIn(side, tx, ty), max = lv.speed * DT;
   let dx = to.x - m.x, dy = to.y - m.y;
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d > max) { dx *= max / d; dy *= max / d; }
@@ -156,13 +247,7 @@ export const advance = (g, to) => stepTo(clone(g), to);
 export function act(g, seat, a, now) {
   if (g.done || !a || !(seat === 0 || seat === 1)) return null;
   if (a.t === "sync") { const to = snap(now); return to > g.t ? advance(g, to) : null; }
-  if (a.t === "robot") {
-    if (g.robot[seat]) return null;
-    const s = advance(g, Math.max(g.t, snap(now)));
-    s.robot[seat] = true;
-    s.mal[seat] = home(seat);
-    return s;
-  }
+  if (a.t === "robot") return g.robot[seat] ? null : handOver(g, seat, now);
   if (a.t !== "hit" || g.robot[seat] || ![a.at, a.x, a.y, a.vx, a.vy].every(Number.isFinite)) return null;
   const at = snap(a.at);
   if (at < g.t || at < now - LATE || at > now + EARLY) return null;
@@ -183,11 +268,18 @@ export function tick(g, now) {
   return to - g.t >= FOLD_EVERY || s.done || s.score[0] + s.score[1] > g.score[0] + g.score[1] ? s : null;
 }
 
-// A player who leaves hands their side to the computer.
-export function removePlayer(g, seat, now) {
+// The computer takes side `seat` over at its usual level.
+function handOver(g, seat, now) {
   const s = advance(g, Math.max(g.t, snap(now)));
-  if (s.players[seat]) s.players[seat].out = true;
   s.robot[seat] = true;
   s.mal[seat] = home(seat);
+  if (s.level) s.level[seat] = levelOf().id;
+  return s;
+}
+
+// A player who leaves hands their side to the computer.
+export function removePlayer(g, seat, now) {
+  const s = handOver(g, seat, now);
+  if (s.players[seat]) s.players[seat].out = true;
   return s;
 }

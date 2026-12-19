@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import hockey from "../src/games/airhockey/index.js";
-import { W, H, PR, MR, DT, advance, keepIn, moveMallet } from "../src/games/airhockey/rules.js";
+import { W, H, PR, MR, DT, LEVELS, advance, stepTo, keepIn, moveMallet } from "../src/games/airhockey/rules.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 // A game whose puck is live, sitting at (x, y) moving (vx, vy) at time t.
@@ -11,12 +11,61 @@ function live(x, y, vx = 0, vy = 0, n = 2) {
   return g;
 }
 
-test("one player gets the computer on the far side", () => {
-  const g = hockey.newGame(players(1), { skill: 2, target: 5 }, 1000);
+test("one player gets the computer on the far side, at the usual level", () => {
+  const g = hockey.newGame(players(1), { target: 5 }, 1000);
   assert.equal(g.players.length, 2);
   assert.deepEqual(g.robot, [false, true]);
+  assert.equal(g.level[1], LEVELS.find(l => l.def).id);
   assert.equal(g.target, 5);
   assert.equal(hockey.turnOf(g), -1);
+});
+
+test("computer seats from the lobby play their side at the level picked", () => {
+  assert.deepEqual(hockey.ai.levels.map(l => l.id), LEVELS.map(l => l.id));
+  const g = hockey.newGame([{ name: "Ana", color: "#000" }, { name: "Inês", color: "#111", ai: { level: "pro" } }], {}, 0);
+  assert.deepEqual(g.robot, [false, true]);
+  assert.equal(g.level[1], "pro");
+  const both = hockey.newGame(LEVELS.slice(0, 2).map(l => ({ name: l.name, color: "", ai: { level: l.id } })), {}, 0);
+  assert.deepEqual(both.robot, [true, true]);
+  assert.deepEqual(both.level, ["beginner", "gentle"]);
+});
+
+// Shots like a person's at the top goal, which a computer defends: how many go in.
+function beats(level, n = 200) {
+  let goals = 0;
+  for (let i = 0; i < n; i++) {
+    const g = hockey.newGame([{ name: "Ana", color: "" }, { name: "c", color: "", ai: { level } }], { target: 10 }, i * 7919);
+    stepTo(g, g.t + 3000);
+    const x = 10 + (i * 37) % 80, y = 90 + (i * 23) % 50, gx = 38 + (i * 11) % 24, bank = i % 3 - 1, v = .3 + (i % 4) * .05;
+    const ax = bank < 0 ? 2 * PR - gx : bank > 0 ? 2 * (W - PR) - gx : gx, d = Math.hypot(ax - x, y);
+    g.puck = { x, y, vx: (ax - x) / d * v, vy: -y / d * v };
+    g.serveAt = g.t - DT;
+    goals += stepTo(g, g.t + 1500).score[0];
+  }
+  return goals / n;
+}
+
+test("each level lets in fewer shots than the one below it, and Pro hardly any", () => {
+  const rate = LEVELS.map(l => beats(l.id));
+  for (let i = 1; i < rate.length; i++) assert.ok(rate[i] < rate[i - 1], `${LEVELS[i].id} ${rate[i]} vs ${rate[i - 1]}`);
+  assert.ok(rate[0] > .3 && rate[rate.length - 1] < .1, String(rate));
+});
+
+test("a stronger computer beats a weaker one, and both play the same on every device", () => {
+  const g = hockey.newGame([{ name: "a", color: "", ai: { level: "beginner" } }, { name: "b", color: "", ai: { level: "sharp" } }], { target: 5 }, 0);
+  const a = stepTo(JSON.parse(JSON.stringify(g)), 10 * 60e3), b = advance(advance(g, 4321), 10 * 60e3);
+  assert.deepEqual(a, b);
+  assert.ok(a.done && a.winner === 1, JSON.stringify(a.score));
+});
+
+test("a computer knocks a dead puck out of the corner by its goal", () => {
+  for (const level of LEVELS.map(l => l.id)) for (const x of [PR, W - PR]) {
+    const g = hockey.newGame([{ name: "a", color: "" }, { name: "b", color: "", ai: { level } }], {}, 0);
+    stepTo(g, 3000);
+    g.puck = { x, y: PR, vx: 0, vy: 0 }; g.serveAt = g.t - DT;
+    stepTo(g, g.t + 5000);
+    assert.ok(g.puck.y > 20 || g.score[1], `${level} left the puck at ${g.puck.x},${g.puck.y}`);
+  }
 });
 
 test("every device works out the same puck", () => {
@@ -97,6 +146,7 @@ test("the last goal ends it; a computer win has no human winner", () => {
 test("a player who leaves hands their side to the computer", () => {
   const s = hockey.removePlayer(live(50, 50), 1, 500);
   assert.deepEqual(s.robot, [false, true]);
+  assert.equal(s.level[1], LEVELS.find(l => l.def).id);
   assert.ok(s.players[1].out);
   assert.equal(s.t, 500);
 });

@@ -9,6 +9,7 @@ import { gameById } from "./games/index.js";
 import { $, el } from "./utils.js";
 import { review as runReview } from "./ai/client.js";
 import { CLASSES, FORCED, classify, summary, winChance } from "./ai/review.js";
+import { reviewable } from "./ai/levels.js";
 import { forgetView, render } from "./ui.js";
 import { encodeGame, gameLink, codeInHash } from "./share.js";
 
@@ -31,7 +32,7 @@ function replay(game, history) {
 
 export function openReview(data) {
   const game = data && gameById(data.gameId);
-  if (!game || !game.ai || !data.history) return;
+  if (!reviewable(game) || !data.history) return;
   closeReview(true);
   const states = replay(game, data.history), steps = data.history.steps.slice(0, states.length - 1);
   const key = data.gameId + JSON.stringify(data.history.steps);
