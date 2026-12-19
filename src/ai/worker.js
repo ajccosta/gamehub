@@ -10,7 +10,7 @@
 // It loads the game's ai.js straight from its folder; the networks a game lists are fetched on demand.
 // The search itself is the game's engine (engine.js): compiled to WebAssembly where the game has one.
 import { reviewMove } from "./review.js";
-import { levelById } from "./levels.js";
+import { searchLevel } from "./levels.js";
 import { engineFor } from "./engine.js";
 
 const hooks = new Map(), brains = new Map(), tables = new Map(), cancelled = new Set();
@@ -47,7 +47,7 @@ onmessage = async ({ data: m }) => {
       const { pos, me, depth, alpha, beta, ply, soft, ms } = m;
       postMessage({ id: m.id, result: engine.searchAt(pos, me, depth, { alpha, beta, ply, soft, ms, net, table: tableFor(engine, m.gameId + "/" + m.brain, 16) }) });
     } else if (m.job === "move") {
-      const level = levelById(m.level), pos = ai.encode(m.game);
+      const level = searchLevel(ai, m.level), pos = ai.encode(m.game);
       const r = engine.search(pos, { ...level, net, table: tableFor(engine, m.gameId + "/" + m.brain) });
       postMessage({ id: m.id, action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes });
     } else if (m.job === "review") {

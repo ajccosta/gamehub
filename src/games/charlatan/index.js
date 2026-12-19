@@ -2,6 +2,7 @@
 import { SETTINGS, RES_INFO, newGame, act, removePlayer, winners, total, MAX_ROLLS } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 import { FACES } from "./art.js";
 
 export default {
@@ -27,8 +28,8 @@ export default {
     "Each turn scores what you built that turn. <b>Build nothing and lose 2 points.</b> After the last round, the highest total wins.",
   ],
   settings: SETTINGS,
-  newGame: (players, settings) => newGame(players, settings),
-  act: (g, seat, a) => act(g, seat, a),
+  newGame: (players, settings, now) => newGame(players, settings, now),
+  act: (g, seat, a, now) => act(g, seat, a, now),
   removePlayer,
   turnOf: g => g.done ? -1 : g.turn,
   score: (g, i) => String(total(g.players[i])),
@@ -50,4 +51,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };

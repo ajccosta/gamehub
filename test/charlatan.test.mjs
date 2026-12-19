@@ -141,6 +141,24 @@ test("a player leaving on their turn passes the dice and doesn't count as a roun
   assert.ok(!winners(g).includes(0));
 });
 
+test("a roll can name the dice to keep, in one go", () => {
+  let g = act(newGame(players(1), { rounds: 5, penalty: 1 }, zero), 0, { type: "roll" }, faces("ore", "gold", "wool"));
+  g = act(g, 0, { type: "roll", keep: [true, false, true, false, false, false] }, faces("brick"));
+  assert.deepEqual(g.t.dice, ["ore", "brick", "wool", "brick", "brick", "brick"]);
+  assert.deepEqual(g.t.kept, [true, false, true, false, false, false]);
+  assert.equal(act(g, 0, { type: "roll", keep: Array(6).fill(true) }, zero), null, "keeping all six leaves nothing to roll");
+});
+
+test("the same moves at the same times roll the same dice on every device", () => {
+  const play = at => {
+    let g = newGame(players(3), { rounds: 5, penalty: 1 }, at);
+    for (let t = 1; t <= 3; t++) g = act(g, g.turn, { type: "roll" }, at + t * 1000);
+    return g;
+  };
+  assert.deepEqual(play(1234), play(1234));
+  assert.notDeepEqual(play(1234).t.dice, play(98765).t.dice);
+});
+
 test("art: every resource has a face, drawn the same in the game and on its card", async () => {
   const { FACES, face } = await import("../src/games/charlatan/art.js");
   for (const r of RES) {

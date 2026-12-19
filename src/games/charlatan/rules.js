@@ -56,7 +56,21 @@ export const MAP = {
 export const KNIGHTS = MAP.hexes.map((h, i) => ({ value: i + 1, res: h.res })); // res null = any
 
 export const clone = o => JSON.parse(JSON.stringify(o));
-export const defaultRng = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
+// Randomness comes from a seed kept in the state, stirred with the host's clock on each action, so the
+// rules stay pure and every device that replays an action (the review does) rolls the same dice.
+// Where the rules take `rng` it may also be a function n -> 0..n-1, as the tests pass.
+function rand32(s) {
+  s = (s + 0x6D2B79F5) | 0;
+  let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return [s, (t ^ (t >>> 14)) >>> 0];
+}
+function seeded(g, now) {
+  g.seed = (g.seed ^ (Math.floor(now || 0) % 4294967296)) | 0;
+  return n => { let r; [g.seed, r] = rand32(g.seed); return Math.floor(r / 4294967296 * n); };
+}
+const rngFor = (g, rng) => typeof rng === "function" ? rng : seeded(g, rng);
 
 export const SETTINGS = [
   { key: "rounds", label: "Rounds", def: 15,
@@ -71,8 +85,8 @@ function freshTurn() {
   return { dice: Array(6).fill(null), kept: Array(6).fill(false), used: Array(6).fill(false), rolls: 0, building: false, bonus: {}, built: [] };
 }
 
-export function newGame(players, settings, rng = defaultRng) {
-  const first = rng(players.length);
+export function newGame(players, settings, now = 0) {
+  const g0 = { seed: 0xd1ce }, first = rngFor(g0, now)(players.length);
   return {
     rounds: settings.rounds, penalty: settings.penalty ? IDLE_PENALTY : 0,
     players: players.map(p => ({
@@ -81,7 +95,7 @@ export function newGame(players, settings, rng = defaultRng) {
       knights: KNIGHTS.map(() => false), knightUsed: KNIGHTS.map(() => false),
       scores: [],
     })),
-    turn: first, first, round: 1, done: false, seq: 0,
+    turn: first, first, round: 1, done: false, seq: 0, seed: g0.seed,
     t: freshTurn(),
   };
 }
@@ -145,9 +159,11 @@ export const canRoll = g => !g.done && !g.t.building && g.t.rolls < MAX_ROLLS &&
 
 // Each action returns the next state, or null when it isn't allowed. `rng(n)` gives 0..n-1.
 const ACTIONS = {
+  // `keep` (optional, six booleans) sets which dice stay before rolling, in one go.
   roll(g, a, rng) {
-    if (!canRoll(g)) return null;
     const t = g.t;
+    if (Array.isArray(a.keep) && t.rolls > 0 && t.rolls < MAX_ROLLS) t.kept = t.dice.map((_, i) => !!a.keep[i]);
+    if (!canRoll(g)) return null;
     t.dice = t.dice.map((d, i) => t.rolls > 0 && t.kept[i] ? d : RES[rng(6)]);
     t.rolls++;
     if (t.rolls === MAX_ROLLS) t.kept = t.kept.map(() => true);
@@ -197,9 +213,9 @@ const ACTIONS = {
   },
 };
 
-export function act(g, seat, a, rng = defaultRng) {
+export function act(g, seat, a, now = 0) {
   if (!a || g.done || seat !== g.turn || !ACTIONS[a.type]) return null;
-  const next = ACTIONS[a.type](clone(g), a, rng);
+  const g1 = clone(g), next = ACTIONS[a.type](g1, a, rngFor(g1, now));
   if (next) next.seq = g.seq + 1;
   return next;
 }

@@ -54,6 +54,7 @@
 //       features(pos, seat) -> Float32Array, FEATURES (a version: bump it when they change), FEATURE_NAMES
 //       action(move, pos) -> the hub action   moveOf(action, pos) -> move or null   describe?(move, pos) -> "C4"
 //         (pos is the position the move is played in, for moves that aren't a square)
+//       temperature?: scales the levels' random pick, for moves whose values sit close together
 //       nets: [{id, name, url}] trained networks (tools/train.mjs) offered besides the heuristic
 //       training.newGame(rand, players?) -> a varied game for self-play and the arena (tools/)
 //       engine?() -> promise of a compiled engine (ai/engine.js): the search, encode and rules redone

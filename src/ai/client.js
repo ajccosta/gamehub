@@ -3,7 +3,7 @@
 // move is searched by a pool of workers together (parallel.js) where the game's engine allows it
 // (a compiled one), else by one worker.
 import { gameById } from "../games/index.js";
-import { levelById } from "./levels.js";
+import { searchLevel } from "./levels.js";
 import { parallelSearch } from "./parallel.js";
 
 let ids = 0;
@@ -36,7 +36,7 @@ export async function think(gameId, game, level, brain) {
   if (!await parallel.get(gameId)) return ask(worker("move"), { job: "move", gameId, game, level, brain });
   const ai = gameById(gameId).ai, pos = ai.encode(game);
   const searchers = pool().map(w => (at, me, depth, o) => ask(w, { job: "at", gameId, brain, pos: at, me, depth, ...o }).then(d => d.result));
-  const r = await parallelSearch(ai, pos, levelById(level), searchers);
+  const r = await parallelSearch(ai, pos, searchLevel(ai, level), searchers);
   return { action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes };
 }
 
