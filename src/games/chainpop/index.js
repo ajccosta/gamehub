@@ -1,5 +1,5 @@
 // Cocó Wars (id "chainpop", its name before): the hub-facing module (see games/index.js for the shape).
-import { SETTINGS, MODS, OPENERS, opener, openersFor, newGame, play, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
+import { SETTINGS, MODS, OPENERS, opener, openersFor, dropsFor, newGame, play, canPlay, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
@@ -71,6 +71,9 @@ function turnLine(g, ctx) {
     const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out) ? "You're out. " : "";
     return `${out}Waiting for ${cur.name}…`;
   }
-  const or = openersFor(g).map(r => ` or ${r.type}`).join("");
-  return `${you ? "Your" : cur.name + "'s"} turn: ${cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square"}${or}`;
+  const whose = `${you ? "Your" : cur.name + "'s"} turn: `, opens = openersFor(g);
+  if (opens.length && !g.cells.some((_, i) => canPlay(g, i))) return whose + opens.map(r => r.label.toLowerCase()).join(" or ");
+  const or = opens.map(r => ` or ${r.type}`).join(""), owner = dropsFor(g);
+  if (owner !== g.turn) return `${whose}drop ${g.players[owner].name}'s first blob on any empty square`;
+  return whose + (cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square") + or;
 }

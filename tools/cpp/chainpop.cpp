@@ -7,13 +7,13 @@
 //   - native, for research runs that need many deep games (is the opening fair?) and self-play data:
 //
 //   g++ -O3 -march=native -ffp-contract=off -pthread -o tools/cpp/chainpop tools/cpp/chainpop.cpp
-//   tools/cpp/chainpop seats --openers swap --depth 7 --games 2000      who wins by turn order
+//   tools/cpp/chainpop seats --openers pie --depth 7 --games 2000      who wins by turn order
 //   tools/cpp/chainpop selfplay --depth 3 --games 10000 --out data/chainpop/c1   training data
 //                                         (--minutes: stop starting games after that long;
 //                                          --every: checkpoint seconds, default 60)
 //   tools/cpp/chainpop trace < positions.txt                           for the test
 //
-// seats flags: --players 2  --games 1000  --depth 4  --openers swap,skip (any of OPENERS below, or
+// seats flags: --players 2  --games 1000  --depth 4  --openers pie,skip (any of OPENERS below, or
 // none)  --explore 0.02  --threads (every core)  --size / --popAt (default: the lobby's)  --seed.
 // Each finished game prints "G <place in turn order of the winner, -1 nobody> <openers used>", so a
 // run cut short still counts; a summary follows at the end.
@@ -82,6 +82,7 @@ static const Topo* topology(int size, bool wrap) {
 struct Pos {
   int size, N, popAt, per, spent, P, turn, winner, drops, moves, ring, shrinkAt;
   bool wrap, bombs, gold, fort, shrink, swapped;
+  uint8_t pie;       // the pie rule (OPENERS): 1 until the second player has chosen a colour, then 2
   uint32_t ca, cb;   // the cells' share of hash(), kept up to date by every change to a cell (flip)
   int8_t o[MAXN + 7]; int16_t n[MAXN + 7]; uint8_t t[MAXN + 7];   // + 7: countStats reads 8 cells at a time
   uint8_t moved[MAXP], out[MAXP], skipped[MAXP];
@@ -175,16 +176,21 @@ static bool firstReplyIn(const Pos& p, int (*near)(const Pos&, int, int)) {
     && near(p, p.first[them], p.first[me]);
 }
 static void skipTurn(Pos& p) { p.skipped[p.turn] = 1; advance(p); }
+static void swapColours(Pos& p) {
+  for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) p.o[i] = 1 - p.o[i];
+  rehash(p);
+  std::swap(p.first[0], p.first[1]); std::swap(p.firstAt[0], p.firstAt[1]);
+  p.swapped = true;
+}
+static bool pieChoice(const Pos& p) { return p.pie == 1 && p.drops == 2; }
+// An opener switched on gets move N + its place here, so the first three are rules.js's, in ai.js's order.
 static const Opener OPENERS[] = {
-  // rules.js: once both first blobs are down, the first player (only) may swap colours; the other then moves.
-  { "swap", [](const Pos& p) { return p.P == 2 && !p.swapped && p.drops == 2 && p.turns[0] == 1 && p.turns[1] == 1; },
-    [](Pos& p) {
-      for (int i = 0; i < p.N; i++) if (p.o[i] >= 0) p.o[i] = 1 - p.o[i];
-      rehash(p);
-      std::swap(p.first[0], p.first[1]); std::swap(p.firstAt[0], p.firstAt[1]);
-      p.swapped = true;
-      advance(p);
-    } },
+  // rules.js, 2 players, the pie rule: the first player drops both first blobs, one of each colour;
+  // the second then takes either colour, and whoever owns the first-dropped blob moves next. "pie"
+  // takes the first player's colour (and so moves), "piekeep" keeps the other (play()'s first drop
+  // and genMoves do the rest). Naming pie switches on both.
+  { "pie", pieChoice, [](Pos& p) { swapColours(p); p.pie = 2; } },
+  { "piekeep", pieChoice, [](Pos& p) { p.pie = 2; advance(p); } },
   // rules.js, 3+ players: skip your second turn when a later blob sits diagonal to your first.
   { "skip", [](const Pos& p) {
       int me = p.turn;
@@ -193,6 +199,10 @@ static const Opener OPENERS[] = {
         if (k != me && !p.out[k] && p.firstAt[k] > p.firstAt[me] && diagonal(p.size, p.wrap, p.first[k], p.first[me])) return true;
       return false;
     }, skipTurn },
+  // Tried and dropped, for seats: once both first blobs are down, the first player may swap colours
+  // (the first player then won 65% at depth 8, swapping nearly every game); the other then moves.
+  { "swapreply", [](const Pos& p) { return p.P == 2 && !p.swapped && p.drops == 2 && p.turns[0] == 1 && p.turns[1] == 1; },
+    [](Pos& p) { swapColours(p); advance(p); } },
   // 2 players: the first player may skip their second turn when the reply is diagonal / touching / anywhere.
   { "skipdiag", [](const Pos& p) { return firstReplyIn(p, [](const Pos& q, int a, int b) { return (int)diagonal(q.size, q.wrap, a, b); }); }, skipTurn },
   { "skipadj", [](const Pos& p) { return firstReplyIn(p, [](const Pos& q, int a, int b) { return (int)(chebyshev(q.size, a, b) == 1); }); }, skipTurn },
@@ -204,10 +214,11 @@ struct Rules { bool on[NOPENERS] = {}; };
 
 static int genMoves(const Pos& p, const Rules& R, int* out) {
   int k = 0;
-  if (p.winner == -1 && !p.out[p.turn]) {   // your own squares, or any empty one for your first; never rock
+  if (p.winner == -1 && !p.out[p.turn] && !pieChoice(p)) {   // your own squares, or any empty one for a first; never rock
     // Eight cells at a time, as owners() counts them: a high bit where o is `want` and t isn't rock.
     constexpr uint64_t B1 = 0x0101010101010101ull, B7 = 0x7f7f7f7f7f7f7f7full;
-    const uint64_t want = (uint64_t)(uint8_t)(p.moved[p.turn] ? p.turn : -1) * B1, rock = ROCK * B1;
+    const bool first = !p.moved[p.turn] || (p.pie == 1 && p.drops == 1);   // (pie: the other's first blob)
+    const uint64_t want = (uint64_t)(uint8_t)(first ? -1 : p.turn) * B1, rock = ROCK * B1;
     for (int i = 0; i < p.N; i += 8) {
       uint64_t ov, tv;
       memcpy(&ov, p.o + i, 8); memcpy(&tv, p.t + i, 8);
@@ -243,9 +254,11 @@ static void play(Pos& p, int i) {
   int seat = p.turn, N = p.N, popAt = p.popAt;
   if (i >= N) { OPENERS[i - N].apply(p); return; }
   flip(p, i);
-  if (!p.moved[seat]) { p.o[i] = seat; p.n[i] = popAt - 1; p.moved[seat] = 1; p.first[seat] = i; p.firstAt[seat] = ++p.drops; } else p.n[i]++;
+  const bool forOther = p.pie == 1 && p.drops == 1;   // the pie rule: the first player drops the other's first blob
+  const int owner = forOther ? 1 - seat : seat;
+  if (!p.moved[owner]) { p.o[i] = owner; p.n[i] = popAt - 1; p.moved[owner] = 1; p.first[owner] = i; p.firstAt[owner] = ++p.drops; } else p.n[i]++;
   flip(p, i);
-  p.turns[seat]++;
+  p.turns[owner]++;
   const Topo& tp = *p.topo;
   // (A chain or a shrink rehashes the board at the end; so only a quiet move's cell is flipped.)
   // A position at rest has no full cell, so a move that doesn't fill its own cell bursts nothing: only
@@ -300,7 +313,7 @@ static void play(Pos& p, int i) {
     }
   }
   if (changed) { rehash(p); settle(p, c); }   // a chain or a shrink: cheaper to hash it all again than cell by cell
-  if (p.winner == -1) advance(p);
+  if (p.winner == -1 && !(p.pie == 1 && p.drops == 1)) advance(p);
 }
 
 static int turnOf(const Pos& p) { return p.winner == -1 ? p.turn : -1; }
@@ -316,6 +329,7 @@ static void hash(const Pos& p, uint32_t& ha, uint32_t& hb) {
   b ^= b >> 15;
   for (int k = 0; k < p.P; k++) a = imul(a ^ (uint32_t)(p.moved[k] | p.out[k] << 1 | p.skipped[k] << 2 | std::min<int>(p.turns[k], 2) << 3), 16777619u);
   if (p.swapped) a = imul(a ^ 0x5a5au, 16777619u);
+  if (p.pie) a = imul(a ^ (0x3c00u + p.pie), 16777619u);
   ha = a; hb = b;
 }
 
@@ -590,14 +604,14 @@ struct ChainPop {
 };
 
 // A position as numbers (chainpop/engine.js pack(), the trace's lines):
-//   size popAt P turn winner drops moves ring shrinkAt wrap bombs gold fort shrink swapped depth
+//   size popAt P turn winner drops moves ring shrinkAt wrap bombs gold fort shrink swapped pie depth
 //   then N times o n t, then P times moved out first firstAt turns skipped
 // next() gives the next number; returns depth (the trace's search depth, unused by the browser).
 template <class Next> static int readPos(Pos& p, Next next) {
   p = Pos{};
   p.size = next(); p.popAt = next(); p.P = next(); p.turn = next(); p.winner = next(); p.drops = next(); p.moves = next();
   p.ring = next(); p.shrinkAt = next(); p.wrap = next(); p.bombs = next(); p.gold = next(); p.fort = next(); p.shrink = next();
-  p.swapped = next();
+  p.swapped = next(); p.pie = next();
   int depth = next();
   finish(p);
   for (int i = 0; i < p.N; i++) { p.o[i] = next(); p.n[i] = next(); p.t[i] = next(); }
@@ -611,7 +625,7 @@ template <class Next> static int readPos(Pos& p, Next next) {
 #ifdef __EMSCRIPTEN__
 static const ChainPop GAME = [] {   // ai.js's openers
   ChainPop g;
-  for (int j = 0; j < NOPENERS; j++) g.R.on[j] = !strcmp(OPENERS[j].name, "swap") || !strcmp(OPENERS[j].name, "skip");
+  for (int j = 0; j < NOPENERS; j++) g.R.on[j] = j < 3;   // pie, piekeep, skip
   return g;
 }();
 // A position from the numbers chainpop/engine.js pack() gives.
@@ -641,6 +655,7 @@ static Rules parseRules(const string& list) {
     while (j < NOPENERS && name != OPENERS[j].name) j++;
     if (j == NOPENERS) { fprintf(stderr, "unknown opener %s\n", name.c_str()); exit(2); }
     R.on[j] = true;
+    if (name == "pie") R.on[j + 1] = true;   // piekeep
   }
   return R;
 }
@@ -650,7 +665,7 @@ static int seats(int argc, char** argv) {
   unsigned threads = std::thread::hardware_concurrency();
   double explore = 0.02;
   uint64_t seed = std::random_device{}();
-  string openers = "swap,skip";
+  string openers = "pie,skip";
   for (int i = 2; i + 1 < argc; i += 2) {
     string k = argv[i], v = argv[i + 1];
     if (k == "--players") players = std::stoi(v); else if (k == "--games") games = std::stoi(v);
@@ -672,6 +687,7 @@ static int seats(int argc, char** argv) {
     Table T(16);   // one per player, kept across games, like makeAgent's
     for (int g; (g = next++) < games;) {
       Pos pos = newGame(players, size, popAt, rng);
+      pos.pie = players == 2 && R.on[0];
       int start = pos.turn, moves[MAXN + NOPENERS], ply = 0;
       long n = 0;
       vector<int> usedHere;
@@ -708,12 +724,12 @@ static int seats(int argc, char** argv) {
 }
 
 // For the test: positions in, what the engine makes of them out. Each input line is a position:
-//   size popAt P turn winner drops moves ring shrinkAt wrap bombs gold fort shrink swapped depth
+//   size popAt P turn winner drops moves ring shrinkAt wrap bombs gold fort shrink swapped pie depth
 //   then N times o n t, then P times moved out first firstAt turns skipped
 // Each output line: moves..., "|", hash a b, "|", evaluate for every seat, "|", features for every
 // seat, "|", searched move and value.
 static int trace() {
-  const Rules R = parseRules("swap,skip");
+  const Rules R = parseRules("pie,skip");
   for (string line; std::getline(std::cin, line);) {
     if (line.empty()) continue;
     std::stringstream in(line);
@@ -810,7 +826,7 @@ static int selfplay(int argc, char** argv) {
   }
   threads = std::max(1u, std::min<unsigned>(threads, games));
   if (label < 0) label = depth;
-  const Rules R = parseRules("swap,skip");
+  const Rules R = parseRules("pie,skip");
   std::system(("mkdir -p '" + out + "'").c_str());
   char stamp[64];
   time_t now = time(nullptr);

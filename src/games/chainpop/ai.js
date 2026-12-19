@@ -39,7 +39,7 @@ export function encode(g) {
     moved: Uint8Array.from(g.players, p => p.moved ? 1 : 0), out: Uint8Array.from(g.players, p => p.out ? 1 : 0),
     first: Int16Array.from(g.players, p => p.first ?? -1), firstAt: Int16Array.from(g.players, p => p.firstAt || 0),
     turns: Int16Array.from(g.players, p => p.turns || 0), skipped: Uint8Array.from(g.players, p => p.skipped ? 1 : 0),
-    drops: g.drops || 0, swapped: !!g.swapped,
+    drops: g.drops || 0, swapped: !!g.swapped, pie: g.pie || 0,
     P: g.players.length, turn: g.turn, winner: g.winner,
     wrap: !!mods.wrap, bombs: !!mods.bombs, gold: !!mods.gold, fort: !!mods.fort, shrink: !!mods.shrink,
     moves: g.moves || 0, ring: g.ring || 0, shrinkAt: g.shrinkAt || 0, topo: topology(g.size, !!mods.wrap),
@@ -48,13 +48,17 @@ export function encode(g) {
 const copy = p => ({ ...p, o: p.o.slice(), n: p.n.slice(), t: p.t.slice(), moved: p.moved.slice(), out: p.out.slice(),
   first: p.first.slice(), firstAt: p.firstAt.slice(), turns: p.turns.slice(), skipped: p.skipped.slice() });
 
+// The pie rule (rules.js OPENERS): the first player's second drop is the other's first blob, then the
+// other picks a colour.
+const cutting = p => p.pie === 1 && p.drops === 1, choosing = p => p.pie === 1 && p.drops === 2;
 export function canPlay(p, i) {
-  if (p.winner !== -1 || p.out[p.turn] || p.t[i] === ROCK) return false;
-  return p.moved[p.turn] ? p.o[i] === p.turn : p.o[i] === -1;
+  if (p.winner !== -1 || p.out[p.turn] || p.t[i] === ROCK || choosing(p)) return false;
+  return p.moved[p.turn] && !cutting(p) ? p.o[i] === p.turn : p.o[i] === -1;
 }
-// rules.js OPENERS as moves past the squares: N swaps, N + 1 skips (same conditions as there).
-const SWAP = p => p.N, SKIP = p => p.N + 1;
-function canSwap(p) { return p.P === 2 && !p.swapped && p.drops === 2 && p.turns[0] === 1 && p.turns[1] === 1; }
+// rules.js OPENERS as moves past the squares: N swaps colours, N + 1 keeps them, N + 2 skips (same
+// conditions as there, and tools/cpp/chainpop.cpp's order).
+const OPENER_TYPES = ["swap", "keep", "skip"];
+const SWAP = p => p.N, KEEP = p => p.N + 1, SKIP = p => p.N + 2;
 function canSkip(p) {
   const me = p.turn;
   if (p.P <= 2 || !p.moved[me] || p.turns[me] !== 1 || p.skipped[me]) return false;
@@ -64,7 +68,7 @@ function canSkip(p) {
 export function moves(p) {
   const out = [];
   for (let i = 0; i < p.N; i++) if (canPlay(p, i)) out.push(i);
-  if (p.winner === -1 && canSwap(p)) out.push(SWAP(p));
+  if (p.winner === -1 && choosing(p)) out.push(SWAP(p), KEEP(p));
   if (p.winner === -1 && canSkip(p)) out.push(SKIP(p));
   return out;
 }
@@ -120,12 +124,14 @@ export function play(p0, i) {
     [p.first[0], p.first[1]] = [p.first[1], p.first[0]];
     [p.firstAt[0], p.firstAt[1]] = [p.firstAt[1], p.firstAt[0]];
     p.swapped = true;
-    advance(p);
+    p.pie = 2;
     return p;
   }
+  if (i === KEEP(p)) { p.pie = 2; advance(p); return p; }
   if (i === SKIP(p)) { p.skipped[seat] = 1; advance(p); return p; }
-  if (!p.moved[seat]) { o[i] = seat; n[i] = popAt - 1; p.moved[seat] = 1; p.first[seat] = i; p.firstAt[seat] = ++p.drops; } else n[i]++;
-  p.turns[seat]++;
+  const owner = cutting(p) ? 1 - seat : seat;
+  if (!p.moved[owner]) { o[i] = owner; n[i] = popAt - 1; p.moved[owner] = 1; p.first[owner] = i; p.firstAt[owner] = ++p.drops; } else n[i]++;
+  p.turns[owner]++;
   if (marks.length < N) marks = new Int32Array(N);
   const full = [], hit = [];
   for (let guard = 0; guard < 2000; guard++) {
@@ -161,7 +167,7 @@ export function play(p0, i) {
     }
   }
   settle(p);
-  if (p.winner === -1) advance(p);
+  if (p.winner === -1 && !cutting(p)) advance(p);
   return p;
 }
 
@@ -187,6 +193,7 @@ export function hash(p) {
   b ^= b >>> 15;
   for (let k = 0; k < p.P; k++) { a = Math.imul(a ^ (p.moved[k] | p.out[k] << 1 | p.skipped[k] << 2 | Math.min(p.turns[k], 2) << 3), 16777619); }
   if (p.swapped) a = Math.imul(a ^ 0x5a5a, 16777619);
+  if (p.pie) a = Math.imul(a ^ (0x3c00 + p.pie), 16777619);
   return [a >>> 0, b >>> 0];
 }
 
@@ -342,10 +349,10 @@ export const ai = {
   // The same search compiled from tools/cpp/chainpop.cpp, several times faster.
   engine: () => import("./engine.js").then(m => m.load()),
   // Moves past the squares are rules.js OPENERS. Review positions come from encode(), which knows N.
-  action: (cell, p) => p && cell === SWAP(p) ? { type: "swap" } : p && cell === SKIP(p) ? { type: "skip" } : { type: "pop", cell },
-  moveOf: (a, p) => !a ? null : a.type === "pop" ? a.cell : a.type === "swap" && p ? SWAP(p) : a.type === "skip" && p ? SKIP(p) : null,
+  action: (cell, p) => p && cell >= p.N ? { type: OPENER_TYPES[cell - p.N] } : { type: "pop", cell },
+  moveOf: (a, p) => !a ? null : a.type === "pop" ? a.cell : p && OPENER_TYPES.includes(a.type) ? p.N + OPENER_TYPES.indexOf(a.type) : null,
   // A square's name in review: column letter, row number from the top ("C4").
-  describe: (cell, p) => cell === SWAP(p) ? "swap" : cell === SKIP(p) ? "skip" : String.fromCharCode(65 + cell % p.size) + (Math.floor(cell / p.size) + 1),
+  describe: (cell, p) => cell >= p.N ? OPENER_TYPES[cell - p.N] : String.fromCharCode(65 + cell % p.size) + (Math.floor(cell / p.size) + 1),
   // Trained networks, each one entry (tools/train.mjs writes the file), e.g.
   //   { id: "v1", name: "Network v1", url: new URL("./nets/v1.json", import.meta.url).href }
   nets: [],

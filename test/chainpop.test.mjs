@@ -7,10 +7,12 @@ import {
 
 const seats = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: colorFor(i) }));
 
-// A game with turn fixed at 0 and the given blobs already placed ({cell: [owner, dots]}).
+// A game with turn fixed at 0 and the given blobs already placed ({cell: [owner, dots]}), without
+// the two-player pie rule (chainpop-ai.test.mjs tests that).
 function setup(n, settings, blobs = {}) {
   const g = newGame(seats(n), settings);
   g.turn = 0;
+  g.pie = 0;
   for (const [cell, [o, dots]] of Object.entries(blobs)) {
     g.cells[cell] = { o, n: dots };
     g.players[o].moved = true;
@@ -236,6 +238,7 @@ import chainpop from "../src/games/chainpop/index.js";
 test("hub module: only the player on turn pops, and the next clock starts after the animation", () => {
   let g = chainpop.newGame(seats(2), { clock: 60 }, 1000);
   g.turn = 0;
+  g.pie = 0;
   assert.equal(chainpop.act(g, 1, { type: "pop", cell: 0 }, 2000), null);
   assert.equal(chainpop.act(g, 0, { type: "nonsense" }, 2000), null);
   const next = chainpop.act(g, 0, { type: "pop", cell: 0 }, 2000);

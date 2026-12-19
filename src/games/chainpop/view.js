@@ -1,6 +1,6 @@
 // Cocó Wars' board. Each new state is replayed from the one on screen, wave by wave, so everyone
 // watches the chain reaction; states arriving meanwhile wait in a queue.
-import { play, canPlay, waveDelays, ring, openersFor } from "./rules.js";
+import { play, canPlay, waveDelays, ring, openersFor, dropsFor } from "./rules.js";
 import { el } from "../../utils.js";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -83,7 +83,8 @@ function draw(g, cells, wave, last, settled) {
       return b;
     }));
   }
-  board.style.setProperty("--c", cur ? cur.color : "transparent");
+  const dropper = g.players[dropsFor(g)];   // (the pie rule: the first player drops the other's blob too)
+  board.style.setProperty("--c", dropper ? dropper.color : "transparent");
   board.classList.toggle("mine", interactive);
   const burstSet = new Set(burst), boomSet = new Set(wave.boom || []), goneSet = new Set(wave.gone || []);
   const doomed = settled ? doomedRing(g) : -1;

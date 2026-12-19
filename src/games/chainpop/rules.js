@@ -132,6 +132,7 @@ export function newGame(players, settings) {
     cells: Array.from({ length: size * size }, () => ({ o: -1, n: 0 })),
     players: players.map(p => ({ name: p.name, color: p.color, moved: false, out: false, first: -1, firstAt: 0, turns: 0 })),
     drops: 0,
+    pie: players.length === 2 && !st.randomStart ? 1 : 0,   // the pie rule (OPENERS): 1 until the second player has chosen
     clock: st.clock ? { left: players.map(() => st.clock * 1000), inc: st.inc * 1000, turnAt: 0 } : null,
     mods: Object.fromEntries(MODS.filter(m => st[m.key]).map(m => [m.key, st[m.key]])),
   };
@@ -203,10 +204,16 @@ function land(s, k, seat, per) {
   s.cells[k].o = seat;
 }
 
+// The pie rule (OPENERS): with two players, the first player's second drop is the other's first blob;
+// the other then picks a colour.
+const cutting = s => s.pie === 1 && s.drops === 1, choosing = s => s.pie === 1 && s.drops === 2;
+// Whose blob a move by the player on turn adds to.
+export const dropsFor = s => cutting(s) ? 1 - s.turn : s.turn;
+
 export function canPlay(s, i) {
-  if (s.winner !== -1) return false;
-  const c = s.cells[i], p = s.players[s.turn];
-  if (!c || !p || p.out || c.t === "rock") return false;
+  if (s.winner !== -1 || choosing(s)) return false;
+  const c = s.cells[i], p = s.players[dropsFor(s)];
+  if (!c || !p || s.players[s.turn].out || c.t === "rock") return false;
   return p.moved ? c.o === s.turn : c.o === -1;
 }
 
@@ -235,8 +242,8 @@ export function advance(s) {
 // Returns {state, waves} where each wave is the board after one round of bursts, or null if illegal.
 export function play(s0, i) {
   if (!canPlay(s0, i)) return null;
-  const s = clone(s0), seat = s.turn, p = s.players[seat], c = s.cells[i];
-  if (!p.moved) { c.o = seat; c.n = s.popAt - 1; p.moved = true; p.first = i; p.firstAt = ++s.drops; } else c.n++;
+  const s = clone(s0), seat = s.turn, owner = dropsFor(s), p = s.players[owner], c = s.cells[i];
+  if (!p.moved) { c.o = owner; c.n = s.popAt - 1; p.moved = true; p.first = i; p.firstAt = ++s.drops; } else c.n++;
   p.turns = (p.turns || 0) + 1;
   const waves = [{ cells: clone(s.cells), burst: [] }];
   for (let guard = 0; guard < 2000; guard++) {
@@ -267,7 +274,7 @@ export function play(s0, i) {
   settle(s);
   s.last = i;
   s.seq++;
-  if (s.winner === -1) advance(s);
+  if (s.winner === -1 && !cutting(s)) advance(s);   // after their first blob, the first player drops the other's
   return { state: s, waves };
 }
 
@@ -282,20 +289,26 @@ export function diagonal(size, wrap, a, b) {
 // Opening rules against the second dropper's edge (a blob dropped diagonally to yours can't be hit,
 // and bursts into you first). Each is an action besides tapping a square: `can(g)` says whether the
 // player on turn may take it, `apply(s)` changes the (cloned) state; the board shows a button for it.
-// ai.js keeps its own copy of these as extra moves.
+// The turn then passes on, unless the rule `stays`. ai.js and tools/cpp/chainpop.cpp keep their own
+// copies of these as extra moves.
 export const OPENERS = [
-  // Two players: once both first blobs are down, the first player may swap colours (take the reply,
-  // give away their own blob), on their second turn and never later; the other player then moves. So the reply has to be fair, not strong.
-  { type: "swap", label: "Swap colours",
-    hint: "Two players: after your opponent drops their first blob, you may swap colours with them instead of moving. They then move.",
-    can: g => g.players.length === 2 && !g.swapped && g.drops === 2 && g.players.every(q => q.turns === 1),
+  // Two players, the pie rule: the first player drops both first blobs, one of each colour, so they
+  // can't afford to make either much better. The other then picks a colour: swap to take the
+  // first-dropped blob and move next, or keep theirs and let the first player move.
+  { type: "swap", label: "Swap colours", stays: true,
+    hint: "Two players: the first player drops both first blobs, one of each colour. The other player then picks: swap colours to take the first blob and move next, or keep their own and let the first player move.",
+    can: choosing,
     apply(s) {
       for (const c of s.cells) if (c.o >= 0) c.o = 1 - c.o;
       const [a, b] = s.players;
       [a.first, b.first] = [b.first, a.first];
       [a.firstAt, b.firstAt] = [b.firstAt, a.firstAt];
       s.swapped = true;
+      s.pie = 2;
     } },
+  { type: "keep", label: "Keep colours",
+    hint: "Two players: keep the blob the first player dropped for you; they move next.",
+    can: choosing, apply(s) { s.pie = 2; } },
   // Three or more: someone dropped diagonally to your first blob after you; let them burst first.
   { type: "skip", label: "Skip: let them burst first",
     hint: "Three or more players: if someone drops their first blob diagonally to yours, you may skip your second turn.",
@@ -314,7 +327,7 @@ export function opener(s0, type) {
   r.apply(s);
   s.last = -1;
   s.seq++;
-  advance(s);
+  if (!r.stays) advance(s);
   return s;
 }
 

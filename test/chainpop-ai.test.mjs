@@ -27,7 +27,7 @@ test("the search copy of the rules plays exactly like rules.js, with every modif
       assert.deepEqual(ai.moves(p), [...legal, ...extra], "legal moves");
       // Drop diagonally to someone half the time, and take the opening rules when offered, so they come up.
       const diag = legal.filter(i => !g.players[g.turn].moved && g.players.some(q => diagonal(g.size, g.mods.wrap, q.first, i)));
-      const i = extra.length && Math.random() < 0.5 ? extra[0] : diag.length && Math.random() < 0.5 ? diag[0] : legal[Math.floor(Math.random() * legal.length)];
+      const i = extra.length && (!legal.length || Math.random() < 0.5) ? extra[Math.floor(Math.random() * extra.length)] : diag.length && Math.random() < 0.5 ? diag[0] : legal[Math.floor(Math.random() * legal.length)];
       const a = ai.action(i, p);
       g = a.type === "pop" ? play(g, i).state : opener(g, a.type);
       p = ai.play(p, i);
@@ -74,25 +74,32 @@ test("features have a fixed length and stay in a sane range", () => {
   }
 });
 
-test("two players: after the reply, the first player may swap colours once; the other then moves", () => {
-  let g = newGame(players(2), { size: 6 });
-  const a = g.turn, b = 1 - a;
-  g = play(g, 14).state;
-  assert.deepEqual(openersFor(g), [], "not before the reply");
-  g = play(g, 21).state;
-  assert.equal(g.turn, a);
-  assert.deepEqual(openersFor(g).map(r => r.type), ["swap"]);
-  const kept = play(g, 14).state;  // the first player moves instead: the second never gets to swap
-  assert.equal(kept.turn, b);
-  assert.deepEqual(openersFor(kept), []);
-  g = opener(g, "swap");
-  assert.equal(g.cells[14].o, b);
-  assert.equal(g.cells[21].o, a);
-  assert.equal(g.players[a].first, 21);
-  assert.equal(g.turn, b);
-  assert.deepEqual(openersFor(g), []);
-  g = play(g, 14).state;
-  assert.deepEqual(openersFor(g), [], "only once");
+test("two players, the pie rule: the first player drops both first blobs, the other picks a colour", () => {
+  for (const take of [true, false]) {
+    let g = newGame(players(2), { size: 6 });
+    const a = g.turn, b = 1 - a;
+    g = play(g, 14).state;
+    assert.equal(g.turn, a, "the first player drops again");
+    assert.deepEqual(openersFor(g), []);
+    assert.equal(canPlay(g, 14), false);
+    g = play(g, 21).state;
+    assert.equal(g.cells[21].o, b, "the second blob is the other's");
+    assert.equal(g.players[b].first, 21);
+    assert.equal(g.turn, b);
+    assert.deepEqual(openersFor(g).map(r => r.type), ["swap", "keep"]);
+    assert.ok(g.cells.every((_, i) => !canPlay(g, i)), "only a colour to pick");
+    g = opener(g, take ? "swap" : "keep");
+    if (take) {
+      assert.equal(g.cells[14].o, b);
+      assert.equal(g.cells[21].o, a);
+      assert.equal(g.players[b].first, 14);
+    } else assert.equal(g.cells[14].o, a);
+    assert.equal(g.turn, take ? b : a, "whoever owns the first blob moves");
+    assert.deepEqual(openersFor(g), []);
+    assert.ok(canPlay(g, 14) && !canPlay(g, 21));
+    g = play(g, 14).state;
+    assert.deepEqual(openersFor(g), [], "only once");
+  }
 });
 
 test("three players: dropped on diagonally, you may skip your second turn once", () => {

@@ -6,8 +6,9 @@ import chainpop from "../src/games/chainpop/index.js";
 test("a game and its analysis survive the trip through a code", async () => {
   let g = chainpop.newGame([{ name: "Ana", color: "#e8473f" }, { name: "Rui", color: "#2f7de1" }], {}, 0);
   const history = { start: g, steps: [] };
-  for (const cell of [7, 14, 7, 14]) {
-    const seat = g.turn, action = { type: "pop", cell };
+  // Two players: Ana drops both first blobs (the pie rule), Rui keeps their colour, Ana grows the first blob again.
+  for (const action of [{ type: "pop", cell: 7 }, { type: "pop", cell: 14 }, { type: "keep" }, { type: "pop", cell: 7 }]) {
+    const seat = g.turn;
     g = chainpop.act(g, seat, action, 0);
     history.steps.push({ seat, action, at: 0 });
   }
