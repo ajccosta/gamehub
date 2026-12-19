@@ -2,6 +2,7 @@
 import { SETTINGS, ANIMAL, ANIMALS, HABITATS, newGame, act, removePlayer, scores } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 const PHASE = { pick: "take a tile and a token", token: "place the token" };
 
@@ -53,4 +54,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };
