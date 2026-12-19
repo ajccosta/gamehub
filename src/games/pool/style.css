@@ -1,0 +1,17 @@
+/* Pool. Scoped under .pl: the table fills the stage, a strip below it (beside it on a tall stage
+   turned wide) holds the last shot's words, the power bar and the spin ball. */
+.pl { position: relative; height: 100%; display: flex; flex-direction: column; align-items: stretch; }
+.pl-table { flex: 1; min-height: 0; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pl-hud { display: flex; align-items: center; gap: 10px; padding: 6px 10px; min-height: 48px; }
+.pl-msg { flex: 1; font-size: 14px; line-height: 1.3; color: var(--ink); }
+.pl-power { width: 110px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 15%, transparent); overflow: hidden; }
+.pl-power i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2e8b4f, #f2c12e, #d63a2f); }
+.pl-power[hidden], .pl-spin[hidden] { display: none; }
+.pl-spin { width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; flex: none; }
+.pl-spin svg { width: 100%; height: 100%; display: block; }
+.pl-guide { stroke: #fff; stroke-opacity: .7; stroke-width: .5; stroke-dasharray: 1.5 1.5; }
+.pl-object { stroke: #fff; stroke-opacity: .5; stroke-width: .5; }
+.pl-ghost { fill: none; stroke: #fff; stroke-opacity: .8; stroke-width: .4; }
+.pl-ghost.bad { stroke: #ff6b5e; }
+.pl-hand { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: .5; stroke-dasharray: 1 1; }
+.pl-aim { pointer-events: none; }
