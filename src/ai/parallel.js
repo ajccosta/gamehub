@@ -70,7 +70,7 @@ export async function parallelSearch(ai, pos, opts, searchers) {
       if (ai.order) list = ai.order(p, list);
       const prev = bestAt.get(path);
       if (list.includes(prev)) list = [prev, ...list.filter(m => m !== prev)];
-      const max = ai.turn(p) === me, win = { alpha: up.alpha, beta: up.beta, up, cut: false };
+      const max = ai.coop || ai.turn(p) === me, win = { alpha: up.alpha, beta: up.beta, up, cut: false };
       let best = max ? -2 : 2, bestMove = list[0];
       const child = m => node(ai.play(p, m), path + "," + m, d - 1, win, ply + 1, guess(path + "," + m, c, list.length)).then(v => {
         if (v === null) return;

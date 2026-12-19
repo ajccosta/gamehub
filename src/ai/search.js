@@ -4,7 +4,8 @@
 // Alpha-beta minimax, deepened one move at a time until the time (or node) budget runs out, so the
 // depth reached depends on the device. With more than two players it searches "paranoid": everyone
 // else is assumed to play against the player thinking, which turns the game into two sides again
-// and keeps alpha-beta's pruning. Positions already searched are remembered in a transposition
+// and keeps alpha-beta's pruning. In a co-operative game (the hook's `coop`) there is one side: every
+// seat plays for the team, so every move is the best one for the player thinking. Positions already searched are remembered in a transposition
 // table of fixed size: that table is where the memory budget goes (depth costs time, not memory).
 // Moves are tried best first: the one the table remembers, then the two that last cut a search
 // short at the same depth below the root ("killers"), then the game's own order. After the first,
@@ -95,7 +96,7 @@ function makeCtx(ai, me, opts, deadline, maxNodes) {
     if (depth <= 0) {
       const stand = evaluate(pos, me), noisy = depth > -QUIESCE && ai.noisy ? ai.noisy(pos) : [];
       if (!noisy.length) return stand;
-      const max = ai.turn(pos) === me;
+      const max = ai.coop || ai.turn(pos) === me;
       let best = stand;
       if (max ? best >= beta : best <= alpha) return best;
       if (max) alpha = Math.max(alpha, best); else beta = Math.min(beta, best);
@@ -130,7 +131,7 @@ function makeCtx(ai, me, opts, deadline, maxNodes) {
     const killers = ctx.killers[ply] ??= [], first = [];
     for (const m of [ttMove, ...killers]) if (m !== null && !first.includes(m) && moves.includes(m)) first.push(m);
     if (first.length) moves = [...first, ...moves.filter(m => !first.includes(m))];
-    const max = ai.turn(pos) === me, a0 = alpha, b0 = beta;
+    const max = ai.coop || ai.turn(pos) === me, a0 = alpha, b0 = beta;
     let best = max ? -2 : 2, bestMove = moves[0];
     for (let x = 0; x < moves.length; x++) {
       const m = moves[x], next = ai.play(pos, m);

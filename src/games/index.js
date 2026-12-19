@@ -16,6 +16,8 @@
 //   score(game, seat) -> short text for the player strip ("" for none)
 //   status(game, ctx) -> one line describing what's going on
 //   result(game) -> null while playing, else {winners: [seat], title?, lines?: [string]}
+//     A co-operative game, where everyone wins or loses together, gives every seat (or none) as
+//     winners and its own title ("Everyone wins!"); its ai hook sets `coop` (below).
 //   removePlayer(game, seat, now) -> state with that seat out (they left or were removed)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
 //     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw()}
@@ -58,6 +60,9 @@
 //         computer players and the review use it when it loads, else the JavaScript search.
 //       viewAs?(pos, seat) -> pos as that seat sees it, for games with hidden cards (the arena asks each
 //         seat's view before it decides; encode already takes the view of the seat on turn)
+//       coop?: true for a co-operative game: every seat in the search plays for the same side, so a
+//         computer seat is a teammate planning the team's best line (result and evaluate the same
+//         for every seat)
 //       respond?(game, seat) -> an action or null: what a computer seat off its turn does now (answer
 //         a trade offer, say). The driver plays it after a moment; the search never sees it.
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).
@@ -77,14 +82,12 @@ import snakes from "./snakes/index.js";
 import airhockey from "./airhockey/index.js";
 import pool from "./pool/index.js";
 import soccer, { buttonSoccer } from "./soccer/index.js";
-
 import azulem from "./azulem/index.js";
-
 import cantanhede from "./cantanhede/index.js";
-
 import setubal from "./setubal/index.js";
+import pandemonio from "./pandemonio/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
