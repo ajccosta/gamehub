@@ -82,7 +82,9 @@ import azulem from "./azulem/index.js";
 
 import cantanhede from "./cantanhede/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede];
+import setubal from "./setubal/index.js";
+
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
