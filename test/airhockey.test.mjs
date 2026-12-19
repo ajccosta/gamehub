@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import hockey from "../src/games/airhockey/index.js";
-import { W, H, PR, MR, DT, advance, keepIn } from "../src/games/airhockey/rules.js";
+import { W, H, PR, MR, DT, advance, keepIn, moveMallet } from "../src/games/airhockey/rules.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 // A game whose puck is live, sitting at (x, y) moving (vx, vy) at time t.
@@ -51,6 +51,17 @@ test("a hit sends the puck away from the mallet", () => {
   const s = hockey.act(g, 0, { t: "hit", at: 100, x: 50, y: 120 + PR + MR - 1, vx: 0, vy: -.3 }, 100);
   assert.ok(s && s.puck.vy < -.3);
   assert.equal(s.t, 100);
+});
+
+test("a mallet swung fast at the puck meets it and stops at its edge instead of passing through", () => {
+  const p = { x: 50, y: 120 }, m = { x: 50, y: 155, tx: 50, ty: 85 };
+  let met = 0;
+  for (let i = 0; i < 100; i++) {
+    if (moveMallet(m, 0, p)) met++;
+    assert.ok(Math.hypot(m.x - p.x, m.y - p.y) >= PR + MR - 1e-9);
+  }
+  assert.ok(met > 0 && m.y > p.y);
+  assert.ok(m.vy < 0);
 });
 
 test("hits are refused off your half, far from the puck, in the past or by the computer's side", () => {

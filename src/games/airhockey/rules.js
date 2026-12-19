@@ -72,6 +72,23 @@ export function collide(p, m, reach = PR + MR) {
   return true;
 }
 
+// Moves a player's mallet m ({x, y, tx, ty}, changed in place) of `side` one step towards (tx, ty) at
+// its top speed, without letting it into the puck p. Returns true when it meets the puck; m.vx, m.vy
+// are then how it was moving.
+export function moveMallet(m, side, p) {
+  const max = MAL_V * DT;
+  let dx = m.tx - m.x, dy = m.ty - m.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > max) { dx *= max / d; dy *= max / d; }
+  m.vx = dx / DT; m.vy = dy / DT;
+  let x = m.x + dx, y = m.y + dy;
+  const ex = x - p.x, ey = y - p.y, e = Math.sqrt(ex * ex + ey * ey), touch = e < PR + MR;
+  if (touch && e > 1e-9) { x = p.x + ex / e * (PR + MR); y = p.y + ey / e * (PR + MR); }
+  const k = keepIn(side, x, y);
+  m.x = k.x; m.y = k.y;
+  return touch;
+}
+
 // A triangle wave in -1..1 with the given period: where the computer aims in the goal mouth.
 const wave = (t, period) => { const f = (t % period) / period; return f < .5 ? 4 * f - 1 : 3 - 4 * f; };
 
