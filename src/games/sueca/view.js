@@ -1,0 +1,115 @@
+// Sueca's table: this device's player at the bottom with their hand, the partner across, the
+// opponents left and right (play goes round to the right), the trick in the middle and a bar with the
+// trump, the hand's points and the games. Each device shows only its own hand; the others show backs.
+// A finished trick stays on the table a moment before it goes to the winner (busy() meanwhile), and
+// the last trick of a hand a little longer, with the hand's result over it.
+import { legal, teamOf, SEATS, TOTAL } from "./rules.js";
+import { cardSvg, backSvg } from "./art.js";
+import { el } from "../../utils.js";
+
+const TRICK_MS = 1300, HAND_MS = 3200;
+const PLACES = ["bottom", "right", "top", "left"];   // seat positions from the bottom player's view
+
+let root, bar, table, hand, ctx, g = null, shownSeq = -1, hold = null, holdTimer = null;
+
+export const teamName = (game, team) => `${game.players[team].name} & ${game.players[team + 2].name}`;
+
+export function handLine(game) {
+  const h = game.lastHand;
+  if (!h) return "";
+  if (h.team < 0) return `Hand ${h.no}: 60–60, a draw`;
+  const pts = h.points[h.team];
+  return `Hand ${h.no}: ${teamName(game, h.team)} took ${pts}${pts === TOTAL ? " (all!)" : ""}, +${h.games} game${h.games > 1 ? "s" : ""}`;
+}
+
+export const view = {
+  mount(stage) {
+    clearTimeout(holdTimer);
+    g = null; shownSeq = -1; hold = null;
+    root = el("div", "sueca");
+    bar = el("div", "sc-bar ui-scale");
+    table = el("div", "sc-table");
+    hand = el("div", "sc-hand");
+    root.append(bar, table, hand);
+    stage.append(root);
+  },
+  render(game, c) {
+    ctx = c;
+    const fresh = game.seq !== shownSeq;
+    g = game; shownSeq = game.seq;
+    if (fresh && game.last && game.last.trick && game.seq > 0) {
+      clearTimeout(holdTimer);
+      hold = { trick: game.last.trick, handOver: !!game.last.handOver };
+      holdTimer = setTimeout(() => { hold = null; draw(); ctx.redraw(); }, hold.handOver ? HAND_MS : TRICK_MS);
+    } else if (fresh) hold = null;
+    draw();
+  },
+  busy: () => !!hold,
+};
+
+// Whose view the table is drawn from: this device's seat; a spectator sees it from seat 0.
+const bottomSeat = () => ctx.mine.length ? ctx.mine[0] : 0;
+// The home screen's preview has no player of its own: it shows the bottom hand face up to show off.
+const peek = () => ctx.seats.length > 0 && ctx.seats.every(s => s.ctrl === "demo");
+const name = i => ctx.you(i) ? "You" : g.players[i].name;
+
+function card(c, cls = "") {
+  const d = el("div", "sc-card " + cls);
+  d.innerHTML = c === null ? backSvg() : cardSvg(c);
+  return d;
+}
+
+function draw() {
+  if (!g || !root) return;
+  const me = bottomSeat(), place = s => PLACES[(s - me + SEATS) % SEATS];
+  const trick = hold ? hold.trick.plays : g.trick;
+  const turn = hold || g.done ? -1 : g.turn;
+
+  // The bar: trump, this hand's points, games.
+  const trump = el("div", "sc-trump");
+  trump.append(card(hold && hold.handOver ? g.lastHand.trump : g.trump, "small"),
+    el("span", "sc-label", "Trumps"));
+  const myTeam = teamOf(me), shown = hold && hold.handOver ? g.lastHand.points : g.taken;
+  const score = team => {
+    const d = el("div", "sc-team" + (team === myTeam && ctx.mine.length ? " us" : ""));
+    d.append(el("span", "sc-names", teamName(g, team)),
+      el("span", "sc-pts", `${shown[team]} pts`), el("span", "sc-games", `${g.games[team]}/${g.target} games`));
+    return d;
+  };
+  bar.replaceChildren(trump, score(myTeam), score(1 - myTeam));
+
+  // The table: a name and the cards left at each seat, the trick in the middle.
+  table.replaceChildren();
+  for (let s = 0; s < SEATS; s++) {
+    const p = place(s), seat = el("div", `sc-seat ${p}` + (s === turn ? " turn" : "") + (g.players[s].out ? " out" : ""));
+    seat.style.setProperty("--c", (ctx.seats[s] && ctx.seats[s].color) || g.players[s].color);
+    seat.append(el("span", "sc-name", name(s) + (s === g.dealer ? " · deals" : "")));
+    // The others' cards, face down: a fan as long as the hand.
+    if (p !== "bottom" && g.hands[s].length) {
+      const fan = el("div", "sc-fan");
+      fan.append(...g.hands[s].map(() => card(null, "tiny")));
+      seat.append(fan);
+    }
+    table.append(seat);
+  }
+  const mid = el("div", "sc-trick");
+  for (const pl of trick) {
+    const won = hold && pl.seat === hold.trick.winner;
+    mid.append(card(pl.card, `played ${place(pl.seat)}` + (won ? " won" : "")));
+  }
+  if (hold && hold.handOver) mid.append(el("div", "sc-handover", handLine(g)));
+  else if (!trick.length && g.lastHand && g.plays.length === 0 && !g.done) mid.append(el("div", "sc-handover soft", handLine(g)));
+  table.append(mid);
+
+  // The hand: this device's cards, the ones it may play raised when it's its turn.
+  const show = ctx.mine.includes(me) || peek();
+  const cards = g.hands[me];
+  const mayPlay = ctx.mine.includes(turn) && turn === me ? legal(g, me) : [];
+  hand.replaceChildren(...cards.map(c => {
+    const d = card(show ? c : null, mayPlay.includes(c) ? "can" : mayPlay.length ? "cannot" : "");
+    if (mayPlay.includes(c)) d.addEventListener("click", () => ctx.act({ type: "play", card: c }));
+    return d;
+  }));
+  hand.style.setProperty("--n", Math.max(cards.length, 1));
+  hand.classList.toggle("mine", mayPlay.length > 0);
+}

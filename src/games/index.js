@@ -36,6 +36,8 @@
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
 //   onePerDevice: true when each player needs a screen of their own (a real-time game where everyone
 //     steers at once): the lobby then offers no extra players on the host's device
+//   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
+//     with computer players (Hard), who leave again when the room goes back to the lobby
 //   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then
 //     turns only its UI toward the player, not the board (facing.js)
 //   demo(game, rand) -> {seat, action} or null: a move an automatic player could make now (rand() is
@@ -93,8 +95,9 @@ import setubal from "./setubal/index.js";
 import pandemonio from "./pandemonio/index.js";
 import ribatejo from "./ribatejo/index.js";
 import canasta from "./canasta/index.js";
+import sueca from "./sueca/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta, sueca];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

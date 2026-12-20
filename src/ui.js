@@ -193,7 +193,8 @@ function renderLobby() {
     $("start").disabled = n < game.minPlayers || n > game.maxPlayers || shared;
     $("start").textContent = n < game.minPlayers ? `Need at least ${game.minPlayers} players`
       : shared ? `${game.name} needs a device per player: remove the extra players here`
-      : n > game.maxPlayers ? `${game.name} takes at most ${game.maxPlayers}` : `Start ${game.name} · ${n} player${n > 1 ? "s" : ""}`;
+      : n > game.maxPlayers ? `${game.name} takes at most ${game.maxPlayers}`
+      : `Start ${game.name} · ${n} player${n > 1 ? "s" : ""}${game.fillSeats && game.ai && n < game.maxPlayers ? ` + ${game.maxPlayers - n} computer${game.maxPlayers - n > 1 ? "s" : ""}` : ""}`;
   }
 }
 

@@ -259,6 +259,9 @@ export function startGame() {
   const room = state.room, game = gameById(room.gameId);
   if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers || sharesDevice(room, game)) return;
   room.phase = "game";
+  // Games that need every seat taken fill the empty ones with computers, until back in the lobby.
+  if (game.fillSeats && game.ai) while (room.seats.length < game.maxPlayers) pushAISeat("hard", "heuristic", true);
+  recolor();
   room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color, ...(s.ai && { ai: s.ai }) })), room.settings[game.id], Date.now());
   room.history = reviewable(game) ? { start: room.game, steps: [] } : null;
   broadcast();
@@ -270,7 +273,7 @@ export function backToLobby() {
   const room = state.room;
   if (room.phase !== "game") return;
   const played = room.seats.map(s => ({ name: s.name, color: s.color }));
-  room.seats = room.seats.filter(s => !s.left);
+  room.seats = room.seats.filter(s => !s.left && !s.fill);
   for (const s of room.seats) if (!s.online) graceDrop(s.ctrl);
   // Spectators who arrived mid-game get a seat for the next one.
   for (const [token, c] of state.conns) if (c.open && !room.seats.some(s => s.ctrl === token)) room.seats.push({ name: c.playerName, color: "", ctrl: token, online: true });
@@ -304,11 +307,15 @@ export function addLocalPlayer(rawName) {
 export function addAIPlayer(level, brain) {
   const room = state.room;
   if (room.phase !== "lobby" || room.seats.length >= gameById(room.gameId).maxPlayers || !gameById(room.gameId).ai) return;
-  const taken = new Set(room.seats.map(s => s.name));
-  const name = AI_NAMES.find(n => !taken.has(n)) || `Computer ${room.seats.length + 1}`;
-  room.seats.push({ name, color: "", ctrl: "ai-" + (++state.localCounter), online: true, ai: { level, brain } });
+  pushAISeat(level, brain);
   recolor();
   broadcast();
+}
+// `fill`: put there by startGame for a game with fillSeats, and gone again in the lobby.
+function pushAISeat(level, brain, fill = false) {
+  const room = state.room, taken = new Set(room.seats.map(s => s.name));
+  const name = AI_NAMES.find(n => !taken.has(n)) || `Computer ${room.seats.length + 1}`;
+  room.seats.push({ name, color: "", ctrl: "ai-" + (++state.localCounter), online: true, ai: { level, brain }, ...(fill ? { fill } : {}) });
 }
 
 export function kick(ctrl) {
