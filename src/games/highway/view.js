@@ -1,0 +1,69 @@
+// The High Way on the hub's stage: the web build in a frame, in the lobby the first seat's device asks
+// the race server for. Devices without a player (spectators, the home screen's preview) see the
+// picture and how the race stands instead.
+import { HIGHWAY } from "./config.js";
+import { road, car } from "./art.js";
+import { el } from "../../utils.js";
+
+let root, frame, msg, ctx, G, asked = null, shown = null;
+
+// Asks the race server for a lobby for this game, once per game (keyed by its seed).
+async function askRoom(g) {
+  asked = g.seed;
+  try {
+    const r = await fetch(`${HIGHWAY.api}/lobbies`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ seats: g.players.length, seed: g.seed }), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(`The race server said ${r.status}.`);
+    const { room, a } = await r.json();
+    ctx.act({ t: "room", room, a }, 0);
+  } catch (e) {
+    ctx.act({ t: "failed", why: e.name === "TimeoutError" ? "The race server didn't answer." : e.message }, 0);
+  }
+}
+
+// The build posts {highway: "result", places} when the race ends; the first seat's device passes it on.
+function onMessage(e) {
+  if (!G || !frame || e.source !== frame.contentWindow || !e.data || e.data.highway !== "result") return;
+  if (ctx.mine.includes(0) && !G.done) ctx.act({ t: "result", places: e.data.places }, 0);
+}
+
+function picture(text, list) {
+  root.replaceChildren();
+  frame = null; shown = null;
+  const pic = el("div", "hw-pic");
+  pic.innerHTML = `<svg viewBox="0 0 32 32">${road()}<g transform="translate(21 25)">${car("#d6453d")}</g></svg>`;
+  msg = el("div", "hw-msg", text);
+  root.append(pic, msg);
+  if (list) {
+    const ol = el("ol", "hw-places");
+    for (const n of list) ol.append(el("li", "", n));
+    msg.append(ol);
+  }
+}
+
+export const view = {
+  mount(stage, c) {
+    ctx = c; G = null; asked = null; shown = null; frame = null;
+    root = el("div", "hw");
+    stage.append(root);
+    removeEventListener("message", onMessage);
+    addEventListener("message", onMessage);
+  },
+  render(g, c) {
+    ctx = c; G = g;
+    if (g.done) return picture(g.error || "The race is over.", g.places);
+    if (g.room === null) {
+      if (ctx.mine.includes(0) && asked !== g.seed) askRoom(g);
+      return picture("Setting up the race…");
+    }
+    const me = ctx.mine.find(i => !g.players[i].out);
+    if (me === undefined || g.a === "demo") return picture(`${g.players.filter(p => !p.out).length} drivers are racing.`);
+    const url = `${HIGHWAY.web}index.html?a=${encodeURIComponent(g.a)}&room=${g.room}&name=${encodeURIComponent(g.players[me].name)}&seed=${g.seed}`;
+    if (shown === url) return;
+    root.replaceChildren();
+    frame = el("iframe", "hw-frame");
+    frame.allow = "fullscreen; gamepad; autoplay";
+    frame.src = shown = url;
+    root.append(frame);
+  },
+};
