@@ -9,6 +9,7 @@ import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
 import { hostAct, hostLive, addChat, closeRoom, backToLobby, takeRoom, renameSeat } from "./host.js";
 import { dial } from "./link.js";
+import { myPid } from "./profile.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
 import { myName, homeError, show, receive, setLost, render, liveIn } from "./ui.js";
 
@@ -65,7 +66,7 @@ function connectToHost() {
     clearTimeout(opening);
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
-    conn.send({ t: "hello", name: myName(), token: TOKEN });
+    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid() });
   });
   conn.on("data", msg => {
     if (conn !== state.hostConn || !msg) return;

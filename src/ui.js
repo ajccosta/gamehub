@@ -13,6 +13,7 @@ import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
 import { sheetOpen, closeSheet } from "./sheets.js";
 import { previewOn, stopPreview } from "./preview.js";
+import { refreshClub } from "./tournaments.js";
 
 export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
@@ -80,7 +81,7 @@ function rulesList(box, game) {
 export function renderHome() {
   const picked = gameById(state.pickedGame || store.get("gh-game"));
   state.pickedGame = picked.id;
-  gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); }, true, true);
+  gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }, true, true);
   $("create").textContent = `Create room · ${picked.name}`;
   $("vs-ai").hidden = !picked.ai;
   $("home-rules-title").textContent = `How to play ${picked.name}`;
@@ -116,6 +117,7 @@ export function watchRooms() {
       try { list = await fetchRooms(); } catch {}
       if (!live()) return;
       renderOpenRooms(list);
+      refreshClub();
       await new Promise(r => setTimeout(r, ROOMS_EVERY));
     }
   })();

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Puts the hub's matchmaking server (relay/matchmaker-server.cjs: a PeerJS
+# Puts the hub's matchmaking server (relay/matchmaker-server.cjs, with src/league.js: a PeerJS
 # server, the home screen's list of open rooms, and pipes for players who
 # can't link up any other way) on the same Linux VM as the TURN relay.
 # Players' browsers meet there to find each other's rooms before they link
@@ -86,6 +86,7 @@ if [ "\$(node -p "require('./node_modules/peer/package.json').version" 2>/dev/nu
 fi
 # express comes with peer.
 sudo mv /tmp/gamehub-matchmaker.cjs /opt/gamehub-peer/server.cjs
+sudo mv /tmp/gamehub-league.mjs /opt/gamehub-peer/league.mjs
 
 sudo tee /etc/systemd/system/gamehub-peer.service >/dev/null <<UNIT
 [Unit]
@@ -96,7 +97,9 @@ After=network-online.target
 DynamicUser=yes
 WorkingDirectory=/opt/gamehub-peer
 ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
-Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_
+# Players, ratings and tournaments are kept in /var/lib/gamehub-peer.
+StateDirectory=gamehub-peer
+Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_ DATA=/var/lib/gamehub-peer/data.json
 Restart=always
 RestartSec=3
 TimeoutStopSec=5
@@ -135,6 +138,7 @@ fi
 
 echo "Setting up the matchmaking server on $HOST..."
 "${SSH[@]}" "cat > /tmp/gamehub-matchmaker.cjs" < "$HUB/relay/matchmaker-server.cjs"
+"${SSH[@]}" "cat > /tmp/gamehub-league.mjs" < "$HUB/src/league.js"
 state="$("${SSH[@]}" "bash -s" <<<"$REMOTE" | tail -1)"
 if [ "$state" != "active" ]; then
   echo "The matchmaking server didn't stay up. Its log:" >&2

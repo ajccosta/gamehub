@@ -13,6 +13,7 @@ import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions
 import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
 import { becomeClient, leave, NO_SERVER } from "./client.js";
 import { advertise, relist, unlist } from "./lobbies.js";
+import { myPid, reportResult } from "./profile.js";
 import { driveAI } from "./ai/driver.js";
 import { AI_NAMES, reviewable } from "./ai/levels.js";
 
@@ -34,8 +35,17 @@ export function broadcast() {
   for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: state.room, mine: hostMine(token), now });
   save();
   advertise(true);
+  report();
   receive(state.room, hostMine(null), now);
   driveAI();
+}
+// A finished game goes to the server once (profile.js), for ratings and tournaments.
+function report() {
+  const room = state.room, game = room.phase === "game" && !room.reported && room.game && gameById(room.gameId);
+  const res = game && game.result(room.game);
+  if (!res) return;
+  room.reported = true;
+  reportResult(room, res);
 }
 function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
 
@@ -58,13 +68,15 @@ export function resumeHost() {
   return true;
 }
 
-export function createGame(gameId) {
+// `match`: {t, m}, a tournament match this room is for (tournaments.js).
+export function createGame(gameId, match) {
   state.role = "host";
   homeError("");
   const game = gameById(gameId);
   state.room = {
     phase: "lobby", code: newCode(), gameId: game.id, settings: { [game.id]: readSettings(game.settings) },
-    seats: [{ name: myName(), color: colorFor(0), ctrl: "host", online: true }], game: null, chat: [],
+    seats: [{ name: myName(), color: colorFor(0), ctrl: "host", online: true, pid: myPid() }], game: null, chat: [],
+    ...(match && { match }),
   };
   broadcast();
   openHost(false);
@@ -117,18 +129,20 @@ function onHostData(conn, msg) {
   else if (state.handover && msg.t !== "hello" && msg.t !== "leave") return;  // the room is on its way to its new host
   else if (msg.t === "hello") {
     const token = String(msg.token || "").slice(0, 32), name = String(msg.name || "Player").slice(0, 16);
+    const pid = typeof msg.pid === "string" ? msg.pid.slice(0, 16) : undefined;
     if (!token) return;
     const old = state.conns.get(token);
     if (old && old !== conn) old.close();
     conn.token = token;
     conn.playerName = name;
+    conn.pid = pid;
     state.conns.set(token, conn);
     clearTimeout(state.dropTimers.get(token));
     state.dropTimers.delete(token);
     const seat = room.seats.find(s => s.ctrl === token);
-    if (seat) { seat.online = true; if (room.phase === "lobby") seat.name = name; }
+    if (seat) { seat.online = true; if (room.phase === "lobby") { seat.name = name; seat.pid = pid; } }
     else if (room.phase === "lobby" && room.seats.length < gameById(room.gameId).maxPlayers) {
-      room.seats.push({ name, color: "", ctrl: token, online: true }); recolor();
+      room.seats.push({ name, color: "", ctrl: token, online: true, pid }); recolor();
     }
     broadcast();
   } else if (msg.t === "act" && conn.token && room.phase === "game") {
@@ -264,6 +278,8 @@ export function startGame() {
   recolor();
   room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color, ...(s.ai && { ai: s.ai }) })), room.settings[game.id], Date.now());
   room.history = reviewable(game) ? { start: room.game, steps: [] } : null;
+  room.startedAt = Date.now();
+  room.reported = false;
   broadcast();
 }
 
@@ -276,7 +292,7 @@ export function backToLobby() {
   room.seats = room.seats.filter(s => !s.left && !s.fill);
   for (const s of room.seats) if (!s.online) graceDrop(s.ctrl);
   // Spectators who arrived mid-game get a seat for the next one.
-  for (const [token, c] of state.conns) if (c.open && !room.seats.some(s => s.ctrl === token)) room.seats.push({ name: c.playerName, color: "", ctrl: token, online: true });
+  for (const [token, c] of state.conns) if (c.open && !room.seats.some(s => s.ctrl === token)) room.seats.push({ name: c.playerName, color: "", ctrl: token, online: true, pid: c.pid });
   recolor();
   // The game just played stays reviewable from the lobby until the next one ends.
   if (room.history) room.last = { gameId: room.gameId, seats: played, history: room.history };

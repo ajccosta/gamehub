@@ -6,8 +6,10 @@ import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenH
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
-import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms } from "./ui.js";
+import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
+import { loadPlayer, signIn } from "./profile.js";
+import "./tournaments.js";
 import { onSheet, openSheet } from "./sheets.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
 import { openReview } from "./review.js";
@@ -20,10 +22,13 @@ applyPrefs();
 $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
 $("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
+$("name").addEventListener("change", () => signIn(myName()));
 const hashCode = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
 renderHome();
-await Promise.all([loadIce(), loadPublic()]);
+await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
+// This browser's player on the server, for ratings and tournaments: registered once, renamed as needed.
+signIn(myName());
 if (!resumeHost()) resumeClient();
 // A shared game (…/#game=<code>, share.js) opens in the review.
 async function openShared() {

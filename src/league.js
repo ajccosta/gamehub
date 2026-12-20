@@ -1,0 +1,178 @@
+// Players' ratings and tournaments. The matchmaking server keeps them (relay/matchmaker-server.cjs) and
+// the hub draws them; both use these plain functions over JSON, so the server only adds who is asking
+// and where it's all kept. Nothing here imports anything, so the server can load it as it is.
+//
+// A player: {name, ratings: {gameId: {r, n}}, recent: [{game, at, won, vs: [names]}]} (n: games rated).
+// A tournament:
+//   {code, name, game, format, owner, players: [{id, name}], phase: "open" | "play" | "done", round,
+//    order: [id] (seeded), matches: [{id, round, players: [id, id | null], winner: id | "draw" | null, room}],
+//    created}
+// Every match is two players; null is a bye, which the other player wins on the spot. The host of a
+// match is its first player, who tells the server its room code (`room`) so the other can join.
+
+export const ELO_START = 1200, ELO_K = 32;
+export const MAX_ENTRANTS = 32, RECENT = 20;
+
+// Elo for any number of players: every pair is a game of its own, scored 1 to whoever won and ½ when
+// both or neither did, and each player moves by K/(n-1) of their summed surprise. Returns the changes.
+export function eloChanges(ratings, winners) {
+  const n = ratings.length, won = i => winners.includes(i);
+  return ratings.map((r, i) => {
+    let d = 0;
+    for (let j = 0; j < n; j++) if (j !== i) {
+      const s = won(i) === won(j) ? 0.5 : won(i) ? 1 : 0;
+      d += s - 1 / (1 + 10 ** ((ratings[j] - r) / 400));
+    }
+    return n > 1 ? Math.round(ELO_K * d / (n - 1)) : 0;
+  });
+}
+
+// A finished game between registered players: their ratings for that game and their recent games.
+// `players` is the server's {id: player}; changed in place, as it's the server's store.
+export function recordGame(players, { game, at, ids, winners }) {
+  const ps = ids.map(id => players[id]);
+  const rs = ps.map(p => (p.ratings[game] || { r: ELO_START }).r), ds = eloChanges(rs, winners);
+  ps.forEach((p, i) => {
+    const old = p.ratings[game] || { r: ELO_START, n: 0 };
+    p.ratings[game] = { r: old.r + ds[i], n: old.n + 1 };
+    p.recent = [{ game, at, won: winners.includes(i), vs: ps.filter(q => q !== p).map(q => q.name) }, ...p.recent].slice(0, RECENT);
+  });
+  return ds;
+}
+export function leaderboard(players, game, max = 50) {
+  return Object.entries(players).filter(([, p]) => p.ratings[game])
+    .map(([id, p]) => ({ id, name: p.name, r: p.ratings[game].r, n: p.ratings[game].n }))
+    .sort((a, b) => b.r - a.r || b.n - a.n).slice(0, max);
+}
+
+// A seeded shuffle, so a tournament's draw can be checked and tested.
+function shuffle(list, seed) {
+  const a = [...list];
+  let s = seed >>> 0 || 1;
+  const next = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// Points so far (a win or a bye 1, a draw ½), and who each player has met.
+function tally(t) {
+  const pts = Object.fromEntries(t.order.map(id => [id, 0])), met = Object.fromEntries(t.order.map(id => [id, new Set()]));
+  for (const m of t.matches) {
+    const [a, b] = m.players;
+    if (b) { met[a].add(b); met[b].add(a); }
+    if (m.winner === "draw") { pts[a] += 0.5; pts[b] += 0.5; }
+    else if (m.winner) pts[m.winner] += 1;
+  }
+  return { pts, met };
+}
+
+// Formats: how each round is paired. `pairs(t)` gives the pairs for round t.round, or null when the
+// tournament is over. A new format is one more entry.
+export const FORMATS = {
+  knockout: {
+    name: "Knockout", draws: false,
+    // Round one puts the top of the seeded order against the bottom, so the byes go to the top seeds.
+    pairs(t) {
+      if (t.round === 1) {
+        let size = 1;
+        while (size < t.order.length) size *= 2;
+        return Array.from({ length: size / 2 }, (_, i) => [t.order[i], t.order[size - 1 - i] ?? null]);
+      }
+      const left = t.matches.filter(m => m.round === t.round - 1).map(m => m.winner);
+      return left.length < 2 ? null : Array.from({ length: left.length / 2 }, (_, i) => [left[2 * i], left[2 * i + 1]]);
+    },
+  },
+  roundrobin: {
+    name: "Round robin", draws: true,
+    // The circle method: the first player stays put and the rest turn one place each round.
+    pairs(t) {
+      const list = t.order.length % 2 ? [...t.order, null] : [...t.order], m = list.length;
+      if (t.round > m - 1) return null;
+      const rest = list.slice(1), k = (t.round - 1) % rest.length;
+      const ring = [list[0], ...rest.slice(rest.length - k), ...rest.slice(0, rest.length - k)];
+      return Array.from({ length: m / 2 }, (_, i) => [ring[i], ring[m - 1 - i]]).map(([a, b]) => a === null ? [b, null] : [a, b]);
+    },
+  },
+  swiss: {
+    name: "Swiss", draws: true,
+    // As many rounds as a knockout would take. Players on equal points meet where they can, nobody
+    // twice; with an odd number the lowest-placed player who hasn't had a bye gets one.
+    pairs(t) {
+      if (t.round > Math.ceil(Math.log2(t.order.length))) return null;
+      const { pts, met } = tally(t);
+      const ranked = [...t.order].sort((a, b) => pts[b] - pts[a] || t.order.indexOf(a) - t.order.indexOf(b));
+      let bye = null;
+      if (ranked.length % 2) {
+        const hadBye = new Set(t.matches.filter(m => !m.players[1]).map(m => m.players[0]));
+        bye = [...ranked].reverse().find(id => !hadBye.has(id)) ?? ranked[ranked.length - 1];
+        ranked.splice(ranked.indexOf(bye), 1);
+      }
+      const out = [];
+      while (ranked.length) {
+        const a = ranked.shift(), i = Math.max(0, ranked.findIndex(b => !met[a].has(b)));
+        out.push([a, ranked.splice(i, 1)[0]]);
+      }
+      return bye ? [...out, [bye, null]] : out;
+    },
+  },
+};
+
+export function newTournament({ code, name, game, format, owner, at }) {
+  if (!FORMATS[format]) return null;
+  return { code, name, game, format, owner: owner.id, players: [{ id: owner.id, name: owner.name }], phase: "open",
+    round: 0, order: [], matches: [], created: at };
+}
+export function joinTournament(t, player) {
+  if (t.phase !== "open" || t.players.length >= MAX_ENTRANTS || t.players.some(p => p.id === player.id)) return null;
+  return { ...t, players: [...t.players, { id: player.id, name: player.name }] };
+}
+// The owner can't leave: they cancel it instead (the server deletes it).
+export function leaveTournament(t, id) {
+  if (t.phase !== "open" || id === t.owner || !t.players.some(p => p.id === id)) return null;
+  return { ...t, players: t.players.filter(p => p.id !== id) };
+}
+export function startTournament(t, seed) {
+  if (t.phase !== "open" || t.players.length < 2) return null;
+  return nextRound({ ...t, phase: "play", round: 0, order: shuffle(t.players.map(p => p.id), seed) });
+}
+// Pairs the next round, or ends the tournament when its format says it's over.
+function nextRound(t) {
+  const round = t.round + 1, pairs = FORMATS[t.format].pairs({ ...t, round });
+  if (!pairs) return { ...t, phase: "done" };
+  const made = pairs.map(([a, b], i) => ({ id: `${round}-${i + 1}`, round, players: [a, b], winner: b ? null : a, room: null }));
+  const next = { ...t, round, matches: [...t.matches, ...made] };
+  return made.every(m => m.winner) ? nextRound(next) : next;
+}
+// A match's result: the winner's id, or "draw". A knockout match can't end drawn: it's played again.
+export function reportMatch(t, matchId, winner) {
+  const m = t.matches.find(x => x.id === matchId);
+  if (t.phase !== "play" || !m || m.winner || !(winner === "draw" || m.players.includes(winner))) return null;
+  if (winner === "draw" && !FORMATS[t.format].draws) return { ...t, matches: t.matches.map(x => x === m ? { ...x, room: null } : x) };
+  const next = { ...t, matches: t.matches.map(x => x === m ? { ...x, winner, room: null } : x) };
+  return next.matches.every(x => x.round < t.round || x.winner) ? nextRound(next) : next;
+}
+export function setMatchRoom(t, matchId, id, room) {
+  const m = t.matches.find(x => x.id === matchId);
+  if (t.phase !== "play" || !m || m.winner || m.players[0] !== id) return null;
+  return { ...t, matches: t.matches.map(x => x === m ? { ...x, room } : x) };
+}
+
+// The match a player has to play now, if any.
+export const matchOf = (t, id) => t.phase === "play" ? t.matches.find(m => !m.winner && m.players.includes(id)) || null : null;
+
+// Who's ahead: by points, then wins; in a knockout, by how far they got. Each row: {id, name, points, played, wins}.
+export function standings(t) {
+  const { pts } = t.order.length ? tally(t) : { pts: {} };
+  const name = id => (t.players.find(p => p.id === id) || {}).name || "?";
+  const rows = t.players.map(p => {
+    const mine = t.matches.filter(m => m.players.includes(p.id) && m.players[1]);
+    return { id: p.id, name: name(p.id), points: pts[p.id] || 0, played: mine.filter(m => m.winner).length,
+      wins: mine.filter(m => m.winner === p.id).length, reached: Math.max(0, ...t.matches.filter(m => m.players.includes(p.id)).map(m => m.round)) };
+  });
+  return rows.sort(t.format === "knockout" ? (a, b) => b.reached - a.reached || b.wins - a.wins : (a, b) => b.points - a.points || b.wins - a.wins);
+}
+export function champion(t) {
+  if (t.phase !== "done") return null;
+  if (t.format === "knockout") { const last = t.matches[t.matches.length - 1]; return last ? last.winner : null; }
+  return standings(t)[0].id;
+}

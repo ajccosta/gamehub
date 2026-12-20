@@ -57,6 +57,23 @@
       <ul class="open-rooms" id="open-rooms"></ul>
       <p class="note" id="open-rooms-note">Looking for rooms…</p>
     </div>
+    <div id="club" hidden>
+      <div class="field">
+        <label>Tournaments</label>
+        <ul class="open-rooms" id="tournaments"></ul>
+        <p class="note" id="tournaments-note">No tournaments right now. Pick a game above and start one.</p>
+        <div class="row">
+          <select id="t-format" aria-label="Format"></select>
+          <button class="ghost small" id="t-new">New tournament</button>
+        </div>
+        <p class="note" id="t-new-note" hidden></p>
+      </div>
+      <details class="rules-box">
+        <summary id="ratings-title">Leaderboard</summary>
+        <ol class="ratings" id="ratings"></ol>
+        <p class="note" id="ratings-note">Nobody is rated at this game yet. Games between players on different devices count.</p>
+      </details>
+    </div>
     <details class="rules-box">
       <summary id="home-rules-title">How to play</summary>
       <ol class="rules" id="home-rules"></ol>
@@ -197,6 +214,12 @@
     <div class="sheet-head"><h2>Settings</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
     <div class="prefs-list" id="prefs-list"></div>
     <p class="note">Saved on this device.</p>
+  </div>
+</section>
+<section class="sheet" id="tournament" role="dialog" aria-label="Tournament" hidden>
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 id="t-title">Tournament</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="t-body" id="t-body"></div>
   </div>
 </section>
 <div class="toast" id="chat-toast" role="status" hidden></div>

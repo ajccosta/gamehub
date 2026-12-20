@@ -5,18 +5,34 @@
 // - pipes, the last way through for players whose devices can't link up at all, not even through
 //   the TURN relay (networks that let only web traffic out). See "Pipes" below;
 // - reports from joining players on how they got through, or why they couldn't, logged to the
-//   journal for relay/deploy-matchmaker.sh --reports.
+//   journal for relay/deploy-matchmaker.sh --reports;
+// - players, their ratings and recent games, and tournaments, kept in a file (DATA) so they outlive a
+//   restart. Games themselves still run in their host's tab: a host only tells the server how one
+//   ended. The rules for ratings and brackets are src/league.js, which the hub draws them with too.
 //
 //   GET  BASE/lobbies   -> [{code, game, host, players, max, phase}]
 //   POST BASE/lobbies   {id, token, room}  lists or refreshes that host's room; room: null unlists it
 //   POST BASE/report    {ok, via, ms, ...}  a flat object of short values; no addresses or names
 //   WS   BASE/pipe      see "Pipes"
+//   POST BASE/players   {id?, secret?, name}  registers a player, or renames one -> {id, secret}
+//   GET  BASE/players/:id                     -> {id, name, ratings, recent}
+//   GET  BASE/ratings?game=                   -> [{id, name, r, n}], best first
+//   POST BASE/results   {id, token, pid, secret, key, game, seats: [pid], winners: [seat], match?: {t, m}}
+//   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
+//   POST BASE/tournaments {pid, secret, name, game, format}            creates one -> the tournament
+//   POST BASE/tournaments/:code {pid, secret, do, match?, room?}       join, leave, start, cancel, room
+//
+// A player's secret (only its hash is kept) is what lets a browser act as that player. A result comes
+// from a room's host, connected here right now, who must be one of the players in it; the server
+// can't see the game, so it takes the host's word for who won.
 //
 // Only the peer that holds a room's id, connected here right now with its own PeerJS token, can list
 // it, and a listing lasts exactly as long as that peer stays connected. Browsers slow the timers of
 // background tabs to about one a minute, so a host's refreshes can't be what keeps it listed: TTL only
 // catches a page that stopped updating its listing without leaving.
 const http = require("node:http");
+const fs = require("node:fs");
+const crypto = require("node:crypto");
 const express = require("express");
 const { WebSocketServer } = require("ws");
 const { ExpressPeerServer } = require("peer");
@@ -29,6 +45,10 @@ const TTL = 15 * 60e3;                  // hosts refresh every minute
 const ALIVE_TIMEOUT = 180e3;
 const MAX_ROOMS = 1000;
 const REPORTS_PER_MINUTE = 20;          // per address
+const SIGNUPS_PER_MINUTE = 5;           // per address
+const DATA = process.env.DATA || `${__dirname}/data.json`;
+const MAX_TOURNAMENTS = 500, MAX_RESULTS = 5000;
+const OPEN_FOR = 7 * 864e5, KEPT_FOR = 30 * 864e5;   // unstarted / finished tournaments, then forgotten
 
 const app = express();
 app.set("trust proxy", "loopback");
@@ -48,7 +68,7 @@ function tidy(room, id) {
 function prune(now = Date.now()) { for (const [id, r] of rooms) if (now - r.at > TTL || !peers.has(id)) rooms.delete(id); }
 
 // Plain-text bodies too, so a browser can post without a CORS preflight (and with sendBeacon).
-app.use([`${BASE}/lobbies`, `${BASE}/report`], (req, res, next) => {
+app.use(["lobbies", "report", "players", "ratings", "results", "tournaments"].map(r => `${BASE}/${r}`), (req, res, next) => {
   res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Cache-Control": "no-store" });
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
@@ -86,6 +106,121 @@ app.post(`${BASE}/report`, (req, res) => {
   if (n <= REPORTS_PER_MINUTE) console.log("report " + JSON.stringify(flat(req.body)));
   res.sendStatus(204);
 });
+
+// Players, results and tournaments.
+let league = null;   // src/league.js, loaded below
+let db = { players: {}, secrets: {}, tournaments: {}, results: [] };
+try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA, "utf8")) }; } catch (e) { if (e.code !== "ENOENT") console.error("data: " + e.message); }
+let saving = null;
+function save() {
+  saving ||= setTimeout(() => {
+    saving = null;
+    fs.writeFile(DATA + ".tmp", JSON.stringify(db), e => e ? console.error("data: " + e.message) : fs.rename(DATA + ".tmp", DATA, () => {}));
+  }, 2000);
+}
+const hash = s => crypto.createHash("sha256").update(String(s)).digest("hex");
+const newId = n => crypto.randomBytes(n).toString("base64url").slice(0, n);
+const who = b => b && typeof b.pid === "string" && db.secrets[b.pid] && db.secrets[b.pid] === hash(b.secret) ? b.pid : null;
+const ready = (req, res, next) => league ? next() : res.sendStatus(503);
+const summary = t => ({ code: t.code, name: t.name, game: t.game, format: t.format, phase: t.phase, players: t.players.length,
+  owner: (t.players.find(p => p.id === t.owner) || {}).name || "" });
+function forget(now = Date.now()) {
+  for (const [code, t] of Object.entries(db.tournaments))
+    if (now - t.created > (t.phase === "open" ? OPEN_FOR : KEPT_FOR) && t.phase !== "play") delete db.tournaments[code];
+}
+
+let signups = new Map();   // address -> sign-ups this minute
+setInterval(() => { signups = new Map(); }, 60e3).unref();
+app.post(`${BASE}/players`, ready, (req, res) => {
+  const b = req.body || {}, name = text(b.name, 16).trim() || "Player";
+  let id = typeof b.id === "string" && db.secrets[b.id] === hash(b.secret) ? b.id : null, secret = id ? b.secret : null;
+  if (!id) {
+    const n = (signups.get(req.ip) || 0) + 1;
+    signups.set(req.ip, n);
+    if (n > SIGNUPS_PER_MINUTE) return res.sendStatus(429);
+    id = newId(10); secret = newId(22);
+    db.secrets[id] = hash(secret);
+    db.players[id] = { name, ratings: {}, recent: [] };
+  }
+  db.players[id].name = name;
+  save();
+  res.json({ id, secret });
+});
+app.get(`${BASE}/players/:id`, (req, res) => {
+  const p = db.players[req.params.id];
+  p ? res.json({ id: req.params.id, ...p }) : res.sendStatus(404);
+});
+app.get(`${BASE}/ratings`, ready, (req, res) => res.json(league.leaderboard(db.players, text(req.query.game, 24))));
+
+app.post(`${BASE}/results`, ready, (req, res) => {
+  const b = req.body || {}, host = peers.get(b.id), pid = who(b);
+  if (!host || host.getToken() !== b.token || !pid) return res.sendStatus(403);
+  const ids = Array.isArray(b.seats) ? b.seats.slice(0, 12).map(x => typeof x === "string" && db.players[x] ? x : null) : [];
+  const winners = Array.isArray(b.winners) ? b.winners.filter(i => Number.isInteger(i) && i >= 0 && i < ids.length) : [];
+  const key = text(b.id, 40) + ":" + text(b.key, 20), game = text(b.game, 24);
+  if (!ids.includes(pid) || db.results.some(r => r.key === key)) return res.sendStatus(409);
+  // Only registered players are rated, and each once (a seat played by nobody registered drops out).
+  const seats = ids.map((id, i) => ({ id, won: winners.includes(i) })).filter((s, i) => s.id && ids.indexOf(s.id) === i);
+  if (seats.length < 2) return res.sendStatus(204);
+  const at = Date.now(), wins = seats.flatMap((s, i) => s.won ? [i] : []);
+  league.recordGame(db.players, { game, at, ids: seats.map(s => s.id), winners: wins });
+  db.results = [...db.results, { key, game, at, ids: seats.map(s => s.id), winners: wins }].slice(-MAX_RESULTS);
+  // A tournament match: whoever of its two players won it, or a draw.
+  const m = b.match && typeof b.match === "object" && db.tournaments[b.match.t], match = m && m.matches.find(x => x.id === b.match.m);
+  if (match && m.game === game && match.players.every(id => seats.some(s => s.id === id)) && match.players.includes(pid)) {
+    const won = match.players.filter(id => seats.find(s => s.id === id).won);
+    db.tournaments[m.code] = league.reportMatch(m, match.id, won.length === 1 ? won[0] : "draw") || m;
+  }
+  save();
+  res.sendStatus(204);
+});
+
+app.get(`${BASE}/tournaments`, (req, res) => {
+  forget();
+  res.json(Object.values(db.tournaments).sort((a, b) => b.created - a.created).slice(0, 100).map(summary));
+});
+app.get(`${BASE}/tournaments/:code`, (req, res) => {
+  const t = db.tournaments[String(req.params.code).toUpperCase()];
+  t ? res.json(t) : res.sendStatus(404);
+});
+app.post(`${BASE}/tournaments`, ready, (req, res) => {
+  const b = req.body || {}, pid = who(b);
+  if (!pid) return res.sendStatus(403);
+  forget();
+  if (Object.keys(db.tournaments).length >= MAX_TOURNAMENTS) return res.sendStatus(503);
+  let code;
+  do code = "T" + newCode(4); while (db.tournaments[code]);
+  const t = league.newTournament({ code, name: text(b.name, 32).trim() || "Tournament", game: text(b.game, 24), format: text(b.format, 16),
+    owner: { id: pid, name: db.players[pid].name }, at: Date.now() });
+  if (!t) return res.sendStatus(400);
+  db.tournaments[code] = t;
+  save();
+  res.json(t);
+});
+// What a player can do to a tournament: each gives the tournament as it is after, or null if not allowed.
+const TOURNAMENT_ACTIONS = {
+  join: (t, pid) => league.joinTournament(t, { id: pid, name: db.players[pid].name }),
+  leave: (t, pid) => league.leaveTournament(t, pid),
+  start: (t, pid) => t.owner === pid ? league.startTournament(t, crypto.randomInt(2 ** 31)) : null,
+  cancel: (t, pid) => t.owner === pid && t.phase !== "done" ? "gone" : null,
+  room: (t, pid, b) => /^[A-Z0-9]{5}$/.test(String(b.room)) ? league.setMatchRoom(t, String(b.match), pid, b.room) : null,
+};
+app.post(`${BASE}/tournaments/:code`, ready, (req, res) => {
+  const b = req.body || {}, pid = who(b), t = db.tournaments[String(req.params.code).toUpperCase()], act = TOURNAMENT_ACTIONS[b.do];
+  if (!pid) return res.sendStatus(403);
+  if (!t || !Object.hasOwn(TOURNAMENT_ACTIONS, b.do)) return res.sendStatus(404);
+  const next = act(t, pid, b);
+  if (!next) return res.sendStatus(409);
+  if (next === "gone") delete db.tournaments[t.code]; else db.tournaments[t.code] = next;
+  save();
+  next === "gone" ? res.sendStatus(204) : res.json(next);
+});
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const newCode = n => Array.from(crypto.randomBytes(n), b => CODE_CHARS[b % CODE_CHARS.length]).join("");
+// Deployed beside this file; in the repository it's the hub's own copy.
+import(`${__dirname}/league.mjs`).catch(() => import(`${__dirname}/../src/league.js`))
+  .then(m => { league = m; }, e => console.error("league: " + e.message));
+
 app.use((err, req, res, next) => res.sendStatus(err.status || 400));
 
 // Two kinds of socket share the server (PeerJS's and pipes), so each is handed its upgrades by path.
