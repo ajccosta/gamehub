@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { newGame } from "../src/games/chainpop/rules.js";
 import { ai } from "../src/games/chainpop/ai.js";
 import { loadNet, forward, netEvaluator } from "../src/ai/net.js";
-import { CLASSES, FORCED, classify, accuracy, reviewMove, summary } from "../src/ai/review.js";
+import { CLASSES, FORCED, classify, accuracy, reviewMove, summary, topMoves } from "../src/ai/review.js";
 import { places } from "../tools/lib.mjs";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
@@ -47,6 +47,17 @@ test("reviewing finds the best move, and doesn't punish a slower win", () => {
   const [red, blue] = summary([won, slower, null], [{}, {}]);
   assert.equal(red.moves, 2);
   assert.equal(blue.moves, 0);
+});
+
+test("the computer's top moves come best first, the winning move on top", () => {
+  const g = newGame(players(2), { size: 4 });
+  g.turn = 0;
+  for (const p of g.players) p.moved = true;
+  g.cells[0] = { o: 0, n: 3 }; g.cells[1] = { o: 1, n: 1 }; g.cells[15] = { o: 0, n: 1 };
+  const pos = ai.encode(g), top = topMoves(ai, pos, { ms: 100, n: 3 });
+  assert.equal(top.length, Math.min(3, ai.moves(pos).length));
+  assert.equal(ai.describe(top[0].move, pos), "A1");
+  for (let i = 1; i < top.length; i++) assert.ok(top[i - 1].value >= top[i].value);
 });
 
 test("places put the winner first, then whoever lasted longest", () => {

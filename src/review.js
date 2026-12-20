@@ -1,21 +1,25 @@
 // Reviewing a finished game, the way chess sites do: step through it on the game's own board while
 // the computer (ai/review.js, in a worker) rates every move, from best to blunder, and says what the
 // best move was. A graph follows each player's chances, and each player gets an accuracy score.
+// From any position the computer can show its best few moves and play one out, the way chess sites
+// let you leave the game and see how the engine would have gone on.
 //
 // Works for any game with an `ai` hook. It takes {gameId, seats: [{name, color}], history} with the
 // history the host records (host.js `record`): the start, then moves the game's own act replays,
 // and `entries` when the analysis comes with it (a shared game, share.js).
 import { gameById } from "./games/index.js";
 import { $, el } from "./utils.js";
-import { review as runReview } from "./ai/client.js";
+import { review as runReview, think, topMoves } from "./ai/client.js";
 import { CLASSES, FORCED, classify, summary, winChance } from "./ai/review.js";
 import { reviewable } from "./ai/levels.js";
 import { forgetView, render } from "./ui.js";
 import { encodeGame, gameLink, codeInHash } from "./share.js";
 
 const THINK_MS = 400;   // per move: about a minute for a long game, and it fills in as it goes
-let rv = null;          // {game, gameId, seats, history, states, steps, entries, at, best, stop}
+const EXPLORE = { top: 3, ms: 500, plies: 8, lineMs: 300, wait: 250 };   // the computer's picks and lines
+let rv = null;          // {game, gameId, seats, history, states, steps, entries, at, best, stop, ex}
 let kept = null;        // {key, entries} of the last review that finished, so reopening it is instant
+let exploring = false;  // the computer's picks stay open from one position to the next
 
 export const reviewing = () => !!rv;
 
@@ -78,12 +82,69 @@ const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED 
 
 // Shows the position after `at` steps (0 is the start), with the best move marked when the one played
 // wasn't it, as chess sites draw their arrow; with `best`, the position before that move instead.
+// While a line the computer played out is on the board, one of its positions instead, with its next
+// move marked.
 function show(at) {
   rv.at = Math.max(0, Math.min(rv.states.length - 1, at));
-  const e = rv.entries[rv.at - 1], best = rv.best && missed(e);
-  if (rv.game.view.hint) rv.game.view.hint(missed(e) ? rv.game.ai.action(e.best, rv.game.ai.encode(rv.states[rv.at - 1])) : null);
-  rv.game.view.render(rv.states[best ? rv.at - 1 : rv.at], ctx());
+  if (!rv.ex || rv.ex.at !== rv.at) explore();
+  const e = rv.entries[rv.at - 1], best = rv.best && missed(e), ex = rv.ex, ply = ex && ex.line[ex.shown];
+  if (ply) {
+    const next = ex.line[ex.shown + 1];
+    if (rv.game.view.hint) rv.game.view.hint(next ? next.action : null);
+    rv.game.view.render(ply.state, ctx());
+  } else {
+    if (rv.game.view.hint) rv.game.view.hint(missed(e) ? rv.game.ai.action(e.best, rv.game.ai.encode(rv.states[rv.at - 1])) : null);
+    rv.game.view.render(rv.states[best ? rv.at - 1 : rv.at], ctx());
+  }
   draw(true);
+}
+
+// Who moves in a game state (-1 when nobody can), and what a move is called there.
+function turnIn(state) {
+  const ai = rv.game.ai, pos = ai.encode(state);
+  return ai.moves(pos).length ? ai.turn(pos) : -1;
+}
+function nameIn(state, action) {
+  const ai = rv.game.ai, pos = ai.encode(state), m = ai.moveOf(action, pos);
+  return ai.describe && m !== null ? ai.describe(m, pos) : String(m);
+}
+
+// The computer's picks where the game stands at rv.at: rv.ex = {at, seat, top, pick, line, shown,
+// thinking}, top being [{action, name, value}] once it has looked (or an error), line the moves of the
+// pick played out [{seat, name, action, state}], shown the one on the board (-1: the game's own).
+function explore() {
+  const at = rv.at, state = rv.states[at], seat = turnIn(state), ex = rv.ex = { at, seat, top: null, pick: null, line: [], shown: -1 };
+  if (!exploring || seat < 0) return;
+  // Only once the review stays on a position, so stepping through the game doesn't queue searches.
+  setTimeout(() => {
+    if (!rv || rv.ex !== ex) return;
+    topMoves(rv.gameId, state, { ms: EXPLORE.ms, n: EXPLORE.top }).then(
+      top => { if (rv && rv.ex === ex) { ex.top = top; drawExplore(); } },
+      err => { if (rv && rv.ex === ex) { ex.top = String(err.message || err); drawExplore(); } });
+  }, EXPLORE.wait);
+}
+
+// Plays the computer's k-th pick, then lets it carry on for both sides, a move at a time on the board.
+async function playOut(k) {
+  const ex = rv.ex, run = ex.run = {}, game = rv.game;
+  ex.pick = k; ex.line = []; ex.shown = -1; ex.thinking = true;
+  let state = rv.states[ex.at], seat = ex.seat, action = ex.top[k].action, name = ex.top[k].name;
+  let at = (rv.steps[ex.at - 1] || {}).at || Date.now();
+  while (ex.line.length < EXPLORE.plies) {
+    const next = game.act(state, seat, action, at += 1000);
+    if (!next) break;
+    ex.line.push({ seat, name, action, state: next });
+    ex.shown = ex.line.length - 1;
+    show(rv.at);
+    state = next; seat = turnIn(state);
+    if (seat < 0 || ex.line.length === EXPLORE.plies) break;
+    const r = await think(rv.gameId, state, { ms: EXPLORE.lineMs }).catch(() => null);
+    if (!rv || rv.ex !== ex || ex.run !== run) return;
+    if (!r || !r.action) break;
+    action = r.action; name = nameIn(state, action);
+  }
+  ex.thinking = false;
+  drawExplore();
 }
 
 function draw(moved) {
@@ -94,6 +155,7 @@ function draw(moved) {
   $("rv-first").disabled = $("rv-prev").disabled = at === 0;
   $("rv-next").disabled = $("rv-last").disabled = at === steps.length;
   drawMove(steps[at - 1], entries[at - 1]);
+  drawExplore();
   drawGraph();
   drawSummary();
   drawList(moved);
@@ -121,6 +183,48 @@ function drawMove(step, e) {
   chance.append(el("span", "note", `Chances: ${pct(e.playedValue)}${missed(e) ? `, best play ${pct(e.value)}` : ""}`));
 }
 const pct = v => Math.round(100 * winChance(v)) + "%";
+
+// The computer's picks where the game stands, and the line it played out from one of them.
+function drawExplore() {
+  const box = $("rv-explore"), ex = rv.ex;
+  const toggle = el("button", "ghost small", exploring ? "Hide the computer's moves" : "What would the computer play here?");
+  toggle.addEventListener("click", () => { exploring = !exploring; rv.ex = null; show(rv.at); });
+  box.replaceChildren(toggle);
+  if (!exploring || !ex) return;
+  if (ex.seat < 0) { box.append(el("p", "note", "Nobody has a move here.")); return; }
+  const seat = rv.seats[ex.seat] || { name: "", color: "" };
+  if (typeof ex.top === "string") { box.append(el("p", "note", `Couldn't look: ${ex.top}`)); return; }
+  const head = el("p", "note");
+  head.append(swatch(seat.color), ex.top ? `Best moves for ${seat.name}: pick one to see the computer play on` : `${seat.name} to move. Thinking…`);
+  const picks = el("ol", "rv-picks");
+  // Placeholders while it thinks, so the panel doesn't change height when the moves come in.
+  for (let k = 0; k < EXPLORE.top; k++) {
+    const t = ex.top && ex.top[k], b = el("button", "rv-pick" + (ex.pick === k ? " on" : ""));
+    b.type = "button";
+    b.disabled = !t;
+    b.append(el("span", "rv-n", String(k + 1)), el("b", null, t ? t.name : ""), el("span", "note", t ? pct(t.value) : ""));
+    if (t) b.addEventListener("click", () => playOut(k));
+    const li = el("li");
+    li.append(b);
+    if (ex.top && k >= ex.top.length) li.style.visibility = "hidden";
+    picks.append(li);
+  }
+  box.append(head, picks);
+  if (ex.pick === null) return;
+  const line = el("div", "rv-line-moves");
+  ex.line.forEach((ply, k) => {
+    const b = el("button", "rv-ply" + (ex.shown === k ? " on" : ""));
+    b.type = "button";
+    b.append(swatch((rv.seats[ply.seat] || {}).color), ply.name);
+    b.addEventListener("click", () => { ex.shown = k; show(rv.at); });
+    line.append(b);
+  });
+  if (ex.thinking) line.append(el("span", "note", "…"));
+  const back = el("button", "ghost small", "Back to the game");
+  back.disabled = ex.shown < 0;
+  back.addEventListener("click", () => { ex.shown = -1; show(rv.at); });
+  box.append(line, back);
+}
 
 // One line per player: their chances right after each of their moves.
 function drawGraph() {

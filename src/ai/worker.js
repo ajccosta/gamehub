@@ -2,6 +2,8 @@
 // game is reviewed. Messages (client.js sends them):
 //   {id, job: "move", gameId, game, level, brain}     -> {id, action, value, depth, nodes}
 //   {id, job: "review", gameId, history, ms, brain}   -> {id, entry, k} per move, then {id, done: true}
+//   {id, job: "top", gameId, game, ms, n, brain}      -> {id, result: [{action, name, value}]}: the best
+//                                                        few moves where the game stands (review.js topMoves)
 //   {id, job: "at", gameId, brain, pos, me, depth, alpha, beta, ply, soft, ms}
 //                                                     -> {id, result}: one subtree of a search spread
 //                                                        over several workers (parallel.js)
@@ -9,7 +11,7 @@
 //   {job: "cancel", id}                                stops a review between moves
 // It loads the game's ai.js straight from its folder; the networks a game lists are fetched on demand.
 // The search itself is the game's engine (engine.js): compiled to WebAssembly where the game has one.
-import { reviewMove } from "./review.js";
+import { reviewMove, topMoves } from "./review.js";
 import { searchLevel } from "./levels.js";
 import { engineFor } from "./engine.js";
 
@@ -50,6 +52,9 @@ onmessage = async ({ data: m }) => {
       const level = searchLevel(ai, m.level), pos = ai.encode(m.game);
       const r = engine.search(pos, { ...level, net, table: tableFor(engine, m.gameId + "/" + m.brain) });
       postMessage({ id: m.id, action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes });
+    } else if (m.job === "top") {
+      const pos = ai.encode(m.game), top = topMoves(ai, pos, { ms: m.ms, n: m.n, engine, net, table: tableFor(engine, m.gameId + "/" + m.brain) });
+      postMessage({ id: m.id, result: top.map(t => ({ action: ai.action(t.move, pos), name: ai.describe ? ai.describe(t.move, pos) : String(t.move), value: t.value })) });
     } else if (m.job === "review") {
       const table = engine.newTable(32);
       try {

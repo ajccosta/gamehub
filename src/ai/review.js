@@ -50,6 +50,23 @@ function rate(ai, engine, net, table, pos, k, seat, legal, played, ms) {
     playedName: ai.describe ? ai.describe(played, pos) : String(played), bestName: ai.describe ? ai.describe(r.move, pos) : String(r.move) };
 }
 
+// The moves worth considering in a position, best first: [{move, value}] with values for the player
+// on turn, at most n. The search's choice comes with its value; every other move gets a glance, and
+// the most promising of them are searched again as deep as the best one, so they compare fairly.
+export function topMoves(ai, pos, opts = {}) {
+  const legal = ai.moves(pos), me = ai.turn(pos), n = opts.n || 3, ms = opts.ms || 500;
+  if (!legal.length || me < 0) return [];
+  const engine = opts.engine || jsEngine(ai), net = opts.net, table = opts.table || engine.newTable(opts.mb || 16);
+  try {
+    const r = engine.search(pos, { ms, net, table }), depth = Math.max(0, r.depth - 1);
+    const others = legal.filter(m => m !== r.move)
+      .map(m => ({ move: m, value: engine.valueAt(ai.play(pos, m), me, Math.min(1, depth), { net, table, ms }) }))
+      .sort((a, b) => b.value - a.value).slice(0, n - 1)
+      .map(o => ({ move: o.move, value: engine.valueAt(ai.play(pos, o.move), me, depth, { net, table, ms }) }));
+    return [{ move: r.move, value: r.value }, ...others].sort((a, b) => b.value - a.value);
+  } finally { if (!opts.table) table.free(); }
+}
+
 // Each player's accuracy and how many moves of each class they made.
 export function summary(entries, seats) {
   return seats.map((_, seat) => {

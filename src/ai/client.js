@@ -30,7 +30,8 @@ export const POOL = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2)
 const pool = () => Array.from({ length: POOL }, (_, i) => worker("search" + i));
 const parallel = new Map();   // gameId -> promise: can its engine search in shares
 
-// The move a computer playing `seat` makes in `game` ({action, value, depth, nodes} or an error).
+// The move a computer playing `seat` makes in `game` ({action, value, depth, nodes} or an error). `level`
+// is a level's id, or a level of its own ({ms, maxDepth}) such as the review's.
 export async function think(gameId, game, level, brain) {
   if (!parallel.has(gameId)) parallel.set(gameId, POOL > 1 ? ask(pool()[0], { job: "parallel", gameId }).then(d => d.result, () => false) : Promise.resolve(false));
   if (!await parallel.get(gameId)) return ask(worker("move"), { job: "move", gameId, game, level, brain });
@@ -39,6 +40,9 @@ export async function think(gameId, game, level, brain) {
   const r = await parallelSearch(ai, pos, searchLevel(ai, level), searchers);
   return { action: r.move === null ? null : ai.action(r.move, pos), value: r.value, depth: r.depth, nodes: r.nodes };
 }
+
+// The best few moves where `game` stands, for the review to explore: [{action, name, value}].
+export const topMoves = (gameId, game, { ms = 500, n = 3, brain } = {}) => ask(worker("explore"), { job: "top", gameId, game, ms, n, brain }).then(d => d.result);
 
 // Reviews a game move by move: onEntry(k, entry) as each is done, onDone() at the end. Returns a
 // function that stops it.

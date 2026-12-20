@@ -10,10 +10,10 @@ export const LEVELS = [
   { id: "max", name: "Strongest", ms: 5000 },
 ];
 export const levelById = id => LEVELS.find(l => l.id === id) || LEVELS[1];
-// A level as a game's search runs it: a game whose moves score close together (ai.temperature < 1)
+// A level as a game's search runs it (an id, or a level of its own): a game whose moves score close together (ai.temperature < 1)
 // narrows the random pick to match, so Easy still prefers a good move to a bad one.
 export const searchLevel = (ai, id) => {
-  const l = levelById(id);
+  const l = typeof id === "object" ? id : levelById(id);
   return l.temperature && ai.temperature ? { ...l, temperature: l.temperature * ai.temperature } : l;
 };
 export const levelsOf = ai => (ai && ai.levels) || LEVELS;
