@@ -96,8 +96,9 @@ import pandemonio from "./pandemonio/index.js";
 import ribatejo from "./ribatejo/index.js";
 import canasta from "./canasta/index.js";
 import sueca from "./sueca/index.js";
+import minigolf from "./minigolf/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta, sueca];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta, sueca, minigolf];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

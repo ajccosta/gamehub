@@ -8,6 +8,7 @@
 // last roll has been shown.
 import { W, H, GOAL, DT, SIZES, clamp, clone, goalLine, lineUp, centre, walls, bump, cap } from "./pitch.js";
 import { COLORS } from "./art.js";
+import { nextSeed as next } from "../bodies.js";
 
 export const FR = 5.5, BR = 3.2;           // disc and ball radius
 export const MAX_FLICK = 0.3;             // fastest a disc may be flicked (pitch units per ms)
@@ -128,8 +129,6 @@ export function tick(g, now) {
   return s;
 }
 
-// A number in [0, 1) from the seed, and the next seed (Park–Miller).
-const next = seed => (seed * 48271) % 2147483647;
 
 // How good a roll's end is for `team`: a goal above all, else the ball well up the pitch, and the turn
 // kept.

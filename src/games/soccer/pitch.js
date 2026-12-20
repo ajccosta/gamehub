@@ -3,13 +3,13 @@
 // Math.sqrt). A body is {x, y, vx, vy} moving in pitch units per ms.
 //
 // The pitch stands W × H: team 0 defends the goal at the bottom (y = H), team 1 the one at the top.
+import { clamp } from "../bodies.js";
+export { clamp, clone, bump, cap } from "../bodies.js";
 
 export const W = 100, H = 150, GOAL = 30, DT = 2;
 export const SIZES = [1, 2, 3, 4, 5];
 
 export const snap = t => Math.floor(t / DT) * DT;
-export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const clone = g => JSON.parse(JSON.stringify(g));
 export const inMouth = x => Math.abs(x - W / 2) < GOAL / 2;
 export const goalLine = team => team === 0 ? H : 0;
 // The other team's goal mouth, where a team shoots.
@@ -53,30 +53,4 @@ export function walls(b, r, e, ball) {
   } else if (b.y < r) { b.y = 2 * r - b.y; b.vy = -b.vy * e; }
   else if (b.y > H - r) { b.y = 2 * (H - r) - b.y; b.vy = -b.vy * e; }
   return -1;
-}
-
-// Bounces two touching bodies apart: a (radius ra, mass ma) and b (rb, mb), restitution e. A body of
-// mass 0 is held fixed (a player running wherever they steer). Returns true when they touched.
-export function bump(a, ra, ma, b, rb, mb, e) {
-  let nx = b.x - a.x, ny = b.y - a.y;
-  const d = Math.sqrt(nx * nx + ny * ny), r = ra + rb;
-  if (d >= r) return false;
-  if (d < 1e-9) { nx = 0; ny = 1; } else { nx /= d; ny /= d; }
-  const wa = ma === 0 ? 0 : mb === 0 ? 1 : mb / (ma + mb), wb = 1 - wa; // how much of the push each takes
-  const over = r - d;
-  a.x -= nx * over * wa; a.y -= ny * over * wa;
-  b.x += nx * over * wb; b.y += ny * over * wb;
-  const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-  if (vn < 0) {
-    const j = (1 + e) * vn;
-    a.vx += j * nx * wa; a.vy += j * ny * wa;
-    b.vx -= j * nx * wb; b.vy -= j * ny * wb;
-  }
-  return true;
-}
-
-// Caps a body's speed at max.
-export function cap(b, max) {
-  const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-  if (v > max) { b.vx *= max / v; b.vy *= max / v; }
 }

@@ -1,0 +1,21 @@
+/* Mini Golf. Scoped under .mg: the course fills the stage, the hole and its par sit in a corner and a
+   word after a putt across the middle. */
+.mg { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; outline: none; }
+.mg-course { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mg-can { fill: none; stroke: #fff; stroke-width: .8; opacity: 0; }
+.mg-can.on, .on > .mg-can { animation: mg-pulse .6s ease-in-out infinite alternate; }
+@keyframes mg-pulse { from { opacity: .25; } to { opacity: .95; } }
+.mg-hud {
+  position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 2px;
+  font: 700 20px/1.1 var(--display); pointer-events: none; text-shadow: 0 0 4px var(--bg);
+}
+.mg-hud small { font-size: .65em; opacity: .7; }
+.mg-hud span { font-size: .7em; font-weight: 600; opacity: .85; }
+.mg-hud i { display: flex; align-items: center; gap: 4px; font-size: .6em; font-style: normal; font-weight: 700; }
+.mg-hud em { width: .7em; height: .7em; border-radius: 50%; border: 2px solid #fff; }
+.mg-msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font: 800 clamp(24px, 9cqmin, 64px) var(--display); color: var(--ink);
+  text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg);
+}
+.mg-msg:empty { display: none; }

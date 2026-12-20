@@ -4,7 +4,9 @@
 // result until it has been shown.
 import { FR, BR, MAX_FLICK, roll, turnOf, teamColor, computerTurn } from "./flick.js";
 import { ball, player, COLORS } from "./art.js";
-import { makePitch, orient, toPitch, group, put } from "./stage.js";
+import { DT } from "./pitch.js";
+import { makePitch, orient, group, put } from "./stage.js";
+import { slingshot, replay } from "../slingshot.js";
 import { el } from "../../utils.js";
 
 const FRAME_STEPS = 4;          // the replay keeps every 4th step of the roll
@@ -13,22 +15,25 @@ const GRAB = FR * 2;            // how near a disc a press picks it
 const AIM_LEN = 40;             // the aim line's length at full power
 const MSG_MS = 1400;
 
-let root, P, ballEl, discEls, ringEls, aimEl, scoreEl, msgEl, ctx, G, raf = 0;
-let seen, anim, drag, msg;
+let root, P, ballEl, discEls, ringEls, shot, scoreEl, msgEl, ctx, G, raf = 0;
+let seen, anim, msg;
 
 export const view = {
   mount(stage, c) {
-    ctx = c; G = null; seen = undefined; anim = null; drag = null; msg = null;
+    ctx = c; G = null; seen = undefined; anim = null; msg = null;
     root = el("div", "sc");
     P = makePitch("sc-pitch");
     discEls = []; ringEls = [];
-    aimEl = group(P.layer, `<line x1="0" y1="0" x2="0" y2="0" stroke="${COLORS.aim}" stroke-width="1.6" stroke-dasharray="3 2.4" stroke-linecap="round"/>`);
+    shot = slingshot(P, {
+      pieces: () => mySeat() < 0 ? [] : G.discs.map((d, i) => ({ id: i, x: d.x, y: d.y, team: d.team })).filter(d => d.team === G.turn),
+      fire: (d, vx, vy) => ctx.act({ t: "flick", d, vx, vy }, mySeat()),
+      grab: GRAB, pull: PULL, max: MAX_FLICK, aim: AIM_LEN, color: COLORS.aim,
+    });
     ballEl = group(P.layer, ball(BR));
     scoreEl = el("div", "sc-score ui-scale");
     msgEl = el("div", "sc-msg");
     root.append(P.svg, scoreEl, msgEl);
     stage.append(root);
-    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) P.svg.addEventListener(type, pointer);
     new ResizeObserver(() => G && orient(P, root, flipped())).observe(root);
   },
   render(g, c) {
@@ -42,7 +47,7 @@ export const view = {
       if (g.last && !first) msg = { text: words(g), at: ctx.now() + (anim ? anim.ms : 0) };
     }
     G = g;
-    drag = null;
+    shot.cancel();
     while (discEls.length < g.discs.length) {
       ringEls.push(group(P.layer, `<circle r="${FR + 1.8}" class="sc-can"/>`));
       discEls.push(group(P.layer));
@@ -51,7 +56,7 @@ export const view = {
       const look = teamColor(g, d.team);
       if (discEls[i].dataset.look !== look) { discEls[i].dataset.look = look; discEls[i].innerHTML = player(FR, look, ""); }
     });
-    P.layer.append(aimEl, ...ringEls, ...discEls, ballEl);
+    P.layer.append(shot.line, ...ringEls, ...discEls, ballEl);
     if (!anim) orient(P, root, flipped());
     if (!raf) raf = requestAnimationFrame(frame);
   },
@@ -71,42 +76,8 @@ function words(g) {
 }
 
 function startReplay(g) {
-  const r = g.replay, frames = [];
-  let n = 0;
-  const { ms } = roll(r.discs, r.ball, r.d, r.vx, r.vy, bodies => { if (n++ % FRAME_STEPS === 0) frames.push(bodies.map(b => [b.x, b.y])); });
-  anim = { frames, ms, start: ctx.now(), from: r };
-}
-
-function pointer(e) {
-  const seat = mySeat();
-  if (seat < 0) { drag = null; return; }
-  const p = toPitch(P, e);
-  if (!p) return;
-  if (e.type === "pointerdown") {
-    let best = -1, bd = GRAB;
-    G.discs.forEach((d, i) => {
-      const e2 = Math.hypot(d.x - p.x, d.y - p.y);
-      if (d.team === G.turn && e2 < bd) { best = i; bd = e2; }
-    });
-    if (best < 0) return;
-    e.preventDefault();
-    P.svg.setPointerCapture(e.pointerId);
-    drag = { d: best, seat, x: p.x, y: p.y };
-  } else if (!drag) return;
-  else if (e.type === "pointermove") { drag.x = p.x; drag.y = p.y; }
-  else {
-    const v = flickOf(drag);
-    if (e.type === "pointerup" && v) ctx.act({ t: "flick", d: drag.d, vx: v.vx, vy: v.vy }, drag.seat);
-    drag = null;
-  }
-}
-
-// The flick a drag makes: away from where the pointer was pulled to, harder the further.
-function flickOf(dr) {
-  const o = G.discs[dr.d], dx = o.x - dr.x, dy = o.y - dr.y, len = Math.hypot(dx, dy);
-  if (len < FR * .6) return null;
-  const speed = Math.min(len * PULL, MAX_FLICK);
-  return { vx: dx / len * speed, vy: dy / len * speed };
+  const r = g.replay;
+  anim = replay(each => roll(r.discs, r.ball, r.d, r.vx, r.vy, bodies => each(() => bodies.map(b => [b.x, b.y]))).ms, { every: FRAME_STEPS, dt: DT, start: ctx.now() });
 }
 
 function frame() {
@@ -115,9 +86,8 @@ function frame() {
   const now = ctx.now();
   let at = null;
   if (anim) {
-    const k = Math.floor((now - anim.start) / (FRAME_STEPS * 2));
-    if (k < anim.frames.length) at = anim.frames[k];
-    else { anim = null; orient(P, root, flipped()); ctx.redraw(); }
+    at = anim.at(now);
+    if (!at) { anim = null; orient(P, root, flipped()); ctx.redraw(); }
   }
   draw(at, now);
   raf = requestAnimationFrame(frame);
@@ -132,15 +102,9 @@ function draw(at, now) {
   });
   put(ballEl, at ? at[n][0] : g.ball.x, at ? at[n][1] : g.ball.y);
   const seat = mySeat();
-  ringEls.forEach((r, i) => r.classList.toggle("on", seat >= 0 && g.discs[i].team === g.turn && (!drag || drag.d === i)));
-  // The aim: from the disc the way it will go, as long as it is hard.
-  const v = drag && flickOf(drag);
-  aimEl.style.display = v ? "" : "none";
-  if (v) {
-    const o = g.discs[drag.d], k = AIM_LEN / MAX_FLICK, line = aimEl.firstChild;
-    line.setAttribute("x1", o.x); line.setAttribute("y1", o.y);
-    line.setAttribute("x2", o.x + v.vx * k); line.setAttribute("y2", o.y + v.vy * k);
-  }
+  const held = shot.held();
+  ringEls.forEach((r, i) => r.classList.toggle("on", seat >= 0 && g.discs[i].team === g.turn && (!held || held.id === i)));
+  shot.draw();
   const near = flipped() ? 1 : 0, far = 1 - near, col = t => teamColor(g, t);
   const score = `<b style="color:${col(far)}">${g.score[far]}</b><b style="color:${col(near)}">${g.score[near]}</b>`;
   if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
