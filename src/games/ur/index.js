@@ -2,6 +2,7 @@
 import { newGame, act, removePlayer, movable, offCount, PIECES } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { ai } from "./ai.js";
 
 export default {
   id: "ur",
@@ -49,4 +50,5 @@ export default {
   },
   view,
   demo,
+  ai,
 };
