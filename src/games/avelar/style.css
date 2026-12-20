@@ -1,0 +1,58 @@
+/* Avelar. Scoped under .av; uses the hub's color tokens. Tall stage: the quest track, your card, the
+   seats and the record in a column. Wide stage: the seats on the right, everything else on the left. */
+.av { height: 100%; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.av > * { flex: none; }
+.av-track { order: -2; } .av-me { order: -1; } /* your move above the seats, so a phone shows it without scrolling */
+@container (min-aspect-ratio: 5/4) {
+  .av { display: grid; grid-template-columns: minmax(min(calc(300px * var(--ui, 1)), 50%), min(calc(40% * var(--ui, 1)), 50%)) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr); grid-auto-flow: column; overflow: hidden; }
+  .av-track { grid-column: 1; } .av-me { grid-column: 1; } .av-log { grid-column: 1; align-self: start; overflow-y: auto; max-height: 100%; }
+  .av-seats { grid-column: 2; grid-row: 1 / -1; overflow-y: auto; align-content: start; }
+}
+
+.av-track, .av-me, .av-log { background: var(--panel); border-radius: 18px; padding: 10px 12px; }
+.av-track { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: center; }
+.av-quests { display: flex; gap: 6px; }
+.av-quest { width: 44px; height: 44px; border-radius: 50%; background: var(--cell); border: 2px solid var(--line);
+  display: grid; place-items: center; position: relative; font: 800 18px/1 var(--display); }
+.av-quest.now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.av-quest .av-tok { width: 30px; height: 30px; }
+.av-quest small { position: absolute; bottom: -7px; background: var(--panel); border-radius: 6px; padding: 0 3px;
+  font: 700 10px/1.3 var(--display); color: var(--muted); white-space: nowrap; }
+.av-rejects { display: flex; gap: 4px; }
+.av-rejects i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+.av-rejects i.on { background: var(--danger); border-color: var(--danger); }
+.av-rejects i:last-child { border-style: dashed; }
+.av-flips { display: flex; gap: 3px; }
+.av-flips .av-tok { width: 24px; height: 24px; }
+
+.av-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(84px, 18cqw, 128px), 1fr)); gap: 8px; }
+.av-seat { background: var(--panel); border: 2px solid transparent; border-radius: 14px; padding: 8px 6px 6px; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; font: inherit; text-align: center; min-width: 0; }
+button.av-seat { cursor: pointer; }
+button.av-seat:hover { border-color: var(--line); }
+.av-seat.on-team { border-color: var(--accent); }
+.av-seat.evil { background: color-mix(in srgb, #e59a2f 16%, var(--panel)); }
+.av-seat.out { opacity: .5; }
+.av-seat .av-card { width: 58%; max-width: 70px; display: block; }
+.av-name { font: 700 14px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.av-seat small { color: var(--muted); font-size: 12px; line-height: 1.2; min-height: 1.2em; }
+.av-toks { position: absolute; top: 4px; right: 4px; display: flex; flex-direction: column; gap: 2px; }
+.av-toks span { display: block; line-height: 0; }
+.av-tok { width: 20px; height: 20px; display: inline-block; vertical-align: -.35em; }
+.av-tok-s { width: 14px; height: 14px; display: inline-block; vertical-align: -.2em; }
+
+.av-me { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.av-me:empty { display: none; }
+.av-mine .av-card { width: 74px; display: block; }
+.av-facts { flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.av-facts b { font: 800 18px/1.2 var(--display); }
+.av-facts small { color: var(--muted); }
+.av-acts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.av-acts .note { flex: 1 1 100%; }
+.av-acts button { flex: 1 1 120px; }
+.av-me > .note { flex: 1 1 100%; }
+.av-me > button { flex: 1 1 100%; }
+
+.av-log summary { cursor: pointer; font: 700 14px/1.4 var(--display); }
+.av-log .note { margin-top: 4px; }
