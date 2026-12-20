@@ -166,7 +166,13 @@
         <div class="rv-move" id="rv-move"></div>
       </div>
       <div class="rv-side">
-        <svg class="rv-graph" id="rv-graph" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Each player's winning chances over the game"></svg>
+        <figure class="rv-chart">
+          <figcaption>Each player's chance of winning, after each of their moves</figcaption>
+          <div class="rv-plot">
+            <svg class="rv-graph" id="rv-graph" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Each player's winning chances over the game"></svg>
+            <span class="rv-y" style="top: 0">100%</span><span class="rv-y" style="top: 50%">50%</span><span class="rv-y" style="top: 100%">0%</span>
+          </div>
+        </figure>
         <table class="rv-summary" id="rv-summary"></table>
         <ol class="rv-moves" id="rv-moves"></ol>
       </div>

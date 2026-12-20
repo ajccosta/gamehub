@@ -99,25 +99,26 @@ function draw(moved) {
   drawList(moved);
 }
 
-// The move that led here: who, what, how good, and what was best.
+// The move that led here: who, what, how good, and what was best. Always three lines, so the page
+// below keeps still while stepping through the game.
 function drawMove(step, e) {
-  const box = $("rv-move");
-  box.replaceChildren();
-  if (!step) { box.append(el("span", "note", "Step through the game with the arrows, or pick a move.")); return; }
+  const box = $("rv-move"), [who, best, chance] = [el("div"), el("div"), el("div")];
+  box.replaceChildren(who, best, chance);
+  if (!step) { who.append(el("span", "note", "Step through the game with the arrows, or pick a move.")); return; }
   const seat = rv.seats[step.seat] || { name: "", color: "" };
-  box.append(swatch(seat.color));
-  if (!step.action) { box.append(`${seat.name || "A player"} left the game.`); return; }
-  if (e === undefined) { box.append(`${seat.name} played. `, el("span", "note", "Analysing…")); return; }
-  if (!e) { box.append(`${seat.name} played.`); return; }
+  who.append(swatch(seat.color));
+  if (!step.action) { who.append(`${seat.name || "A player"} left the game.`); return; }
+  if (e === undefined) { who.append(`${seat.name} played. `, el("span", "note", "Analysing…")); return; }
+  if (!e) { who.append(`${seat.name} played.`); return; }
   const c = classify(e);
-  box.append(`${seat.name} played ${e.playedName} `, badge(c), el("b", null, c.name));
+  who.append(`${seat.name} played ${e.playedName} `, badge(c), el("b", null, c.name));
   if (missed(e)) {
-    box.append(el("span", "rv-best", `${e.bestName} was best`));
+    best.append(el("span", "rv-best", `${e.bestName} was best`));
     const t = el("button", "ghost small", rv.best ? "Show what was played" : "Show it before the move");
     t.addEventListener("click", () => { rv.best = !rv.best; show(rv.at); });
-    box.append(t);
+    best.append(t);
   }
-  box.append(el("span", "note rv-chance", `Chances: ${pct(e.playedValue)}${missed(e) ? `, best play ${pct(e.value)}` : ""}`));
+  chance.append(el("span", "note", `Chances: ${pct(e.playedValue)}${missed(e) ? `, best play ${pct(e.value)}` : ""}`));
 }
 const pct = v => Math.round(100 * winChance(v)) + "%";
 
@@ -170,7 +171,11 @@ function drawList(moved) {
     if (c) b.append(badge(c));
   });
   const on = list.children[rv.at - 1];
-  if (moved && on) on.scrollIntoView({ block: "nearest" });
+  // Scrolls the list alone: scrollIntoView would scroll the whole review too, away from the board.
+  if (moved && on) {
+    const top = on.offsetTop - 6, bottom = top + on.offsetHeight + 12 - list.clientHeight;
+    list.scrollTop = Math.max(bottom, Math.min(top, list.scrollTop));
+  }
 }
 
 const badge = c => { const b = el("span", "rv-badge", c.mark); b.style.setProperty("--c", c.color); b.title = c.name; return b; };
