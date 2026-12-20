@@ -403,12 +403,13 @@ function renderResult(game, g, res) {
 // A button that needs a second tap within 3 s; the first tap shows `prompt`.
 export function confirmTap(btn, prompt, action) {
   if (btn.dataset.confirm !== "1") {
-    const was = btn.textContent;
+    btn.dataset.was = btn.textContent;
     btn.dataset.confirm = "1"; btn.textContent = prompt;
-    setTimeout(() => { if (btn.dataset.confirm === "1") { btn.dataset.confirm = ""; btn.textContent = was; } }, 3000);
+    setTimeout(() => { if (btn.dataset.confirm === "1") { btn.dataset.confirm = ""; btn.textContent = btn.dataset.was; } }, 3000);
     return;
   }
-  btn.dataset.confirm = "";
+  // Put the label back now: the button outlives the room (e.g. Leave), and the next tap must ask again.
+  btn.dataset.confirm = ""; btn.textContent = btn.dataset.was;
   action();
 }
 
