@@ -2,13 +2,14 @@
 // the calls, league.js the rules). Matches are ordinary rooms: a match's first player opens one and
 // tells the server its code, the other joins it, and the host reports how it ended like any game.
 // Everything here stays hidden while the server has no tournaments (an older one).
-import { FORMATS, matchOf, standings, champion, gamesOf, mixed, matchGame } from "./league.js";
+import { FORMATS, matchOf, standings, champion, gamesOf, mixed, matchGame, ALL } from "./league.js";
 import { api, auth, myPid, signIn } from "./profile.js";
 import { createGame } from "./host.js";
 import { joinGame } from "./client.js";
-import { myName, homeError } from "./ui.js";
+import { myName, homeError, gameIcon } from "./ui.js";
 import { openSheet, closeSheet, onSheet, sheetOpen } from "./sheets.js";
 import { GAMES, gameById } from "./games/index.js";
+import { openPlayer } from "./player.js";
 import { state } from "./state.js";
 import { $, el, store } from "./utils.js";
 
@@ -19,13 +20,12 @@ let timer = 0;
 // Every match is two players, so only games two can play.
 const playable = game => game.minPlayers <= 2 && game.maxPlayers >= 2;
 const mixing = () => $("t-mix").value === "mix";
-const iconOf = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
 
 // Called with the open rooms' refresh while the home screen shows.
 export async function refreshClub() {
   let list = null, board = null;
   const game = gameById(state.pickedGame);
-  try { [list, board] = await Promise.all([api("/tournaments"), api(`/ratings?game=${game.id}`)]); } catch {}
+  try { [list, board] = await Promise.all([api("/tournaments"), api(`/ratings?game=${boardPool(game)}`)]); } catch {}
   $("club").hidden = !list;
   if (!list) return;
   renderList(list);
@@ -35,7 +35,7 @@ export async function refreshClub() {
 function renderList(list) {
   $("tournaments-note").hidden = list.length > 0;
   $("tournaments").replaceChildren(...list.map(t => {
-    const game = gameById(t.game), li = el("li", "open-room"), icon = iconOf(game), what = el("span", "or-what");
+    const game = gameById(t.game), li = el("li", "open-room"), icon = gameIcon(game), what = el("span", "or-what");
     what.append(el("span", "or-game", t.name), el("span", "or-info",
       [t.games > 1 ? `${t.games} games` : game.name, FORMATS[t.format] ? FORMATS[t.format].name : t.format, `${t.players} ${t.players === 1 ? "player" : "players"}`,
         { open: "open to join", play: "playing", done: "finished" }[t.phase]].join(" · ")));
@@ -55,12 +55,20 @@ function renderList(list) {
   $("t-new-note").textContent = `${game.name} needs more than two players, and tournament matches are one on one.`;
 }
 
+// The leaderboard: the picked game's, or the overall one (ALL) across every game.
+const boardPool = game => store.get("gh-board") === ALL ? ALL : game.id;
 function renderBoard(game, board) {
-  $("ratings-title").textContent = `Leaderboard · ${game.name}`;
+  const all = boardPool(game) === ALL;
+  $("ratings-title").textContent = `Leaderboard · ${all ? "all games" : game.name}`;
+  $("ratings-game").textContent = game.name;
+  for (const b of $("ratings-pool").children) b.classList.toggle("on", (b.dataset.pool === "all") === all);
+  $("ratings-note").textContent = `Nobody is rated${all ? "" : " at this game"} yet. Games between players on different devices count.`;
   $("ratings-note").hidden = board.length > 0;
   $("ratings").replaceChildren(...board.slice(0, 20).map(r => {
-    const li = el("li", r.id === myPid() ? "you" : "");
-    li.append(el("span", "rt-name", r.name), el("span", "rt-r", String(r.r)), el("span", "rt-n", `${r.n} ${r.n === 1 ? "game" : "games"}`));
+    const li = el("li", r.id === myPid() ? "you" : ""), name = el("button", "rt-name link", r.name);
+    name.type = "button";
+    name.onclick = () => openPlayer(r.id, r.name);
+    li.append(name, el("span", "rt-r", String(r.r)), el("span", "rt-n", `${r.n} ${r.n === 1 ? "game" : "games"}`));
     return li;
   }));
 }
@@ -140,8 +148,10 @@ function renderTournament() {
   if (t.phase !== "open" && t.format !== "knockout") {
     const table = el("ol", "t-standings");
     table.append(...standings(t).map(r => {
-      const li = el("li", r.id === me ? "you" : "");
-      li.append(el("span", "rt-name", r.name), el("span", "rt-r", String(r.points)), el("span", "rt-n", `${r.played} played`));
+      const li = el("li", r.id === me ? "you" : ""), who = el("button", "rt-name link", r.name);
+      who.type = "button";
+      who.onclick = () => openPlayer(r.id, r.name);
+      li.append(who, el("span", "rt-r", String(r.points)), el("span", "rt-n", `${r.played} played`));
       return li;
     }));
     out.push(el("label", "", "Standings"), table);
@@ -167,7 +177,7 @@ function gamePicker(t, editing) {
   const on = new Set(gamesOf(t)), list = el("div", "t-games");
   for (const game of editing ? GAMES.filter(playable) : gamesOf(t).map(gameById)) {
     const chip = el(editing ? "button" : "span", "t-game" + (on.has(game.id) ? " on" : ""));
-    chip.append(iconOf(game), el("span", "", game.name));
+    chip.append(gameIcon(game), el("span", "", game.name));
     if (editing) {
       chip.type = "button";
       chip.setAttribute("aria-pressed", on.has(game.id));
@@ -198,6 +208,14 @@ $("t-format").value = store.get("gh-format") || "knockout";
 $("t-format").addEventListener("change", () => store.set("gh-format", $("t-format").value));
 $("t-mix").value = store.get("gh-mix") || "one";
 $("t-mix").addEventListener("change", () => { store.set("gh-mix", $("t-mix").value); refreshClub(); });
+$("ratings-pool").addEventListener("click", e => {
+  const b = e.target.closest("[data-pool]");
+  if (b) { store.set("gh-board", b.dataset.pool === "all" ? ALL : ""); refreshClub(); }
+});
+$("my-profile").addEventListener("click", async () => {
+  if (!auth()) await signIn(myName());
+  if (myPid()) openPlayer(myPid(), myName());
+});
 $("t-new").addEventListener("click", newTournament);
 onSheet("tournament", {
   open() { clearInterval(timer); timer = setInterval(() => reload(), EVERY); },

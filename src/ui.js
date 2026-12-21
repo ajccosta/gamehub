@@ -15,6 +15,8 @@ import { sheetOpen, closeSheet } from "./sheets.js";
 import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
 
+// A game's picture, the same on its card, open rooms, tournaments and profiles.
+export const gameIcon = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
 export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
 export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
 export function show(screen) {
@@ -70,9 +72,7 @@ function gameCards(box, selected, onPick, interactive = true, preview = false) {
   function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id)); b.setAttribute("aria-pressed", g.id === selected); }
-    const icon = el("span", "gc-emoji");
-    if (g.icon) icon.innerHTML = g.icon; else icon.textContent = g.emoji;
-    b.append(icon, el("span", "gc-name", g.name), el("span", "gc-tag", g.tagline),
+    b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", g.tagline),
       el("span", "gc-players", g.minPlayers === g.maxPlayers ? `${g.minPlayers} players` : `${g.minPlayers}–${g.maxPlayers} players`));
     if (preview) previewOn(b, g);
     return b;
@@ -131,8 +131,7 @@ function renderOpenRooms(list) {
   note.hidden = !!(list && list.length);
   note.textContent = list ? "No open rooms right now. Create one, or join a friend's private room by its code." : "Couldn't reach the matchmaking server.";
   $("open-rooms").replaceChildren(...(list || []).map(r => {
-    const game = gameById(r.game), li = el("li", "open-room"), icon = el("span", "gc-emoji");
-    if (game.icon) icon.innerHTML = game.icon; else icon.textContent = game.emoji;
+    const game = gameById(r.game), li = el("li", "open-room"), icon = gameIcon(game);
     const what = el("span", "or-what");
     what.append(el("span", "or-game", r.host ? `${r.host}'s ${game.name}` : game.name), el("span", "or-info",
       [`${r.players}/${r.max} players`, r.phase === "game" && "playing now"].filter(Boolean).join(" · ")));

@@ -69,8 +69,10 @@
       </div>
       <details class="rules-box">
         <summary id="ratings-title">Leaderboard</summary>
+        <div class="seg" id="ratings-pool"><button class="ghost small" type="button" data-pool="game" id="ratings-game">This game</button><button class="ghost small" type="button" data-pool="all">All games</button></div>
         <ol class="ratings" id="ratings"></ol>
         <p class="note" id="ratings-note">Nobody is rated at this game yet. Games between players on different devices count.</p>
+        <button class="ghost small" type="button" id="my-profile">Your ratings and games</button>
       </details>
     </div>
     <details class="rules-box">
@@ -226,6 +228,12 @@
     <div class="sheet-head"><h2>Settings</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
     <div class="prefs-list" id="prefs-list"></div>
     <p class="note">Saved on this device.</p>
+  </div>
+</section>
+<section class="sheet" id="player" role="dialog" aria-label="Player" hidden>
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 id="pl-title">Player</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="t-body" id="pl-body"></div>
   </div>
 </section>
 <section class="sheet" id="tournament" role="dialog" aria-label="Tournament" hidden>

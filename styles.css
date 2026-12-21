@@ -197,6 +197,30 @@ button.t-game:disabled { cursor: default; }
 .status { font: 700 18px/1.3 var(--display); min-height: 1.3em; display: flex; align-items: center; gap: 8px; text-wrap: balance; }
 .status .swatch { width: 18px; height: 18px; }
 .game-foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+/* A player's profile (player.js). */
+button.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+button.link:hover { filter: none; color: var(--accent); }
+#ratings-pool, #my-profile { margin-bottom: 8px; }
+.pl-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pl-stat { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px; background: var(--bg); }
+.pl-stat b { font: 800 20px/1.1 var(--display); }
+.pl-stat span { font-size: 12px; color: var(--muted); }
+.pl-graph { position: relative; height: 70px; padding: 0 2.6em 0 0; border-radius: 10px; background: var(--bg); }
+.pl-graph svg { width: 100%; height: 100%; display: block; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.pl-hi, .pl-lo { position: absolute; right: 6px; font-size: 11px; color: var(--muted); }
+.pl-hi { top: 2px; } .pl-lo { bottom: 2px; }
+.pl-games { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pl-game { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border-left: 4px solid var(--muted); }
+.pl-game.win { border-left-color: #2f9e5b; } .pl-game.loss { border-left-color: var(--danger); }
+.pl-game .gc-emoji { font-size: 22px; }
+.pl-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pl-result { font-weight: 800; }
+.pl-vs, .pl-when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-when { font-size: 12px; color: var(--muted); }
+.pl-r { font-weight: 800; }
+.pl-d { font-size: 13px; color: var(--muted); min-width: 2.6em; text-align: right; }
+.pl-game.win .pl-d { color: #2f9e5b; } .pl-game.loss .pl-d { color: var(--danger); }
 .banner { background: color-mix(in srgb, var(--danger) 14%, var(--panel)); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 
 /* Sheets (sheets.js): chat and settings drop down from the header, over the game, inside the visible

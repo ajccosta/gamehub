@@ -50,6 +50,11 @@ test("players, results, ratings and a tournament on the server", { skip: !WebSoc
   assert.equal((await post("/results", result)).status, 409);   // once per game
   const board = await json("/ratings?game=ur");
   assert.deepEqual(board.map(r => [r.name, r.r, r.n]), [["Bo", 1216, 1], ["Ana Rita", 1184, 1]]);
+  assert.deepEqual((await json("/ratings?game=all")).map(r => [r.name, r.r]), [["Bo", 1216], ["Ana Rita", 1184]]);
+  assert.equal((await post("/results", { ...result, key: "x", game: "all" })).status, 400);
+  const prof = await json(`/players/${bo.id}`);
+  assert.deepEqual([prof.account, prof.ratings.all.w, prof.history[0].result, prof.history[0].t, prof.history[0].vs], [false, 1, "win", tour.code, [{ id: ana.id, name: "Ana Rita" }]]);
+  assert.ok(prof.since > 0);
   tour = await json(`/tournaments/${tour.code}`);
   assert.equal(tour.phase, "done");
   assert.equal(tour.matches[0].winner, bo.id);
@@ -113,6 +118,7 @@ test("signing in links a player to an account, on any browser", { skip: !WebSock
   const once = token({ jti: 1 });
   const laptop = await json("/players/signin", { via: "google", token: once, nonce: "n1", id: ana.id, secret: ana.secret, name: "Ana" });
   assert.equal(laptop.id, ana.id);
+  assert.equal((await (await fetch(`${base}/players/${ana.id}`)).json()).account, true);
   assert.equal((await post("/players/signin", { via: "google", token: once, nonce: "n1", name: "Ana" })).status, 403);   // used
   assert.equal((await json("/players", { ...ana, name: "Ana" })).id, ana.id);
   assert.equal((await json("/players", { ...laptop, name: "Ana" })).id, ana.id);

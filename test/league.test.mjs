@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eloChanges, recordGame, leaderboard, FORMATS, newTournament, joinTournament, leaveTournament, startTournament,
+import { eloChanges, recordGame, leaderboard, newPlayer, upgradePlayer, gamesIn, ratingSeries, ALL, ELO_START, FORMATS, newTournament, joinTournament, leaveTournament, startTournament,
   reportMatch, setMatchRoom, matchOf, standings, champion, setGames, gamesOf, mixed, roundGame } from "../src/league.js";
 
 const entrants = n => {
@@ -25,15 +25,39 @@ test("Elo: the winner gains what the loser drops, more for an upset; a draw betw
   assert.equal(eloChanges([1200, 1200, 1200], [0]).reduce((a, b) => a + b), 0);
 });
 
-test("recording games rates players per game and keeps their recent games", () => {
-  const players = { a: { name: "A", ratings: {}, recent: [] }, b: { name: "B", ratings: {}, recent: [] } };
+test("recording games rates players per game and overall, and keeps their games", () => {
+  const players = { a: newPlayer("A", 1), b: newPlayer("B", 1), c: newPlayer("C", 1) };
   recordGame(players, { game: "ur", at: 5, ids: ["a", "b"], winners: [0] });
-  recordGame(players, { game: "ur", at: 6, ids: ["a", "b"], winners: [0] });
-  assert.equal(players.a.ratings.ur.n, 2);
-  assert.ok(players.a.ratings.ur.r > 1200 && players.b.ratings.ur.r < 1200);
-  assert.deepEqual(players.b.recent[0], { game: "ur", at: 6, won: false, vs: ["A"] });
+  recordGame(players, { game: "ur", at: 6, ids: ["a", "b"], winners: [0], t: "TABCD" });
+  recordGame(players, { game: "hive", at: 7, ids: ["a", "b"], winners: [] });
+  recordGame(players, { game: "hive", at: 8, ids: ["b", "c"], winners: [0] });
+  const { a, b } = players;
+  assert.deepEqual([a.ratings.ur.n, a.ratings.ur.w, a.ratings.ur.l, a.ratings.hive.d], [2, 2, 0, 1]);
+  assert.ok(a.ratings.ur.r > ELO_START && b.ratings.ur.r < ELO_START);
+  // Every game counts toward the overall rating too, rated by the overall ones.
+  assert.deepEqual([b.ratings[ALL].n, b.ratings[ALL].w, b.ratings[ALL].l, b.ratings[ALL].d], [4, 1, 2, 1]);
+  assert.equal(b.ratings.ur.best, ELO_START);
+  assert.equal(a.ratings[ALL].best, Math.max(...ratingSeries(a, ALL)));
+  assert.deepEqual(b.history[2], { game: "ur", at: 6, result: "loss", vs: [{ id: "a", name: "A" }], t: "TABCD",
+    ratings: { ur: [b.ratings.ur.r, b.ratings.ur.r - b.history[3].ratings.ur[0]], [ALL]: [b.history[2].ratings[ALL][0], b.history[2].ratings[ALL][1]] } });
+  assert.equal(b.history[1].result, "draw");
+  assert.deepEqual(gamesIn(b, "hive").map(g => g.at), [8, 7]);
+  assert.equal(gamesIn(b, ALL).length, 4);
+  assert.deepEqual(ratingSeries(b, "ur"), [b.history[3].ratings.ur[0], b.ratings.ur.r]);
   assert.deepEqual(leaderboard(players, "ur").map(r => r.id), ["a", "b"]);
-  assert.deepEqual(leaderboard(players, "hive"), []);
+  assert.deepEqual(leaderboard(players, ALL).map(r => r.id).sort(), ["a", "b", "c"]);
+  assert.deepEqual(leaderboard(players, "pool"), []);
+});
+
+test("a player from an older file keeps their games", () => {
+  const p = upgradePlayer({ name: "Old", ratings: { ur: { r: 1250, n: 3 } }, recent: [{ game: "ur", at: 9, won: true, vs: ["Bo"] }, { game: "ur", at: 4, won: false, vs: ["Bo"] }] });
+  assert.equal(p.recent, undefined);
+  assert.equal(p.since, 4);
+  assert.deepEqual(p.history[0], { game: "ur", at: 9, result: "win", vs: [{ name: "Bo" }], ratings: {} });
+  const players = { o: p, n: newPlayer("New", 10) };
+  recordGame(players, { game: "ur", at: 11, ids: ["o", "n"], winners: [0] });
+  assert.deepEqual([p.ratings.ur.n, p.ratings.ur.w, p.ratings.ur.best], [4, 1, p.ratings.ur.r]);
+  assert.deepEqual(ratingSeries(p, "ur"), [p.ratings.ur.r]);
 });
 
 test("joining, leaving and starting", () => {

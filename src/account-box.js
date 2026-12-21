@@ -4,6 +4,7 @@ import { $, el, store } from "./utils.js";
 import { myName } from "./ui.js";
 import { myPid, signedInWith, startSignIn, finishSignIn, signIn, signOut } from "./profile.js";
 import { signInsOn } from "./accounts.js";
+import { openPlayer } from "./player.js";
 
 let note = "";   // how the last try went, shown until the next one
 export function renderAccount() {
@@ -21,6 +22,7 @@ export function renderAccount() {
   const row = el("div", "seg");
   if (on) row.append(button("Sign out", async () => { note = ""; await signOut(myName()); renderAccount(); }));
   else for (const [via, a] of ways) row.append(button(`Sign in with ${a.name}`, () => { note = ""; startSignIn(via); }));
+  row.append(button("Your ratings and games", () => openPlayer(myPid(), myName())));
   box.append(row, el("p", "note", note || (on ? "Signing out here gives this device a new, unrated player."
     : "We keep only an id for your account: never your email, name or picture.")));
 }

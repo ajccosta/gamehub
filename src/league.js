@@ -2,7 +2,10 @@
 // the hub draws them; both use these plain functions over JSON, so the server only adds who is asking
 // and where it's all kept. Nothing here imports anything, so the server can load it as it is.
 //
-// A player: {name, ratings: {gameId: {r, n}}, recent: [{game, at, won, vs: [names]}]} (n: games rated).
+// A player: {name, since, ratings: {pool: {r, n, w, l, d, best}}, history: [game, newest first]}, where a
+// pool is a game's id or ALL (every game; see POOLS), n the games rated in it, w/l/d its wins, losses and
+// draws and best the highest it has been. A game in the history:
+//   {game, at, result: "win" | "loss" | "draw", vs: [{id, name}], ratings: {pool: [after, change]}, t?: tournament code}
 // A tournament:
 //   {code, name, game, games?: [gameId], format, owner, players: [{id, name}], phase: "open" | "play" | "done",
 //    round, seed, order: [id] (seeded), matches: [{id, round, game, players: [id, id | null],
@@ -13,7 +16,24 @@
 // match is its first player, who tells the server its room code (`room`) so the other can join.
 
 export const ELO_START = 1200, ELO_K = 32;
-export const MAX_ENTRANTS = 32, RECENT = 20, MAX_GAMES = 40;
+export const MAX_ENTRANTS = 32, HISTORY = 300, MAX_GAMES = 40;
+
+// The ratings a game counts toward: its own and the overall one. A new kind (say, per category) is one
+// more entry.
+export const ALL = "all";
+export const POOLS = [game => game, () => ALL];
+const TALLY = { win: "w", loss: "l", draw: "d" };
+// How a game went for one of its n players: everyone or nobody winning is a draw.
+export const outcome = (winners, i, n) => winners.length === 0 || winners.length === n ? "draw" : winners.includes(i) ? "win" : "loss";
+
+export const newPlayer = (name, at) => ({ name, since: at, ratings: {}, history: [] });
+// A player from an older file, which kept {r, n} ratings and `recent`: [{game, at, won, vs: [names]}].
+export function upgradePlayer(p) {
+  if (!p.history) p.history = (p.recent || []).map(g => ({ game: g.game, at: g.at, result: g.won ? "win" : "loss", vs: g.vs.map(name => ({ name })), ratings: {} }));
+  delete p.recent;
+  if (p.since == null && p.history.length) p.since = p.history[p.history.length - 1].at;
+  return p;
+}
 
 // Elo for any number of players: every pair is a game of its own, scored 1 to whoever won and ½ when
 // both or neither did, and each player moves by K/(n-1) of their summed surprise. Returns the changes.
@@ -29,18 +49,28 @@ export function eloChanges(ratings, winners) {
   });
 }
 
-// A finished game between registered players: their ratings for that game and their recent games.
-// `players` is the server's {id: player}; changed in place, as it's the server's store.
-export function recordGame(players, { game, at, ids, winners }) {
-  const ps = ids.map(id => players[id]);
-  const rs = ps.map(p => (p.ratings[game] || { r: ELO_START }).r), ds = eloChanges(rs, winners);
-  ps.forEach((p, i) => {
-    const old = p.ratings[game] || { r: ELO_START, n: 0 };
-    p.ratings[game] = { r: old.r + ds[i], n: old.n + 1 };
-    p.recent = [{ game, at, won: winners.includes(i), vs: ps.filter(q => q !== p).map(q => q.name) }, ...p.recent].slice(0, RECENT);
+// A finished game between registered players: their ratings in each of its pools, and their histories.
+// `players` is the server's {id: player}; changed in place, as it's the server's store. Returns the
+// changes to the game's own ratings.
+export function recordGame(players, { game, at, ids, winners, t }) {
+  const ps = ids.map(id => players[id]), n = ps.length, results = ps.map((p, i) => outcome(winners, i, n));
+  const moves = POOLS.map(pool => pool(game)).map(key => {
+    const old = ps.map(p => ({ r: ELO_START, n: 0, w: 0, l: 0, d: 0, ...p.ratings[key] })), ds = eloChanges(old.map(o => o.r), winners);
+    ps.forEach((p, i) => {
+      const o = old[i], r = o.r + ds[i], k = TALLY[results[i]];
+      p.ratings[key] = { ...o, r, n: o.n + 1, [k]: o[k] + 1, best: Math.max(o.best ?? o.r, r) };
+    });
+    return { key, ds };
   });
-  return ds;
+  ps.forEach((p, i) => {
+    p.history = [{ game, at, result: results[i], vs: ids.flatMap((id, j) => j === i ? [] : [{ id, name: ps[j].name }]),
+      ratings: Object.fromEntries(moves.map(m => [m.key, [p.ratings[m.key].r, m.ds[i]]])), ...(t && { t }) }, ...p.history].slice(0, HISTORY);
+  });
+  return moves[0].ds;
 }
+// A player's games in a pool, newest first, and their rating after each, oldest first (for a graph).
+export const gamesIn = (p, pool) => p.history.filter(g => pool === ALL || g.game === pool);
+export const ratingSeries = (p, pool) => p.history.filter(g => g.ratings && g.ratings[pool]).map(g => g.ratings[pool][0]).reverse();
 export function leaderboard(players, game, max = 50) {
   return Object.entries(players).filter(([, p]) => p.ratings[game])
     .map(([id, p]) => ({ id, name: p.name, r: p.ratings[game].r, n: p.ratings[game].n }))

@@ -17,8 +17,9 @@
 //   POST BASE/players   {id?, secret?, name}  registers a player, or renames one -> {id, secret}
 //   POST BASE/players/signin {via, token, nonce, id?, secret?, name}  -> {id, secret}: see "Sign-ins"
 //   POST BASE/players/signout {pid, secret}  forgets this browser's secret
-//   GET  BASE/players/:id                     -> {id, name, ratings, recent}
-//   GET  BASE/ratings?game=                   -> [{id, name, r, n}], best first
+//   GET  BASE/players/:id                     -> {id, name, since, account, ratings, history}: league.js has the shape;
+//                                                account: whether it's signed in with one (never which)
+//   GET  BASE/ratings?game=                   -> [{id, name, r, n}], best first; game=all for the overall one
 //   POST BASE/results   {id, token, pid, secret, key, game, seats: [pid], winners: [seat], match?: {t, m}}
 //   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
 //   POST BASE/tournaments {pid, secret, name, game, games?, format}    creates one -> the tournament
@@ -141,7 +142,7 @@ setInterval(() => { signups = new Map(); }, 60e3).unref();
 const tooMany = req => { const n = (signups.get(req.ip) || 0) + 1; signups.set(req.ip, n); return n > SIGNUPS_PER_MINUTE; };
 function newPlayer(name) {
   const id = newId(10);
-  db.players[id] = { name, ratings: {}, recent: [] };
+  db.players[id] = league.newPlayer(name, Date.now());
   return id;
 }
 function addSecret(id) {
@@ -235,7 +236,7 @@ app.post(`${BASE}/players/signout`, (req, res) => {
 });
 app.get(`${BASE}/players/:id`, (req, res) => {
   const p = db.players[req.params.id];
-  p ? res.json({ id: req.params.id, ...p }) : res.sendStatus(404);
+  p ? res.json({ id: req.params.id, ...p, account: Object.values(db.accounts).includes(req.params.id) }) : res.sendStatus(404);
 });
 app.get(`${BASE}/ratings`, ready, (req, res) => res.json(league.leaderboard(db.players, text(req.query.game, 24))));
 
@@ -245,16 +246,18 @@ app.post(`${BASE}/results`, ready, (req, res) => {
   const ids = Array.isArray(b.seats) ? b.seats.slice(0, 12).map(x => typeof x === "string" && db.players[x] ? x : null) : [];
   const winners = Array.isArray(b.winners) ? b.winners.filter(i => Number.isInteger(i) && i >= 0 && i < ids.length) : [];
   const key = text(b.id, 40) + ":" + text(b.key, 20), game = text(b.game, 24);
+  if (!game || game === league.ALL) return res.sendStatus(400);
   if (!ids.includes(pid) || db.results.some(r => r.key === key)) return res.sendStatus(409);
   // Only registered players are rated, and each once (a seat played by nobody registered drops out).
   const seats = ids.map((id, i) => ({ id, won: winners.includes(i) })).filter((s, i) => s.id && ids.indexOf(s.id) === i);
   if (seats.length < 2) return res.sendStatus(204);
   const at = Date.now(), wins = seats.flatMap((s, i) => s.won ? [i] : []);
-  league.recordGame(db.players, { game, at, ids: seats.map(s => s.id), winners: wins });
-  db.results = [...db.results, { key, game, at, ids: seats.map(s => s.id), winners: wins }].slice(-MAX_RESULTS);
   // A tournament match: whoever of its two players won it, or a draw.
-  const m = b.match && typeof b.match === "object" && db.tournaments[b.match.t], match = m && m.matches.find(x => x.id === b.match.m);
-  if (match && league.matchGame(m, match) === game && match.players.every(id => seats.some(s => s.id === id)) && match.players.includes(pid)) {
+  let m = b.match && typeof b.match === "object" && db.tournaments[b.match.t], match = m && m.matches.find(x => x.id === b.match.m);
+  if (!(match && league.matchGame(m, match) === game && match.players.every(id => seats.some(s => s.id === id)) && match.players.includes(pid))) m = match = null;
+  league.recordGame(db.players, { game, at, ids: seats.map(s => s.id), winners: wins, t: m ? m.code : undefined });
+  db.results = [...db.results, { key, game, at, ids: seats.map(s => s.id), winners: wins }].slice(-MAX_RESULTS);
+  if (match) {
     const won = match.players.filter(id => seats.find(s => s.id === id).won);
     db.tournaments[m.code] = league.reportMatch(m, match.id, won.length === 1 ? won[0] : "draw") || m;
   }
@@ -308,7 +311,7 @@ const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = n => Array.from(crypto.randomBytes(n), b => CODE_CHARS[b % CODE_CHARS.length]).join("");
 // Deployed beside this file; in the repository it's the hub's own copy.
 import(`${__dirname}/league.mjs`).catch(() => import(`${__dirname}/../src/league.js`))
-  .then(m => { league = m; }, e => console.error("league: " + e.message));
+  .then(m => { league = m; Object.values(db.players).forEach(league.upgradePlayer); }, e => console.error("league: " + e.message));
 
 app.use((err, req, res, next) => res.sendStatus(err.status || 400));
 
