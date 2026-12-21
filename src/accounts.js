@@ -8,6 +8,6 @@
 //   clientId: the hub's id at the provider, which lets it redirect back to signin.html
 //   auth: the provider's sign-in page; scope "openid" alone, so it tells us only an id, no email or name
 export const SIGN_INS = {
-  google: { name: "Google", clientId: "", auth: "https://accounts.google.com/o/oauth2/v2/auth" },
+  google: { name: "Google", clientId: "598167129444-eqci4luttq53p28tc359mca97faq68cj.apps.googleusercontent.com", auth: "https://accounts.google.com/o/oauth2/v2/auth" },
 };
 export const signInsOn = () => Object.entries(SIGN_INS).filter(([, a]) => a.clientId);
