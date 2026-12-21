@@ -400,3 +400,15 @@ body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(s
   .panel > .side { display: flex; flex-direction: column; gap: 14px; }
   .rv-in { max-width: none; }
 }
+
+/* Voice chat: the header's mic button, and the mic beside each player in voice chat (voice.js). */
+#mic-btn.on { background: #2a9d4b; border-color: #2a9d4b; color: #fff; }
+#mic-btn:not(.on) .mic-slash, .voice:not(.muted) .mic-slash { display: none; }
+#mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.voice { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; flex: none;
+  color: var(--ink); cursor: pointer; transition: box-shadow .1s; }
+.voice svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.voice.quiet, .voice.lost { color: var(--muted); }
+.voice.lost { opacity: .45; }
+.voice.muted { color: var(--danger); }
+.voice.speaking { background: #2a9d4b; color: #fff; box-shadow: 0 0 0 3px rgb(42 157 75 / .3); }

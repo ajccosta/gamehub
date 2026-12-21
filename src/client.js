@@ -7,7 +7,7 @@
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, hostLive, addChat, closeRoom, backToLobby, takeRoom, renameSeat } from "./host.js";
+import { hostAct, hostLive, addChat, closeRoom, backToLobby, takeRoom, renameSeat, hostVoice } from "./host.js";
 import { dial } from "./link.js";
 import { myPid } from "./profile.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
@@ -197,4 +197,9 @@ export function sendChat(text) {
 export function sendLobby() {
   if (state.role === "host") backToLobby();
   else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "lobby" });
+}
+// Joins or leaves voice chat ({peer, mic}, or null to leave).
+export function sendVoice(v) {
+  if (state.role === "host") hostVoice("host", v);
+  else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "voice", on: !!v, ...v });
 }

@@ -8,6 +8,7 @@
 import { $, el, store } from "./utils.js";
 import { facingOn } from "./facing.js";
 import { toggleFacing } from "./ui.js";
+import { sync as syncVoice } from "./voice.js";
 
 const root = document.documentElement;
 export const PREFS = [
@@ -18,6 +19,10 @@ export const PREFS = [
     apply: v => { if (v === "auto") delete root.dataset.theme; else root.dataset.theme = v; } },
   { key: "facing", label: "Face player", hint: "With several players on this device, turn the screen toward whoever's turn it is.",
     choices: [[true, "On"], [false, "Off"]], get: facingOn, set: on => toggleFacing(on) },
+  { key: "voice", label: "Voice chat", hint: "In online rooms, hear the players on other devices. Your microphone stays off until you turn it on with the mic button.",
+    choices: [[true, "On"], [false, "Off"]], def: true, apply: () => syncVoice() },
+  { key: "talk", label: "Microphone", hint: "Hold to talk: the mic is on only while you hold its button, or the V key.",
+    choices: [["toggle", "On or off"], ["hold", "Hold to talk"]], def: "toggle", apply: () => syncVoice() },
 ];
 
 const KEY = "gh-prefs";

@@ -14,6 +14,7 @@ import { seatingPicker } from "./seating.js";
 import { sheetOpen, closeSheet } from "./sheets.js";
 import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
+import { voiceBadge } from "./voice.js";
 
 // A game's picture, the same on its card, open rooms, tournaments and profiles.
 export const gameIcon = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
@@ -163,6 +164,8 @@ function renderLobby() {
     const host_ = s.ctrl === "host";
     const tag = s.ai ? computerTag(game, s.ai) : !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
     li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
+    const voice = voiceBadge(s);
+    if (voice) li.append(voice);
     if (host && canHost(s)) {
       const h = el("button", "ghost small", "Make host");
       h.disabled = !!state.handover;
@@ -307,6 +310,8 @@ function renderGame() {
     d.style.setProperty("--c", seat.color);
     if (pick) { d.type = "button"; d.title = `Show ${seat.name}'s board`; d.addEventListener("click", () => { state.viewing = i === turn ? null : i; render(); }); }
     d.append(swatch(seat.color), el("span", "nm", seat.name + (isYou(i) ? " (you)" : "")));
+    const voice = voiceBadge(seat);
+    if (voice) d.append(voice);
     const sc = game.score(g, i);
     if (sc !== "") d.append(el("span", "ct", sc));
     const note = game.note && game.note(g, i);
@@ -443,8 +448,10 @@ function renderChat() {
   $("chat-count").textContent = unread ? String(unread) : "";
 }
 const fromHere = m => state.mine.some(i => state.room.seats[i] && state.room.seats[i].name === m.name);
+// A short message in the same corner as chat.
+export const notice = text => toast({ name: "", text });
 function toast(m) {
-  const t = $("chat-toast"), who = el("b", null, m.name + " ");
+  const t = $("chat-toast"), who = el("b", null, m.name && m.name + " ");
   who.style.color = m.color || "inherit";
   t.replaceChildren(who, m.text);
   t.hidden = false;

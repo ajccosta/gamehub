@@ -31,7 +31,9 @@ export function hostMine(token) {
 }
 export function recolor() { state.room.seats.forEach((s, i) => s.color = colorFor(i)); }
 export function broadcast() {
-  const now = Date.now();
+  const now = Date.now(), voice = state.room.voice;
+  // Voice chat lists only devices that are here now (see voice.js).
+  if (voice) for (const t of Object.keys(voice)) if (t !== "host" && !(state.conns.get(t) && state.conns.get(t).open)) delete voice[t];
   for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: state.room, mine: hostMine(token), now });
   save();
   advertise(true);
@@ -155,6 +157,8 @@ function onHostData(conn, msg) {
   } else if (msg.t === "chat" && conn.token) {
     const seat = room.seats.find(s => s.ctrl === conn.token);
     addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);
+  } else if (msg.t === "voice" && conn.token) {
+    hostVoice(conn.token, msg.on && typeof msg.peer === "string" ? { peer: msg.peer.slice(0, 64), mic: !!msg.mic } : null);
   } else if (msg.t === "lobby" && conn.token && room.phase === "game") {
     // Any seated player can take the room back once the game is over, so nobody waits on the host.
     const game = gameById(room.gameId);
@@ -164,6 +168,14 @@ function onHostData(conn, msg) {
     dropSeat(conn.token);
     conn.close();
   }
+}
+
+// A device joins or leaves voice chat, or turns its mic on or off (null: it's out).
+export function hostVoice(token, v) {
+  const room = state.room, voice = room.voice ||= {};
+  if (JSON.stringify(voice[token] || null) === JSON.stringify(v)) return;
+  if (v) voice[token] = v; else delete voice[token];
+  broadcast();
 }
 
 // A dropped connection only marks the seat offline: the player usually comes straight back.
@@ -363,6 +375,7 @@ export function handOver(token, staying) {
   // Leaving takes this device's players with it, as if each had left.
   if (!staying) for (const ctrl of room.seats.filter(s => !isRemote(s) && !isAI(s)).map(s => s.ctrl)) dropSeat(ctrl);
   const handed = JSON.parse(JSON.stringify(room));
+  delete handed.voice;  // every device announces itself again to the new host
   for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
   send(c, { t: "handover", room: handed });
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
