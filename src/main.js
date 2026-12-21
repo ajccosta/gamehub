@@ -8,7 +8,8 @@ import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./ne
 import { toggleFullscreen } from "./screen.js";
 import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
-import { loadPlayer, signIn } from "./profile.js";
+import { loadPlayer, signIn, onSignInAnswer } from "./profile.js";
+import { renderAccount, finishAccount } from "./account-box.js";
 import "./tournaments.js";
 import { onSheet, openSheet } from "./sheets.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
@@ -27,8 +28,10 @@ const hashCode = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
 renderHome();
 await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
-// This browser's player on the server, for ratings and tournaments: registered once, renamed as needed.
-signIn(myName());
+// This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
+// or the account's player when coming back from signing in (src/account-box.js).
+if (!(await finishAccount())) signIn(myName());
+onSignInAnswer(finishAccount);
 if (!resumeHost()) resumeClient();
 // A shared game (…/#game=<code>, share.js) opens in the review.
 async function openShared() {
@@ -90,7 +93,7 @@ $("chat-form").addEventListener("submit", e => {
 });
 // On a phone, don't pop the keyboard over the messages you opened chat to read.
 onSheet("chat", { open() { markChatRead(); if (matchMedia("(pointer: fine)").matches) $("chat-input").focus(); } });
-onSheet("prefs", { open: renderPrefs });
+onSheet("prefs", { open: () => { renderAccount(); renderPrefs(); } });
 $("chat-toast").addEventListener("click", () => openSheet("chat"));
 addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !s.ai)) e.preventDefault(); });
 

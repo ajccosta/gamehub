@@ -58,5 +58,62 @@ test("players, results, ratings and a tournament on the server", { skip: !WebSoc
   await new Promise(r => setTimeout(r, 2300));
   const saved = JSON.parse(readFileSync(data, "utf8"));
   assert.equal(saved.players[bo.id].ratings.ur.r, 1216);
-  assert.notEqual(saved.secrets[bo.id], bo.secret);
+  assert.ok(saved.secrets[bo.id].length && !JSON.stringify(saved).includes(bo.secret));
+});
+
+// Signing in with Google: the server checks the token against the keys it fetches, here from a little
+// server of our own with a key made for the test, and keeps only the account's id.
+test("signing in links a player to an account, on any browser", { skip: !WebSocket && "the server's packages aren't installed" }, async t => {
+  const { generateKeyPairSync, sign } = await import("node:crypto"), http = await import("node:http");
+  const key = generateKeyPairSync("rsa", { modulusLength: 2048 }), other = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const certs = http.createServer((req, res) => res.end(JSON.stringify({ keys: [{ ...key.publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256" }] })));
+  await new Promise(r => certs.listen(0, "127.0.0.1", r));
+  t.after(() => certs.close());
+  const port = 9800 + Math.floor(Math.random() * 500), data = join(mkdtempSync(join(tmpdir(), "gh-")), "data.json");
+  const server = spawn(process.execPath, ["relay/matchmaker-server.cjs"], { stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, PORT: port, DATA: data, GOOGLE_CLIENT_ID: "hub", GOOGLE_KEYS_URL: `http://127.0.0.1:${certs.address().port}/certs` } });
+  t.after(() => server.kill());
+  await new Promise(r => server.stdout.once("data", r));
+  const base = `http://127.0.0.1:${port}/gh`;
+  const post = (path, body) => fetch(base + path, { method: "POST", body: JSON.stringify(body) });
+  const json = async (path, body) => (await post(path, body)).json();
+  for (let i = 0; i < 50 && (await post("/players", {})).status === 503; i++) await new Promise(r => setTimeout(r, 50));
+
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url"), now = Math.floor(Date.now() / 1000);
+  const token = (claims = {}, k = key.privateKey) => {
+    const body = b64({ alg: "RS256", kid: "k1" }) + "." + b64({ iss: "https://accounts.google.com", aud: "hub", sub: "s1", nonce: "n1",
+      iat: now, exp: now + 3600, email: "ana@example.com", ...claims });
+    return body + "." + sign("sha256", Buffer.from(body), k).toString("base64url");
+  };
+  const signin = (body, claims, k) => post("/players/signin", { via: "google", token: token(claims, k), nonce: "n1", ...body });
+
+  // Ana played unsigned on her laptop; signing in keeps that player, and both secrets work.
+  const ana = await json("/players", { name: "Ana" });
+  for (const [claims, k, nonce] of [[{ aud: "else" }], [{ exp: now - 3600 }], [{ iss: "https://evil.example" }], [{}, other.privateKey], [{}, undefined, "n2"]])
+    assert.equal((await post("/players/signin", { via: "google", token: token(claims, k), nonce: nonce || "n1", ...ana })).status, 403);
+  const once = token({ jti: 1 });
+  const laptop = await json("/players/signin", { via: "google", token: once, nonce: "n1", id: ana.id, secret: ana.secret, name: "Ana" });
+  assert.equal(laptop.id, ana.id);
+  assert.equal((await post("/players/signin", { via: "google", token: once, nonce: "n1", name: "Ana" })).status, 403);   // used
+  assert.equal((await json("/players", { ...ana, name: "Ana" })).id, ana.id);
+  assert.equal((await json("/players", { ...laptop, name: "Ana" })).id, ana.id);
+
+  // On her phone, which had its own unsigned player, signing in makes it Ana again.
+  const phone0 = await json("/players", { name: "Player" });
+  const phone = await json("/players/signin", { via: "google", token: token({ jti: 2 }), nonce: "n1", id: phone0.id, secret: phone0.secret, name: "Player" });
+  assert.deepEqual([phone.id, phone.name], [ana.id, "Ana"]);
+  // Someone else's account doesn't take a player that's already linked to Ana's.
+  const bo = await json("/players/signin", { via: "google", token: token({ sub: "s2" }), nonce: "n1", ...laptop, name: "Bo" });
+  assert.notEqual(bo.id, ana.id);
+
+  // Signing out on the phone forgets only the phone's secret.
+  assert.equal((await post("/players/signout", { pid: phone.id, secret: phone.secret })).status, 204);
+  assert.notEqual((await json("/players", { ...phone, name: "Ana" })).id, ana.id);
+  assert.equal((await json("/players", { ...laptop, name: "Ana" })).id, ana.id);
+
+  // Only the account's id is kept, never its email.
+  await new Promise(r => setTimeout(r, 2300));
+  const saved = readFileSync(data, "utf8");
+  assert.deepEqual(JSON.parse(saved).accounts, { "google:s1": ana.id, "google:s2": bo.id });
+  assert.ok(!saved.includes("example.com"));
 });

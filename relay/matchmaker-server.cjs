@@ -15,6 +15,8 @@
 //   POST BASE/report    {ok, via, ms, ...}  a flat object of short values; no addresses or names
 //   WS   BASE/pipe      see "Pipes"
 //   POST BASE/players   {id?, secret?, name}  registers a player, or renames one -> {id, secret}
+//   POST BASE/players/signin {via, token, nonce, id?, secret?, name}  -> {id, secret}: see "Sign-ins"
+//   POST BASE/players/signout {pid, secret}  forgets this browser's secret
 //   GET  BASE/players/:id                     -> {id, name, ratings, recent}
 //   GET  BASE/ratings?game=                   -> [{id, name, r, n}], best first
 //   POST BASE/results   {id, token, pid, secret, key, game, seats: [pid], winners: [seat], match?: {t, m}}
@@ -72,7 +74,7 @@ app.use(["lobbies", "report", "players", "ratings", "results", "tournaments"].ma
   res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Cache-Control": "no-store" });
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
-}, express.json({ limit: "2kb", type: () => true }));
+}, express.json({ limit: "4kb", type: () => true }));
 app.get(`${BASE}/lobbies`, (req, res) => { prune(); res.json([...rooms.values()].map(r => r.room)); });
 app.post(`${BASE}/lobbies`, (req, res) => {
   const { id, token, room } = req.body || {};
@@ -109,7 +111,9 @@ app.post(`${BASE}/report`, (req, res) => {
 
 // Players, results and tournaments.
 let league = null;   // src/league.js, loaded below
-let db = { players: {}, secrets: {}, tournaments: {}, results: [] };
+// secrets: pid -> [hash], one per browser signed in as that player (an older file has one string).
+// accounts: "google:<sub>" -> pid, for players who signed in with an account.
+let db = { players: {}, secrets: {}, accounts: {}, tournaments: {}, results: [] };
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA, "utf8")) }; } catch (e) { if (e.code !== "ENOENT") console.error("data: " + e.message); }
 let saving = null;
 function save() {
@@ -120,7 +124,10 @@ function save() {
 }
 const hash = s => crypto.createHash("sha256").update(String(s)).digest("hex");
 const newId = n => crypto.randomBytes(n).toString("base64url").slice(0, n);
-const who = b => b && typeof b.pid === "string" && db.secrets[b.pid] && db.secrets[b.pid] === hash(b.secret) ? b.pid : null;
+const MAX_SECRETS = 8;   // browsers per player; the oldest is dropped
+const secretsOf = id => [db.secrets[id] || []].flat();
+const owns = (id, secret) => typeof id === "string" && typeof secret === "string" && secretsOf(id).includes(hash(secret));
+const who = b => b && owns(b.pid, b.secret) ? b.pid : null;
 const ready = (req, res, next) => league ? next() : res.sendStatus(503);
 const summary = t => ({ code: t.code, name: t.name, game: t.game, format: t.format, phase: t.phase, players: t.players.length,
   owner: (t.players.find(p => p.id === t.owner) || {}).name || "" });
@@ -131,20 +138,100 @@ function forget(now = Date.now()) {
 
 let signups = new Map();   // address -> sign-ups this minute
 setInterval(() => { signups = new Map(); }, 60e3).unref();
+const tooMany = req => { const n = (signups.get(req.ip) || 0) + 1; signups.set(req.ip, n); return n > SIGNUPS_PER_MINUTE; };
+function newPlayer(name) {
+  const id = newId(10);
+  db.players[id] = { name, ratings: {}, recent: [] };
+  return id;
+}
+function addSecret(id) {
+  const secret = newId(22);
+  db.secrets[id] = [...secretsOf(id), hash(secret)].slice(-MAX_SECRETS);
+  return secret;
+}
 app.post(`${BASE}/players`, ready, (req, res) => {
   const b = req.body || {}, name = text(b.name, 16).trim() || "Player";
-  let id = typeof b.id === "string" && db.secrets[b.id] === hash(b.secret) ? b.id : null, secret = id ? b.secret : null;
+  let id = owns(b.id, b.secret) ? b.id : null, secret = id ? b.secret : null;
   if (!id) {
-    const n = (signups.get(req.ip) || 0) + 1;
-    signups.set(req.ip, n);
-    if (n > SIGNUPS_PER_MINUTE) return res.sendStatus(429);
-    id = newId(10); secret = newId(22);
-    db.secrets[id] = hash(secret);
-    db.players[id] = { name, ratings: {}, recent: [] };
+    if (tooMany(req)) return res.sendStatus(429);
+    id = newPlayer(name); secret = addSecret(id);
   }
   db.players[id].name = name;
   save();
   res.json({ id, secret });
+});
+
+// Sign-ins. Playing never needs one: an account only lets someone be the same player (ratings,
+// recent games, tournaments) on another browser or after clearing this one. The hub gets a signed
+// token from the account's provider (src/accounts.js) and the server checks it here, against the
+// provider's published keys, so no call goes to the provider for any player. Only the provider's
+// fixed user id ("sub") is kept, never an email, name or picture.
+//   A known account gets its player and a new secret for this browser. A new one takes over the
+// browser's own player if it brought one (so its ratings carry on), or else a new player.
+// A provider: {issuers, audience (its client id, from the environment), keys (URL of its JWKS)}.
+const PROVIDERS = {
+  google: { issuers: ["https://accounts.google.com", "accounts.google.com"], audience: process.env.GOOGLE_CLIENT_ID,
+    keys: process.env.GOOGLE_KEYS_URL || "https://www.googleapis.com/oauth2/v3/certs" },
+};
+const SKEW = 300;   // seconds of clock difference allowed
+const keyCache = {};   // provider -> {at, keys: {kid: KeyObject}}
+const getJSON = url => new Promise((ok, fail) => {
+  (url.startsWith("https:") ? require("node:https") : http).get(url, r => {
+    let s = "";
+    r.on("data", d => { s += d; if (s.length > 1e5) r.destroy(); }).on("end", () => { try { ok(JSON.parse(s)); } catch (e) { fail(e); } });
+  }).on("error", fail).setTimeout(5000, function () { this.destroy(new Error("timeout")); });
+});
+async function keysOf(via, kid) {
+  const c = keyCache[via];
+  if (c && c.keys[kid] && Date.now() - c.at < 6 * 3600e3) return c.keys[kid];
+  if (c && Date.now() - c.at < 60e3) return c.keys[kid];   // fetched just now: an unknown kid stays unknown
+  const { keys = [] } = await getJSON(PROVIDERS[via].keys);
+  const out = {};
+  for (const k of keys) try { if (k.kty === "RSA" && k.kid) out[k.kid] = crypto.createPublicKey({ key: k, format: "jwk" }); } catch {}
+  keyCache[via] = { at: Date.now(), keys: out };
+  return out[kid];
+}
+const seen = new Map();   // hash of a token already used -> its expiry, so each token signs in once
+// The provider's user id when the token is good, else null.
+async function verify(via, token, nonce) {
+  const p = PROVIDERS[via];
+  if (!p || !p.audience || typeof token !== "string" || typeof nonce !== "string" || !nonce) return null;
+  const [h, b, sig] = token.split(".");
+  if (!sig) return null;
+  let head, claims;
+  try { head = JSON.parse(Buffer.from(h, "base64url")); claims = JSON.parse(Buffer.from(b, "base64url")); } catch { return null; }
+  if (head.alg !== "RS256") return null;
+  const key = await keysOf(via, head.kid).catch(() => null);
+  if (!key || !crypto.verify("sha256", Buffer.from(h + "." + b), key, Buffer.from(sig, "base64url"))) return null;
+  const now = Date.now() / 1000, aud = [claims.aud].flat();
+  if (!p.issuers.includes(claims.iss) || !aud.includes(p.audience) || !(claims.exp + SKEW > now) || claims.iat - SKEW > now
+    || claims.nonce !== nonce || typeof claims.sub !== "string" || !claims.sub) return null;
+  for (const [k, exp] of seen) if (exp + SKEW < now) seen.delete(k);
+  const th = hash(token);
+  if (seen.has(th)) return null;
+  seen.set(th, claims.exp);
+  return claims.sub;
+}
+app.post(`${BASE}/players/signin`, ready, async (req, res) => {
+  const b = req.body || {}, via = text(b.via, 16), name = text(b.name, 16).trim() || "Player";
+  if (!PROVIDERS[via]) return res.sendStatus(400);
+  const sub = await verify(via, b.token, b.nonce);
+  if (!sub) return res.sendStatus(403);
+  const account = via + ":" + sub, linked = new Set(Object.values(db.accounts));
+  let id = db.players[db.accounts[account]] ? db.accounts[account] : null;
+  if (!id && owns(b.id, b.secret) && !linked.has(b.id)) id = b.id;
+  if (!id) { if (tooMany(req)) return res.sendStatus(429); id = newPlayer(name); }
+  db.accounts[account] = id;
+  const secret = addSecret(id);
+  save();
+  res.json({ id, secret, name: db.players[id].name });
+});
+app.post(`${BASE}/players/signout`, (req, res) => {
+  const b = req.body || {};
+  if (!who(b)) return res.sendStatus(403);
+  db.secrets[b.pid] = secretsOf(b.pid).filter(s => s !== hash(b.secret));
+  save();
+  res.sendStatus(204);
 });
 app.get(`${BASE}/players/:id`, (req, res) => {
   const p = db.players[req.params.id];

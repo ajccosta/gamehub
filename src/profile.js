@@ -4,10 +4,13 @@
 import { serverURL, peerToken } from "./net.js";
 import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
+import { SIGN_INS } from "./accounts.js";
+import { rand, store } from "./utils.js";
 
 const KEY = "player";
-let me = null;   // {id, secret}
+let me = null;   // {id, secret, via?}: via is the account it's signed in with, if any
 export const myPid = () => me ? me.id : undefined;
+export const signedInWith = () => me && me.via ? SIGN_INS[me.via] : null;
 export const auth = () => me ? { pid: me.id, secret: me.secret } : null;
 
 // A call to the server: GET without a body, POST with one. Throws on anything but success.
@@ -23,8 +26,54 @@ export async function api(route, body) {
 export async function loadPlayer() { me = await idbGet(KEY, null); }
 // Registers this browser's player the first time, and tells the server its name when it changes.
 export async function signIn(name) {
-  try { me = await api("/players", { ...(me && { id: me.id, secret: me.secret }), name }); idbSet(KEY, me); } catch {}
+  try {
+    const r = await api("/players", { ...(me && { id: me.id, secret: me.secret }), name });
+    me = me && me.id === r.id ? { ...me, ...r } : r;   // a new player isn't signed in to anything
+    idbSet(KEY, me);
+  } catch {}
   return me;
+}
+
+// Signing in with an account (src/accounts.js), only ever on the player's tap. The provider's page
+// opens in a pop-up, or in this page if pop-ups are blocked; either way it comes back to signin.html,
+// which leaves the answer in localStorage for finishSignIn. state and nonce tie that answer to this
+// request: the server checks the nonce is the one inside the provider's signed token.
+const PENDING = "gh-signin", RESULT = "gh-signin-result";
+export function startSignIn(via) {
+  const a = SIGN_INS[via], pending = { via, state: rand(12), nonce: rand(12), popup: true };
+  const url = a.auth + "?" + new URLSearchParams({ client_id: a.clientId, redirect_uri: new URL("signin.html", location.href).href,
+    response_type: "id_token", scope: "openid", state: pending.state, nonce: pending.nonce, prompt: "select_account" });
+  store.set(PENDING, JSON.stringify(pending));
+  store.set(RESULT, "");
+  if (!window.open(url, "gh-signin", "popup,width=480,height=640")) {
+    store.set(PENDING, JSON.stringify({ ...pending, popup: false }));
+    location.assign(url);
+  }
+}
+// Finishes a sign-in signin.html has answered -> {ok, name: the player's name on the server}, or null
+// when there's none waiting or the player backed out.
+export async function finishSignIn(name) {
+  let pending = null, got = null;
+  try { pending = JSON.parse(store.get(PENDING)); got = JSON.parse(store.get(RESULT)); } catch {}
+  if (!pending || !got) return null;
+  store.set(PENDING, ""); store.set(RESULT, "");
+  if (!got.token || got.state !== pending.state) return got.error === "access_denied" ? null : { ok: false };
+  try {
+    const r = await api("/players/signin", { via: pending.via, token: got.token, nonce: pending.nonce, ...(me && { id: me.id, secret: me.secret }), name });
+    me = { id: r.id, secret: r.secret, via: pending.via };
+    idbSet(KEY, me);
+    return { ok: true, name: r.name };
+  } catch { return { ok: false }; }
+}
+// Calls back when signin.html answers a pop-up (localStorage tells other tabs of the same site).
+export function onSignInAnswer(fn) { addEventListener("storage", e => { if (e.key === RESULT && e.newValue) fn(); }); }
+// This browser stops being that player and gets a new, unrated one; the account keeps the old one.
+export async function signOut(name) {
+  const a = auth();
+  if (a) await api("/players/signout", a).catch(() => {});
+  me = null;
+  await idbSet(KEY, null);
+  return signIn(name);
 }
 
 // The host tells the server how a game ended, once, when its room has two or more registered players.

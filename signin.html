@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing in…</title>
+<style>body { font: 16px system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; color: #555; }</style>
+<p>Signing in…</p>
+<script>
+// Where the sign-in provider sends the browser back (src/accounts.js). Hands its answer to the hub's
+// page through localStorage, which picks it up (src/profile.js), then closes this pop-up, or, when
+// the sign-in ran in the page itself because pop-ups were blocked, goes back to the hub.
+const got = Object.fromEntries(new URLSearchParams(location.hash.slice(1) || location.search.slice(1)));
+let pending = null;
+try { pending = JSON.parse(localStorage.getItem("gh-signin")); } catch {}
+try { localStorage.setItem("gh-signin-result", JSON.stringify({ token: got.id_token || null, state: got.state || null, error: got.error || null })); } catch {}
+history.replaceState(null, "", location.pathname);
+if (pending && pending.popup) { window.close(); setTimeout(() => location.replace("./"), 500); }
+else location.replace("./");
+</script>

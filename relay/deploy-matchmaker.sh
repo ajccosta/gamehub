@@ -44,9 +44,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-read -r HOST SITE PATH_ < <(node --input-type=module -e "
+# The sign-in client id comes from src/accounts.js: the server checks Google's tokens are meant for it.
+read -r HOST SITE PATH_ GOOGLE_ID < <(node --input-type=module -e "
   const { RELAY, MATCHMAKER: m } = await import('file://$HUB/src/ice.js');
-  console.log(RELAY.host, m.host, m.path);")
+  const { SIGN_INS: s } = await import('file://$HUB/src/accounts.js');
+  console.log(RELAY.host, m.host, m.path, s.google.clientId || '-');")
+[ "$GOOGLE_ID" = "-" ] && GOOGLE_ID=""
 
 SSH=(ssh -o StrictHostKeyChecking=accept-new -i "$KEY" "$USER_NAME@$HOST")
 
@@ -99,7 +102,7 @@ WorkingDirectory=/opt/gamehub-peer
 ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
 # Players, ratings and tournaments are kept in /var/lib/gamehub-peer.
 StateDirectory=gamehub-peer
-Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_ DATA=/var/lib/gamehub-peer/data.json
+Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_ DATA=/var/lib/gamehub-peer/data.json GOOGLE_CLIENT_ID=$GOOGLE_ID
 Restart=always
 RestartSec=3
 TimeoutStopSec=5
