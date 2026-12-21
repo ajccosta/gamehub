@@ -42,3 +42,15 @@ test("everyone leaving ends it", () => {
   assert.ok(g.done);
   assert.deepEqual(highway.result(g).winners, []);
 });
+
+test("the lobby's settings pick the race: track, car and the rest, unknown values falling back", () => {
+  const players = [{ name: "A", color: 0 }, { name: "B", color: 1 }];
+  assert.deepEqual(highway.newGame(players, {}, 1).race,
+    { track: "voronoi", car: "sprint", laps: 3, size: 60, hills: 60, collisions: 0 });
+  assert.deepEqual(highway.newGame(players, { track: 1, car: 10, laps: 5, size: 120, hills: 0, collisions: 1 }, 1).race,
+    { track: "circuit", car: "formula", laps: 5, size: 120, hills: 0, collisions: 1 });
+  assert.deepEqual(highway.newGame(players, { track: 99, car: -1, laps: 7 }, 1).race,
+    { track: "voronoi", car: "sprint", laps: 3, size: 60, hills: 60, collisions: 0 });
+  const laps = highway.settings.find(s => s.key === "laps");
+  assert.ok(laps.hidden({ track: 4 }) && !laps.hidden({ track: 0 }), "a hill climb has no laps");
+});

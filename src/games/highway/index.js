@@ -1,5 +1,5 @@
 // The High Way: the hub-facing module (see games/index.js for the shape).
-import { newGame, act, removePlayer, winners, MAX_PLAYERS } from "./rules.js";
+import { newGame, act, removePlayer, winners, MAX_PLAYERS, SETTINGS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
@@ -17,8 +17,9 @@ export default {
   rules: [
     "A racing game of its own, played in the browser: everyone in the room lines up on the same track. It's a big download (about 15 MB) the first time.",
     "Steer with the arrow keys, or tilt and tap on a phone. First across the line wins.",
+    "The lobby picks the track and the car everyone drives.",
   ],
-  settings: [],
+  settings: SETTINGS,
   newGame: (players, settings, now) => newGame(players, settings, now),
   act: (g, seat, a, now) => act(g, seat, a, now),
   removePlayer,

@@ -5,9 +5,41 @@
 
 export const MAX_PLAYERS = 8;
 
+// The race the lobby picks. Each option's `race` names what it sets in the race server's lobby (its
+// LobbyApi Fields; `track` is the track type), or `car` for the car everyone drives, which goes in the
+// page link. A new option is one entry here: the lobby's dropdown, the summary and the request follow.
+const TRACKS = [["voronoi", "Country"], ["circuit", "Circuit"], ["mixed", "Mixed"], ["tiles", "Tiles"], ["climb", "Hill climb"]];
+const CARS = [["sprint", "Sprint"], ["drifter", "Drifter"], ["muscle", "Muscle"], ["nimble", "Nimble"], ["gt", "GT"], ["wagon", "Wagon"],
+  ["roadster", "Roadster"], ["rally", "Rally"], ["trophy", "Trophy"], ["classic", "Classic"], ["formula", "Formula"], ["kart", "Kart"],
+  ["van", "Van"], ["pickup", "Pickup"]];
+const climb = st => TRACKS[st.track]?.[0] === "climb";
+const pick = list => () => list.map(([, label], i) => [i, label]);
+
+export const SETTINGS = [
+  { key: "track", race: "track", label: "Track", def: 0, options: pick(TRACKS), value: v => TRACKS[v][0], summary: v => TRACKS[v][1].toLowerCase() },
+  { key: "car", race: "car", label: "Car", def: 0, options: pick(CARS), value: v => CARS[v][0], summary: v => `everyone in the ${CARS[v][1]}` },
+  { key: "laps", race: "laps", label: "Laps", def: 3, options: () => [1, 2, 3, 5, 10].map(v => [v, String(v)]),
+    summary: v => `${v} lap${v === 1 ? "" : "s"}`, hidden: climb },
+  { key: "size", race: "size", label: "Length", def: 60, options: () => [[30, "Short"], [60, "Medium"], [120, "Long"], [240, "Very long"]],
+    summary: v => ({ 30: "short", 60: "", 120: "long", 240: "very long" })[v] },
+  { key: "hills", race: "hills", label: "Hills", def: 60, options: () => [[0, "Flat"], [30, "Rolling"], [60, "Hilly"], [90, "Mountains"]],
+    summary: v => ({ 0: "flat", 30: "rolling", 60: "", 90: "mountains" })[v] },
+  { key: "collisions", race: "collisions", label: "Collisions", def: 0, options: () => [[0, "Off"], [1, "On"]], summary: v => v ? "collisions on" : "" },
+];
+
+// The race the settings pick: {track: "circuit", car: "gt", laps: 5, ...}, by each option's `race` name.
+export function raceOf(settings) {
+  const race = {};
+  for (const d of SETTINGS) {
+    const v = settings && Object.hasOwn(settings, d.key) && d.options(2).some(([k]) => k === settings[d.key]) ? settings[d.key] : d.def;
+    race[d.race] = d.value ? d.value(v) : v;
+  }
+  return race;
+}
+
 export function newGame(players, settings, now) {
   return { players: players.map(p => ({ name: p.name, color: p.color, out: false })), seed: Math.floor(now) % 2147483647,
-    room: null, a: null, places: null, error: null, done: false };
+    race: raceOf(settings), room: null, a: null, places: null, error: null, done: false };
 }
 
 const ACTIONS = {

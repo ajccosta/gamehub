@@ -12,13 +12,19 @@ async function askRoom(g) {
   asked = g.seed;
   try {
     const r = await fetch(`${HIGHWAY.api}/lobbies`, { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ seats: g.players.length, seed: g.seed }), signal: AbortSignal.timeout(10000) });
+      body: JSON.stringify({ ...race(g), seats: g.players.length, seed: g.seed }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error(`The race server said ${r.status}.`);
     const { room, a } = await r.json();
     ctx.act({ t: "room", room, a }, 0);
   } catch (e) {
     ctx.act({ t: "failed", why: e.name === "TimeoutError" ? "The race server didn't answer." : e.message }, 0);
   }
+}
+
+// What the race server's lobby takes: the race but the car (a game from before the settings has none).
+function race(g) {
+  const { car, ...track } = g.race || {};
+  return track;
 }
 
 // The build posts {highway: "result", places} when the race ends; the first seat's device passes it on.
@@ -58,7 +64,7 @@ export const view = {
     }
     const me = ctx.mine.find(i => !g.players[i].out);
     if (me === undefined || g.a === "demo") return picture(`${g.players.filter(p => !p.out).length} drivers are racing.`);
-    const url = `${HIGHWAY.web}index.html?a=${encodeURIComponent(g.a)}&room=${g.room}&name=${encodeURIComponent(g.players[me].name)}&seed=${g.seed}`;
+    const url = `${HIGHWAY.web}index.html?a=${encodeURIComponent(g.a)}&room=${g.room}&name=${encodeURIComponent(g.players[me].name)}&seed=${g.seed}${g.race?.car ? `&car=${g.race.car}` : ""}`;
     if (shown === url) return;
     root.replaceChildren();
     frame = el("iframe", "hw-frame");
