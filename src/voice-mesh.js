@@ -15,3 +15,10 @@ export function links(voice, me) {
     .filter(([token, v]) => token !== me && v && v.peer && v.peer !== mine.peer)
     .map(([token, v]) => ({ token, peer: v.peer, mic: !!v.mic, dial: mine.peer < v.peer }));
 }
+
+// The voice call as seen from `me`: the other devices in it, whoever started it first (each device says
+// when it joined, `since`). Nobody is in a call until they start one or pick up.
+export const inCall = (voice, me) => Object.entries(voice || {})
+  .filter(([token, v]) => token !== me && v && v.peer)
+  .sort(([, a], [, b]) => (a.since || 0) - (b.since || 0))
+  .map(([token]) => token);

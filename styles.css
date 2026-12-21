@@ -282,6 +282,14 @@ body:not(.in-game) #app > *, body.in-game :is(header, .banner, .chips, #info, .s
 .hdr-right { display: flex; align-items: center; gap: 10px; }
 button.icon { padding: 6px; width: 36px; height: 36px; display: grid; place-items: center; }
 button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* A phone's header holds up to six buttons (with a voice call on): a smaller logo, no room code (the
+   lobby shows it), and the buttons a little closer. */
+@media (max-width: 480px) {
+  header .logo { font-size: 22px; }
+  header .code-pill { display: none; }
+  .hdr-right { gap: 6px; }
+  .hdr-right button.icon { width: 32px; height: 32px; padding: 5px; }
+}
 .fs-off, .fullscreen .fs-on { display: none; }
 .fullscreen .fs-off { display: inline; }
 .tag.off { color: var(--danger); }
@@ -401,9 +409,25 @@ body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(s
   .rv-in { max-width: none; }
 }
 
-/* Voice chat: the header's mic button, and the mic beside each player in voice chat (voice.js). */
+/* Voice calls: the header's phone and mic buttons, the incoming call, and the mic beside each player in
+   the call (voice.js). In a call the phone turns red and over, to hang up. */
+#call-btn svg { transition: transform .15s; }
+#call-btn.in { background: var(--danger); border-color: var(--danger); color: #fff; }
+#call-btn.in svg { transform: rotate(135deg); }
+.ring { position: fixed; z-index: 7; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); left: 50%; transform: translateX(-50%);
+  width: min(420px, calc(100vw - 32px)); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px;
+  background: var(--panel); border: 1px solid #2a9d4b; border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .25); zoom: var(--ui, 1); }
+.ring[hidden] { display: none; }
+.ring-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; flex: none; background: #2a9d4b; color: #fff;
+  animation: ring-shake 1.2s ease-in-out infinite; }
+.ring-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+#ring-text { flex: 1 1 160px; font-weight: 600; }
+.ring-do { display: flex; gap: 8px; margin-left: auto; }
+#ring-pick { background: #2a9d4b; border-color: #2a9d4b; color: #fff; }
+@keyframes ring-shake { 0%, 50%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+@media (prefers-reduced-motion: reduce) { .ring-icon { animation: none; } }
 #mic-btn.on { background: #2a9d4b; border-color: #2a9d4b; color: #fff; }
-#mic-btn:not(.on) .mic-slash, .voice:not(.muted) .mic-slash { display: none; }
+#mic-btn.on .mic-slash, .voice:not(.muted) .mic-slash { display: none; }
 #mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
 .voice { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; flex: none;
   color: var(--ink); cursor: pointer; transition: box-shadow .1s; }

@@ -158,7 +158,7 @@ function onHostData(conn, msg) {
     const seat = room.seats.find(s => s.ctrl === conn.token);
     addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);
   } else if (msg.t === "voice" && conn.token) {
-    hostVoice(conn.token, msg.on && typeof msg.peer === "string" ? { peer: msg.peer.slice(0, 64), mic: !!msg.mic } : null);
+    hostVoice(conn.token, msg.on && typeof msg.peer === "string" ? { peer: msg.peer.slice(0, 64), mic: !!msg.mic, since: Number(msg.since) || 0 } : null);
   } else if (msg.t === "lobby" && conn.token && room.phase === "game") {
     // Any seated player can take the room back once the game is over, so nobody waits on the host.
     const game = gameById(room.gameId);
@@ -170,7 +170,7 @@ function onHostData(conn, msg) {
   }
 }
 
-// A device joins or leaves voice chat, or turns its mic on or off (null: it's out).
+// A device joins or leaves the voice call, or turns its mic on or off (null: it's out).
 export function hostVoice(token, v) {
   const room = state.room, voice = room.voice ||= {};
   if (JSON.stringify(voice[token] || null) === JSON.stringify(v)) return;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { links, deviceOf } from "../src/voice-mesh.js";
+import { links, deviceOf, inCall } from "../src/voice-mesh.js";
 
 test("seats map to the device they're played from", () => {
   assert.equal(deviceOf({ ctrl: "host" }), "host");
@@ -31,4 +31,12 @@ test("a device not in voice chat calls nobody, and nobody lists a stale twin of 
   assert.deepEqual(links({ a: { peer: "x" } }, "b"), []);
   assert.deepEqual(links(undefined, "a"), []);
   assert.deepEqual(links({ a: { peer: "x" }, b: { peer: "x" }, c: null }, "a"), []);
+});
+
+test("a call lists the others in it, whoever started it first", () => {
+  const voice = { host: { peer: "room-ABCDE", since: 30 }, a: { peer: "p-zz", since: 10 }, b: { peer: "p-aa", since: 20 } };
+  assert.deepEqual(inCall(voice, "b"), ["a", "host"]);
+  assert.deepEqual(inCall(voice, "c"), ["a", "b", "host"]);
+  assert.deepEqual(inCall({}, "a"), []);
+  assert.deepEqual(inCall(null, "a"), []);
 });
