@@ -40,10 +40,6 @@
       <label for="name">Your name</label>
       <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
     </div>
-    <div class="field">
-      <label>Pick a game</label>
-      <div class="game-cards" id="home-games"></div>
-    </div>
     <button id="create">Create room</button>
     <button id="vs-ai" class="ghost" hidden>Play the computer</button>
     <div class="divider">or join a friend's room</div>
@@ -61,7 +57,7 @@
       <div class="field">
         <label>Tournaments</label>
         <ul class="open-rooms" id="tournaments"></ul>
-        <p class="note" id="tournaments-note">No tournaments right now. Pick a game above and start one.</p>
+        <p class="note" id="tournaments-note">No tournaments right now. Pick a game below and start one.</p>
         <div class="row">
           <select id="t-format" aria-label="Format"></select>
           <button class="ghost small" id="t-new">New tournament</button>
@@ -78,6 +74,10 @@
       <summary id="home-rules-title">How to play</summary>
       <ol class="rules" id="home-rules"></ol>
     </details>
+    <div class="field">
+      <label>Pick a game</label>
+      <div class="game-cards" id="home-games"></div>
+    </div>
   </section>
 
   <!-- Lobby -->
