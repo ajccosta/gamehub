@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { newGame, act } from "../src/games/avelar/rules.js";
 import { demo } from "../src/games/avelar/demo.js";
 import { ai } from "../src/games/avelar/ai.js";
+import { determinize, rate } from "../src/games/avelar/plan.js";
+import { worlds } from "../src/games/avelar/brain.js";
+import { knowledge } from "../src/games/avelar/roles.js";
+import { reviewMove } from "../src/ai/review.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const ALL = { percival: 1, morgana: 1, mordred: 1, oberon: 1, lancelot: 1, lunatic: 1, brute: 1, trickster: 1, lady: 1 };
@@ -33,4 +37,39 @@ test("the computer's hook plays the seat on turn and answers votes", () => {
   assert.deepEqual(ai.moves(ai.encode(after)), []);
   assert.equal(ai.respond(after, 0).t, "vote");
   assert.equal(ai.respond(g, 1), null);
+});
+
+test("a seat's guess at the hidden characters keeps what it knows and nothing it doesn't", () => {
+  let g = newGame(players(7), { percival: 1, morgana: 1, lady: 1 }, 99);
+  while (g.phase !== "vote") g = act(g, demo(g).seat, demo(g).action);
+  g = act(g, 0, { t: "vote", yes: true });
+  g = act(g, 3, { t: "vote", yes: false });
+  let seed = 1;
+  const rand = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
+  for (let me = 0; me < 7; me++) for (let k = 0; k < 10; k++) {
+    const d = determinize(g, me, rand, worlds(g, me));
+    assert.equal(d.roles[me], g.roles[me]);
+    assert.deepEqual([...d.roles].sort(), [...g.roles].sort());
+    assert.deepEqual(knowledge(d, me), knowledge(g, me));
+    assert.deepEqual(Object.keys(d.votes).map(Number), me === 0 || me === 3 ? [me] : [], "other seats' votes stay hidden");
+  }
+});
+
+test("every level plays legal moves, and the review rates them", () => {
+  let g = newGame(players(5), { percival: 1, morgana: 1 }, 3), k = 0;
+  const history = { start: g, steps: [] }, levels = ["easy", "normal", "hard", "max"];
+  while (!g.done) {
+    const seat = demo(g).seat, t0 = Date.now(), action = ai.decide(g, seat, levels[k++ % 4]);
+    assert.ok(Date.now() - t0 < 3000, "a move took too long");
+    const next = act(g, seat, action);
+    assert.ok(next, `${JSON.stringify(action)} in ${g.phase} was refused`);
+    history.steps.push({ seat, action, state: next });
+    g = next;
+  }
+  for (const k of [0, 1, history.steps.length - 1]) {
+    const e = reviewMove(ai, history, k, {});
+    assert.deepEqual(e, rate(history, k));
+    assert.ok(e.legal >= 1 && e.played < e.legal && e.best < e.legal && e.loss >= 0 && e.loss <= 1, JSON.stringify(e));
+    assert.ok(Math.abs(e.value) <= 1 && e.value >= e.playedValue - 1e-9 && typeof e.playedName === "string");
+  }
 });

@@ -65,6 +65,10 @@
 //         for every seat)
 //       respond?(game, seat) -> an action or null: what a computer seat off its turn does now (answer
 //         a trade offer, say). The driver plays it after a moment; the search never sees it.
+//       decide?(game, seat, level) -> action: for games the search can't play (hidden roles), the
+//         computer's move for any seat at a level id, in the worker; the driver asks it for the seat
+//         on turn and for those respond names
+//       rate?(history, k, opts) -> what reviewMove returns: such a game's own rating of a move
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.

@@ -17,7 +17,7 @@ export function driveAI() {
   if (game.ai && game.ai.respond && answering !== g) answerOffers(room, game, g);
   if (!game.ai || turn < 0 || !seat || !seat.ai || game.result(g) || thinking === g) return;
   const job = thinking = g, t0 = Date.now();
-  think(game.id, g, seat.ai.level, seat.ai.brain).then(r => {
+  think(game.id, g, seat.ai.level, seat.ai.brain, turn).then(r => {
     const still = () => thinking === job && state.room === room && room.game === g;
     const go = () => {
       if (!still()) return;
@@ -30,14 +30,17 @@ export function driveAI() {
 }
 
 // Computers not on the move answer what asks them (a trade offer) through the game's ai.respond,
-// one at a time and after a moment, like a player reading it.
+// one at a time and after a moment, like a player reading it. A game that decides for itself (ai.decide)
+// works the answer out in the worker at the seat's level; respond only says who has something to answer.
 function answerOffers(room, game, g) {
   const i = room.seats.findIndex((seat, i) => seat && seat.ai && game.ai.respond(g, i));
   if (i < 0) return;
   answering = g;
-  setTimeout(() => {
+  const t0 = Date.now(), seat = room.seats[i];
+  const answer = game.ai.decide ? think(game.id, g, seat.ai.level, seat.ai.brain, i).then(r => r.action) : Promise.resolve(game.ai.respond(g, i));
+  answer.then(action => setTimeout(() => {
     if (answering !== g) return;
     answering = null;
-    if (state.room === room && room.game === g) hostAct(i, game.ai.respond(g, i));
-  }, MIN_WAIT);
+    if (state.room === room && room.game === g && action) hostAct(i, action);
+  }, Math.max(0, MIN_WAIT - (Date.now() - t0))), e => { console.error("computer player", e); if (answering === g) answering = null; });
 }

@@ -1,6 +1,8 @@
 // Runs the search off the page's thread, so the board keeps animating while a computer thinks or a
 // game is reviewed. Messages (client.js sends them):
-//   {id, job: "move", gameId, game, level, brain}     -> {id, action, value, depth, nodes}
+//   {id, job: "move", gameId, game, level, brain, seat}
+//                                                     -> {id, action, value, depth, nodes} (seat: for
+//                                                        games that decide for themselves, ai.decide)
 //   {id, job: "review", gameId, history, ms, brain}   -> {id, entry, k} per move, then {id, done: true}
 //   {id, job: "at", gameId, brain, pos, me, depth, alpha, beta, ply, soft, ms}
 //                                                     -> {id, result}: one subtree of a search spread
@@ -46,6 +48,8 @@ onmessage = async ({ data: m }) => {
     else if (m.job === "at") {
       const { pos, me, depth, alpha, beta, ply, soft, ms } = m;
       postMessage({ id: m.id, result: engine.searchAt(pos, me, depth, { alpha, beta, ply, soft, ms, net, table: tableFor(engine, m.gameId + "/" + m.brain, 16) }) });
+    } else if (m.job === "move" && ai.decide) {
+      postMessage({ id: m.id, action: ai.decide(m.game, m.seat, m.level) });
     } else if (m.job === "move") {
       const level = levelById(m.level), pos = ai.encode(m.game);
       const r = engine.search(pos, { ...level, net, table: tableFor(engine, m.gameId + "/" + m.brain) });

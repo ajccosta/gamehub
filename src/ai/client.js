@@ -31,7 +31,8 @@ const pool = () => Array.from({ length: POOL }, (_, i) => worker("search" + i));
 const parallel = new Map();   // gameId -> promise: can its engine search in shares
 
 // The move a computer playing `seat` makes in `game` ({action, value, depth, nodes} or an error).
-export async function think(gameId, game, level, brain) {
+export async function think(gameId, game, level, brain, seat) {
+  if (gameById(gameId).ai.decide) return ask(worker("move"), { job: "move", gameId, game, level, brain, seat });
   if (!parallel.has(gameId)) parallel.set(gameId, POOL > 1 ? ask(pool()[0], { job: "parallel", gameId }).then(d => d.result, () => false) : Promise.resolve(false));
   if (!await parallel.get(gameId)) return ask(worker("move"), { job: "move", gameId, game, level, brain });
   const ai = gameById(gameId).ai, pos = ai.encode(game);
