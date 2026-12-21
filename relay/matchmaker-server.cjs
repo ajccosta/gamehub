@@ -21,8 +21,8 @@
 //   GET  BASE/ratings?game=                   -> [{id, name, r, n}], best first
 //   POST BASE/results   {id, token, pid, secret, key, game, seats: [pid], winners: [seat], match?: {t, m}}
 //   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
-//   POST BASE/tournaments {pid, secret, name, game, format}            creates one -> the tournament
-//   POST BASE/tournaments/:code {pid, secret, do, match?, room?}       join, leave, start, cancel, room
+//   POST BASE/tournaments {pid, secret, name, game, games?, format}    creates one -> the tournament
+//   POST BASE/tournaments/:code {pid, secret, do, match?, room?, games?}  join, leave, start, cancel, room, games
 //
 // A player's secret (only its hash is kept) is what lets a browser act as that player. A result comes
 // from a room's host, connected here right now, who must be one of the players in it; the server
@@ -129,7 +129,7 @@ const secretsOf = id => [db.secrets[id] || []].flat();
 const owns = (id, secret) => typeof id === "string" && typeof secret === "string" && secretsOf(id).includes(hash(secret));
 const who = b => b && owns(b.pid, b.secret) ? b.pid : null;
 const ready = (req, res, next) => league ? next() : res.sendStatus(503);
-const summary = t => ({ code: t.code, name: t.name, game: t.game, format: t.format, phase: t.phase, players: t.players.length,
+const summary = t => ({ code: t.code, name: t.name, game: t.game, games: t.games ? t.games.length : 1, format: t.format, phase: t.phase, players: t.players.length,
   owner: (t.players.find(p => p.id === t.owner) || {}).name || "" });
 function forget(now = Date.now()) {
   for (const [code, t] of Object.entries(db.tournaments))
@@ -254,7 +254,7 @@ app.post(`${BASE}/results`, ready, (req, res) => {
   db.results = [...db.results, { key, game, at, ids: seats.map(s => s.id), winners: wins }].slice(-MAX_RESULTS);
   // A tournament match: whoever of its two players won it, or a draw.
   const m = b.match && typeof b.match === "object" && db.tournaments[b.match.t], match = m && m.matches.find(x => x.id === b.match.m);
-  if (match && m.game === game && match.players.every(id => seats.some(s => s.id === id)) && match.players.includes(pid)) {
+  if (match && league.matchGame(m, match) === game && match.players.every(id => seats.some(s => s.id === id)) && match.players.includes(pid)) {
     const won = match.players.filter(id => seats.find(s => s.id === id).won);
     db.tournaments[m.code] = league.reportMatch(m, match.id, won.length === 1 ? won[0] : "draw") || m;
   }
@@ -277,19 +277,21 @@ app.post(`${BASE}/tournaments`, ready, (req, res) => {
   if (Object.keys(db.tournaments).length >= MAX_TOURNAMENTS) return res.sendStatus(503);
   let code;
   do code = "T" + newCode(4); while (db.tournaments[code]);
-  const t = league.newTournament({ code, name: text(b.name, 32).trim() || "Tournament", game: text(b.game, 24), format: text(b.format, 16),
+  const t = league.newTournament({ code, name: text(b.name, 32).trim() || "Tournament", game: text(b.game, 24), games: gameList(b.games), format: text(b.format, 16),
     owner: { id: pid, name: db.players[pid].name }, at: Date.now() });
   if (!t) return res.sendStatus(400);
   db.tournaments[code] = t;
   save();
   res.json(t);
 });
+const gameList = games => Array.isArray(games) ? games.slice(0, 64).map(g => text(g, 24)) : undefined;
 // What a player can do to a tournament: each gives the tournament as it is after, or null if not allowed.
 const TOURNAMENT_ACTIONS = {
   join: (t, pid) => league.joinTournament(t, { id: pid, name: db.players[pid].name }),
   leave: (t, pid) => league.leaveTournament(t, pid),
   start: (t, pid) => t.owner === pid ? league.startTournament(t, crypto.randomInt(2 ** 31)) : null,
   cancel: (t, pid) => t.owner === pid && t.phase !== "done" ? "gone" : null,
+  games: (t, pid, b) => league.setGames(t, pid, gameList(b.games)),
   room: (t, pid, b) => /^[A-Z0-9]{5}$/.test(String(b.room)) ? league.setMatchRoom(t, String(b.match), pid, b.room) : null,
 };
 app.post(`${BASE}/tournaments/:code`, ready, (req, res) => {

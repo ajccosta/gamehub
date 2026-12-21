@@ -2,13 +2,13 @@
 // the calls, league.js the rules). Matches are ordinary rooms: a match's first player opens one and
 // tells the server its code, the other joins it, and the host reports how it ended like any game.
 // Everything here stays hidden while the server has no tournaments (an older one).
-import { FORMATS, matchOf, standings, champion } from "./league.js";
+import { FORMATS, matchOf, standings, champion, gamesOf, mixed, matchGame } from "./league.js";
 import { api, auth, myPid, signIn } from "./profile.js";
 import { createGame } from "./host.js";
 import { joinGame } from "./client.js";
 import { myName, homeError } from "./ui.js";
 import { openSheet, closeSheet, onSheet, sheetOpen } from "./sheets.js";
-import { gameById } from "./games/index.js";
+import { GAMES, gameById } from "./games/index.js";
 import { state } from "./state.js";
 import { $, el, store } from "./utils.js";
 
@@ -17,7 +17,9 @@ let shown = null;   // the tournament open in its sheet
 let timer = 0;
 
 // Every match is two players, so only games two can play.
-const playable = game => game.minPlayers <= 2;
+const playable = game => game.minPlayers <= 2 && game.maxPlayers >= 2;
+const mixing = () => $("t-mix").value === "mix";
+const iconOf = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
 
 // Called with the open rooms' refresh while the home screen shows.
 export async function refreshClub() {
@@ -33,20 +35,23 @@ export async function refreshClub() {
 function renderList(list) {
   $("tournaments-note").hidden = list.length > 0;
   $("tournaments").replaceChildren(...list.map(t => {
-    const game = gameById(t.game), li = el("li", "open-room"), icon = el("span", "gc-emoji"), what = el("span", "or-what");
-    if (game.icon) icon.innerHTML = game.icon; else icon.textContent = game.emoji;
+    const game = gameById(t.game), li = el("li", "open-room"), icon = iconOf(game), what = el("span", "or-what");
     what.append(el("span", "or-game", t.name), el("span", "or-info",
-      [game.name, FORMATS[t.format] ? FORMATS[t.format].name : t.format, `${t.players} ${t.players === 1 ? "player" : "players"}`,
+      [t.games > 1 ? `${t.games} games` : game.name, FORMATS[t.format] ? FORMATS[t.format].name : t.format, `${t.players} ${t.players === 1 ? "player" : "players"}`,
         { open: "open to join", play: "playing", done: "finished" }[t.phase]].join(" · ")));
     const b = el("button", "ghost small", "View");
     b.addEventListener("click", () => openTournament(t.code));
     li.append(icon, what, b);
     return li;
   }));
-  const game = gameById(state.pickedGame);
-  $("t-new").textContent = `New ${game.name} tournament`;
-  $("t-new").disabled = !playable(game);
-  $("t-new-note").hidden = playable(game);
+  const game = gameById(state.pickedGame), ok = mixing() || playable(game);
+  $("t-mix-one").textContent = game.name;
+  $("t-new").textContent = mixing() ? "New mixed tournament" : `New ${game.name} tournament`;
+  $("t-new").disabled = !ok;
+  $("t-new-note").hidden = ok;
+  // A mixed tournament is on points, so no knockout.
+  for (const o of $("t-format").options) o.disabled = mixing() && !FORMATS[o.value].draws;
+  if ($("t-format").selectedOptions[0].disabled) $("t-format").value = Object.keys(FORMATS).find(f => FORMATS[f].draws);
   $("t-new-note").textContent = `${game.name} needs more than two players, and tournament matches are one on one.`;
 }
 
@@ -66,7 +71,9 @@ async function newTournament() {
   if (!auth()) await signIn(myName());
   if (!auth()) { homeError("Couldn't reach the matchmaking server."); return; }
   try {
-    const t = await api("/tournaments", { ...auth(), name: `${myName()}'s ${game.name} cup`, game: game.id, format: $("t-format").value });
+    // A mixed one starts with every game two can play; its owner narrows them down in its sheet.
+    const games = mixing() ? GAMES.filter(playable).map(g => g.id) : undefined;
+    const t = await api("/tournaments", { ...auth(), name: `${myName()}'s ${games ? "mixed" : game.name} cup`, game: game.id, games, format: $("t-format").value });
     openTournament(t.code, t);
   } catch { homeError("Couldn't make the tournament. Try again in a moment."); }
 }
@@ -94,6 +101,7 @@ async function act(what, extra) {
 
 const ROUND_NAMES = ["Final", "Semi-finals", "Quarter-finals"];
 function roundName(t, r) {
+  if (mixed(t)) { const m = t.matches.find(x => x.round === r); return `Round ${r}` + (m ? ` · ${gameById(matchGame(t, m)).name}` : ""); }
   if (t.format !== "knockout") return `Round ${r}`;
   let size = 1;
   while (size < t.order.length) size *= 2;
@@ -104,7 +112,7 @@ function renderTournament() {
   const t = shown, me = myPid(), game = gameById(t.game), name = id => (t.players.find(p => p.id === id) || {}).name || "—";
   const mine = t.players.some(p => p.id === me), owner = t.owner === me;
   $("t-title").textContent = t.name;
-  const out = [el("p", "note", [game.name, FORMATS[t.format].name, `code ${t.code}`].join(" · "))];
+  const out = [el("p", "note", [mixed(t) ? `${gamesOf(t).length} games, a random one each round` : game.name, FORMATS[t.format].name, `code ${t.code}`].join(" · "))];
   const buttons = el("div", "row");
   const button = (label, onClick, cls = "small") => { const b = el("button", cls, label); b.addEventListener("click", onClick); buttons.append(b); return b; };
 
@@ -117,7 +125,8 @@ function renderTournament() {
   const m = me && matchOf(t, me);
   if (m) {
     const other = name(m.players.find(id => id !== me)), hosting = m.players[0] === me;
-    out.push(el("p", "", `Your ${roundName(t, m.round).toLowerCase()} match is against ${other}.`));
+    out.push(el("p", "", mixed(t) ? `Your round ${m.round} match is ${gameById(matchGame(t, m)).name} against ${other}.`
+      : `Your ${roundName(t, m.round).toLowerCase()} match is against ${other}.`));
     if (hosting) button(m.room ? "Open your match room again" : "Open your match room", () => playMatch(t, m));
     else if (m.room) button(`Join ${other}'s room`, () => { closeSheet(); joinGame(m.room); });
     else button(`Waiting for ${other} to open the room…`, () => {}).disabled = true;
@@ -126,6 +135,7 @@ function renderTournament() {
   if (won) out.push(el("p", "t-champion", `🏆 ${name(won)} won the tournament.`));
   if (owner && t.phase !== "done") button("Cancel the tournament", () => act("cancel"), "ghost small");
   if (buttons.children.length) out.push(buttons);
+  if (mixed(t)) out.push(...gamePicker(t, owner && t.phase === "open"));
 
   if (t.phase !== "open" && t.format !== "knockout") {
     const table = el("ol", "t-standings");
@@ -152,10 +162,27 @@ function renderTournament() {
   $("t-body").replaceChildren(...out);
 }
 
+// A mixed tournament's games: chips its owner can switch on and off until it starts (two at least).
+function gamePicker(t, editing) {
+  const on = new Set(gamesOf(t)), list = el("div", "t-games");
+  for (const game of editing ? GAMES.filter(playable) : gamesOf(t).map(gameById)) {
+    const chip = el(editing ? "button" : "span", "t-game" + (on.has(game.id) ? " on" : ""));
+    chip.append(iconOf(game), el("span", "", game.name));
+    if (editing) {
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", on.has(game.id));
+      chip.disabled = on.has(game.id) && on.size <= 2;
+      chip.addEventListener("click", () => act("games", { games: GAMES.filter(g => on.has(g.id) !== (g.id === game.id)).map(g => g.id) }));
+    }
+    list.append(chip);
+  }
+  return [el("label", "", editing ? `Games (${on.size}): tap to leave one out or put it back` : `Games (${on.size})`), list];
+}
+
 // This player hosts the match: a room for it, whose code goes to the server once it's open online.
 function playMatch(t, m) {
   closeSheet();
-  createGame(t.game, { t: t.code, m: m.id });
+  createGame(matchGame(t, m), { t: t.code, m: m.id });
   const start = Date.now(), code = t.code, wait = setInterval(() => {
     const room = state.room;
     if (!room || !room.match || room.match.t !== code || Date.now() - start > 60e3) { clearInterval(wait); return; }
@@ -169,6 +196,8 @@ function playMatch(t, m) {
 $("t-format").replaceChildren(...Object.entries(FORMATS).map(([id, f]) => { const o = el("option", "", f.name); o.value = id; return o; }));
 $("t-format").value = store.get("gh-format") || "knockout";
 $("t-format").addEventListener("change", () => store.set("gh-format", $("t-format").value));
+$("t-mix").value = store.get("gh-mix") || "one";
+$("t-mix").addEventListener("change", () => { store.set("gh-mix", $("t-mix").value); refreshClub(); });
 $("t-new").addEventListener("click", newTournament);
 onSheet("tournament", {
   open() { clearInterval(timer); timer = setInterval(() => reload(), EVERY); },

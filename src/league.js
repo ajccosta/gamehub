@@ -4,14 +4,16 @@
 //
 // A player: {name, ratings: {gameId: {r, n}}, recent: [{game, at, won, vs: [names]}]} (n: games rated).
 // A tournament:
-//   {code, name, game, format, owner, players: [{id, name}], phase: "open" | "play" | "done", round,
-//    order: [id] (seeded), matches: [{id, round, players: [id, id | null], winner: id | "draw" | null, room}],
-//    created}
+//   {code, name, game, games?: [gameId], format, owner, players: [{id, name}], phase: "open" | "play" | "done",
+//    round, seed, order: [id] (seeded), matches: [{id, round, game, players: [id, id | null],
+//    winner: id | "draw" | null, room}], created}
+// A mixed tournament has `games`, two or more, and each round is one of them, drawn at random; it's
+// always on points (a format whose `draws` is true). `game` is then just its first game.
 // Every match is two players; null is a bye, which the other player wins on the spot. The host of a
 // match is its first player, who tells the server its room code (`room`) so the other can join.
 
 export const ELO_START = 1200, ELO_K = 32;
-export const MAX_ENTRANTS = 32, RECENT = 20;
+export const MAX_ENTRANTS = 32, RECENT = 20, MAX_GAMES = 40;
 
 // Elo for any number of players: every pair is a game of its own, scored 1 to whoever won and ½ when
 // both or neither did, and each player moves by K/(n-1) of their summed surprise. Returns the changes.
@@ -97,8 +99,10 @@ export const FORMATS = {
     name: "Swiss", draws: true,
     // As many rounds as a knockout would take. Players on equal points meet where they can, nobody
     // twice; with an odd number the lowest-placed player who hasn't had a bye gets one.
+    // A mixed tournament plays at least one round per game where there are players enough for that.
     pairs(t) {
-      if (t.round > Math.ceil(Math.log2(t.order.length))) return null;
+      const n = t.order.length, rounds = Math.max(Math.ceil(Math.log2(n)), Math.min(gamesOf(t).length, n - (n % 2 ? 0 : 1)));
+      if (t.round > rounds) return null;
       const { pts, met } = tally(t);
       const ranked = [...t.order].sort((a, b) => pts[b] - pts[a] || t.order.indexOf(a) - t.order.indexOf(b));
       let bye = null;
@@ -117,10 +121,32 @@ export const FORMATS = {
   },
 };
 
-export function newTournament({ code, name, game, format, owner, at }) {
+// The games a tournament is played at, and the one a round or match is.
+export const gamesOf = t => t.games && t.games.length ? t.games : [t.game];
+export const mixed = t => gamesOf(t).length > 1;
+export const matchGame = (t, m) => m.game || t.game;
+// Each game once, in a shuffled order, before any comes round again (and not twice in a row).
+export function roundGame(t, round) {
+  const all = gamesOf(t), k = all.length, cycle = Math.floor((round - 1) / k);
+  if (k === 1) return all[0];
+  let bag = shuffle(all, (t.seed || 1) + cycle);
+  if (cycle && bag[0] === shuffle(all, (t.seed || 1) + cycle - 1)[k - 1]) bag = [...bag.slice(1), bag[0]];
+  return bag[(round - 1) % k];
+}
+const cleanGames = games => Array.isArray(games) ? [...new Set(games.filter(g => typeof g === "string" && g))].slice(0, MAX_GAMES) : [];
+
+export function newTournament({ code, name, game, games, format, owner, at }) {
   if (!FORMATS[format]) return null;
-  return { code, name, game, format, owner: owner.id, players: [{ id: owner.id, name: owner.name }], phase: "open",
-    round: 0, order: [], matches: [], created: at };
+  const list = cleanGames(games);
+  if (list.length > 1 && !FORMATS[format].draws) return null;
+  return { code, name, game: list[0] || game, ...(list.length > 1 && { games: list }), format, owner: owner.id,
+    players: [{ id: owner.id, name: owner.name }], phase: "open", round: 0, order: [], matches: [], created: at };
+}
+// The owner picks which games a mixed tournament has until it starts: two or more.
+export function setGames(t, id, games) {
+  const list = cleanGames(games);
+  if (t.phase !== "open" || id !== t.owner || !mixed(t) || list.length < 2) return null;
+  return { ...t, game: list[0], games: list };
 }
 export function joinTournament(t, player) {
   if (t.phase !== "open" || t.players.length >= MAX_ENTRANTS || t.players.some(p => p.id === player.id)) return null;
@@ -133,13 +159,14 @@ export function leaveTournament(t, id) {
 }
 export function startTournament(t, seed) {
   if (t.phase !== "open" || t.players.length < 2) return null;
-  return nextRound({ ...t, phase: "play", round: 0, order: shuffle(t.players.map(p => p.id), seed) });
+  return nextRound({ ...t, phase: "play", round: 0, seed, order: shuffle(t.players.map(p => p.id), seed) });
 }
 // Pairs the next round, or ends the tournament when its format says it's over.
 function nextRound(t) {
   const round = t.round + 1, pairs = FORMATS[t.format].pairs({ ...t, round });
   if (!pairs) return { ...t, phase: "done" };
-  const made = pairs.map(([a, b], i) => ({ id: `${round}-${i + 1}`, round, players: [a, b], winner: b ? null : a, room: null }));
+  const game = roundGame(t, round);
+  const made = pairs.map(([a, b], i) => ({ id: `${round}-${i + 1}`, round, game, players: [a, b], winner: b ? null : a, room: null }));
   const next = { ...t, round, matches: [...t.matches, ...made] };
   return made.every(m => m.winner) ? nextRound(next) : next;
 }

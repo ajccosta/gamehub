@@ -54,6 +54,25 @@ test("players, results, ratings and a tournament on the server", { skip: !WebSoc
   assert.equal(tour.phase, "done");
   assert.equal(tour.matches[0].winner, bo.id);
 
+  // A mixed tournament: on points only, its owner picks the games, and a match counts only at its own game.
+  assert.equal((await post("/tournaments", { ...auth(ana), game: "ur", games: ["ur", "hive"], format: "knockout" })).status, 400);
+  let mix = await json("/tournaments", { ...auth(ana), name: "Mix", game: "ur", games: ["ur", "hive", "pool"], format: "roundrobin" });
+  assert.deepEqual(mix.games, ["ur", "hive", "pool"]);
+  assert.equal((await post(`/tournaments/${mix.code}`, { ...auth(bo), do: "games", games: ["ur", "hive"] })).status, 409);
+  assert.equal((await post(`/tournaments/${mix.code}`, { ...auth(ana), do: "games", games: ["ur"] })).status, 409);
+  mix = await json(`/tournaments/${mix.code}`, { ...auth(ana), do: "games", games: ["hive", "pool"] });
+  assert.deepEqual(mix.games, ["hive", "pool"]);
+  assert.equal((await json("/tournaments")).find(x => x.code === mix.code).games, 2);
+  await json(`/tournaments/${mix.code}`, { ...auth(bo), do: "join" });
+  mix = await json(`/tournaments/${mix.code}`, { ...auth(ana), do: "start" });
+  const mm = mix.matches[0], other = mm.game === "hive" ? "pool" : "hive", mhost = mm.players[0] === ana.id ? ana : bo;
+  assert.ok(["hive", "pool"].includes(mm.game));
+  const mixed = { id, token, ...auth(mhost), seats: [ana.id, bo.id], winners: [0], match: { t: mix.code, m: mm.id } };
+  assert.equal((await post("/results", { ...mixed, key: "2", game: other })).status, 204);
+  assert.equal((await json(`/tournaments/${mix.code}`)).matches[0].winner, null);
+  assert.equal((await post("/results", { ...mixed, key: "3", game: mm.game })).status, 204);
+  assert.equal((await json(`/tournaments/${mix.code}`)).matches[0].winner, ana.id);
+
   // It's all in the data file, secrets only as hashes.
   await new Promise(r => setTimeout(r, 2300));
   const saved = JSON.parse(readFileSync(data, "utf8"));

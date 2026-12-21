@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { eloChanges, recordGame, leaderboard, FORMATS, newTournament, joinTournament, leaveTournament, startTournament,
-  reportMatch, setMatchRoom, matchOf, standings, champion } from "../src/league.js";
+  reportMatch, setMatchRoom, matchOf, standings, champion, setGames, gamesOf, mixed, roundGame } from "../src/league.js";
 
 const entrants = n => {
   let t = newTournament({ code: "T1", name: "Cup", game: "ur", format: "knockout", owner: { id: "p0", name: "P0" }, at: 1 });
@@ -99,4 +99,28 @@ test("every format pairs each player at most once per round", () => {
       assert.equal(new Set(ids).size, ids.length, `${format} ${n} round ${r}`);
     }
   }
+});
+
+test("mixed games: on points only, the owner picks them, each round one of them, every one played", () => {
+  const make = (format, games) => newTournament({ code: "T2", name: "Mix", game: "ur", games, format, owner: { id: "p0", name: "P0" }, at: 1 });
+  assert.equal(make("knockout", ["ur", "hive"]), null);
+  assert.equal(mixed(make("swiss", ["ur"])), false);          // one game is an ordinary tournament
+  let t = make("swiss", ["ur", "hive", "ur", "pool", "chess"]);
+  assert.deepEqual(gamesOf(t), ["ur", "hive", "pool", "chess"]);
+  assert.equal(setGames(t, "p1", ["ur", "hive"]), null);      // only the owner
+  assert.equal(setGames(t, "p0", ["ur"]), null);              // two at least
+  t = setGames(t, "p0", ["ur", "hive", "pool"]);
+  assert.equal(t.game, "ur");
+  for (let i = 1; i < 6; i++) t = joinTournament(t, { id: "p" + i, name: "P" + i });
+  t = startTournament(t, 5);
+  assert.equal(setGames(t, "p0", ["ur", "hive"]), null);      // fixed once it starts
+  t = playOut(t, m => m.round === 1);
+  assert.equal(t.phase, "done");
+  assert.ok(t.round >= 3);
+  for (let r = 1; r <= t.round; r++) assert.equal(new Set(t.matches.filter(m => m.round === r).map(m => m.game)).size, 1);
+  const order = Array.from({ length: t.round }, (_, i) => t.matches.find(m => m.round === i + 1).game);
+  assert.deepEqual([...order.slice(0, 3)].sort(), ["hive", "pool", "ur"]);   // each once before any again
+  for (let r = 1; r < 30; r++) assert.notEqual(roundGame(t, r), roundGame(t, r + 1));
+  assert.ok(champion(t));
+  assert.equal(standings(t).reduce((s, r) => s + r.points, 0), t.matches.length);
 });
