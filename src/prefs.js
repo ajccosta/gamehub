@@ -5,10 +5,12 @@
 //     range: {min, max, step, text(v)}          a slider, its value shown by text(v)
 //   apply(value): makes it take effect; runs at start and on every change
 //   get/set (optional): for a preference that's kept somewhere else
+//   valid(v) (optional, no label): a value kept for the app with no control in the sheet
 import { $, el, store } from "./utils.js";
 import { facingOn } from "./facing.js";
 import { toggleFacing } from "./ui.js";
-import { sync as syncVoice } from "./voice.js";
+import { sync as syncVoice, setVolumes } from "./voice.js";
+import { RANGE as VOLUME } from "./voice-volume.js";
 
 const root = document.documentElement;
 export const PREFS = [
@@ -21,6 +23,11 @@ export const PREFS = [
     choices: [[true, "On"], [false, "Off"]], get: facingOn, set: on => toggleFacing(on) },
   { key: "talk", label: "Voice calls", hint: "In online rooms, the phone button starts a voice call and the others pick up or decline. Hold to talk: in a call, your mic is on only while you hold its button, or the V key.",
     choices: [["toggle", "On or off"], ["hold", "Hold to talk"]], def: "toggle", apply: () => syncVoice() },
+  { key: "hear", label: "Call volume", hint: "How loud the others are in a voice call on this device. Each person can be set apart in the call.",
+    range: VOLUME, def: 1, apply: v => setVolumes({ hear: v }) },
+  { key: "micgain", label: "Your microphone", hint: "How loud you are to the others.",
+    range: { ...VOLUME, min: 0.25, max: 3 }, def: 1, apply: v => setVolumes({ micgain: v }) },
+  { key: "voices", def: {}, valid: v => !!v && typeof v === "object" && !Array.isArray(v), apply: () => setVolumes() },
 ];
 
 const KEY = "gh-prefs";
@@ -31,6 +38,7 @@ export function pref(key) {
   const p = byKey(key);
   if (p.get) return p.get();
   const v = saved[key];
+  if (p.valid) return p.valid(v) ? v : p.def;
   if (p.range) return typeof v === "number" && v >= p.range.min && v <= p.range.max ? v : p.def;
   return p.choices.some(([c]) => c === v) ? v : p.def;
 }
@@ -44,12 +52,18 @@ export function setPref(key, v) {
 export function applyPrefs() { for (const p of PREFS) if (p.apply) p.apply(pref(p.key)); }
 
 export function renderPrefs() {
-  $("prefs-list").replaceChildren(...PREFS.map(p => {
-    const now = pref(p.key), box = el("div", "pref");
-    box.append(el("label", null, p.label), p.range ? slider(p, now) : choiceButtons(p, now));
+  $("prefs-list").replaceChildren(...PREFS.filter(p => p.label).map(p => {
+    const box = el("div", "pref");
+    box.append(el("label", null, p.label), prefControl(p.key));
     if (p.hint) box.append(el("p", "note", p.hint));
     return box;
   }));
+}
+
+// A preference's control on its own, for showing it somewhere else too (the call sheet).
+export function prefControl(key) {
+  const p = byKey(key), now = pref(key);
+  return p.range ? rangeInput(p.range, now, p.label, v => p.apply && p.apply(v), v => setPref(p.key, v)) : choiceButtons(p, now);
 }
 
 function choiceButtons(p, now) {
@@ -60,20 +74,23 @@ function choiceButtons(p, now) {
     const b = el("button", "ghost small" + (v === now ? " on" : ""), text);
     b.type = "button";
     b.setAttribute("aria-pressed", v === now);
-    b.addEventListener("click", () => setPref(p.key, v));
+    b.addEventListener("click", () => {
+      setPref(p.key, v);
+      for (const o of seg.children) { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }
+    });
     seg.append(b);
   }
   return seg;
 }
 
-// Applies as it's dragged; saved when let go (redrawing mid-drag would drop the thumb).
-function slider(p, now) {
-  const { min, max, step, text } = p.range, box = el("div", "slider");
-  const input = el("input"), out = el("output", null, text(now));
+// A slider with its value beside it: live(v) as it's dragged, done(v) when let go (redrawing mid-drag
+// would drop the thumb).
+export function rangeInput({ min, max, step, text }, now, label, live, done) {
+  const box = el("div", "slider"), input = el("input"), out = el("output", null, text(now));
   Object.assign(input, { type: "range", min, max, step, value: now });
-  input.setAttribute("aria-label", p.label);
-  input.addEventListener("input", () => { const v = +input.value; out.textContent = text(v); if (p.apply) p.apply(v); });
-  input.addEventListener("change", () => setPref(p.key, +input.value));
+  input.setAttribute("aria-label", label);
+  input.addEventListener("input", () => { const v = +input.value; out.textContent = text(v); live(v); });
+  input.addEventListener("change", () => done(+input.value));
   box.append(input, out);
   return box;
 }

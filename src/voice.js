@@ -6,12 +6,17 @@
 //
 // Every call sends the same track: the output of a small audio graph, silent until the microphone is
 // plugged into it. Turning the mic on or off only opens or closes that gate, so no call is redone.
+// What comes in plays through Web Audio too: a gain per voice, then one for the whole call, so each can
+// go above 100% (voice-volume.js works out the numbers from the settings). The call sheet, opened from
+// the phone button while in a call, lists who's in it with their volumes, and hangs up.
 // Everything here runs off one timer that compares what should be with what is (who's announced, which
 // calls are up), so reconnects, new peers and a new host all sort themselves out.
 import { state } from "./state.js";
 import { $, el, TOKEN } from "./utils.js";
-import { pref } from "./prefs.js";
+import { pref, setPref, prefControl, rangeInput } from "./prefs.js";
 import { links, deviceOf, inCall } from "./voice-mesh.js";
+import { RANGE, volumeOf, withVolume, gainOf } from "./voice-volume.js";
+import { onSheet, sheetOpen, closeSheet } from "./sheets.js";
 import { sendVoice } from "./client.js";
 import { notice } from "./ui.js";
 
@@ -23,12 +28,12 @@ const SPEAKING = 0.03;       // loudness (RMS, 0..1) that counts as talking
 const RING_SOUND = 30000;    // an incoming call chirps for this long, then only its banner stays
 const JOINED = "gh-voice-call";   // sessionStorage: the room whose call this tab is in, so a reload stays in
 
-const calls = new Map();     // peer id -> {call, peer, audio, level, at}
+const calls = new Map();     // peer id -> {call, peer, audio, source, level, gain, at}
 const failed = new Map();    // peer id -> when its call last failed
 const muted = new Set();     // device tokens this device doesn't want to hear
-let ctx = null, out = null, gate = null, mic = null, micSource = null, micLevel = null;
+let ctx = null, out = null, gate = null, master = null, mic = null, micSource = null, micGain = null, micLevel = null;
 let micOn = false, said = "", saidAt = 0, hooked = null, since = 0;
-let joined = null, declined = false, ringing = 0, chirped = 0, present = null;
+let joined = null, declined = false, ringing = 0, chirped = 0, present = null, drawn = "";
 try { joined = sessionStorage.getItem(JOINED); } catch {}
 
 const me = () => state.role === "host" ? "host" : TOKEN;
@@ -47,6 +52,11 @@ function audio() {
     gate = ctx.createGain();
     gate.gain.value = 0;
     gate.connect(out);
+    micGain = ctx.createGain();
+    micGain.connect(gate);
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    setVolumes();
   }
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
   return ctx;
@@ -65,14 +75,15 @@ async function openMic() {
   audio();
   micSource = ctx.createMediaStreamSource(mic);
   micLevel = ctx.createAnalyser();
-  micSource.connect(micLevel);
-  micSource.connect(gate);
+  micSource.connect(micGain);
+  micGain.connect(micLevel);
   return true;
 }
 function closeMic() {
   if (!mic) return;
   for (const t of mic.getTracks()) t.stop();
   micSource.disconnect();
+  micGain.disconnect(micLevel);
   mic = micSource = micLevel = null;
 }
 
@@ -116,30 +127,63 @@ function hook(peer) {
 function track(call) {
   const old = calls.get(call.peer);
   if (old && old.call !== call) hangUp(old);
-  const c = { call, peer: call.peer, audio: null, level: null, at: Date.now() };
+  const c = { call, peer: call.peer, audio: null, source: null, level: null, gain: null, at: Date.now() };
   calls.set(call.peer, c);
   call.on("stream", stream => hear(c, stream));
   call.on("close", () => { if (calls.get(c.peer) === c) hangUp(c); });
   call.on("error", () => { if (calls.get(c.peer) === c) { failed.set(c.peer, Date.now()); hangUp(c); } });
 }
 
+// The sound plays through Web Audio, to set its volume; the muted <audio> is still needed, as Chrome
+// only lets a call's sound into Web Audio while a media element is playing it.
 function hear(c, stream) {
   if (calls.get(c.peer) !== c || c.audio) return;
   const a = c.audio = el("audio");
   a.autoplay = true;
   a.hidden = true;
+  a.muted = true;
   a.srcObject = stream;
-  a.muted = muted.has(tokenOf(c.peer));
   document.body.append(a);
   a.play().catch(() => {});   // blocked until the page has been touched; the next touch retries
-  c.level = audio().createAnalyser();
-  ctx.createMediaStreamSource(stream).connect(c.level);
+  c.source = audio().createMediaStreamSource(stream);
+  c.level = ctx.createAnalyser();
+  c.gain = ctx.createGain();
+  c.source.connect(c.level);
+  c.source.connect(c.gain).connect(master);
+  setVolumes();
 }
 
 function hangUp(c) {
   calls.delete(c.peer);
   try { c.call.close(); } catch {}
   if (c.audio) { c.audio.srcObject = null; c.audio.remove(); }
+  if (c.source) { c.source.disconnect(); c.gain.disconnect(); }
+}
+
+// ---- how loud
+
+const personOf = token => volumeOf(pref("voices"), nameOf(token));
+const ease = (param, v) => param.setTargetAtTime(v, ctx.currentTime, 0.03);
+// Sets every gain from the settings and who's muted (also while a slider is dragged: see setVolume).
+export function setVolumes(live) {
+  if (!ctx) return;
+  ease(master.gain, live && "hear" in live ? live.hear : pref("hear"));
+  ease(micGain.gain, live && "micgain" in live ? live.micgain : pref("micgain"));
+  for (const c of calls.values()) {
+    if (!c.gain) continue;
+    const token = tokenOf(c.peer);
+    const person = live && live.token === token ? live.person : personOf(token);
+    ease(c.gain.gain, gainOf({ person, muted: muted.has(token) }));
+  }
+}
+const setVolume = (token, person, keep) => {
+  if (keep) setPref("voices", withVolume(pref("voices"), nameOf(token), person));
+  else setVolumes({ token, person });
+};
+function toggleMute(token) {
+  if (muted.has(token)) muted.delete(token); else muted.add(token);
+  setVolumes();
+  drawBadges();
 }
 
 const tokenOf = peer => (Object.entries(roster()).find(([, v]) => v && v.peer === peer) || [])[0];
@@ -175,6 +219,7 @@ export function sync() {
   }
   drawButtons(want);
   drawRing(want, now);
+  drawCall(want);
 }
 
 // ---- what it looks like
@@ -189,7 +234,10 @@ function drawButtons(want) {
   const others = reachable() ? inCall(roster(), me()) : [], p = $("call-btn");
   p.hidden = !reachable();
   p.classList.toggle("in", want);
-  const what = want ? (others.length ? "Hang up" : "Hang up (nobody has picked up yet)") : others.length ? "Join the voice call" : "Start a voice call";
+  // In the call it opens the call sheet (sheets.js), where you hang up.
+  if (want) { p.dataset.sheet = "call"; p.setAttribute("aria-controls", "call"); p.setAttribute("aria-expanded", sheetOpen("call")); }
+  else { delete p.dataset.sheet; p.removeAttribute("aria-controls"); p.removeAttribute("aria-expanded"); }
+  const what = want ? "Voice call: who's in it, volume, hang up" : others.length ? "Join the voice call" : "Start a voice call";
   p.title = what;
   p.setAttribute("aria-label", what);
   const b = $("mic-btn");
@@ -231,7 +279,7 @@ function chirp() {
     g.gain.setValueAtTime(0.0001, at + i * 0.18);
     g.gain.exponentialRampToValueAtTime(0.15, at + i * 0.18 + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, at + i * 0.18 + 0.16);
-    o.connect(g).connect(c.destination);
+    o.connect(g).connect(master);
     o.start(at + i * 0.18);
     o.stop(at + i * 0.18 + 0.17);
   }
@@ -256,21 +304,20 @@ const callOf = token => { const v = roster()[token], c = v && calls.get(v.peer);
 // crossed out when you've muted them (tap to mute or unmute; tap your own to turn your mic on or off).
 export function voiceBadge(seat) {
   const token = deviceOf(seat);
-  if (!token || !roster()[token] || !wanted()) return null;
+  return token && roster()[token] && wanted() ? badge(token, seat.name) : null;
+}
+function badge(token, name) {
   const b = el("span", "voice"), mine = token === me();
   b.innerHTML = MIC;
   b.dataset.voice = token;
-  b.dataset.name = seat.name;
+  b.dataset.name = name;
   paint(b);
   if (mine && holdToTalk()) return b;
   b.setAttribute("role", "button");
   b.tabIndex = 0;
   const tap = e => {
     e.stopPropagation();
-    if (mine) { toggleMic(); return; }
-    if (muted.has(token)) muted.delete(token); else muted.add(token);
-    for (const c of calls.values()) if (c.audio) c.audio.muted = muted.has(tokenOf(c.peer));
-    paint(b);
+    if (mine) toggleMic(); else toggleMute(token);
   };
   b.addEventListener("click", tap);
   b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(e); } });
@@ -290,14 +337,41 @@ function paint(b) {
 }
 const drawBadges = () => { for (const b of document.querySelectorAll("[data-voice]")) paint(b); };
 
+// The call sheet: you and the others in the call, each with a volume (yours is your microphone), the
+// volume for everyone, how the mic works, and hanging up. Redrawn only when who's in it changes, so a
+// slider isn't lost mid-drag; the badges keep up on their own.
+function drawCall(want, force) {
+  if (!sheetOpen("call")) { drawn = ""; return; }
+  if (!want) { closeSheet(); return; }
+  const others = inCall(roster(), me()), key = JSON.stringify([me(), ...others.map(t => [t, nameOf(t)]), holdToTalk()]);
+  if (key === drawn && !force) return;
+  drawn = key;
+  const row = (token, name, control) => {
+    const li = el("li", "call-who");
+    li.append(badge(token, name), el("span", "call-name", name), control);
+    return li;
+  };
+  $("call-list").replaceChildren(
+    row(me(), "You", prefControl("micgain")),
+    ...others.map(t => row(t, nameOf(t), rangeInput(RANGE, personOf(t), `Volume of ${nameOf(t)}`, v => setVolume(t, v), v => setVolume(t, v, true)))),
+  );
+  if (!others.length) $("call-list").append(el("li", "note", "Nobody has picked up yet."));
+  $("call-hear").replaceChildren(prefControl("hear"));
+  $("call-talk").replaceChildren(prefControl("talk"));
+}
+
 // ---- wiring
 
 if (typeof document !== "undefined") {
   $("call-btn").innerHTML = PHONE;
-  $("call-btn").addEventListener("click", () => { if (wanted()) leave(); else if (reachable()) join(); });
+  // Out of a call it starts or joins one (and doesn't reach sheets.js); in one it opens the call sheet.
+  $("call-btn").addEventListener("click", e => { if (wanted()) return; e.stopPropagation(); if (reachable()) join(); });
   $("ring-icon").innerHTML = PHONE;
+  for (const id of ["ring-pick", "ring-decline", "hang-up"]) $(id).insertAdjacentHTML("afterbegin", PHONE);
   $("ring-pick").addEventListener("click", () => { if (reachable()) join(); });
   $("ring-decline").addEventListener("click", decline);
+  $("hang-up").addEventListener("click", () => { closeSheet(); leave(); });
+  onSheet("call", { open: () => drawCall(wanted(), true) });
   const b = $("mic-btn");
   b.innerHTML = MIC;
   b.addEventListener("click", () => { if (!holdToTalk()) toggleMic(); });
