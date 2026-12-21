@@ -30,6 +30,7 @@ export const positions = history => [history.start, ...history.steps.map(s => s.
 // One move of a game, k counting steps from 0: {k, seat, played, best, legal, value (best play, for
 // the mover), playedValue, loss, depth}, or null for a step that wasn't a move (a player removed).
 export function reviewMove(ai, history, k, opts = {}) {
+  if (ai.rate) return ai.rate(history, k, opts);
   const step = history.steps[k], before = positions(history)[k];
   if (!step || !step.action) return null;
   const pos = ai.encode(before), seat = step.seat, legal = ai.moves(pos), played = ai.moveOf(step.action, pos);

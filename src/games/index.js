@@ -73,6 +73,10 @@
 //     A real-time game plays its computer seats inside its own rules (newGame sees their `ai`) and gives
 //     only levels: [{id, name, def?}], the choices the lobby offers in place of ai/levels.js LEVELS. With
 //     no search there is no review.
+//       decide?(game, seat, level) -> action: for games the search can't play (hidden roles), the
+//         computer's move for any seat at a level id, in the worker; the driver asks it for the seat
+//         on turn and for those respond names
+//       rate?(history, k, opts) -> what reviewMove returns: such a game's own rating of a move
 //     view.hint?(action | null) marks a suggested move on the board (the review's best move).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.

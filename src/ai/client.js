@@ -32,7 +32,8 @@ const parallel = new Map();   // gameId -> promise: can its engine search in sha
 
 // The move a computer playing `seat` makes in `game` ({action, value, depth, nodes} or an error). `level`
 // is a level's id, or a level of its own ({ms, maxDepth}) such as the review's.
-export async function think(gameId, game, level, brain) {
+export async function think(gameId, game, level, brain, seat) {
+  if (gameById(gameId).ai.decide) return ask(worker("move"), { job: "move", gameId, game, level, brain, seat });
   if (!parallel.has(gameId)) parallel.set(gameId, POOL > 1 ? ask(pool()[0], { job: "parallel", gameId }).then(d => d.result, () => false) : Promise.resolve(false));
   if (!await parallel.get(gameId)) return ask(worker("move"), { job: "move", gameId, game, level, brain });
   const ai = gameById(gameId).ai, pos = ai.encode(game);
