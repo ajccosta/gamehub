@@ -9,6 +9,7 @@ const PHASE = { pick: "take a tile and a token", token: "place the token" };
 export default {
   id: "cascais",
   name: "Cascanoite",
+  category: "board",
   emoji: "🦊",
   // A tile half forest, half river, with a salmon token on it.
   icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1.5 16 8.8 3.5h14.4L30.5 16z" fill="#2f7a43"/><path d="M1.5 16h29l-7.3 12.5H8.8z" fill="#3f86d4"/>

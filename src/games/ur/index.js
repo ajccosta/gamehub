@@ -7,6 +7,7 @@ import { ai } from "./ai.js";
 export default {
   id: "ur",
   name: "Royal Game of Ur",
+  category: "board",
   emoji: "🏺",
   // A rosette square: eight shell petals round a red eye, on lapis.
   icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="5" fill="#2c4f9e"/>

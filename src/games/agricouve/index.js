@@ -9,6 +9,7 @@ const nextHarvest = g => HARVESTS.find(r => r >= g.round);
 export default {
   id: "agricouve",
   name: "Agricoula",
+  category: "board",
   emoji: "🥬",
   // A corner of a farm: a plowed field beside a wooden house.
   icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="3" fill="#6f9f4a"/>

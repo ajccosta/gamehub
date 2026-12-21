@@ -15,6 +15,7 @@ function knockOut(g, seat, now, flagged) {
 export default {
   id: "chainpop",
   name: "Cocó Wars",
+  category: "board",
   emoji: "🫧",
   // One of its own blobs, three dots from popping.
   icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#e8473f"/>

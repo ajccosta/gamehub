@@ -26,6 +26,7 @@ function news(g, name) {
 export default {
   id: "setubal",
   name: "Setúbal",
+  category: "cards",
   emoji: "🃏",
   icon,
   tagline: "Push your luck for seven different numbers, and don't draw one twice.",

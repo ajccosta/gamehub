@@ -12,6 +12,7 @@ const name = (g, i) => g.players[i].name;
 export default {
   id: "avelar",
   name: "Avelar",
+  category: "together",
   emoji: "🗡️",
   icon,
   tagline: "Loyal knights and hidden traitors: send the right ones on the quest.",

@@ -8,6 +8,7 @@ import { demo } from "./demo.js";
 export default {
   id: "sueca",
   name: "Sueca",
+  category: "cards",
   emoji: "🃏",
   icon,
   tagline: "Partners across the table chase 61 of the 120 points.",

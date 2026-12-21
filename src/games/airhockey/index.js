@@ -10,6 +10,7 @@ const name = (g, i, ctx) => ctx && ctx.you(i) ? "You" : g.players[i].name;
 export default {
   id: "airhockey",
   name: "Air Hockey",
+  category: "action",
   emoji: "🏒",
   icon,
   tagline: "Slide your mallet, bank the puck off the rim, score.",

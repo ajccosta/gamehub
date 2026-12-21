@@ -10,6 +10,7 @@ const onTile = (bug, seat, cx, cy, r) => `<polygon points="${hexPoints(cx, cy, r
 export default {
   id: "hive",
   name: "Hive",
+  category: "board",
   emoji: "🐝",
   // The two queens' tiles side by side, the light one in front.
   icon: `<svg viewBox="0 0 32 32" aria-hidden="true">${onTile("ant", 1, 20.5, 11.5, 9.5)}${onTile("queen", 0, 11.5, 19.5, 10.5)}</svg>`,

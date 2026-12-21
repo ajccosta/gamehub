@@ -24,6 +24,7 @@ const liveMembers = (g, team) => g.players.map((_, i) => i).filter(i => i % 2 ==
 export default {
   id: "soccer",
   name: "Soccer",
+  category: "action",
   emoji: "⚽",
   icon,
   tagline: "Run, pass and shoot, up to five a side, a phone each.",
@@ -57,6 +58,7 @@ export default {
 export const buttonSoccer = {
   id: "buttonsoccer",
   name: "Button Soccer",
+  category: "action",
   emoji: "🔘",
   icon: flickIcon,
   tagline: "Flick your discs at the ball, one turn at a time.",

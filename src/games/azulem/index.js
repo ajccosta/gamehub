@@ -8,6 +8,7 @@ import { ai } from "./ai.js";
 export default {
   id: "azulem",
   name: "Azulém",
+  category: "board",
   emoji: "🟦",
   icon,
   pickPlayer: true, // everyone tiles their own wall: the player strip picks whose board is shown

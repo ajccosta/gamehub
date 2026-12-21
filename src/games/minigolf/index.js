@@ -11,6 +11,7 @@ const name = (g, i, ctx) => ctx && ctx.you(i) ? "You" : g.players[i].name;
 export default {
   id: "minigolf",
   name: "Mini Golf",
+  category: "action",
   emoji: "⛳",
   icon,
   tagline: "Putt round walls, sand, water and moving bars.",

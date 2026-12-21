@@ -10,6 +10,7 @@ const N = g => g.size * g.size;
 export default {
   id: "snakes",
   name: "Snakes and Ladders",
+  category: "dice",
   emoji: "🐍",
   icon: ICON,
   tagline: "A new board every game: roll one die, or risk two.",

@@ -10,6 +10,7 @@ import { ai } from "./ai.js";
 export default {
   id: "pandemonio",
   name: "Pandemónio",
+  category: "together",
   emoji: "🦠",
   icon,
   tagline: "Four diseases loose in Iberia: work together to cure them all.",

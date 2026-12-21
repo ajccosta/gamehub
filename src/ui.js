@@ -1,6 +1,6 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
-import { GAMES, gameById } from "./games/index.js";
+import { GAMES, CATEGORIES, gameById } from "./games/index.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { $, el, store, TOKEN } from "./utils.js";
@@ -63,7 +63,11 @@ export function render() {
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host
 // switches the room's game with them.
 function gameCards(box, selected, onPick, interactive = true, preview = false) {
-  box.replaceChildren(...GAMES.map(g => {
+  box.replaceChildren(...CATEGORIES.flatMap(c => {
+    const games = GAMES.filter(g => g.category === c.id);
+    return games.length ? [el("h3", "gc-category", c.name), ...games.map(card)] : [];
+  }));
+  function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id)); b.setAttribute("aria-pressed", g.id === selected); }
     const icon = el("span", "gc-emoji");
@@ -72,7 +76,7 @@ function gameCards(box, selected, onPick, interactive = true, preview = false) {
       el("span", "gc-players", g.minPlayers === g.maxPlayers ? `${g.minPlayers} players` : `${g.minPlayers}–${g.maxPlayers} players`));
     if (preview) previewOn(b, g);
     return b;
-  }));
+  }
 }
 function rulesList(box, game) {
   box.replaceChildren(...game.rules.map(r => { const li = el("li"); li.innerHTML = r; return li; }));

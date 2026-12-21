@@ -13,6 +13,7 @@ const team = (g, t) => mates(g, t).map(p => g.players[p].name).join(" & ");
 export default {
   id: "canasta",
   name: "Canasta",
+  category: "cards",
   emoji: "🃏",
   icon,
   tagline: "Two decks and four jokers: meld sets of a rank and build canastas of seven. Partners or head to head.",

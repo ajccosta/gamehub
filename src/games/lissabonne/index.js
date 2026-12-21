@@ -7,6 +7,7 @@ import { ai } from "./ai.js";
 export default {
   id: "lissabonne",
   name: "Lissabonne",
+  category: "board",
   emoji: "🏰",
   // A tile: a city across the top with its shield, a road running out of it, field around.
   icon: `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="3" fill="#7fae4f" stroke="rgb(0 0 0 / .2)" stroke-width="1.5"/>

@@ -9,6 +9,7 @@ import { ai } from "./ai.js";
 export default {
   id: "ribatejo",
   name: "Ticket to Ribatejo",
+  category: "board",
   emoji: "🚂",
   icon,
   tagline: "Railways from Vigo to Sevilla: collect cards, claim routes, join your secret tickets.",

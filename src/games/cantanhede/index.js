@@ -10,6 +10,7 @@ const inline = svg => `<span class="ch-inline">${svg}</span>`;
 export default {
   id: "cantanhede",
   name: "Cantanhede",
+  category: "dice",
   emoji: "🎲",
   icon: ICON,
   tagline: "Roll four dice and climb: push on, or stop before you bust.",

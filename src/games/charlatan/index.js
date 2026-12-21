@@ -8,6 +8,7 @@ import { FACES } from "./art.js";
 export default {
   id: "charlatan",
   name: "Charlatan the Dice Game",
+  category: "dice",
   emoji: "🎲",
   // A resource die seen from a corner: grain on top, ore and lumber on the sides, slanted onto the
   // cube from their 10×10 faces (art.js).

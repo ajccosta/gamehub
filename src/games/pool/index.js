@@ -10,6 +10,7 @@ import { ai } from "./ai.js";
 export default {
   id: "pool",
   name: "Pool",
+  category: "action",
   emoji: "🎱",
   icon,
   tagline: "Pull back, aim, pot: 8-ball, 9-ball or snooker.",

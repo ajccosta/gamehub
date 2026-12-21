@@ -7,6 +7,7 @@ import { demo } from "./demo.js";
 export default {
   id: "highway",
   name: "The High Way",
+  category: "action",
   emoji: "🏎️",
   icon,
   tagline: "Race down the motorway against your friends.",

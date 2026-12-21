@@ -3,6 +3,7 @@
 //
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
+//   category: an id from CATEGORIES (below), the heading its card sits under
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
 //   css: URL of the game's stylesheet (optional)
 //   rules: [html string]                      shown on the home screen and in the lobby
@@ -106,4 +107,12 @@ for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   link.rel = "stylesheet"; link.href = g.css;
   document.head.append(link);
 }
+// The headings the game cards are grouped under, in this order. A new category is one entry here.
+export const CATEGORIES = [
+  { id: "board", name: "Board and strategy" },
+  { id: "cards", name: "Cards" },
+  { id: "dice", name: "Dice and luck" },
+  { id: "action", name: "Action" },
+  { id: "together", name: "Together and hidden roles" },
+];
 export const gameById = id => GAMES.find(g => g.id === id) || GAMES[0];
