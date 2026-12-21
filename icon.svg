@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The hub's icon: a board's hexagon, half blue and half red like the wordmark, with a meeple and a die. -->
+  <rect width="64" height="64" rx="14" fill="#151a26"/>
+  <g transform="translate(32 32) scale(.9) translate(-32 -32)">
+  <g fill="none" stroke-width="3" stroke-linejoin="round">
+    <path d="M32 5L8.6 18.5v27L32 59" stroke="#5b8ef0"/>
+    <path d="M32 5l23.4 13.5v27L32 59" stroke="#e8473f"/>
+  </g>
+  <g fill="none" stroke-width="2.4" stroke-dasharray="3 2.2">
+    <path d="M32 13L15.5 22.5v19L32 51" stroke="#5b8ef0"/>
+    <path d="M32 13l16.5 9.5v19L32 51" stroke="#e8473f"/>
+  </g>
+  <path d="M32 13v38" stroke="#e8473f" stroke-width="1.2"/>
+  <g fill="#151a26" stroke-width="2">
+    <circle cx="15.5" cy="22.5" r="3" stroke="#5b8ef0"/>
+    <circle cx="15.5" cy="41.5" r="3" stroke="#5b8ef0"/>
+    <circle cx="48.5" cy="22.5" r="3" stroke="#e8473f"/>
+    <circle cx="48.5" cy="41.5" r="3" stroke="#e8473f"/>
+    <circle cx="32" cy="13" r="3" stroke="#e8473f"/>
+    <circle cx="32" cy="51" r="3" stroke="#5b8ef0"/>
+  </g>
+  <!-- The die -->
+  <path d="M39 24.5l7.5 4.3L39 33.1l-7.5-4.3z" fill="#f06a60"/>
+  <path d="M31.5 28.8l7.5 4.3v8.6l-7.5-4.3z" fill="#b8322c"/>
+  <path d="M46.5 28.8L39 33.1v8.6l7.5-4.3z" fill="#e8473f"/>
+  <g fill="#151a26">
+    <circle cx="39" cy="28.8" r="1.1"/>
+    <circle cx="41.4" cy="35.2" r="1"/><circle cx="44.1" cy="33.6" r="1"/>
+    <circle cx="33.6" cy="32.5" r="1"/><circle cx="36.9" cy="38.1" r="1"/>
+  </g>
+  <!-- The meeple, outlined in the background colour so it stands in front of the die -->
+  <g fill="#5b8ef0" stroke="#151a26" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke">
+    <path d="M17.5 30.5c0-1.5 1.2-2.3 3.3-2.6l1.5-.2h5.4l1.5.2c2.1.3 3.3 1.1 3.3 2.6s-1.4 2.2-3.6 2.6l2.3 8.7h-4.4L25 37.2l-1.8 4.6h-4.4l2.3-8.7c-2.2-.4-3.6-1.1-3.6-2.6z"/>
+    <circle cx="25" cy="25" r="3.6"/>
+  </g>
+  </g>
+</svg>
