@@ -82,16 +82,16 @@ const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED 
 
 // Shows the position after `at` steps (0 is the start), with the best move marked when the one played
 // wasn't it, as chess sites draw their arrow; with `best`, the position before that move instead.
-// While a line the computer played out is on the board, one of its positions instead, with its next
-// move marked.
+// While a line the computer played out is open, one of its positions instead (or, before its first move,
+// the game's own position), with the line's next move marked.
 function show(at) {
   rv.at = Math.max(0, Math.min(rv.states.length - 1, at));
   if (!rv.ex || rv.ex.at !== rv.at) explore();
-  const e = rv.entries[rv.at - 1], best = rv.best && missed(e), ex = rv.ex, ply = ex && ex.line[ex.shown];
-  if (ply) {
+  const e = rv.entries[rv.at - 1], best = rv.best && missed(e), ex = rv.ex;
+  if (ex && ex.pick !== null) {
     const next = ex.line[ex.shown + 1];
     if (rv.game.view.hint) rv.game.view.hint(next ? next.action : null);
-    rv.game.view.render(ply.state, ctx());
+    rv.game.view.render(ex.shown < 0 ? rv.states[rv.at] : ex.line[ex.shown].state, ctx());
   } else {
     if (rv.game.view.hint) rv.game.view.hint(missed(e) ? rv.game.ai.action(e.best, rv.game.ai.encode(rv.states[rv.at - 1])) : null);
     rv.game.view.render(rv.states[best ? rv.at - 1 : rv.at], ctx());
@@ -124,7 +124,8 @@ function explore() {
   }, EXPLORE.wait);
 }
 
-// Plays the computer's k-th pick, then lets it carry on for both sides, a move at a time on the board.
+// Plays the computer's k-th pick, then lets it carry on for both sides. The board stays where it is,
+// with the pick marked; the moves join the line as they come, for the player to step through.
 async function playOut(k) {
   const ex = rv.ex, run = ex.run = {}, game = rv.game;
   ex.pick = k; ex.line = []; ex.shown = -1; ex.thinking = true;
@@ -134,8 +135,7 @@ async function playOut(k) {
     const next = game.act(state, seat, action, at += 1000);
     if (!next) break;
     ex.line.push({ seat, name, action, state: next });
-    ex.shown = ex.line.length - 1;
-    show(rv.at);
+    if (ex.line.length === 1) show(rv.at); else drawExplore();
     state = next; seat = turnIn(state);
     if (seat < 0 || ex.line.length === EXPLORE.plies) break;
     const r = await think(rv.gameId, state, { ms: EXPLORE.lineMs }).catch(() => null);
@@ -212,6 +212,14 @@ function drawExplore() {
   box.append(head, picks);
   if (ex.pick === null) return;
   const line = el("div", "rv-line-moves");
+  for (const [label, d, off] of [["◀", -1, ex.shown < 0], ["▶", 1, ex.shown >= ex.line.length - 1]]) {
+    const b = el("button", "ghost small", label);
+    b.type = "button";
+    b.disabled = off;
+    b.setAttribute("aria-label", d < 0 ? "Previous move in the line" : "Next move in the line");
+    b.addEventListener("click", () => stepLine(d));
+    line.append(b);
+  }
   ex.line.forEach((ply, k) => {
     const b = el("button", "rv-ply" + (ex.shown === k ? " on" : ""));
     b.type = "button";
@@ -221,9 +229,17 @@ function drawExplore() {
   });
   if (ex.thinking) line.append(el("span", "note", "…"));
   const back = el("button", "ghost small", "Back to the game");
-  back.disabled = ex.shown < 0;
-  back.addEventListener("click", () => { ex.shown = -1; show(rv.at); });
+  back.addEventListener("click", () => { ex.run = null; ex.pick = null; ex.line = []; ex.shown = -1; show(rv.at); });
   box.append(line, back);
+}
+
+// A move along the open line (-1 is the position it starts from). False when no line is open.
+function stepLine(d) {
+  const ex = rv.ex;
+  if (!ex || ex.pick === null) return false;
+  ex.shown = Math.max(-1, Math.min(ex.line.length - 1, ex.shown + d));
+  show(rv.at);
+  return true;
 }
 
 // One line per player: their chances right after each of their moves.
@@ -299,5 +315,7 @@ addEventListener("keydown", e => {
   if (!rv || e.target.closest("input, textarea, select")) return;
   const to = { ArrowLeft: rv.at - 1, ArrowRight: rv.at + 1, Home: 0, End: rv.steps.length }[e.key];
   if (e.key === "Escape") closeReview();
+  // With a line open, the arrows step through it.
+  else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && stepLine(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
   else if (to !== undefined) { e.preventDefault(); rv.best = false; show(to); }
 });
