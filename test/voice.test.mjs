@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { links, deviceOf, inCall } from "../src/voice-mesh.js";
+import { RANGE, volumeKey, volumeOf, withVolume, gainOf } from "../src/voice-volume.js";
 
 test("seats map to the device they're played from", () => {
   assert.equal(deviceOf({ ctrl: "host" }), "host");
@@ -39,4 +40,40 @@ test("a call lists the others in it, whoever started it first", () => {
   assert.deepEqual(inCall(voice, "c"), ["a", "b", "host"]);
   assert.deepEqual(inCall({}, "a"), []);
   assert.deepEqual(inCall(null, "a"), []);
+});
+
+test("each person's volume is remembered by name, and 100% isn't kept", () => {
+  assert.equal(volumeKey("  Ana "), "ana");
+  let map = withVolume({}, "Ana", 1.5);
+  assert.deepEqual(map, { ana: 1.5 });
+  assert.equal(volumeOf(map, "ANA"), 1.5);
+  assert.equal(volumeOf(map, "Bea"), 1);
+  assert.equal(volumeOf(undefined, "Ana"), 1);
+  assert.equal(volumeOf({ ana: 9 }, "Ana"), 1);     // out of range reads as the default
+  assert.equal(volumeOf({ ana: "x" }, "Ana"), 1);
+  const before = map;
+  map = withVolume(map, "ana", 1);
+  assert.deepEqual(map, {});
+  assert.deepEqual(before, { ana: 1.5 });           // a new object each time
+  assert.deepEqual(withVolume({}, "Ana", 7), { ana: RANGE.max });
+  assert.deepEqual(withVolume({}, "Ana", -1), { ana: 0 });
+  assert.deepEqual(withVolume({ ana: 2 }, "  ", 0.5), { ana: 2 });
+});
+
+test("only the most recently set volumes are kept", () => {
+  let map = {};
+  for (let i = 0; i < 100; i++) map = withVolume(map, "p" + i, 0.5);
+  assert.equal(Object.keys(map).length, 60);
+  assert.equal(volumeOf(map, "p99"), 0.5);
+  assert.equal(volumeOf(map, "p0"), 1);
+  map = withVolume(map, "p40", 1.2);                // setting again makes it the newest
+  map = withVolume(map, "new", 0.3);
+  assert.equal(volumeOf(map, "p40"), 1.2);
+});
+
+test("a voice plays at its own volume, and not at all when muted", () => {
+  assert.equal(gainOf({}), 1);
+  assert.equal(gainOf({ person: 1.5 }), 1.5);
+  assert.equal(gainOf({ person: 1.5, muted: true }), 0);
+  assert.equal(gainOf({ person: -1 }), 0);
 });

@@ -285,11 +285,15 @@ button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; s
 /* A phone's header holds up to six buttons (with a voice call on): a smaller logo, no room code (the
    lobby shows it), and the buttons a little closer. */
 @media (max-width: 480px) {
+  header { gap: 8px; }
   header .logo { font-size: 22px; }
   header .code-pill { display: none; }
   .hdr-right { gap: 6px; }
   .hdr-right button.icon { width: 32px; height: 32px; padding: 5px; }
+  .hdr-right button.icon svg { width: 18px; height: 18px; }
+  #account-btn:not(.icon) { padding: 6px 9px; white-space: nowrap; }
 }
+@media (max-width: 380px) { .hdr-right { gap: 4px; } header .logo { font-size: 20px; } }
 .fs-off, .fullscreen .fs-on { display: none; }
 .fullscreen .fs-off { display: inline; }
 .tag.off { color: var(--danger); }
@@ -409,30 +413,57 @@ body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(s
   .rv-in { max-width: none; }
 }
 
-/* Voice calls: the header's phone and mic buttons, the incoming call, and the mic beside each player in
-   the call (voice.js). In a call the phone turns red and over, to hang up. */
+/* Voice calls: the header's phone and mic buttons, the incoming call, the call sheet and the mic beside
+   each player in the call (voice.js). In a call the phone turns red; it opens the call sheet. */
+:root { --call: #2a9d4b; }
 #call-btn svg { transition: transform .15s; }
 #call-btn.in { background: var(--danger); border-color: var(--danger); color: #fff; }
 #call-btn.in svg { transform: rotate(135deg); }
-.ring { position: fixed; z-index: 7; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); left: 50%; transform: translateX(-50%);
-  width: min(420px, calc(100vw - 32px)); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px;
-  background: var(--panel); border: 1px solid #2a9d4b; border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .25); zoom: var(--ui, 1); }
+.ring { position: fixed; z-index: 7; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); left: 50%; translate: -50% 0;
+  width: min(420px, calc(100vw - 16px)); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px 12px; padding: 12px 14px;
+  background: var(--panel); border: 2px solid var(--call); border-radius: 18px; box-shadow: 0 10px 32px rgb(0 0 0 / .25); zoom: var(--ui, 1);
+  animation: toast-in .2s ease-out; }
 .ring[hidden] { display: none; }
-.ring-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; flex: none; background: #2a9d4b; color: #fff;
+.ring-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; flex: none; background: var(--call); color: #fff;
   animation: ring-shake 1.2s ease-in-out infinite; }
-.ring-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
-#ring-text { flex: 1 1 160px; font-weight: 600; }
-.ring-do { display: flex; gap: 8px; margin-left: auto; }
-#ring-pick { background: #2a9d4b; border-color: #2a9d4b; color: #fff; }
+.ring-icon svg, .ring-do svg, .hang-up svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; flex: none; }
+#ring-text { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.ring-do { display: flex; gap: 8px; }
+.ring-do button, .hang-up { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#ring-pick { background: var(--call); border-color: var(--call); color: #fff; }
+#ring-decline, .hang-up { background: var(--danger); border-color: var(--danger); color: #fff; }
+#ring-decline svg, .hang-up svg { transform: rotate(135deg); }
 @keyframes ring-shake { 0%, 50%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
-@media (prefers-reduced-motion: reduce) { .ring-icon { animation: none; } }
-#mic-btn.on { background: #2a9d4b; border-color: #2a9d4b; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ring-icon, .ring { animation: none; } }
+/* A phone: the banner spans the screen and its two buttons share a row under the text. */
+@media (max-width: 480px) {
+  .ring { grid-template-columns: auto 1fr; padding: 12px; }
+  .ring-do { grid-column: 1 / -1; }
+  .ring-do button { flex: 1; padding-block: 11px; font-size: 15px; }
+}
+#mic-btn.on { background: var(--call); border-color: var(--call); color: #fff; }
 #mic-btn.on .mic-slash, .voice:not(.muted) .mic-slash { display: none; }
 #mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
-.voice { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; flex: none;
+.voice { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; flex: none;
   color: var(--ink); cursor: pointer; transition: box-shadow .1s; }
+.voice[role="button"]::after { content: ""; position: absolute; inset: -5px; }   /* a finger-sized target */
 .voice svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .voice.quiet, .voice.lost { color: var(--muted); }
 .voice.lost { opacity: .45; }
-.voice.muted { color: var(--danger); }
-.voice.speaking { background: #2a9d4b; color: #fff; box-shadow: 0 0 0 3px rgb(42 157 75 / .3); }
+.voice.muted { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.voice.speaking { background: var(--call); color: #fff; box-shadow: 0 0 0 3px rgb(42 157 75 / .3); }
+/* The call sheet: a row per person (mic, name, volume), stacked on a phone. */
+.call-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.call-who { display: grid; grid-template-columns: 30px minmax(0, 7.5em) 1fr; align-items: center; gap: 8px; padding: 6px 8px;
+  border-radius: 12px; background: color-mix(in srgb, var(--line) 35%, transparent); }
+.call-who .voice { width: 30px; height: 30px; }
+.call-who .voice svg { width: 18px; height: 18px; }
+.call-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-who .slider { gap: 8px; }
+.call-who .slider output { min-width: 3em; font-size: 14px; }
+.call-list .note { padding: 4px 8px; }
+.hang-up { width: 100%; padding: 11px; font-size: 15px; }
+@media (max-width: 480px) {
+  .call-who { grid-template-columns: 30px minmax(0, 1fr); row-gap: 2px; }
+  .call-who .slider { grid-column: 1 / -1; }
+}
