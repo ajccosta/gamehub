@@ -36,6 +36,10 @@ body {
 }
 [hidden] { display: none !important; }
 #app { max-width: calc(640px * var(--ui, 1)); margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+/* The home screen and lobby: on a phone one column, with the game cards after everything else; on a
+   wide screen the page fills the window, the controls on the left and the game cards beside them. */
+.panel > .side { display: contents; }
+.panel .end { order: 1; }
 
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .logo { font: 800 30px/1 var(--display); letter-spacing: -0.5px; margin: 0; display: flex; gap: 2px; }
@@ -211,7 +215,9 @@ li.you, .t-match.you { outline: 2px solid var(--accent); outline-offset: -2px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } }
 .prefs-list { display: flex; flex-direction: column; gap: 16px; }
 .pref { display: flex; flex-direction: column; gap: 6px; }
-.account { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 2px solid var(--line); }
+#account-btn:not(.icon) { padding-inline: 12px; }
+/* Not during a game: the strip stays small, and signing in may take the page away to the provider. */
+body.in-game #account-btn { display: none; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .slider { display: flex; align-items: center; gap: 12px; }
 .slider input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); }
@@ -354,3 +360,11 @@ body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(s
 .rv-step .rv-badge { margin-left: auto; }
 .rv-step .rv-alt { color: #2e9e5b; font-size: 12px; white-space: nowrap; }
 .rv-best { color: #2e9e5b; font-weight: 700; }
+
+/* Wide screens: see .panel > .side above. */
+@media (min-width: 900px) {
+  #app, body.in-game #app { max-width: none; }
+  #home.panel, #lobby.panel { display: grid; grid-template-columns: minmax(300px, calc(380px * var(--ui, 1))) 1fr; gap: 14px 28px; align-items: start; }
+  .panel > .side { display: flex; flex-direction: column; gap: 14px; }
+  .rv-in { max-width: none; }
+}

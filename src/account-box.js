@@ -1,5 +1,5 @@
-// The Account box at the top of Settings (⚙): sign in with one of src/accounts.js, or sign out. It
-// only shows where there's a provider set up and a server that keeps players (src/profile.js).
+// The account button left of Settings (⚙) and its sheet: sign in with one of src/accounts.js, or sign
+// out. Both only show where there's a provider set up and a server that keeps players (src/profile.js).
 import { $, el, store } from "./utils.js";
 import { myName } from "./ui.js";
 import { myPid, signedInWith, startSignIn, finishSignIn, signIn, signOut } from "./profile.js";
@@ -7,10 +7,14 @@ import { signInsOn } from "./accounts.js";
 
 let note = "";   // how the last try went, shown until the next one
 export function renderAccount() {
-  const box = $("account"), ways = signInsOn();
-  box.hidden = !ways.length || !myPid();
-  if (box.hidden) return;
+  const box = $("account-box"), btn = $("account-btn"), ways = signInsOn();
+  btn.hidden = !ways.length || !myPid();
+  if (btn.hidden) return;
   const on = signedInWith();
+  btn.classList.toggle("icon", !!on);
+  btn.title = on ? `Signed in with ${on.name}` : "Sign in (optional)";
+  btn.setAttribute("aria-label", btn.title);
+  if (on) btn.innerHTML = PERSON; else btn.textContent = "Sign in";
   box.replaceChildren(el("label", null, on ? `Signed in with ${on.name}` : "Account (optional)"),
     el("p", "note", on ? "Your ratings, recent games and tournaments come with you wherever you sign in."
       : "Everything works without signing in. Signing in only keeps your ratings, recent games and tournaments when you play on another device."));
@@ -20,6 +24,8 @@ export function renderAccount() {
   box.append(row, el("p", "note", note || (on ? "Signing out here gives this device a new, unrated player."
     : "We keep only an id for your account: never your email, name or picture.")));
 }
+// A head and shoulders, drawn like the other header icons.
+const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
 const button = (text, fn) => { const b = el("button", "ghost small", text); b.type = "button"; b.onclick = fn; return b; };
 
 // Picks up a sign-in signin.html answered. A device with no name yet takes the player's name; otherwise

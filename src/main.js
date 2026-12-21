@@ -30,7 +30,7 @@ renderHome();
 await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 // This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
 // or the account's player when coming back from signing in (src/account-box.js).
-if (!(await finishAccount())) signIn(myName());
+if (!(await finishAccount())) signIn(myName()).then(renderAccount);
 onSignInAnswer(finishAccount);
 if (!resumeHost()) resumeClient();
 // A shared game (…/#game=<code>, share.js) opens in the review.
@@ -93,7 +93,8 @@ $("chat-form").addEventListener("submit", e => {
 });
 // On a phone, don't pop the keyboard over the messages you opened chat to read.
 onSheet("chat", { open() { markChatRead(); if (matchMedia("(pointer: fine)").matches) $("chat-input").focus(); } });
-onSheet("prefs", { open: () => { renderAccount(); renderPrefs(); } });
+onSheet("prefs", { open: renderPrefs });
+onSheet("account", { open: renderAccount });
 $("chat-toast").addEventListener("click", () => openSheet("chat"));
 addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !s.ai)) e.preventDefault(); });
 
