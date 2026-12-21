@@ -1,0 +1,49 @@
+// Mortágua: the hub-facing module (see games/index.js for the shape).
+import { newGame, act, tick, removePlayer, SETTINGS, MODES, WEAPON_KEYS } from "./rules.js";
+import { icon, itemSvg } from "./art.js";
+import { view } from "./view.js";
+import { demo } from "./demo.js";
+import { ai } from "./ai.js";
+
+const legend = WEAPON_KEYS.map(k => itemSvg(k, "mt-ico mt-inline")).join("");
+
+export default {
+  id: "mortagua",
+  name: "Mortágua",
+  category: "action",
+  emoji: "🧟",
+  icon,
+  tagline: "Back to back in a walled yard, hold off the dead wave after wave.",
+  minPlayers: 1,
+  maxPlayers: 4,
+  css: new URL("./style.css", import.meta.url).href,
+  rules: [
+    "Run with the <b>arrow keys</b> or <b>WASD</b> and shoot with <b>space</b> (or F) the way you face; hold the trigger to back off or sidestep still facing the same way. <b>Q</b> and <b>E</b> change weapon. On a phone, a stick runs and buttons shoot and change weapon.",
+    "The dead walk in through the gaps in the wall, more each wave, and devils throw fireballs. Kill them in a quick run for a <b>score multiplier</b>; long runs earn new weapons: " + legend + ". Crates block the way; barrels burst when shot.",
+    "<b>Together</b>, a fallen player comes back after a few seconds while anyone is standing, and the game ends when everyone is down at once. <b>Against each other</b>, the first to knock the others out enough times wins. Computer players join from the lobby.",
+  ],
+  settings: SETTINGS,
+  newGame: (players, settings, now) => newGame(players, settings, now),
+  act: (g, seat, a, now) => act(g, seat, a, now),
+  tick,
+  removePlayer,
+  turnOf: () => -1,
+  score: (g, i) => String(g.mode === "versus" ? g.p[i].frags : g.p[i].score),
+  stillBoard: true,
+  status(g) {
+    if (g.done) return "Game over";
+    return g.mode === "versus" ? `${MODES.versus}: first to ${g.frags} knockouts` : `Wave ${g.wave.n || 1}: hold them off together`;
+  },
+  result(g) {
+    if (!g.done) return null;
+    const versus = g.mode === "versus", w = g.winners[0], computer = versus && g.players[w].computer;
+    return {
+      winners: versus && !computer ? [w] : [],
+      ...(!versus ? { title: `Overrun in wave ${g.wave.n}` } : computer && { title: "The computer wins" }),
+      lines: g.players.map((p, i) => `${p.name}: ${versus ? `${g.p[i].frags} knockouts` : `${g.p[i].score} points, ${g.p[i].kills} down`}${p.out ? " (left)" : ""}`),
+    };
+  },
+  view,
+  demo,
+  ai,
+};

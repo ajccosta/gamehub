@@ -104,8 +104,9 @@ import sueca from "./sueca/index.js";
 import minigolf from "./minigolf/index.js";
 import avelar from "./avelar/index.js";
 import highway from "./highway/index.js";
+import mortagua from "./mortagua/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, pool, soccer, buttonSoccer, mortagua, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, highway];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
