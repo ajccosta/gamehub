@@ -2,7 +2,7 @@
 // the race server for. Devices without a player (spectators, the home screen's preview) see the
 // picture and how the race stands instead.
 import { HIGHWAY } from "./config.js";
-import { road, car } from "./art.js";
+import { scene } from "./art.js";
 import { el } from "../../utils.js";
 
 let root, frame, msg, ctx, G, asked = null, shown = null;
@@ -31,7 +31,7 @@ function picture(text, list) {
   root.replaceChildren();
   frame = null; shown = null;
   const pic = el("div", "hw-pic");
-  pic.innerHTML = `<svg viewBox="0 0 32 32">${road()}<g transform="translate(21 25)">${car("#d6453d")}</g></svg>`;
+  pic.innerHTML = `<svg viewBox="0 0 32 32">${scene()}</svg>`;
   msg = el("div", "hw-msg", text);
   root.append(pic, msg);
   if (list) {

@@ -1,14 +1,24 @@
-// The High Way's picture: a road running into the distance with a car on it, for the card icon and
-// the board alike.
-export const COLORS = { grass: "#5f9e4a", road: "#3b3f46", line: "#f2d04b", sky: "#9cc8ea" };
+// The High Way's picture, after the game's own app icon: a dark road winding over grass between
+// red-and-white kerbs, under the yellow LED "HW" sign. The card icon and the board both draw it.
+export const COLORS = { grass: "#1c8a4a", road: "#2c2f36", kerb: "#d6303f", line: "#eef0f2", sign: "#101216", rim: "#474b55", led: "#f6c230" };
 
-export const car = color => `<rect x="-5" y="-3" width="10" height="6" rx="1.5" fill="${color}"/>
-  <rect x="-3" y="-5" width="6" height="3" rx="1" fill="${color}"/><rect x="-2.4" y="-4.5" width="4.8" height="2" rx=".6" fill="#cfe6f7"/>
-  <circle cx="-3" cy="3" r="1.4" fill="#1d232b"/><circle cx="3" cy="3" r="1.4" fill="#1d232b"/>`;
+// The sign's LED letters, one string per row of its pixel grid.
+const LETTERS = ["X.X..X.X.X", "X.X..X.X.X", "XXX..X.X.X", "X.X..X.X.X", "X.X...X.X."];
 
-export const road = () => `<rect width="32" height="13" fill="${COLORS.sky}"/><rect y="13" width="32" height="19" fill="${COLORS.grass}"/>
-  <path d="M14 13 L18 13 L29 32 L3 32 Z" fill="${COLORS.road}"/>
-  <path d="M15.8 15 h.4 v2 h-.4 Z M15.6 20 h.8 v3 h-.8 Z M15.3 26 h1.4 v4 h-1.4 Z" fill="${COLORS.line}"/>`;
+export const sign = (x, y) => `<rect x="${x}" y="${y}" width="20" height="11" rx="2" fill="${COLORS.sign}" stroke="${COLORS.rim}" stroke-width="1.2"/>
+  ${LETTERS.flatMap((row, r) => [...row].map((c, k) => c === "X"
+    ? `<rect x="${(x + 3.1 + k * 1.4).toFixed(1)}" y="${(y + 2 + r * 1.4).toFixed(1)}" width="1.25" height="1.25" fill="${COLORS.led}"/>` : "")).join("")}`;
+
+const WAY = "M11 34 C12 26 23 27 23 19 C23 14 19.5 11 18.5 4";
+
+export const road = () => `<rect width="32" height="32" fill="${COLORS.grass}"/>
+  <path d="${WAY}" fill="none" stroke="${COLORS.line}" stroke-width="9.6"/>
+  <path d="${WAY}" fill="none" stroke="${COLORS.kerb}" stroke-width="9.6" stroke-dasharray="1.5 1.5"/>
+  <path d="${WAY}" fill="none" stroke="${COLORS.road}" stroke-width="7.4"/>
+  <path d="${WAY}" fill="none" stroke="${COLORS.line}" stroke-width=".9" stroke-dasharray="1.8 1.6" stroke-linecap="round"/>`;
+
+// The whole picture: the road, then the sign over its far end.
+export const scene = () => `${road()}${sign(6, 3)}`;
 
 export const icon = `<svg viewBox="0 0 32 32" aria-hidden="true"><clipPath id="hw-c"><rect width="32" height="32" rx="5"/></clipPath>
-  <g clip-path="url(#hw-c)">${road()}<g transform="translate(21 25)">${car("#d6453d")}</g></g></svg>`;
+  <g clip-path="url(#hw-c)">${scene()}</g></svg>`;
