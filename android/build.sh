@@ -46,7 +46,7 @@ mkdir -p "$work"/{assets/www,res/drawable,gen,classes,dex}
 for f in "${bundle[@]}"; do cp -R "$hub/$f" "$work/assets/www/"; done
 find "$work/assets" -name .DS_Store -delete
 cp -R "$here/res/." "$work/res/"
-python3 "$here/icon.py" "$hub/icon.svg" "$work/res/drawable/icon_front.xml"
+python3 "$here/icon.py" "$hub/icon.svg" > "$work/res/drawable/icon_front.xml"
 
 "$tools/aapt2" compile --dir "$work/res" -o "$work/res.zip"
 "$tools/aapt2" link -o "$work/app.zip" -I "$jar" --manifest "$here/AndroidManifest.xml" -A "$work/assets" --java "$work/gen" \

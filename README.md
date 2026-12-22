@@ -94,3 +94,52 @@ To run the tests (Node 20 or newer):
 ```sh
 node --test
 ```
+
+## Android app
+
+The `android/` folder wraps the whole hub in an Android app (Android 8 or newer). The hub's files are inside it, so games against the computer work without internet; rooms, sign-in and The High Way still need it. The files are served under the site's own address, so everything behaves as on the site and an app player and a browser player can share a room. What only the app does is in `src/app.js` on the web side and `android/java/` on the phone's side. A new game needs nothing here: the build copies `src/` as it is.
+
+### Build
+
+You need a JDK (17 or newer), `python3`, `zip`, and an Android SDK with a platform (36 or newer) and build tools. There's no Gradle and there are no libraries. Set `ANDROID_HOME` if the SDK isn't in the usual place.
+
+```sh
+android/build.sh            # android/out/gamehub-debug.apk, to try on a phone: adb install -r <apk>
+```
+
+The version is the number of commits, so each release needs at least one more commit than the last.
+
+### Release
+
+Android only updates an app with one signed by the same key. Make the key once and back it up with its password: without both, everyone has to uninstall the app before they can get a new version.
+
+```sh
+keytool -genkeypair -keystore ~/.android/gamehub.keystore -alias gamehub -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Game Hub"
+```
+
+It stays out of the repository. `GAMEHUB_KEYSTORE` says where it is, if it's somewhere else.
+
+Then, for each release, from an up-to-date `main`:
+
+```sh
+android/build.sh release    # asks for the key's password, prints the version
+gh release create android-<version> android/out/gamehub.apk --title "Android app 1.<version>"
+```
+
+The tag has to be `android-` and the version the build printed, and the file has to be called `gamehub.apk`. The site and the app both look for the latest such release (`src/app.js`): the site then shows "Get the Android app" to Android browsers, and older apps offer the update. Until there's a release, neither shows anything.
+
+### Links and sign-in
+
+- **Invite links.** The site offers "Open this room in the app" on Android. For links to open in the app directly, `https://ajccosta.github.io/.well-known/assetlinks.json` has to exist (in the `ajccosta.github.io` repository, with a `.nojekyll` file beside it so GitHub Pages serves the folder), with the key's SHA-256 from `keytool -list -v -keystore ~/.android/gamehub.keystore`:
+
+  ```json
+  [{ "relation": ["delegate_permission/common.handle_all_urls"],
+     "target": { "namespace": "android_app", "package_name": "com.ajccosta.gamehub",
+                 "sha256_cert_fingerprints": ["<SHA-256>"] } }]
+  ```
+
+- **Sign-in** happens in the phone's browser, since Google refuses it inside an app's page. `signin.html` on the site hands the answer back, so the site has to be deployed before the app's sign-in works. Google's settings stay as they are.
+
+### In the background
+
+Newer Android versions cut an app's network a few seconds after it leaves the screen. If the app hosts a room, the others see that the host is offline until it's back; then they reconnect by themselves and the game goes on.

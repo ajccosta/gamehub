@@ -94,7 +94,7 @@ test("the app and the page agree on names", () => {
 });
 
 test("the app's icon is drawn from icon.svg", () => {
-  const xml = execFileSync("python3", ["android/icon.py", "icon.svg", "/dev/stdout"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
+  const xml = execFileSync("python3", ["android/icon.py", "icon.svg"], { cwd: new URL("..", import.meta.url), encoding: "utf8" });
   const shapes = s => (s.match(/<(polygon|path|circle)\b/g) || []).length;
   assert.ok(shapes(xml) >= shapes(read("icon.svg")) - 2);
   assert.doesNotMatch(xml, /NaN|nan|undefined/);

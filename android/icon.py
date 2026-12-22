@@ -1,6 +1,6 @@
 """Turns the hub's icon.svg into the picture on the app's icon, so there is one drawing of it.
 
-    python3 icon.py ../icon.svg drawable/icon_front.xml
+    python3 icon.py ../icon.svg > icon_front.xml
 
 Android's vector drawables have only paths, so this writes the few shapes icon.svg uses as paths: rect,
 polygon, path and circle, in groups that pass on their stroke and may be clipped or carry a matrix (on
@@ -68,16 +68,15 @@ def walk(node, style, clips):
     return ["<group>", f'<clip-path android:pathData="{clips[clip[1]]}"/>', *inside, "</group>"] if clip else inside
 
 
-def main(source, target):
+def main(source):
     top = ET.parse(source).getroot()
     clips = {c.get("id"): outline(c[0], None) for c in top.iter(SVG + "clipPath")}
     shapes = [n for n in top if n.tag not in (SVG + "clipPath", SVG + "rect")]
     size = math.ceil(2 * HALF)
-    with open(target, "w") as f:
-        f.write("\n".join(['<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp"',
-                           f'  android:viewportWidth="{size}" android:viewportHeight="{size}">',
-                           f'<group android:translateX="{size / 2 - MIDDLE[0]}" android:translateY="{size / 2 - MIDDLE[1]}">',
-                           *(line for n in shapes for line in walk(n, {}, clips)), "</group>", "</vector>", ""]))
+    print('<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp"',
+          f'  android:viewportWidth="{size}" android:viewportHeight="{size}">',
+          f'<group android:translateX="{size / 2 - MIDDLE[0]}" android:translateY="{size / 2 - MIDDLE[1]}">',
+          *(line for n in shapes for line in walk(n, {}, clips)), "</group>", "</vector>", sep="\n")
 
 
-main(*sys.argv[1:])
+main(sys.argv[1])
