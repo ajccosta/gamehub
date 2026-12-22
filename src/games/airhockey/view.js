@@ -1,12 +1,14 @@
 // Air hockey's table. Every frame it runs the puck on from the last state to the host's clock (the
 // same simulation the rules use), moves this device's mallets after its pointers and, when one meets
 // the puck, sends the hit and shows its result at once instead of waiting for the host. Other
-// players' mallets arrive on the live channel. A hit that arrives late puts the puck somewhere else at
-// once; it is drawn gliding there (smooth.js), except to the middle after a goal. The table stands up on a tall stage and lies down on a
-// wide one, always with this device's goal nearest.
+// players' mallets and hits arrive on the live channel. A puck on its way to another player's mallet is
+// drawn as late as that mallet is (shared.js Timeline), so the two meet on screen. A hit that arrives
+// later still puts the puck somewhere else at once; it is drawn gliding there (smooth.js), except to
+// the middle after a goal. The table stands up on a tall stage and lies down on a wide one, always with
+// this device's goal nearest.
 //
 // makeView(rules, art) builds it for any table game with air hockey's rules interface (W, H, PR, MR,
-// DT, snap, keepIn, home, stepTo, advance, act, moveMallet) and pictures (table(g), puck(r, g),
+// DT, net, keepIn, home, moveMallet) and pictures (table(g), puck(r, g),
 // mallet(r, color, g, side)); Touch Hockey shares it with its own. A rules `lead(side, y)` draws a
 // finger's mallet that far ahead of it, towards the other end, so the finger doesn't hide it.
 import * as rules from "./rules.js";
@@ -14,18 +16,22 @@ import * as art from "./art.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 import { Fade, Track } from "../../smooth.js";
+import { Timeline } from "../../shared.js";
 
 const { t: tx } = scope("airhockey");
 
 export const view = makeView(rules, art);
 
-export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance, act, moveMallet, lead }, { table, puck, mallet }) {
+export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead }, { table, puck, mallet }) {
 
-  const SEND_MS = 14, HIT_GAP = 50, PRED_MS = 1000, GOAL_MS = 1100, MAX_FRAME = 50;
+  const SEND_MS = 14, HIT_GAP = 50, GOAL_MS = 1100, MAX_FRAME = 50;
+  // How often a mallet at rest says so, for the others to know its player hasn't hit: often while the puck is coming.
+  const REST_MS = 250, GUARD_MS = 40;
+  const DOUBT_MS = 300;  // how long a goal waits to hear that the player it went past really missed
   const NS = "http://www.w3.org/2000/svg";
 
   let root, svg, layer, puckEl, ring, malEls, scoreEl, msgEl, ctx, G, raf = 0, last = 0;  // last: the time mallets have moved to
-  let pred, sim, mal, remote, slip, flip, drawn;  // drawn: the game the table and puck were drawn for
+  let line, mal, remote, slip, flip, drawn;  // drawn: the game the table and puck were drawn for
 
   const group = (parent, inner) => { const g = document.createElementNS(NS, "g"); g.innerHTML = inner; parent.append(g); return g; };
   const put = (node, x, y) => node.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
@@ -35,10 +41,11 @@ export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance
   const view = {
     latest: true,
     mount(stage, c) {
-      ctx = c; G = null; pred = null; sim = null; last = 0; drawn = null;
+      ctx = c; G = null; last = 0; drawn = null;
       mal = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y, sent: 0, hit: 0 }));
       remote = [0, 1].map(side => new Track(home(side).x, home(side).y));
       slip = new Fade();
+      line = new Timeline(net, glide);
       root = el("div", "ah");
       svg = document.createElementNS(NS, "svg");
       svg.classList.add("ah-table");
@@ -56,7 +63,7 @@ export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance
     render(g, c) {
       ctx = c;
       G = g;
-      if (pred && (g.t >= pred.at || g.done)) pred = null;
+      line.rebase(g, ctx.now());
       if (!drawn) {
         drawn = g;
         layer.prepend(group(layer, table(g)));
@@ -70,6 +77,7 @@ export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance
       if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y) || !remote[seat]) return;
       const p = keepIn(seat, data.x, data.y);
       remote[seat].add(when, p.x, p.y, ctx.now());
+      if (G && !G.robot[seat]) for (const a of net.acts(data)) line.add(net.hit(seat, a), ctx.now());
     },
   };
 
@@ -101,53 +109,63 @@ export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance
 
   const goals = s => s.score[0] + s.score[1];
 
+  // News put the puck, already drawn at `was`, somewhere else: hide the jump.
+  function glide(was, is) {
+    const dx = was.puck.x - is.puck.x, dy = was.puck.y - is.puck.y;
+    if (goals(was) === goals(is) && Math.abs(dx) + Math.abs(dy) > .01) slip.jump(dx, dy, ctx.now());
+  }
+
+  // Which way the puck goes for a side: over 0 towards its end. And whether it's that side's to hit next.
+  const towards = (s, side) => side === 0 ? s.puck.vy : -s.puck.vy;
+  const theirs = (s, side) => towards(s, side) > 0 || (s.puck.y > H / 2) === (side === 0) && towards(s, side) === 0;
+
   // Runs the puck on to the host's clock in the rules' steps, moving this device's mallets in the same
   // steps (only over the time since the last frame), so a fast mallet or puck can't pass through the other.
   function frame() {
     raf = 0;
     if (!root.isConnected || !G) return;
-    const now = ctx.now(), to = snap(now);
-    if (pred && now - pred.made > PRED_MS) pred = null;
-    let base = pred ? pred.s : G;
-    if (last - to > MAX_FRAME) { last = to; sim = null; }  // the clock was put back
-    const from = Math.max(last, to - MAX_FRAME), mine = mySides(), was = sim && sim.s;
-    if (!sim || sim.base !== base) sim = { base, s: advance(base, base.t) };
+    const now = ctx.now(), to = net.snap(now), mine = mySides(), away = [0, 1].filter(i => !mine.includes(i) && !G.robot[i]);
+    if (last - to > MAX_FRAME) last = to;  // the clock was put back
+    const before = goals(line.shown);
+    line.open(Math.max(last, to - MAX_FRAME), now);
     last = to;
-    stepTo(sim.s, from);
-    if (was && was !== sim.s) {
-      stepTo(was, from);
-      if (goals(was) === goals(sim.s)) slip.jump(was.puck.x - sim.s.puck.x, was.puck.y - sim.s.puck.y, now);
-    }
-    const before = goals(sim.s);
-    while (sim.s.t + DT <= to && !sim.s.done) {
-      stepTo(sim.s, sim.s.t + DT);
+    while (line.present.t + DT <= to && !line.present.done) {
+      net.stepTo(line.present, line.present.t + DT);
       for (const side of mine) {
-        const s = sim.s, m = mal[side];
+        const s = line.present, m = mal[side];
         if (!moveMallet(m, side, s.puck) || s.t <= s.serveAt || now - m.hit < HIT_GAP) continue;
-        const a = { t: "hit", at: s.t, x: m.x, y: m.y, vx: m.vx, vy: m.vy };
-        const next = act(base, side, a, now);
-        if (!next) continue;
+        const h = line.hit(side, { at: s.t, x: m.x, y: m.y, vx: m.vx, vy: m.vy }, now);
+        if (!h) continue;
         m.hit = now;
-        base = next;
-        pred = { s: next, at: a.at, made: now };
-        sim = { base: next, s: advance(next, next.t) };
-        ctx.act(a, side);
+        const { seat, ...a } = h;
+        tell(side, now, true);
+        ctx.act({ t: "hit", ...a }, side);
       }
     }
-    if (goals(sim.s) !== before || (was && goals(was) !== before)) slip.clear();
+    const late = Math.max(0, ...away.filter(i => !mine.length || theirs(line.shown, i)).map(i => remote[i].lag));
+    const s = line.show(now, late, sure);
+    if (goals(s) !== before) slip.clear();
     for (const side of mine) tell(side, now);
-    draw(sim.s, now);
+    draw(s, now);
     raf = requestAnimationFrame(frame);
   }
 
-  // Tells the others where this device's mallet is while it moves, and once more when it has stopped.
-  function tell(side, now) {
-    const m = mal[side];
-    if (Math.abs(now - m.sent) < SEND_MS) return;
-    const still = m.sx === m.x && m.sy === m.y;
-    if (still && m.still) return;
+  // A goal past a player elsewhere shows once we know what they did until then, or after a while.
+  function sure(was, is) {
+    if (goals(was) === goals(is) || is.last.type !== "goal") return true;
+    const side = 1 - is.last.side, r = remote[side], now = ctx.now();
+    return G.robot[side] || mySides().includes(side) || r.heard >= is.last.at || now - is.last.at > r.lag + DOUBT_MS;
+  }
+
+  // Tells the others where this device's mallet is and its last hits: at once with a hit, often while it
+  // moves, and now and then while it's still.
+  function tell(side, now, hit) {
+    const m = mal[side], still = m.sx === m.x && m.sy === m.y, s = line.present;
+    const gap = !still || !m.still ? SEND_MS : theirs(s, side) && s.t > s.serveAt ? GUARD_MS : REST_MS;
+    if (!hit && Math.abs(now - m.sent) < gap) return;
     m.sent = now; m.sx = m.x; m.sy = m.y; m.still = still;
-    ctx.live({ x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 }, side);
+    const h = net.pack(line.recent(side, now));
+    ctx.live({ x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10, ...(h.length && { h }) }, side);
   }
 
   // Where to draw another device's mallet: not on top of the puck, which its own device keeps it off.

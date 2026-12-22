@@ -41,8 +41,12 @@ export class Track {
     this.fade.jump(seen.x - p.x, seen.y - p.y, now);
   }
 
+  // How far behind it is drawn (ms), and the newest moment we know of it at.
+  get lag() { return (this.behind || 0) + MARGIN; }
+  get heard() { return this.list[this.list.length - 1].at; }
+
   raw(now) {
-    const list = this.list, t = now - (this.behind || 0) - MARGIN, n = list.length, end = list[n - 1];
+    const list = this.list, t = now - this.lag, n = list.length, end = list[n - 1];
     if (t >= end.at) {
       const a = list[n - 2], gap = a ? end.at - a.at : Infinity;
       if (!(gap < 150) || t - end.at > AHEAD * 3) return { x: end.x, y: end.y };

@@ -33,11 +33,16 @@ export function hostMine(token) {
   return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token : !state.conns.has(s.ctrl) && !isRemote(s) && !isAI(s)).map(([, i]) => i);
 }
 export function recolor() { state.room.seats.forEach((s, i) => s.color = colorFor(i)); }
+// The room as conn's version can read it: one from before shared.js gets a game that needs no log of hits.
+function roomFor(conn, room) {
+  const game = room.game && !conn.shared && gameById(room.gameId);
+  return game && game.shared ? { ...room, game: game.shared.plain(room.game) } : room;
+}
 export function broadcast() {
   const now = Date.now(), voice = state.room.voice;
   // Voice chat lists only devices that are here now (see voice.js).
   if (voice) for (const t of Object.keys(voice)) if (t !== "host" && !(state.conns.get(t) && state.conns.get(t).open)) delete voice[t];
-  for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: state.room, mine: hostMine(token), now });
+  for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: roomFor(c, state.room), mine: hostMine(token), now });
   save();
   advertise(true);
   report();
@@ -146,6 +151,7 @@ function onHostData(conn, msg, fast = false) {
     conn.token = token;
     conn.playerName = name;
     conn.pid = pid;
+    conn.shared = !!msg.shared;
     if (msg.fast) openFast(conn, m => { conn.lastSeen = Date.now(); if (FAST.has(m.t)) onHostData(conn, m, true); });
     state.conns.set(token, conn);
     clearTimeout(state.dropTimers.get(token));
@@ -244,6 +250,9 @@ export function hostLive(seat, data, from, when) {
   const pass = gameById(state.room.gameId).view.latest ? sendLatest : send;
   for (const c of state.conns.values()) if (c !== from && c.open) pass(c, { t: "live", seat, data, at: when });
   liveIn(seat, data, when);
+  // Hits sent along with it (shared.js) needn't wait for their own message.
+  const { shared } = gameById(state.room.gameId);
+  if (shared) for (const a of shared.acts(data)) hostAct(seat, a);
 }
 
 export function knockOut(seat) {
@@ -386,7 +395,7 @@ export function handOver(token, staying) {
   const handed = JSON.parse(JSON.stringify(room));
   delete handed.voice;  // every device announces itself again to the new host
   for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
-  send(c, { t: "handover", room: handed });
+  send(c, { t: "handover", room: roomFor(c, handed) });
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
   state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };
   unlist();

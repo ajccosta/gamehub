@@ -257,14 +257,22 @@ async function play(gameId, net, seed) {
     show(host, G);
     toGuest(() => { if (guestClock) guestClock.heard(now, guestLocal()); else offset = now - guestLocal(); show(guest, g); }, true);
   }
-  function hostAct(seat, a) { const next = game.act(G, seat, a, Math.floor(T)); sent++; if (next) { G = next; broadcast(); } else refused++; }
+  function hostAct(seat, a) { const next = game.act(G, seat, a, Math.floor(T)); sent++; if (next) { G = next; broadcast(); } else if (!(G.log || []).some(h => h.at === a.at && h.seat === seat)) refused++; }
+  // Hits that came with live data (src/shared.js), as host.js hostLive takes them.
+  function hostLive(seat, data) {
+    if (!game.shared) return;
+    for (const a of game.shared.acts(data)) { const next = game.act(G, seat, a, Math.floor(T)); if (next) { G = next; broadcast(); } }
+  }
 
   // Live data. Views that only need the newest go over the unordered lane, stamped, checked and repeated by live.js.
   for (const d of devices) {
     const other = devices[1 - d.seat], out = d === host ? toGuest : toHost, fast = !!(liveMod && d.view.latest);
     const inbox = liveMod && new liveMod.LiveInbox();
     other.hear = (seat, data, when) => { if (!inbox || inbox.fresh(seat, when)) as(other, () => other.view.live(seat, data, when)); };
-    const ship = (seat, data, when) => out(() => other.hear(seat, data, when), !fast);
+    const ship = (seat, data, when) => {
+      out(() => { other.hear(seat, data, when); if (d !== host) hostLive(seat, data); }, !fast);
+      if (d === host) later(T, () => hostLive(seat, data));
+    };
     const outbox = liveMod && new liveMod.LiveOutbox(ship, (f, ms) => { let on = true; later(T + ms, () => on && f()); return () => { on = false; }; });
     d.ctx = { mine: [d.seat], seats: [{}, {}], you: () => false, viewing: null, now: d.now, redraw() {},
       act: (a, seat) => { const copy = { ...a }; if (d === host) later(T, () => hostAct(seat, copy)); else toHost(() => hostAct(seat, copy), true); },

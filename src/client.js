@@ -71,7 +71,7 @@ function connectToHost() {
     clearTimeout(opening);
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
-    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true });
+    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true });
     state.clock.relink();
     for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);
   });

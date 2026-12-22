@@ -1,5 +1,5 @@
 // Air hockey: the hub-facing module (see games/index.js for the shape).
-import { newGame, act, tick, removePlayer, SETTINGS } from "./rules.js";
+import { newGame, act, tick, removePlayer, net, SETTINGS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
@@ -27,6 +27,7 @@ export default {
   newGame: (players, settings, now) => newGame(players, settings, now),
   act: (g, seat, a, now) => act(g, seat, a, now),
   tick,
+  shared: net,
   removePlayer,
   turnOf: () => -1,
   score: (g, i) => String(g.score[i]),

@@ -98,8 +98,8 @@ test("a puck at the top rim beside the goal bounces", () => {
 test("a hit sends the puck away from the mallet", () => {
   const g = live(50, 120);
   const s = hockey.act(g, 0, { t: "hit", at: 100, x: 50, y: 120 + PR + MR - 1, vx: 0, vy: -.3 }, 100);
-  assert.ok(s && s.puck.vy < -.3);
-  assert.equal(s.t, 100);
+  assert.ok(s && advance(s, 100).puck.vy < -.3);
+  assert.equal(advance(s, 98).puck.vy, 0, "not before its time");
 });
 
 test("a mallet swung fast at the puck meets it and stops at its edge instead of passing through", () => {
@@ -113,13 +113,14 @@ test("a mallet swung fast at the puck meets it and stops at its edge instead of 
   assert.ok(m.vy < 0);
 });
 
-test("hits are refused off your half, far from the puck, in the past or by the computer's side", () => {
+test("hits do nothing off your half, far from the puck, before the state or by the computer's side", () => {
   const g = live(50, 120);
   const hit = (x, y, at = 100) => ({ t: "hit", at, x, y, vx: 0, vy: -.3 });
-  assert.equal(hockey.act(g, 0, hit(50, 150), 100), null, "too far");
-  assert.equal(hockey.act(g, 1, hit(50, 130), 100), null, "side 1 can't reach side 0's half");
-  const after = hockey.act(g, 0, hit(50, 130, 200), 200);
-  assert.equal(hockey.act(after, 0, hit(50, 130, 100), 200), null, "before the last hit");
+  const after = (seat, a) => advance(hockey.act(g, seat, a, 100) || g, 200).puck;
+  assert.deepEqual(after(0, hit(50, 150)), advance(g, 200).puck, "too far");
+  assert.deepEqual(after(1, hit(50, 130)), advance(g, 200).puck, "side 1 can't reach side 0's half");
+  assert.notDeepEqual(after(0, hit(50, 130)), advance(g, 200).puck);
+  assert.equal(hockey.act(advance(g, 150), 0, hit(50, 130, 100), 200), null, "before the state");
   assert.equal(hockey.act(live(50, 40, 0, 0, 1), 1, hit(50, 30), 100), null, "computer's side");
   assert.deepEqual(keepIn(1, 50, 130), { x: 50, y: H / 2 });
 });

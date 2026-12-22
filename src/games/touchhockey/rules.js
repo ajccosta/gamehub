@@ -1,8 +1,9 @@
 // Touch Hockey's rules: FlipSide5's iPhone air hockey (2013) redone over plain JSON, with the original's
 // table, sizes and physics read out of its binary. It shares air hockey's way of playing over the
 // network (see ../airhockey/rules.js): the puck runs in fixed steps of DT ms from g.t, so every device
-// works out the same puck; a player's own device sends a hit when their paddle meets it; the host
-// folds the simulation in after goals and every few seconds; computer paddles run inside the rules.
+// works out the same puck; a player's own device sends a hit when their paddle meets it, and
+// every device takes it in at the time it was made (../../shared.js); the host folds the simulation in
+// after goals and every few seconds; computer paddles run inside the rules.
 //
 // What makes it Touch Hockey rather than the hub's Air Hockey, all in the original's units (the
 // iPhone's 320 × 480 points, side 0 at the bottom):
@@ -13,6 +14,7 @@
 //   - goal mouths 154 wide with posts the puck bounces off, a computer's goal narrower the better
 //     it plays;
 //   - after a goal the puck comes back slowly towards whoever let it in.
+import { shared } from "../../shared.js";
 
 export const W = 320, H = 480, PR = 18, MR = 35, DT = 2;
 const FRICTION = 4e-6;                  // points/ms the puck's speed drops every ms
@@ -44,7 +46,6 @@ const SHOTS = [{ x: 0 }, { x: -.3 }, { x: .3 }, { x: .2, bank: -1 }, { x: -.2, b
 
 export const snap = t => Math.floor(t / DT) * DT;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const clone = g => JSON.parse(JSON.stringify(g));
 export const goalLine = side => side === 0 ? H : 0;
 export const home = side => ({ x: W / 2, y: side === 0 ? H - HOME : HOME, vx: 0, vy: 0 });
 // The goal mouth at side's end: [left, right].
@@ -243,25 +244,24 @@ function step(s) {
   for (const side of [0, 1]) if (s.robot[side]) collide(s.puck, s.mal[side]);
 }
 
-export function stepTo(s, to) {
-  while (s.t + DT <= to && !s.done) step(s);
-  return s;
+// A hit, once the puck has got to its time: that side's mallet met it. One that can't be (the puck was
+// somewhere else after all, because of an earlier hit the player hadn't seen) does nothing.
+function apply(s, { seat, x, y, vx, vy }) {
+  if (s.robot[seat] || s.t <= s.serveAt) return false;
+  const v = Math.sqrt(vx * vx + vy * vy), k = v > MAL_V ? MAL_V / v : 1;
+  return collide(s.puck, { ...keepIn(seat, x, y), vx: vx * k, vy: vy * k }, REACH);
 }
-export const advance = (g, to) => stepTo(clone(g), to);
+
+// How hits are shared between devices, and the simulation that takes them in (../../shared.js).
+export const net = shared({ dt: DT, fields: { x: 2, y: 2, vx: 4, vy: 4 }, early: EARLY, late: LATE, step, apply });
+export const { stepTo, advance } = net;
 
 // Actions, as air hockey's: {t: "hit", at, x, y, vx, vy}, {t: "robot"} and {t: "sync"}.
 export function act(g, seat, a, now) {
   if (g.done || !a || !(seat === 0 || seat === 1)) return null;
   if (a.t === "sync") { const to = snap(now); return to > g.t ? advance(g, to) : null; }
   if (a.t === "robot") return g.robot[seat] ? null : handOver(g, seat, now);
-  if (a.t !== "hit" || g.robot[seat] || ![a.at, a.x, a.y, a.vx, a.vy].every(Number.isFinite)) return null;
-  const at = snap(a.at);
-  if (at < g.t || at < now - LATE || at > now + EARLY) return null;
-  const s = advance(g, at);
-  if (s.done || s.t !== at || at <= s.serveAt) return null;
-  const v = Math.sqrt(a.vx * a.vx + a.vy * a.vy), k = v > MAL_V ? MAL_V / v : 1;
-  const m = { ...keepIn(seat, a.x, a.y), vx: a.vx * k, vy: a.vy * k };
-  return collide(s.puck, m, REACH) ? s : null;
+  return a.t === "hit" && !g.robot[seat] ? net.enter(g, seat, a, now) : null;
 }
 
 export function tick(g, now) {

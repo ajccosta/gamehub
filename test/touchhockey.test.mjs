@@ -65,9 +65,10 @@ test("a hit bounces the puck back, keeps 90% of its speed and adds 0.6 of the pa
   const g = live(W / 2, 300, 0, .5);
   const s = hockey.act(g, 0, { t: "hit", at: 100, x: W / 2, y: 350 + PR + MR - 1, vx: 0, vy: -1 }, 100);
   assert.ok(s);
-  assert.ok(Math.abs(s.puck.vy - -(.5 * .9 + .6)) < .01, String(s.puck.vy));
+  const { vy } = advance(s, 100).puck;
+  assert.ok(Math.abs(vy - -(.5 * .9 + .6)) < .01, String(vy));
   const fast = hockey.act(live(W / 2, 300), 0, { t: "hit", at: 100, x: W / 2, y: 300 + PR + MR - 1, vx: 0, vy: -3 }, 100);
-  assert.ok(speed(fast.puck) <= 1.5 + 1e-9, "no faster than 1500 points/s");
+  assert.ok(speed(advance(fast, 100).puck) <= 1.5 + 1e-9, "no faster than 1500 points/s");
 });
 
 test("a paddle swung fast meets the puck instead of passing through, and stops short of the centre line", () => {
@@ -83,14 +84,14 @@ test("a paddle swung fast meets the puck instead of passing through, and stops s
   assert.equal(lead(0, H / 2), 45);
 });
 
-test("hits are refused far from the puck, off your half, in the past or by the computer's side", () => {
+test("hits do nothing far from the puck, off your half, before the state or by the computer's side", () => {
   const g = live(W / 2, 330);
   const hit = (x, y, at = 100) => ({ t: "hit", at, x, y, vx: 0, vy: -1 });
-  assert.equal(hockey.act(g, 0, hit(W / 2, 470), 100), null, "too far");
-  assert.equal(hockey.act(g, 1, hit(W / 2, 380), 100), null, "side 1 can't reach side 0's half");
-  const after = hockey.act(g, 0, hit(W / 2, 390, 200), 200);
-  assert.ok(after);
-  assert.equal(hockey.act(after, 0, hit(W / 2, 390, 100), 200), null, "before the last hit");
+  const after = (seat, a) => advance(hockey.act(g, seat, a, 100) || g, 200).puck;
+  assert.deepEqual(after(0, hit(W / 2, 470)), advance(g, 200).puck, "too far");
+  assert.deepEqual(after(1, hit(W / 2, 380)), advance(g, 200).puck, "side 1 can't reach side 0's half");
+  assert.notDeepEqual(after(0, hit(W / 2, 390)), advance(g, 200).puck);
+  assert.equal(hockey.act(advance(g, 150), 0, hit(W / 2, 390, 100), 200), null, "before the state");
   assert.equal(hockey.act(live(W / 2, 100, 0, 0, 1), 1, hit(W / 2, 60), 100), null, "computer's side");
 });
 

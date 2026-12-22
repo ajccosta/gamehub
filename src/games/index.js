@@ -46,6 +46,9 @@
 //     value)}, and only the host may set. It still works from `settings`. Another language mounts it again.
 //   lang: the folder with the translations, for a game whose id isn't its folder's name
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
+//   shared: the table a real-time game builds with shared() (src/shared.js), whose rules keep a log of
+//     timed hits: they then count by when they were made, not when the host heard of them, so hosting is no
+//     advantage. The host takes in hits sent along with live data; the view draws with a Timeline.
 //   clock(game, seat, now) -> ms left on that player's clock, or null; shown in the player strip
 //   note(game, seat) -> short text for the player strip ("out of time")
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing

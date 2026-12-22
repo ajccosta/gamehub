@@ -1,6 +1,6 @@
 // Touch Hockey: FlipSide5's iPhone air hockey, the hub-facing module (see games/index.js for the shape).
 // The hub's own Air Hockey stays beside it; this one keeps the original's table, physics and themes.
-import { newGame, act, tick, removePlayer, TARGETS, LEVELS } from "./rules.js";
+import { newGame, act, tick, removePlayer, net, TARGETS, LEVELS } from "./rules.js";
 import { icon, THEMES } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
@@ -34,6 +34,7 @@ export default {
   newGame: (players, settings, now) => newGame(players, { ...settings, theme: (THEMES[settings.theme] || THEMES[0]).id }, now),
   act: (g, seat, a, now) => act(g, seat, a, now),
   tick,
+  shared: net,
   removePlayer,
   turnOf: () => -1,
   score: (g, i) => String(g.score[i]),

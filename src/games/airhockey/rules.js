@@ -2,13 +2,16 @@
 //
 // The puck is simulated in fixed steps of DT ms from the state's time g.t, so every device holding the
 // same state works out the same puck at any later moment (only + - * / and Math.sqrt, which give the
-// same bits everywhere). The state changes only when a player's mallet meets the puck (their own
-// device sees it and sends a hit) and when the host folds the simulation in (tick): after a goal, and
-// every few seconds so nobody simulates far. Where the players' mallets are isn't part of the game:
-// the view passes it round on the hub's live channel. A computer mallet is simulated with the puck.
+// same bits everywhere). When a player's mallet meets the puck their own device sees it and sends a hit,
+// which goes in the state's log with its time; the simulation takes it in at that time, so the order hits
+// arrive in, or who hosts, makes no difference (../../shared.js). The host folds the simulation in (tick)
+// after a goal, and every few seconds so nobody simulates far. Where the players' mallets are isn't
+// part of the game: the view passes it round on the hub's live channel. A computer mallet is simulated
+// with the puck.
 //
 // The table stands W × H: side 0 defends the goal at the bottom (y = H), side 1 the one at the top.
 import { scope } from "../../i18n.js";
+import { shared } from "../../shared.js";
 
 const { t } = scope("airhockey");
 
@@ -51,7 +54,6 @@ export const SETTINGS = [
 
 export const snap = t => Math.floor(t / DT) * DT;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const clone = g => JSON.parse(JSON.stringify(g));
 export const goalLine = side => side === 0 ? H : 0;
 export const home = side => ({ x: W / 2, y: side === 0 ? H - HOME : HOME, vx: 0, vy: 0 });
 const inMouth = x => Math.abs(x - W / 2) < GOAL / 2;
@@ -236,29 +238,28 @@ function step(s) {
   for (const side of [0, 1]) if (s.robot[side]) collide(p, s.mal[side]);
 }
 
-// Runs s (changed in place) on to time `to`, or until the game ends.
-export function stepTo(s, to) {
-  while (s.t + DT <= to && !s.done) step(s);
-  return s;
+// A hit, once the puck has got to its time: that side's mallet met it. One that can't be (the puck was
+// somewhere else after all, because of an earlier hit the player hadn't seen) does nothing.
+function apply(s, { seat, x, y, vx, vy }) {
+  if (s.robot[seat] || s.t <= s.serveAt) return false;
+  const v = Math.sqrt(vx * vx + vy * vy), k = v > MAL_V ? MAL_V / v : 1;
+  return collide(s.puck, { ...keepIn(seat, x, y), vx: vx * k, vy: vy * k }, REACH);
 }
-export const advance = (g, to) => stepTo(clone(g), to);
+
+// How hits are shared between devices, and the simulation that takes them in (../../shared.js).
+export const net = shared({ dt: DT, fields: { x: 2, y: 2, vx: 4, vy: 4 }, early: EARLY, late: LATE, step, apply });
+export const { stepTo, advance } = net;
 
 // Actions, all from the seat whose side it is (seat i plays side i):
-//   {t: "hit", at, x, y, vx, vy}  that side's mallet, at x, y moving vx, vy, met the puck at time `at`
+//   {t: "hit", at, x, y, vx, vy}  that side's mallet, at x, y moving vx, vy, met the puck at time `at`;
+//                                it always goes in the log, and counts if the puck was there
 //   {t: "robot"}                  the computer takes that side over
 //   {t: "sync"}                   run the puck on to now (the hover preview)
 export function act(g, seat, a, now) {
   if (g.done || !a || !(seat === 0 || seat === 1)) return null;
   if (a.t === "sync") { const to = snap(now); return to > g.t ? advance(g, to) : null; }
   if (a.t === "robot") return g.robot[seat] ? null : handOver(g, seat, now);
-  if (a.t !== "hit" || g.robot[seat] || ![a.at, a.x, a.y, a.vx, a.vy].every(Number.isFinite)) return null;
-  const at = snap(a.at);
-  if (at < g.t || at < now - LATE || at > now + EARLY) return null;
-  const s = advance(g, at);
-  if (s.done || s.t !== at || at <= s.serveAt) return null;
-  const v = Math.sqrt(a.vx * a.vx + a.vy * a.vy), k = v > MAL_V ? MAL_V / v : 1;
-  const m = { ...keepIn(seat, a.x, a.y), vx: a.vx * k, vy: a.vy * k };
-  return collide(s.puck, m, REACH) ? s : null;
+  return a.t === "hit" && !g.robot[seat] ? net.enter(g, seat, a, now) : null;
 }
 
 // The host folds the simulation in a while after a goal or the end (so a hit sent just before still
