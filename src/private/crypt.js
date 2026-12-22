@@ -1,4 +1,4 @@
-// The lock on a private game (locked.js): a GitHub token, scrambled with a password. Entries are public,
+// The lock on a private game (games.js): a GitHub token, scrambled with a password. Entries are public,
 // so anyone can copy one and try passwords on their own computer, where nothing can slow them down. So
 // nothing in an entry says whether a password was right: every password unscrambles to something that
 // looks like a token, and only GitHub, which refuses to answer after a few bad ones, knows which is real.
@@ -54,7 +54,7 @@ const SUMS = {
 };
 
 export const isToken = token => TOKEN.test(token);
-// -> an entry for locked.js. `sum` is null if no checksum was found: the token's end is then scrambled
+// -> a `lock` for games.js. `sum` is null if no checksum was found: the token's end is then scrambled
 // with the rest, and a check in there that this file doesn't know about could give wrong passwords away.
 export async function lock({ url, token }, password) {
   const [, head, tail] = token.match(TOKEN), body = tail.slice(0, -SUM);

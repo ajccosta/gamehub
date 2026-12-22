@@ -9,6 +9,7 @@ import { joinGame } from "./client.js";
 import { myName, homeError, gameIcon } from "./ui.js";
 import { openSheet, closeSheet, onSheet, sheetOpen } from "./sheets.js";
 import { GAMES, gameById } from "./games/index.js";
+import { privateById } from "./private/games.js";
 import { openPlayer } from "./player.js";
 import { state } from "./state.js";
 import { $, el, store } from "./utils.js";
@@ -33,8 +34,9 @@ export async function refreshClub() {
   let list = null, board = null;
   const game = gameById(state.pickedGame);
   try { [list, board] = await Promise.all([api("/tournaments"), api(`/ratings?game=${boardPool(game)}`)]); } catch {}
-  $("club").hidden = !list;
-  if (!list) return;
+  // A private game has no rooms here, so no tournaments or ratings either.
+  $("club").hidden = !list || !!privateById(state.pickedGame);
+  if ($("club").hidden) return;
   renderList(list);
   renderBoard(game, board || []);
 }

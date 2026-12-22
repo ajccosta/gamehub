@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { checksum, isToken, keyFor, lock, newPassword, tokenFrom } from "../src/private/crypt.js";
 import { cacheName, unpack } from "../src/private/package.js";
-import { LOCKED } from "../src/private/locked.js";
+import { PRIVATE, privateById } from "../src/private/games.js";
+import { GAMES, CATEGORIES } from "../src/games/index.js";
 import { pack } from "../tools/private/pack.mjs";
 
 // Made up, in the shape of GitHub's: 22 characters, then 53 and a checksum of them.
@@ -65,8 +66,19 @@ test("passwords are long, random and easy to copy", () => {
 });
 
 test("the published entries hold what an entry should and no more", () => {
-  for (const e of LOCKED) assert.deepEqual(Object.keys(e).sort(), ["head", "id", "salt", "secret", "sum", "url"]);
-  assert.equal(new Set(LOCKED.map(e => e.id)).size, LOCKED.length);
+  for (const { lock: e } of PRIVATE) assert.deepEqual(Object.keys(e).sort(), ["head", "id", "salt", "secret", "sum", "url"]);
+  assert.equal(new Set(PRIVATE.map(g => g.lock.id)).size, PRIVATE.length);
+});
+
+test("a private game has a card like the others and an id of its own", () => {
+  for (const g of PRIVATE) {
+    for (const k of ["name", "tagline", "icon", "minPlayers", "maxPlayers"]) assert.ok(g[k], `${g.id}: ${k}`);
+    assert.ok(g.rules.length && CATEGORIES.some(c => c.id === g.category), g.id);
+    assert.equal(privateById(g.id), g);
+  }
+  const ids = [...GAMES, ...PRIVATE].map(g => g.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(privateById("charlatan"), null);
 });
 
 test("a package holds what the page loads and nothing else", async () => {

@@ -111,7 +111,7 @@ export function scope(dir) {
 export const many = (items, sep = ", ", last = sep) => ({ l: items, s: sep, e: last });
 export const { t, msg, tr } = scope("");
 // The text of a game's tables (tagline, rules, settings), for the hub to show.
-export const gameText = game => scope(game.lang || game.id);
+export const gameText = game => scope(game.lang ?? game.id);
 
 const path = (dir, id) => dir ? `./games/${dir}/lang/${id}.js` : `./lang/${id}.js`;
 async function load(id) {

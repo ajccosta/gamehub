@@ -1,6 +1,8 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
 import { GAMES, CATEGORIES, gameById } from "./games/index.js";
+import { PRIVATE, privateById } from "./private/games.js";
+import { showPrivate } from "./private/home.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { LiveInbox } from "./live.js";
@@ -86,16 +88,17 @@ export function render() {
 
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host
 // switches the room's game with them.
-function gameCards(box, selected, onPick, interactive = true, preview = false) {
+function gameCards(box, selected, onPick, interactive = true, preview = false, all = GAMES) {
   box.replaceChildren(...CATEGORIES.flatMap(c => {
-    const games = GAMES.filter(g => g.category === c.id);
+    const games = all.filter(g => g.category === c.id);
     return games.length ? [el("h3", "gc-category", t(c.name)), ...games.map(card)] : [];
   }));
   function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id)); b.setAttribute("aria-pressed", g.id === selected); }
+    const players = g.minPlayers === g.maxPlayers ? t("{n} players", { n: g.minPlayers }) : t("{min}–{max} players", { min: g.minPlayers, max: g.maxPlayers });
     b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", gameText(g).t(g.tagline)),
-      el("span", "gc-players", g.minPlayers === g.maxPlayers ? t("{n} players", { n: g.minPlayers }) : t("{min}–{max} players", { min: g.minPlayers, max: g.maxPlayers })));
+      el("span", "gc-players", g.lock ? `${players} · ${t("Password")}` : players));
     if (preview) previewOn(b, g);
     return b;
   }
@@ -113,10 +116,13 @@ onLanguage(() => {
   if (room) render(); else { renderHome(); watchRooms(); }
 });
 
+export function pickHome(id) { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }
 export function renderHome() {
-  const picked = gameById(state.pickedGame || store.get("gh-game"));
+  const id = state.pickedGame || store.get("gh-game"), locked = privateById(id), picked = locked || gameById(id);
   state.pickedGame = picked.id;
-  gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }, true, true);
+  gameCards($("home-games"), picked.id, pickHome, true, true, [...GAMES, ...PRIVATE]);
+  showPrivate(locked);
+  $("create").hidden = !!locked;
   $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai;
   $("home-rules-title").textContent = t("How to play {game}", { game: picked.name });

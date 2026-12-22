@@ -9,7 +9,7 @@ addEventListener("fetch", e => {
   e.respondWith((async () => {
     const file = await caches.match(url.origin + url.pathname, { cacheName: "private-" + id });
     if (file) return file;
-    // Not on this device (any more): the page that asks for the password.
+    // Not on this device (any more): the hub, which asks for the password.
     return e.request.mode === "navigate" ? Response.redirect(scope + url.search) : new Response("Not in the package", { status: 404 });
   })());
 });

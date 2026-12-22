@@ -14,7 +14,7 @@
 </style>
 </head>
 <body>
-<!-- For whoever runs the hub: makes an entry for src/private/locked.js. The token goes to GitHub, to check it, and nowhere else. -->
+<!-- For whoever runs the hub: makes the lock of an entry in src/private/games.js. The token goes to GitHub, to check it, and nowhere else. -->
 <div id="app">
   <h1 class="logo">Lock a private game</h1>
   <form class="panel" id="form">
@@ -32,7 +32,7 @@
   <section class="panel" id="done" hidden>
     <div class="field"><label>Password for the players</label><output id="password"></output>
       <p class="note">Write it down now: it isn't kept anywhere.</p></div>
-    <div class="field"><label for="entry">Entry for src/private/locked.js</label><textarea id="entry" rows="6" readonly></textarea>
+    <div class="field"><label for="entry">Lock for the game's entry in src/private/games.js</label><textarea id="entry" rows="6" readonly></textarea>
       <p class="note">This part is safe to publish.</p></div>
   </section>
 </div>

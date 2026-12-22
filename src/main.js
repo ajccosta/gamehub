@@ -6,7 +6,7 @@ import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenH
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
-import { renderHome, homeError, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
+import { renderHome, pickHome, homeError, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer, answerSignIn } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
@@ -19,10 +19,9 @@ import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
 import { t, msg } from "./i18n.js";
-import { LOCKED } from "./private/locked.js";
+import { openInvitation } from "./private/home.js";
 
 await applyPrefs();
-$("private-link").hidden = !LOCKED.length;
 
 $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
@@ -53,7 +52,7 @@ async function openShared() {
 }
 addEventListener("hashchange", () => { openInvite(); openShared(); });
 openShared();
-if (!state.role) watchRooms();
+if (!state.role) { watchRooms(); openInvitation(pickHome); }
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
 // A room with one computer opponent already seated, playing the game's newest network if it has one.

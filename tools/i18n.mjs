@@ -96,9 +96,10 @@ export async function tableText(dir) {
   if (dir) return GAMES.filter(g => (g.lang || g.id) === dir).flatMap(g => [g.tagline, ...g.rules,
     ...g.settings.flatMap(s => [s.label, s.hint, s.group]), ...((g.ai && g.ai.levels) || []).map(l => l.name), ...((g.ai && g.ai.nets) || []).map(b => b.name)]).filter(Boolean);
   const { LEVELS, brainsOf } = await import("../src/ai/levels.js"), { CLASSES, FORCED } = await import("../src/ai/review.js");
+  const { PRIVATE } = await import("../src/private/games.js");
   const { FORMATS } = await import("../src/league.js"), { SIDES } = await import("../src/facing.js");
   return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...LEVELS, ...CLASSES, FORCED, ...Object.values(FORMATS)].map(x => x.name)
-    .concat(SIDES.flatMap(s => [s.label, s.sits]), prefText(), htmlText());
+    .concat(SIDES.flatMap(s => [s.label, s.sits]), prefText(), htmlText(), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
 }
 // prefs.js needs a page, so its table is read from the source.
 const prefText = () => {
@@ -134,8 +135,9 @@ const code = (s, before) =>
   || /^(\s*[MLHVCSQTAZmlhvcsqtaz][\d\s.,-]|#|\.|\/|https?:)/.test(s) || /[{};]\s*$|^\s*[\w-]+:\s*[\w#$]|var\(--|=>|\$\{\}(px|deg|%)/.test(s);
 const className = (s, before) => /\b(el|h|svg|make|div|span)\([^()]*,\s*$/.test(before) && /^[a-z][\w -]*$/.test(s);
 export async function stray(dir) {
+  const { PRIVATE } = await import("../src/private/games.js");
   const { GAMES } = await import("../src/games/index.js");
-  const known = new Set([...askedFor(dir).keys(), ...await tableText(dir), ...GAMES.map(g => g.name)]), out = [];
+  const known = new Set([...askedFor(dir).keys(), ...await tableText(dir), ...GAMES.map(g => g.name), ...PRIVATE.map(g => g.name)]), out = [];
   for (const p of sources(dir)) {
     const src = readFileSync(p, "utf8"), file = relative(SRC, p);
     for (const l of literals(src)) {

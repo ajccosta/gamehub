@@ -374,12 +374,14 @@ export default {
   "Seats nobody takes are played by the computer.": "Os lugares que ninguém ocupar são jogados pelo computador.",
 
   // private games (src/private)
-  "Private games": "Jogos privados",
   "Password": "Palavra-passe",
   "Open": "Abrir",
   "Play": "Jogar",
   "Forget on this device": "Esquecer neste dispositivo",
-  "Back to Game Hub": "Voltar ao Game Hub",
+  "Look over the cars and race a friend online.": "Vê os carros e corre contra um amigo online.",
+  "This game needs a password: ask whoever told you about it. You type it once on each device.": "Este jogo precisa de uma palavra-passe: pede-a a quem te falou dele. Só a escreves uma vez em cada dispositivo.",
+  "It also needs a file of your own, which it asks for when it opens. The file stays on your device.": "Também precisa de um ficheiro teu, que pede quando abre. O ficheiro não sai do teu dispositivo.",
+  "To race someone, one of you makes a race in the game and sends the other its code.": "Para correrem um contra o outro, um de vocês cria uma corrida no jogo e envia o código ao outro.",
   "Checking the password…": "A verificar a palavra-passe…",
   "That's not the password.": "Essa não é a palavra-passe.",
   "Getting the game…": "A obter o jogo…",
