@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lock a private game</title>
+<link rel="stylesheet" href="../../vendor/fonts.css">
+<link rel="stylesheet" href="../../styles.css">
+<style>
+  a { color: var(--accent); } ol { margin: 0; padding-left: 20px; }
+  output { display: block; font: 700 22px/1.3 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+  textarea { font: 13px/1.4 ui-monospace, monospace; width: 100%; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 10px; }
+</style>
+</head>
+<body>
+<!-- For whoever runs the hub: makes an entry for src/private/locked.js. The token goes to GitHub, to check it, and nowhere else. -->
+<div id="app">
+  <h1 class="logo">Lock a private game</h1>
+  <form class="panel" id="form">
+    <ol class="note">
+      <li>Put the game's package in a private repository that holds nothing else. Everyone can see the repository's name, so pick one that gives nothing away.</li>
+      <li>Make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>: only that repository, and only <b>Contents: read-only</b>.</li>
+      <li>Fill this in. Players can get at the token, so it must not open anything else.</li>
+    </ol>
+    <div class="field"><label for="repo">Private repository</label><input id="repo" required placeholder="owner/name" pattern="[\w.\-]+/[\w.\-]+" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="file">Package in it</label><input id="file" required value="package.bin" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="token">Token</label><input id="token" type="password" required autocomplete="off"></div>
+    <button id="go">Check and lock</button>
+    <p class="note" id="note" role="status"></p>
+  </form>
+  <section class="panel" id="done" hidden>
+    <div class="field"><label>Password for the players</label><output id="password"></output>
+      <p class="note">Write it down now: it isn't kept anywhere.</p></div>
+    <div class="field"><label for="entry">Entry for src/private/locked.js</label><textarea id="entry" rows="6" readonly></textarea>
+      <p class="note">This part is safe to publish.</p></div>
+  </section>
+</div>
+<script type="module">
+import { isToken, lock, newPassword } from "../../src/private/crypt.js";
+import { unpack } from "../../src/private/package.js";
+const $ = id => document.getElementById(id), say = (text, bad) => { $("note").textContent = text; $("note").className = bad ? "error" : "note"; };
+// What's wrong with the token or the repository, or nothing.
+async function problem(repo, url, token) {
+  if (!isToken(token)) return "That isn't a whole fine-grained token (they start with github_pat_). Other kinds can open all your repositories.";
+  const res = await fetch(url, { cache: "no-store", headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github.raw+json" } });
+  if (res.status === 401) return "GitHub doesn't accept that token.";
+  if (res.status === 404) return "The token can't see that file: check the repository, the file's name and what the token may read.";
+  if (!res.ok) return `GitHub answered ${res.status}.`;
+  try { await unpack(await res.arrayBuffer()); } catch { return "That file isn't a package from tools/private/pack.mjs."; }
+  if ((await fetch(`https://api.github.com/repos/${repo}`, { cache: "no-store" })).ok) return "That repository is public. Make it private first.";
+}
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  $("go").disabled = true; $("done").hidden = true; say("Checking…");
+  try {
+    const repo = $("repo").value.trim(), token = $("token").value.trim();
+    const url = `https://api.github.com/repos/${repo}/contents/${$("file").value.trim().split("/").map(encodeURIComponent).join("/")}`;
+    const bad = await problem(repo, url, token);
+    if (bad) return say(bad, true);
+    const password = newPassword(), entry = await lock({ url, token }, password);
+    $("password").textContent = password;
+    $("entry").value = `  ${JSON.stringify(entry)},`;
+    $("token").value = ""; $("done").hidden = false; 
+    if (entry.sum) say("Done. The token works, and only GitHub can tell a wrong password from the right one.");
+    else say("The token works, but its checksum wasn't found where it was expected. Someone who knows how GitHub makes them might be able to tell wrong passwords apart without asking GitHub. The password is still far too long to guess.", true);
+  } catch (err) { say(`Couldn't reach GitHub: ${err.message}`, true); }
+  finally { $("go").disabled = false; }
+};
+</script>
+</body>
+</html>

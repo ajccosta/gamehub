@@ -111,6 +111,21 @@ who(player.name)                                      // a name on its own ("Pla
 - When the language changes, the hub mounts the view again and renders the game. A view that can't start over mid-game sets `keep: true` and is only rendered.
 - Two games in one folder share its `lang/`; a game whose id isn't its folder's name says so with `lang: "<folder>"`.
 
+## Private games
+
+A game can be played from the hub without its code being in this repository. Its package sits in a private
+repository, and `src/private/locked.js` holds its address and a read-only token for it, scrambled with a password. Players
+type the password at `private/`; their browser downloads the game and keeps it.
+
+1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
+2. Put `package.bin` in a private repository that holds nothing else. Its name is public.
+3. Open `tools/private/lock.html` from a local copy, give it a fine-grained token (that repository only,
+   contents read-only), and paste the entry it makes into `src/private/locked.js`. It also makes the password.
+
+A wrong password gives a wrong token, and only GitHub can tell, so passwords can't be tried without asking it
+(see `src/private/crypt.js`). Whoever has the password can get the token and copy the game. To shut someone out, delete the token on GitHub
+and make a new entry; copies already downloaded can't be taken back. To update a game, replace `package.bin`.
+
 ## Run locally
 
 There's no build step. The code is plain ES modules, and browsers don't load modules from `file://`, so serve the folder:

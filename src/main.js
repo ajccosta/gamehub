@@ -19,8 +19,10 @@ import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
 import { t, msg } from "./i18n.js";
+import { LOCKED } from "./private/locked.js";
 
 await applyPrefs();
+$("private-link").hidden = !LOCKED.length;
 
 $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.

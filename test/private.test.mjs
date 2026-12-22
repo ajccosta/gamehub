@@ -1,0 +1,97 @@
+// Private games: the lock (src/private/crypt.js), the packer (tools/private/pack.mjs) and the package.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { checksum, isToken, keyFor, lock, newPassword, tokenFrom } from "../src/private/crypt.js";
+import { cacheName, unpack } from "../src/private/package.js";
+import { LOCKED } from "../src/private/locked.js";
+import { pack } from "../tools/private/pack.mjs";
+
+// Made up, in the shape of GitHub's: 22 characters, then 53 and a checksum of them.
+const HEAD = "11ABCDEFG0123456789abc", BODY = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0";
+const URL_ = "https://example.test/package.bin", token = sum => `github_pat_${HEAD}_${BODY}${sum}`, TOKEN = token(checksum(BODY));
+
+test("the checksum is GitHub's: CRC-32 in six base-62 digits", () => {
+  assert.equal(checksum("123456789"), "3jZRME"); // CRC-32's standard check value, 0xCBF43926
+});
+
+test("a password gives the token back, however it's typed", async () => {
+  const password = newPassword(), entry = await lock({ url: URL_, token: TOKEN }, password);
+  assert.equal(await tokenFrom(entry, await keyFor(password)), TOKEN);
+  assert.equal(await tokenFrom(entry, await keyFor(` ${password.toUpperCase().replaceAll("-", " ")} `)), TOKEN);
+});
+
+test("a wrong password gives a token that looks just as real", async () => {
+  const entry = await lock({ url: URL_, token: TOKEN }, newPassword()), seen = new Set();
+  for (let i = 0; i < 12; i++) {
+    const guess = await tokenFrom(entry, await keyFor(newPassword()));
+    assert.ok(isToken(guess) && guess !== TOKEN);
+    const tail = guess.split("_")[3];
+    assert.equal(tail.slice(-6), checksum(tail.slice(0, -6)), "its checksum fits too");
+    for (const c of tail.slice(0, -6)) seen.add(c);
+  }
+  assert.ok(seen.size > 55, "from the whole alphabet"); // 636 characters: all 62 but for luck
+});
+
+test("the checksum is found wherever it is taken from, and never published", async () => {
+  for (const [sum, over] of Object.entries({ tail: BODY, both: `${HEAD}_${BODY}`, joined: HEAD + BODY, whole: `github_pat_${HEAD}_${BODY}` })) {
+    const real = token(checksum(over)), password = newPassword(), entry = await lock({ url: URL_, token: real }, password);
+    assert.equal(entry.sum, sum);
+    assert.equal(entry.secret.length, BODY.length);
+    assert.equal(await tokenFrom(entry, await keyFor(password)), real);
+  }
+  const odd = token("zzzzzz"), password = newPassword(), entry = await lock({ url: URL_, token: odd }, password);
+  assert.equal(entry.sum, null, "says so when it can't be found");
+  assert.equal(await tokenFrom(entry, await keyFor(password)), odd);
+});
+
+test("an entry keeps the token and the password to itself, and the key can't be read out", async () => {
+  const password = newPassword(), entry = await lock({ url: URL_, token: TOKEN }, password), shown = JSON.stringify(entry);
+  for (const secret of [BODY, BODY.slice(0, 12), checksum(BODY), password]) assert.ok(!shown.includes(secret));
+  assert.match(entry.id, /^[0-9a-f]{8}$/);
+  await assert.rejects(crypto.subtle.exportKey("raw", await keyFor(password)));
+  const again = await lock({ url: URL_, token: TOKEN }, password);
+  assert.ok(again.salt !== entry.salt && again.secret !== entry.secret);
+});
+
+test("passwords are long, random and easy to copy", () => {
+  const many = Array.from({ length: 500 }, newPassword);
+  for (const p of many) assert.match(p, /^([a-hjkmnp-z2-9]{4}-){3}[a-hjkmnp-z2-9]{4}$/);
+  assert.equal(new Set(many).size, 500);
+  assert.equal(new Set(many.join("").replaceAll("-", "")).size, 31, "every character turns up");
+});
+
+test("the published entries hold what an entry should and no more", () => {
+  for (const e of LOCKED) assert.deepEqual(Object.keys(e).sort(), ["head", "id", "salt", "secret", "sum", "url"]);
+  assert.equal(new Set(LOCKED.map(e => e.id)).size, LOCKED.length);
+});
+
+test("a package holds what the page loads and nothing else", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pack-"));
+  try {
+    mkdirSync(join(root, "src")); mkdirSync(join(root, "wasm"));
+    const write = (path, text) => writeFileSync(join(root, path), text);
+    write("game.html", '<html><head><link href="game.css"><script src="https://cdn.test/x.js"></script></head><a href="./">Hub</a><script type="module" src="src/a.js"></script>');
+    write("game.css", 'body { background: url("bg.svg") }'); write("bg.svg", "<svg/>");
+    write("src/a.js", 'import { b } from "./b.js"; import("./late.js"); import "../../outside.js";');
+    write("src/b.js", 'import "./a.js"; export const b = "é";'); write("src/late.js", ""); write("src/unused.js", "private");
+    write("wasm/x.wasm", Buffer.from([0, 97, 115, 109, 255])); write("wasm/.gitignore", "*");
+    const packed = pack(root, "game.html", "Test game", ["wasm"]), got = await unpack(gzipSync(JSON.stringify(packed)));
+    assert.equal(got.start, "game.html"); assert.equal(got.name, "Test game");
+    assert.deepEqual(got.files.map(f => f.path), ["bg.svg", "game.css", "game.html", "src/a.js", "src/b.js", "src/late.js", "wasm/x.wasm"]);
+    const file = path => got.files.find(f => f.path === path), text = path => new TextDecoder().decode(file(path).data);
+    assert.match(text("src/b.js"), /é/);
+    assert.deepEqual([...file("wasm/x.wasm").data], [0, 97, 115, 109, 255]);
+    assert.equal(file("wasm/x.wasm").type, "application/wasm");
+    assert.match(text("game.html"), /<meta name="address" content="\.\.\/">/);
+    assert.match(text("game.html"), /href="\.\.\/\.\.\/"/);
+    assert.throws(() => pack(root, "none.html", "None"), /no none\.html/);
+  } finally { rmSync(root, { recursive: true }); }
+});
+
+test("the service worker reads the cache the package is put in", () => {
+  assert.ok(readFileSync(new URL("../private/sw.js", import.meta.url), "utf8").includes(`"${cacheName("")}" + id`));
+});

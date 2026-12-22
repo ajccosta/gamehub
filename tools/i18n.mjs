@@ -157,6 +157,7 @@ export const NOT_TEXT = [
   ["accounts.js", "Google"],
   ["ai/levels.js", /^[A-Z]\w+$/],                  // the computer players' names
   ["main.js", "(pointer: fine)"],
+  ["private/package.js", "Bearer "],               // a request header
   ["tournaments.js", "${}'s ${} cup"],             // what the server keeps, shown by cupName
   ["tournaments.js", "ghost small"],
   ["", /^(ghost|small|danger|dev)( (ghost|small|danger|rb-pay))+$/],   // button classes

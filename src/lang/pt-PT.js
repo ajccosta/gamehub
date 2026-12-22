@@ -372,4 +372,20 @@ export default {
   "hearts": "copas",
   "spades": "espadas",
   "Seats nobody takes are played by the computer.": "Os lugares que ninguém ocupar são jogados pelo computador.",
+
+  // private games (src/private)
+  "Private games": "Jogos privados",
+  "Password": "Palavra-passe",
+  "Open": "Abrir",
+  "Play": "Jogar",
+  "Forget on this device": "Esquecer neste dispositivo",
+  "Back to Game Hub": "Voltar ao Game Hub",
+  "Checking the password…": "A verificar a palavra-passe…",
+  "That's not the password.": "Essa não é a palavra-passe.",
+  "Getting the game…": "A obter o jogo…",
+  "The game is downloaded to this device once the password is right.": "O jogo é descarregado para este dispositivo quando a palavra-passe estiver certa.",
+  "Too many tries. Wait a few minutes, then try again.": "Demasiadas tentativas. Espera alguns minutos e tenta outra vez.",
+  "This game's password was changed. Ask for the new one.": "A palavra-passe deste jogo foi alterada. Pede a nova.",
+  "The game couldn't be downloaded. Check your connection and try again.": "Não foi possível descarregar o jogo. Verifica a ligação e tenta outra vez.",
+  "This browser can't open private games. Try a normal window, not a private one, or a newer browser.": "Este navegador não consegue abrir jogos privados. Experimenta uma janela normal, não privada, ou um navegador mais recente.",
 };
