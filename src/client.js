@@ -11,7 +11,10 @@ import { hostAct, hostLive, addChat, closeRoom, backToLobby, takeRoom, renameSea
 import { dial } from "./link.js";
 import { myPid } from "./profile.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
-import { myName, homeError, show, receive, setLost, render, liveIn } from "./ui.js";
+import { myName, homeError, show, receive, setLost, render, liveIn, hostNow } from "./ui.js";
+import { HostClock, PING_BURST } from "./clock.js";
+import { LiveOutbox } from "./live.js";
+import { openFast, sendFast, tryFast } from "./fast.js";
 import { t, msg as say } from "./i18n.js";
 
 const JOIN_KEY = "gh-join";
@@ -24,6 +27,7 @@ export function joinGame(code) {
   if (typeof Peer === "undefined") { homeError(say("Online play is unavailable: PeerJS didn't load. Check your connection.")); return; }
   homeError("");
   state.role = "client";
+  state.clock = new HostClock();
   state.joinCode = code;
   state.retries = 0;
   try { sessionStorage.setItem(JOIN_KEY, code); } catch {}
@@ -67,12 +71,23 @@ function connectToHost() {
     clearTimeout(opening);
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
-    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid() });
+    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true });
+    state.clock.relink();
+    for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);
   });
+  const pong = msg => { if (Number.isFinite(msg.at) && Number.isFinite(msg.now)) state.clock.round(msg.at, msg.now, Date.now()); };
+  const live = msg => liveIn(msg.seat, msg.data, msg.at);
   conn.on("data", msg => {
     if (conn !== state.hostConn || !msg) return;
     state.lastHeard = Date.now();
-    if (msg.t === "live") liveIn(msg.seat, msg.data);
+    if (msg.t === "live") live(msg);
+    else if (msg.t === "pong") {
+      pong(msg);
+      if (msg.fast) openFast(conn, m => {
+        if (conn !== state.hostConn) return;
+        if (m.t === "live") live(m); else if (m.t === "pong") pong(m);
+      });
+    }
     else if (msg.t === "room") { state.retries = 0; state.nextHost = null; setLost(null); receive(msg.room, msg.mine, msg.now); }
     else if (msg.t === "handover" && msg.room) {
       // We're the new host: say so, then take the room once that's on its way.
@@ -113,6 +128,7 @@ const takingOver = name => say("{name} is taking over as host. Reconnecting…",
 // After handing the room to `nextHost`, this tab stays in it as an ordinary player.
 export function becomeClient(nextHost) {
   state.role = "client";
+  state.clock = new HostClock();
   state.joinCode = state.room.code;
   state.retries = 0;
   state.nextHost = nextHost;
@@ -138,7 +154,12 @@ export function clientHeartbeat() {
   const c = state.hostConn;
   if (!c || !c.open) return;
   if (Date.now() - state.lastHeard > STALE_AFTER) { state.hostConn = null; c.close(); linkLost(); return; }
-  try { c.send({ t: "ping" }); } catch {}
+  ping(c);
+}
+// Keeps the link alive, and times it for the host's clock (clock.js), on both lanes.
+function ping(c) {
+  const msg = { t: "ping", at: Date.now() };
+  try { c.send(msg); tryFast(c, msg); } catch {}
 }
 // When the tab comes back, check straight away instead of waiting for the next ping to time out.
 export function clientWake() {
@@ -182,9 +203,14 @@ export function sendAction(seat, action) {
   else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "act", action, seat });
 }
 
-export function sendLive(seat, data) {
-  if (state.role === "host") hostLive(seat, data, null);
-  else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "live", seat, data });
+// `latest`: only the newest matters, so it may go on the fast lane (live.js).
+export function sendLive(seat, data, latest) { (latest ? newest : inOrder).send(seat, data, hostNow(), latest); }
+const inOrder = new LiveOutbox((seat, data, when) => shipLive(seat, data, when, false));
+const newest = new LiveOutbox((seat, data, when) => shipLive(seat, data, when, true));
+function shipLive(seat, data, at, latest) {
+  const c = state.hostConn;
+  if (state.role === "host") hostLive(seat, data, null, at);
+  else if (c && c.open) try { (latest ? sendFast : (c, m) => c.send(m))(c, { t: "live", seat, data, at }); } catch {}
 }
 
 export function sendName(seat, name) {

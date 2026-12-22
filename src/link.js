@@ -32,6 +32,7 @@ export function dial(peer, to) {
       won = c;
       link.via = via;
       link.send = msg => c.send(msg);
+      link.peerConnection = c.peerConnection;  // for the fast lane (fast.js); a pipe has none
       for (const o of tries) if (o !== c) o.close();
       if (via === "pipe") piped.add(to); else piped.delete(to);
       link.opened();

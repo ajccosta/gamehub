@@ -28,7 +28,10 @@
 //     players act off-turn (discarding, answering a trade) pass the seat.
 //     live(data, seat) hands view.live?(seat, data) on every other device the data, small and plain
 //     JSON, without touching the game: for what changes many times a second and needn't be kept (where
-//     a player's mallet is). Nothing checks or orders it against moves.
+//     a player's mallet is). Nothing checks or orders it against moves. It arrives in order, as
+//     live(seat, data, when), `when` being ctx.now() when it was sent (undefined from old versions).
+//     latest: true for a view that only needs the newest of each seat's live data: it then travels
+//     faster, but some may never arrive (src/live.js). src/smooth.js draws such pieces smoothly.
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
 //     keep: true for a view that can't be mounted again mid-game: a change of language only renders it

@@ -15,6 +15,7 @@ import { becomeClient, leave, NO_SERVER } from "./client.js";
 import { msg as say } from "./i18n.js";
 import { advertise, relist, unlist } from "./lobbies.js";
 import { myPid, reportResult } from "./profile.js";
+import { openFast, sendFast, tryFast } from "./fast.js";
 import { driveAI } from "./ai/driver.js";
 import { AI_NAMES, reviewable } from "./ai/levels.js";
 import { canEndGame } from "./stop.js";
@@ -52,6 +53,7 @@ function report() {
   reportResult(room, res);
 }
 function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
+function sendLatest(c, msg) { try { sendFast(c, msg); } catch {} }
 
 function save() {
   try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ room: state.room, localCounter: state.localCounter, at: Date.now() })); } catch {}
@@ -125,10 +127,14 @@ function accept(conn) {
 }
 export const reopenHost = () => openHost(true);
 
-function onHostData(conn, msg) {
+// What may come over the fast lane.
+const FAST = new Set(["ping", "live"]);
+// `fast`: it came over the fast lane (fast.js).
+function onHostData(conn, msg, fast = false) {
   const room = state.room;
   if (!msg || typeof msg !== "object") return;
-  if (msg.t === "ping") send(conn, { t: "pong" });
+  // `at` comes back as it was, for the guest to time the trip (clock.js).
+  if (msg.t === "ping") (fast ? tryFast : send)(conn, { t: "pong", at: msg.at, now: Date.now(), fast: !!conn.fast });
   else if (msg.t === "took" && state.handover && conn.token === state.handover.token) handedOver();
   else if (state.handover && msg.t !== "hello" && msg.t !== "leave") return;  // the room is on its way to its new host
   else if (msg.t === "hello") {
@@ -140,6 +146,7 @@ function onHostData(conn, msg) {
     conn.token = token;
     conn.playerName = name;
     conn.pid = pid;
+    if (msg.fast) openFast(conn, m => { conn.lastSeen = Date.now(); if (FAST.has(m.t)) onHostData(conn, m, true); });
     state.conns.set(token, conn);
     clearTimeout(state.dropTimers.get(token));
     state.dropTimers.delete(token);
@@ -153,7 +160,7 @@ function onHostData(conn, msg) {
     const own = Number.isInteger(msg.seat) && room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token;
     hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
   } else if (msg.t === "live" && conn.token && room.phase === "game") {
-    if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) hostLive(msg.seat, msg.data, conn);
+    if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) hostLive(msg.seat, msg.data, conn, Number.isFinite(msg.at) ? msg.at : undefined);
   } else if (msg.t === "name" && conn.token) {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) renameSeat(msg.seat, String(msg.name || ""));
   } else if (msg.t === "chat" && conn.token) {
@@ -230,12 +237,13 @@ export function hostAct(seat, action) {
 }
 
 // Live data (ctx.live) goes to every other device as it is: it isn't part of the game, so it isn't
-// kept, recorded or checked beyond its size.
+// kept, recorded or checked beyond its size. `when`: the host's clock when it was sent.
 const LIVE_MAX = 300;
-export function hostLive(seat, data, from) {
-  if (state.room.phase !== "game" || JSON.stringify(data).length > LIVE_MAX) return;
-  for (const c of state.conns.values()) if (c !== from && c.open) send(c, { t: "live", seat, data });
-  liveIn(seat, data);
+export function hostLive(seat, data, from, when) {
+  if (state.room.phase !== "game" || (JSON.stringify(data) || "").length > LIVE_MAX) return;
+  const pass = gameById(state.room.gameId).view.latest ? sendLatest : send;
+  for (const c of state.conns.values()) if (c !== from && c.open) pass(c, { t: "live", seat, data, at: when });
+  liveIn(seat, data, when);
 }
 
 export function knockOut(seat) {
