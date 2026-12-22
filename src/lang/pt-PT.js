@@ -348,7 +348,6 @@ export default {
   "{n} pts": "{n} pts",
   "{n} {n|point|points}": "{n} {n|ponto|pontos}",
   "Round {n}": "Ronda {n}",
-  "Round {n} of {total}": "Ronda {n} de {total}",
   "Roll": "Lançar",
   "End turn": "Terminar a vez",
   "Undo": "Anular",

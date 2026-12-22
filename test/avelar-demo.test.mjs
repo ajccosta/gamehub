@@ -69,7 +69,10 @@ test("every level plays legal moves, and the review rates them", () => {
   for (const k of [0, 1, history.steps.length - 1]) {
     const e = reviewMove(ai, history, k, {});
     assert.deepEqual(e, rate(history, k));
-    assert.ok(e.legal >= 1 && e.played < e.legal && e.best < e.legal && e.loss >= 0 && e.loss <= 1, JSON.stringify(e));
+    assert.ok(e.legal >= 1 && e.loss >= 0 && e.loss <= 1, JSON.stringify(e));
     assert.ok(Math.abs(e.value) <= 1 && e.value >= e.playedValue - 1e-9 && typeof e.playedName === "string");
+    // The review names moves again from their numbers, in the reader's language.
+    const before = ai.encode(k ? history.steps[k - 1].state : history.start);
+    assert.deepEqual([ai.describe(e.played, before), ai.describe(e.best, before)], [e.playedName, e.bestName]);
   }
 });

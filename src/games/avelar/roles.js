@@ -2,44 +2,49 @@
 // quest cards they may play and how the Lady of the Lake sees them all read this table, and art.js draws
 // each one from its PICS entry of the same key, so a new character is one entry here and one there.
 //   team        "good" | "evil": the side they start on (Lancelots can swap later)
-//   line        the subtitle on their card
+//   name, line  their name and the subtitle on their card, shown with tr: a msg, or plain text for the
+//               name of one with a chip, which is also the chip's label
 //   core        always dealt; chip: a lobby setting deals them ({hint}, or {key} to share another's chip)
 //   fill        dealt to the seats the chosen characters leave
-//   sees(o)     what they learn at the start about a player whose character is o: a label, or null
+//   sees(o)     what they learn at the start about a player whose character is o: a label (one of KNOWN
+//               in view.js, which has its translation), or null
 //   cards(q, side) the quest cards they may play on quest q (0-4) while on `side`
 //   looks       what the Lady of the Lake sees of them (default: their side)
 //   unseen      hidden from Merlin; alone: evil that doesn't meet the other evil players
 //   merlinLike  shows up to Percival; target: the one the Assassin must name; assassin: who names
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("avelar");
 const GOOD = ["success"], BOTH = ["success", "fail"];
 const evilSees = o => o.team === "evil" && !o.alone ? "evil" : null;
 const lancelots = o => o.lancelot ? "the other Lancelot" : null;
 const sideCard = (q, side) => side === "good" ? GOOD : ["fail"];
 
 export const ROLES = {
-  merlin: { name: "Merlin", team: "good", line: "Knows evil", core: true, target: true, merlinLike: true,
+  merlin: { name: msg("Merlin"), team: "good", line: msg("Knows evil"), core: true, target: true, merlinLike: true,
     sees: o => o.team === "evil" && !o.unseen ? "evil" : null },
-  percival: { name: "Percival", team: "good", line: "Knows Merlin",
+  percival: { name: "Percival", team: "good", line: msg("Knows Merlin"),
     chip: { hint: "Sees Merlin, and Morgana if she's in, without knowing which is which." },
     sees: o => o.merlinLike ? "Merlin or Morgana" : null },
-  lancelot: { name: "Lancelot", team: "good", line: "Servant of Arthur", lancelot: true, sees: lancelots, cards: sideCard,
+  lancelot: { name: "Lancelot", team: "good", line: msg("Servant of Arthur"), lancelot: true, sees: lancelots, cards: sideCard,
     chip: { hint: "A good and an evil Lancelot, who know each other. Before quests 3, 4 and 5 a card may swap their sides; each must play their current side's card." } },
-  servant: { name: "Loyal Servant", team: "good", line: "Servant of Arthur", fill: true },
-  assassin: { name: "Assassin", team: "evil", line: "Names Merlin at the end", core: true, assassin: true },
-  morgana: { name: "Morgana", team: "evil", line: "Appears as Merlin", merlinLike: true,
+  servant: { name: msg("Loyal Servant"), team: "good", line: msg("Servant of Arthur"), fill: true },
+  assassin: { name: msg("Assassin"), team: "evil", line: msg("Names Merlin at the end"), core: true, assassin: true },
+  morgana: { name: "Morgana", team: "evil", line: msg("Appears as Merlin"), merlinLike: true,
     chip: { hint: "Shows up to Percival as if she were Merlin." } },
-  mordred: { name: "Mordred", team: "evil", line: "Unknown to Merlin", unseen: true,
+  mordred: { name: "Mordred", team: "evil", line: msg("Unknown to Merlin"), unseen: true,
     chip: { hint: "Evil, and Merlin doesn't see him." } },
-  oberon: { name: "Oberon", team: "evil", line: "Unknown to evil", alone: true, sees: () => null,
+  oberon: { name: "Oberon", team: "evil", line: msg("Unknown to evil"), alone: true, sees: () => null,
     chip: { hint: "Evil, but meets neither side: the other evil players don't know him, nor he them." } },
-  lunatic: { name: "Lunatic", team: "evil", line: "Must fail every quest", cards: () => ["fail"],
+  lunatic: { name: "Lunatic", team: "evil", line: msg("Must fail every quest"), cards: () => ["fail"],
     chip: { hint: "Evil, and must play Fail on every quest they go on." } },
-  brute: { name: "Brute", team: "evil", line: "May fail only quests 1–3", cards: q => q < 3 ? BOTH : GOOD,
+  brute: { name: "Brute", team: "evil", line: msg("May fail only quests 1–3"), cards: q => q < 3 ? BOTH : GOOD,
     chip: { hint: "Evil, but may only play Fail on the first three quests." } },
-  trickster: { name: "Trickster", team: "evil", line: "Looks loyal to the Lady", looks: "good",
+  trickster: { name: "Trickster", team: "evil", line: msg("Looks loyal to the Lady"), looks: "good",
     chip: { hint: "Evil, but looks good to the Lady of the Lake." } },
-  lancelotEvil: { name: "Lancelot", team: "evil", line: "Minion of Mordred", lancelot: true, alone: true, sees: lancelots,
+  lancelotEvil: { name: "Lancelot", team: "evil", line: msg("Minion of Mordred"), lancelot: true, alone: true, sees: lancelots,
     cards: sideCard, chip: { key: "lancelot" } },
-  minion: { name: "Minion of Mordred", team: "evil", line: "Minion of Mordred", fill: true },
+  minion: { name: msg("Minion of Mordred"), team: "evil", line: msg("Minion of Mordred"), fill: true },
 };
 for (const r of Object.values(ROLES)) {
   r.sees = r.sees || (r.team === "evil" ? evilSees : () => null);

@@ -173,6 +173,14 @@ export const NOT_TEXT = [
   ["games/ribatejo/map.js", /^[A-Z][a-z]+( Real)?$/],   // cities: names, through who() or tr()
   ["games/pandemonio/map.js", /^[A-Z][a-z]+$/],
   ["games/pandemonio/art.js", /^[A-Z][a-z]+$/],
+  ["games/highway/view.js", "fullscreen; gamepad; autoplay"],
+  ["games/rabisco/demo.js", "boneco de neve"],     // the demo's guess, in its own word language
+  ["games/rabisco/view.js", "(pointer: fine)"],
+  ["games/rabisco/words.js", /^\s*(cat|gato), /],
+  ["games/bombarral/rules.js", "Computer"],
+  ["games/mortagua/rules.js", "Computer"],
+  ["games/bombarral/view.js", "Enter"],            // keys on the keyboard
+  ["games/mortagua/view.js", "Enter"],
 ];
 
 // The hub's catalogue may also hold words several games share.

@@ -4,7 +4,7 @@
 // through rate().
 import { newGame, act, turnOf, pending, sideOf } from "./rules.js";
 import { decide } from "./brain.js";
-import { choose, rate, describe } from "./plan.js";
+import { choose, rate, describe, actionOf } from "./plan.js";
 
 export const encode = g => ({ g });
 export const turn = p => turnOf(p.g);
@@ -30,7 +30,9 @@ export const ai = {
   evaluate: () => 0,
   action: (m, p) => decide(p.g, turn(p)),
   moveOf: (a, p) => turn(p) >= 0 ? 0 : null,
-  describe: (m, p) => turn(p) >= 0 ? describe(p.g, decide(p.g, turn(p))) : p.g.phase,
+  // 0 is the search's one move; the rest are rate()'s. An older review kept places in a list there: it
+  // throws, and the review shows the name it stored.
+  describe: (m, p) => describe(p.g, m ? actionOf(m) : decide(p.g, turn(p))),
   nets: [],
   training: {
     newGame: rand => newGame(names(5 + Math.floor(rand() * 6)), { percival: 1, morgana: rand() < .5 ? 1 : 0, lady: rand() < .5 ? 1 : 0 }, Math.floor(rand() * 1e9)),

@@ -17,6 +17,9 @@
 // The pace follows the 1980s console original (16-pixel cells, 60 frames a second): a walk of 3/4
 // pixel a frame, a fuse of 160 frames, and flames for about 36.
 import { MAPS } from "./maps.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr, msg } = scope("bombarral");
 
 export const DT = 20, CELL = 1600, GW = 13, GH = 11;
 export const FUSE_MS = 2660, FLAME_MS = 600;
@@ -39,10 +42,10 @@ export const FREE = 0, STONE = 1, SOFT = 2, BREAKING = 3;
 // Power-ups: each adds 1 to a player's `stat`, up to `max`; `weight` is how often it turns up. A new
 // one is an entry here, its picture in art.js and, for a new stat, where it starts in BASE.
 export const POWERS = {
-  bomb: { name: "Extra bomb", stat: "bombs", max: 8, weight: 4 },
-  flame: { name: "Longer flame", stat: "range", max: 8, weight: 4 },
-  speed: { name: "Speed", stat: "speed", max: 5, weight: 3 },
-  kick: { name: "Kick", stat: "kick", max: 1, weight: 1.5 },
+  bomb: { name: msg("Extra bomb"), stat: "bombs", max: 8, weight: 4 },
+  flame: { name: msg("Longer flame"), stat: "range", max: 8, weight: 4 },
+  speed: { name: msg("Speed"), stat: "speed", max: 5, weight: 3 },
+  kick: { name: msg("Kick"), stat: "kick", max: 1, weight: 1.5 },
 };
 export const POWER_KEYS = Object.keys(POWERS);
 export const BASE = { bombs: 1, range: 2, speed: 0, kick: 0 };
@@ -69,9 +72,9 @@ const levelOf = id => LEVELS.find(l => l.id === id) || LEVELS.find(l => l.def);
 export const ROUNDS = [1, 2, 3, 5], SECS = [60, 90, 120, 180];
 // The lobby keeps settings as numbers, so the arena is picked by its place in the list.
 export const SETTINGS = [
-  { key: "map", label: "Arena", def: 0, options: () => MAPS.map((m, i) => [i, m.name]), summary: v => (MAPS[v] || MAPS[0]).name },
-  { key: "rounds", label: "Rounds to win", def: 3, options: () => ROUNDS.map(n => [n, String(n)]), summary: v => `first to ${v}` },
-  { key: "secs", label: "Round length", def: 120, options: () => SECS.map(n => [n, `${n / 60} min`]), summary: v => `${v / 60} min rounds` },
+  { key: "map", label: "Arena", def: 0, options: () => MAPS.map((m, i) => [i, tr(m.name)]), summary: v => tr((MAPS[v] || MAPS[0]).name) },
+  { key: "rounds", label: "Rounds to win", def: 3, options: () => ROUNDS.map(n => [n, String(n)]), summary: n => tx("first to {n}", { n }) },
+  { key: "secs", label: "Round length", def: 120, options: () => SECS.map(n => [n, tx("{n} min", { n: n / 60 })]), summary: v => tx("{n} min rounds", { n: v / 60 }) },
 ];
 
 const clone = g => JSON.parse(JSON.stringify(g));

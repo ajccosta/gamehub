@@ -10,6 +10,9 @@
 import { CELL, GW, GH, FUSE_MS, FLAME_MS, OVER_MS, SHADOW_MS, SPIRAL, STONE, SOFT, BREAKING, POWERS, POWER_KEYS, mapOf, fallAt, snap, stepTo, advance } from "./rules.js";
 import { tile, bomb, flame, picker, picSvg, headSvg, COLORS } from "./art.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("bombarral");
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
 const T = 10, RIM = 4, U = T / CELL;           // drawing units: a cell, the rim round the grid, one unit of the rules
@@ -39,7 +42,7 @@ export const view = {
     svg.append(ground, layer);
     msgEl = el("div", "bb-msg");
     touch = el("div", "bb-touch");
-    touch.innerHTML = `<div class="bb-stick"><i></i></div><button class="bb-lay" aria-label="Lay a bomb">${picSvg("pear")}</button>`;
+    touch.innerHTML = `<div class="bb-stick"><i></i></div><button class="bb-lay" aria-label="${tx("Lay a bomb")}">${picSvg("pear")}</button>`;
     const wrap = el("div", "bb-wrap");
     wrap.append(svg, msgEl);
     root.append(hud, wrap, touch);
@@ -226,14 +229,14 @@ function drawHud(s) {
   const who = s.p.map((p, i) => `<span class="bb-who${p.alive ? "" : " out"}${mine.includes(i) ? " me" : ""}">${headSvg(colorOf(i))}<b>${s.wins[i]}</b></span>`).join("");
   const pows = mine.map(i => `<span class="bb-pows">${POWER_KEYS.map(k => {
     const v = s.p[i][POWERS[k].stat];
-    return `<span class="bb-pow${v ? "" : " none"}" title="${POWERS[k].name}">${picSvg(k)}${v}</span>`;
+    return `<span class="bb-pow${v ? "" : " none"}" title="${tr(POWERS[k].name)}">${picSvg(k)}${v}</span>`;
   }).join("")}</span>`).join("");
   const left = Math.max(0, Math.ceil((s.suddenAt - Math.max(t, s.goAt)) / 1000));
   const html = `${who}${pows}<span class="bb-time${left <= 10 ? " late" : ""}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span>`;
   if (html !== hudWas) hud.innerHTML = hudWas = html;
   // A word across the middle: the round starting, time running out, who took it.
-  const msg = s.done ? "" : t < s.goAt ? `Round ${s.round}`
-    : s.overAt ? (t < s.overAt - OVER_MS + 500 ? "" : s.won < 0 ? "Nobody takes it" : mine.length === 1 && s.won === mine[0] ? "You take the round" : `${G.players[s.won].name} takes the round`)
-    : t >= s.suddenAt && t < s.suddenAt + 1500 ? "Time's up!" : "";
+  const msg = s.done ? "" : t < s.goAt ? tx("Round {n}", { n: s.round })
+    : s.overAt ? (t < s.overAt - OVER_MS + 500 ? "" : s.won < 0 ? tx("Nobody takes it") : mine.length === 1 && s.won === mine[0] ? tx("You take the round") : tx("{name} takes the round", { name: G.players[s.won].name }))
+    : t >= s.suddenAt && t < s.suddenAt + 1500 ? tx("Time's up!") : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;
 }

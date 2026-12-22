@@ -3,28 +3,32 @@
 // player's device opens the web build in that lobby, and the first seat's device reports the finish
 // order the build posts back. So the rules here are just who is in which race and how it ended.
 
+import { scope } from "../../i18n.js";
+
+const { t, msg, tr } = scope("highway");
+
 export const MAX_PLAYERS = 8;
 
 // The race the lobby picks. Each option's `race` names what it sets in the race server's lobby (its
 // LobbyApi Fields; `track` is the track type), or `car` for the car everyone drives, which goes in the
 // page link. A new option is one entry here: the lobby's dropdown, the summary and the request follow.
-const TRACKS = [["voronoi", "Country"], ["circuit", "Circuit"], ["mixed", "Mixed"], ["tiles", "Tiles"], ["climb", "Hill climb"]];
-const CARS = [["sprint", "Sprint"], ["drifter", "Drifter"], ["muscle", "Muscle"], ["nimble", "Nimble"], ["gt", "GT"], ["wagon", "Wagon"],
-  ["roadster", "Roadster"], ["rally", "Rally"], ["trophy", "Trophy"], ["classic", "Classic"], ["formula", "Formula"], ["kart", "Kart"],
-  ["van", "Van"], ["pickup", "Pickup"]];
+const TRACKS = [["voronoi", msg("Country")], ["circuit", msg("Circuit")], ["mixed", msg("Mixed")], ["tiles", msg("Tiles")], ["climb", msg("Hill climb")]];
+const CARS = [["sprint", msg("Sprint")], ["drifter", msg("Drifter")], ["muscle", msg("Muscle")], ["nimble", msg("Nimble")], ["gt", msg("GT")], ["wagon", msg("Wagon")],
+  ["roadster", msg("Roadster")], ["rally", msg("Rally")], ["trophy", msg("Trophy")], ["classic", msg("Classic")], ["formula", msg("Formula")], ["kart", msg("Kart")],
+  ["van", msg("Van")], ["pickup", msg("Pickup")]];
 const climb = st => TRACKS[st.track]?.[0] === "climb";
-const pick = list => () => list.map(([, label], i) => [i, label]);
+const pick = list => () => list.map(([, label], i) => [i, tr(label)]);
 
 export const SETTINGS = [
-  { key: "track", race: "track", label: "Track", def: 0, options: pick(TRACKS), value: v => TRACKS[v][0], summary: v => TRACKS[v][1].toLowerCase() },
-  { key: "car", race: "car", label: "Car", def: 0, options: pick(CARS), value: v => CARS[v][0], summary: v => `everyone in the ${CARS[v][1]}` },
+  { key: "track", race: "track", label: "Track", def: 0, options: pick(TRACKS), value: v => TRACKS[v][0], summary: v => tr(TRACKS[v][1]).toLowerCase() },
+  { key: "car", race: "car", label: "Car", def: 0, options: pick(CARS), value: v => CARS[v][0], summary: v => t("everyone in the {car}", { car: tr(CARS[v][1]) }) },
   { key: "laps", race: "laps", label: "Laps", def: 3, options: () => [1, 2, 3, 5, 10].map(v => [v, String(v)]),
-    summary: v => `${v} lap${v === 1 ? "" : "s"}`, hidden: climb },
-  { key: "size", race: "size", label: "Length", def: 60, options: () => [[30, "Short"], [60, "Medium"], [120, "Long"], [240, "Very long"]],
-    summary: v => ({ 30: "short", 60: "", 120: "long", 240: "very long" })[v] },
-  { key: "hills", race: "hills", label: "Hills", def: 60, options: () => [[0, "Flat"], [30, "Rolling"], [60, "Hilly"], [90, "Mountains"]],
-    summary: v => ({ 0: "flat", 30: "rolling", 60: "", 90: "mountains" })[v] },
-  { key: "collisions", race: "collisions", label: "Collisions", def: 0, options: () => [[0, "Off"], [1, "On"]], summary: v => v ? "collisions on" : "" },
+    summary: v => t("{v} {v|lap|laps}", { v }), hidden: climb },
+  { key: "size", race: "size", label: "Length", def: 60, options: () => [[30, t("Short")], [60, t("Medium")], [120, t("Long")], [240, t("Very long")]],
+    summary: v => ({ 30: t("short"), 60: "", 120: t("long"), 240: t("very long") })[v] },
+  { key: "hills", race: "hills", label: "Hills", def: 60, options: () => [[0, t("Flat")], [30, t("Rolling")], [60, t("Hilly")], [90, t("Mountains")]],
+    summary: v => ({ 0: t("flat"), 30: t("rolling"), 60: "", 90: t("mountains") })[v] },
+  { key: "collisions", race: "collisions", label: "Collisions", def: 0, options: () => [[0, t("Off")], [1, t("On")]], summary: v => v ? t("collisions on") : "" },
 ];
 
 // The race the settings pick: {track: "circuit", car: "gt", laps: 5, ...}, by each option's `race` name.
@@ -47,8 +51,9 @@ const ACTIONS = {
   room: (g, a) => g.room === null && Number.isInteger(a.room) && typeof a.a === "string" ? { ...g, room: a.room, a: a.a.slice(0, 200) } : null,
   // The finish order, by name, fastest first.
   result: (g, a) => g.room !== null && Array.isArray(a.places) ? { ...g, places: a.places.map(n => String(n).slice(0, 24)).slice(0, 32), done: true } : null,
-  // The race couldn't be set up (no server): the game ends with nobody winning.
-  failed: (g, a) => ({ ...g, error: String(a.why || "The race server didn't answer.").slice(0, 120), done: true }),
+  // The race couldn't be set up (no server): the game ends with nobody winning. `why` is a msg or plain text.
+  failed: (g, a) => ({ ...g, error: a.why && typeof a.why.k === "string" ? msg(a.why.k.slice(0, 120), { n: Number(a.why.v?.n) || 0 })
+    : a.why ? String(a.why).slice(0, 120) : msg("The race server didn't answer."), done: true }),
 };
 
 // Only the first seat's device speaks for the race.

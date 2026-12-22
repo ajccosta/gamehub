@@ -76,12 +76,12 @@ const holes = s => [...new Set([...s.matchAll(/\{(\w+)[^{}]*\}/g)].map(m => m[1]
 const forms = s => [...s.matchAll(/\{\w+((?:\|[^{}|]*)+)\}/g)].map(m => m[1].split("|").length - 1);
 const tags = s => [...s.matchAll(/<\/?\w+/g)].map(m => m[0]).sort().join();
 
-const PARTS = ["", "sueca"];
+const PARTS = ["", ...folders()];
 for (const lang of TRANSLATED) for (const dir of PARTS)
   test(`${lang}: ${dir || "the hub"}`, async () => {
     const c = await check(dir, lang), plurals = LANGUAGES.find(l => l.id === lang).plurals.length;
     assert.deepEqual(c.missing, [], "not translated");
-    if (dir) assert.deepEqual(c.unused, [], "translated but no longer in the code");
+    assert.deepEqual(c.unused, [], "translated but no longer in the code");
     for (const [en, text] of Object.entries(c.own)) {
       assert.ok(typeof text === "string" && text.trim() || !en.trim(), `empty: ${en}`);
       assert.equal(holes(text), holes(en), `placeholders of: ${en}`);

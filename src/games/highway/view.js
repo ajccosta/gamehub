@@ -4,6 +4,9 @@
 import { HIGHWAY } from "./config.js";
 import { scene } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t, tr, msg: say } = scope("highway");
 
 let root, frame, msg, ctx, G, asked = null, shown = null;
 
@@ -13,11 +16,11 @@ async function askRoom(g) {
   try {
     const r = await fetch(`${HIGHWAY.api}/lobbies`, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...race(g), seats: g.players.length, seed: g.seed }), signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`The race server said ${r.status}.`);
+    if (!r.ok) return ctx.act({ t: "failed", why: say("The race server said {n}.", { n: r.status }) }, 0);
     const { room, a } = await r.json();
     ctx.act({ t: "room", room, a }, 0);
   } catch (e) {
-    ctx.act({ t: "failed", why: e.name === "TimeoutError" ? "The race server didn't answer." : e.message }, 0);
+    ctx.act({ t: "failed", why: e.name === "TimeoutError" ? say("The race server didn't answer.") : e.message }, 0);
   }
 }
 
@@ -42,12 +45,13 @@ function picture(text, list) {
   root.append(pic, msg);
   if (list) {
     const ol = el("ol", "hw-places");
-    for (const n of list) ol.append(el("li", "", n));
+    for (const n of list) ol.append(el("li", "", who(n)));
     msg.append(ol);
   }
 }
 
 export const view = {
+  keep: true,            // a new language mustn't load the race again: render sets the text around it
   mount(stage, c) {
     ctx = c; G = null; asked = null; shown = null; frame = null;
     root = el("div", "hw");
@@ -57,13 +61,13 @@ export const view = {
   },
   render(g, c) {
     ctx = c; G = g;
-    if (g.done) return picture(g.error || "The race is over.", g.places);
+    if (g.done) return picture(g.error ? tr(g.error) : t("The race is over."), g.places);
     if (g.room === null) {
       if (ctx.mine.includes(0) && asked !== g.seed) askRoom(g);
-      return picture("Setting up the race…");
+      return picture(t("Setting up the race…"));
     }
     const me = ctx.mine.find(i => !g.players[i].out);
-    if (me === undefined || g.a === "demo") return picture(`${g.players.filter(p => !p.out).length} drivers are racing.`);
+    if (me === undefined || g.a === "demo") return picture(t("{n} {n|driver is|drivers are} racing.", { n: g.players.filter(p => !p.out).length }));
     const url = `${HIGHWAY.web}index.html?a=${encodeURIComponent(g.a)}&room=${g.room}&name=${encodeURIComponent(g.players[me].name)}&seed=${g.seed}${g.race?.car ? `&car=${g.race.car}` : ""}`;
     if (shown === url) return;
     root.replaceChildren();

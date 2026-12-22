@@ -12,6 +12,9 @@ import { TILE, mapOf } from "./maps.js";
 import { PR, FR, DIRS, WEAPON_KEYS, WEAPONS, RANKS, UPGRADES, snap, gridOf, stepTo, advance } from "./rules.js";
 import { COLORS, ITEMS, SHOTS, itemSvg, wallTile, standing } from "./art.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("mortagua");
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
 // Key sets: one player alone takes every key; two on one keyboard split them.
@@ -39,7 +42,7 @@ export const view = {
     svg.append(floorEl, layer);
     msgEl = el("div", "mt-msg");
     touch = el("div", "mt-touch");
-    touch.innerHTML = `<div class="mt-stick"><i></i></div><div class="mt-btns"><button class="mt-swap" aria-label="Next weapon">⟳</button><button class="mt-fire" aria-label="Shoot"></button></div>`;
+    touch.innerHTML = `<div class="mt-stick"><i></i></div><div class="mt-btns"><button class="mt-swap" aria-label="${tx("Next weapon")}">⟳</button><button class="mt-fire" aria-label="${tx("Shoot")}"></button></div>`;
     const wrap = el("div", "mt-wrap");
     wrap.append(svg, msgEl);
     root.append(hud, wrap, touch);
@@ -214,7 +217,7 @@ function draw(s) {
 // this device's player instead, keeping tiles at least MIN_TILE pixels and sliding along with them.
 const MIN_TILE = 22;
 // What the upgrade at rank n does, in words.
-const upgradeWords = n => Object.keys(RANKS[n - 1]).filter(k => k !== "up").map(k => UPGRADES[k]).filter((w, i, a) => a.indexOf(w) === i).join(", ");
+const upgradeWords = n => Object.keys(RANKS[n - 1]).filter(k => k !== "up").map(k => UPGRADES[k]).filter((w, i, a) => a.indexOf(w) === i).map(tr).join(", ");
 function camera(s) {
   const grid = gridOf(mapId), w = svg.clientWidth, h = svg.clientHeight;
   const fit = Math.min(w / grid.W, h / grid.H) * TILE, me = s.p[mySeats().find(i => s.p[i].alive)];
@@ -231,21 +234,21 @@ function drawHud(s) {
   const mine = mySeats(), t = s.t;
   const bars = (mine.length ? mine : []).map(i => {
     const p = s.p[i], c = G.players[i].color || "#2f7de1";
-    const guns = WEAPON_KEYS.filter(k => k in p.ammo).map(k => `<button class="mt-w${k === p.w ? " on" : ""}${p.ammo[k] === 0 ? " empty" : ""}" data-w="${k}" data-seat="${i}" title="${WEAPONS[k].name}">${itemSvg(k)}<small>${p.ammo[k] < 0 ? "∞" : p.ammo[k]}</small></button>`).join("");
-    const life = p.alive ? `<span class="mt-hp"><i style="width:${Math.round(p.hp)}%;background:${c}"></i></span>` : `<span class="mt-down">back in ${Math.max(0, Math.ceil((p.backAt - t) / 1000))}</span>`;
-    return `<div class="mt-bar">${life}<span class="mt-guns">${guns}</span><b class="mt-pts"><small>Lv ${p.rank}</small> ${p.score}${p.combo > 1 ? `<em>×${Math.min(p.combo, 10)}</em>` : ""}</b></div>`;
+    const guns = WEAPON_KEYS.filter(k => k in p.ammo).map(k => `<button class="mt-w${k === p.w ? " on" : ""}${p.ammo[k] === 0 ? " empty" : ""}" data-w="${k}" data-seat="${i}" title="${tr(WEAPONS[k].name)}">${itemSvg(k)}<small>${p.ammo[k] < 0 ? "∞" : p.ammo[k]}</small></button>`).join("");
+    const life = p.alive ? `<span class="mt-hp"><i style="width:${Math.round(p.hp)}%;background:${c}"></i></span>` : `<span class="mt-down">${tx("back in {n}", { n: Math.max(0, Math.ceil((p.backAt - t) / 1000)) })}</span>`;
+    return `<div class="mt-bar">${life}<span class="mt-guns">${guns}</span><b class="mt-pts"><small>${tx("Lv {n}", { n: p.rank })}</small> ${p.score}${p.combo > 1 ? `<em>×${Math.min(p.combo, 10)}</em>` : ""}</b></div>`;
   }).join("");
   const others = s.mode === "versus"
-    ? s.p.map((p, i) => `<b style="color:${G.players[i].color || "#888"}">${p.frags}</b>`).join(" · ") + ` <small>of ${s.frags}</small>`
-    : `Wave ${s.wave.n || 1} · ${s.kills} down`;
+    ? s.p.map((p, i) => `<b style="color:${G.players[i].color || "#888"}">${p.frags}</b>`).join(" · ") + ` <small>${tx("of {n}", { n: s.frags })}</small>`
+    : tx("Wave {n} · {kills} down", { n: s.wave.n || 1, kills: s.kills });
   const html = `${bars}<div class="mt-info">${others}</div>`;
   if (hud.dataset.html !== html) { hud.dataset.html = html; hud.innerHTML = html; }
   // A word across the middle: a new wave, a weapon earned, falling.
   for (const e of s.fx) {
-    if (e.k === "wave" && t >= e.at && t - e.at < 300) banner = { text: s.mode === "versus" ? "" : `Wave ${e.n}`, until: e.at + 1500 };
-    if (e.k === "earn" && mine.includes(e.seat) && t - e.at < 300) banner = { text: e.up ? `Level ${e.rank}: ${WEAPONS[e.w].name}, ${upgradeWords(e.rank)}` : `Level ${e.rank}: ${WEAPONS[e.w].name}!`, until: e.at + 1500 };
+    if (e.k === "wave" && t >= e.at && t - e.at < 300) banner = { text: s.mode === "versus" ? "" : tx("Wave {n}", { n: e.n }), until: e.at + 1500 };
+    if (e.k === "earn" && mine.includes(e.seat) && t - e.at < 300) banner = { text: e.up ? tx("Level {n}: {weapon}, {upgrades}", { n: e.rank, weapon: tr(WEAPONS[e.w].name), upgrades: upgradeWords(e.rank) }) : tx("Level {n}: {weapon}!", { n: e.rank, weapon: tr(WEAPONS[e.w].name) }), until: e.at + 1500 };
   }
-  if (s.wave.n === 0 && s.mode !== "versus") banner = { text: "Get ready", until: s.wave.nextAt };
+  if (s.wave.n === 0 && s.mode !== "versus") banner = { text: tx("Get ready"), until: s.wave.nextAt };
   const msg = s.done ? "" : t < banner.until ? banner.text : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;
 }

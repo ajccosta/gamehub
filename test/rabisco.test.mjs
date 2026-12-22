@@ -21,8 +21,8 @@ const draw = (g, ops, more = {}, seat = g.drawer) => play(g, seat, { t: "draw", 
 test("the word lists are long, tidy and have no word twice", () => {
   assert.equal(LANGS.length, 2);
   for (const { name, words } of LANGS) {
-    assert.ok(words.length >= 300, `${name}: ${words.length}`);
-    assert.equal(new Set(words.map(plain)).size, words.length, name);
+    assert.ok(words.length >= 300, `${name.k}: ${words.length}`);
+    assert.equal(new Set(words.map(plain)).size, words.length, name.k);
     for (const w of words) assert.ok(w === w.trim() && plain(w).length >= 2 && w.length <= 24 && !/\s\s/.test(w), w);
   }
 });
