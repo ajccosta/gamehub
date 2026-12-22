@@ -5,6 +5,9 @@ import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("ribatejo");
 
 export default {
   id: "ribatejo",
@@ -30,16 +33,16 @@ export default {
   score: (g, s) => String(total(g, s)),
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     if (g.phase === "setup") {
       const mine = ctx.mine.filter(s => g.players[s].offer);
-      return mine.length ? "Choose the tickets to keep" : "Everyone is choosing their tickets…";
+      return mine.length ? t("Choose the tickets to keep") : t("Everyone is choosing their tickets…");
     }
-    const p = g.players[g.turn], last = text => g.final >= 0 ? `Last round: ${text}` : text[0].toUpperCase() + text.slice(1);
-    if (!ctx.mine.includes(g.turn)) return last(`${p.name} is playing…`);
-    if (p.offer) return last("keep at least one ticket");
-    if (g.drew) return last("take one more card");
-    return last("take cards, tap a route to claim it, or draw tickets");
+    const p = g.players[g.turn], last = g.final >= 0;
+    if (!ctx.mine.includes(g.turn)) return last ? t("Last round: {name} is playing…", { name: p.name }) : t("{name} is playing…", { name: p.name });
+    if (p.offer) return last ? t("Last round: keep at least one ticket") : t("Keep at least one ticket");
+    if (g.drew) return last ? t("Last round: take one more card") : t("Take one more card");
+    return last ? t("Last round: take cards, tap a route to claim it, or draw tickets") : t("Take cards, tap a route to claim it, or draw tickets");
   },
   result(g) {
     if (!g.done) return null;
@@ -48,7 +51,9 @@ export default {
       winners: g.winners,
       lines: order.map(s => {
         const e = g.end[s], p = g.players[s], made = e.tickets.filter(x => x.ok).length;
-        return `${p.name}: ${e.total} (routes ${e.routes}, ${made}/${e.tickets.length} tickets ${e.made >= 0 ? "+" : ""}${e.made}${e.bonus ? `, longest line +${e.bonus}` : ""})${p.out ? " (left)" : ""}`;
+        const v = { name: p.name, total: e.total, routes: e.routes, ok: made, of: e.tickets.length, made: `${e.made >= 0 ? "+" : ""}${e.made}`, bonus: e.bonus };
+        return (e.bonus ? t("{name}: {total} (routes {routes}, {ok}/{of} tickets {made}, longest line +{bonus})", v)
+          : t("{name}: {total} (routes {routes}, {ok}/{of} tickets {made})", v)) + (p.out ? " " + t("(left)") : "");
       }),
     };
   },

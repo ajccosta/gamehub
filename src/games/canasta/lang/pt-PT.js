@@ -1,0 +1,112 @@
+// Canasta in European Portuguese (see src/i18n.js; the words agreed on are in src/lang/pt-PT.md).
+import { row } from "../art.js";
+
+export default {
+  "Two decks and four jokers: meld sets of a rank and build canastas of seven. Partners or head to head.": "Dois baralhos e quatro jokers: junta cartas do mesmo valor e faz canastras de sete. Em parceria ou um contra um.",
+
+  // rules (the cards drawn in them are part of the text)
+  "Two decks and four jokers. Four play as two partnerships sitting crosswise, or two head to head; computers fill the empty seats. Each gets 11 cards (15 head to head).": "Dois baralhos e quatro jokers. Jogam quatro, em duas equipas com os parceiros frente a frente, ou dois, um contra um; o computador ocupa os lugares vazios. Cada jogador recebe 11 cartas (15 no um contra um).",
+  "On your turn <b>draw two</b> from the stock, or <b>take the whole pile</b> by melding its top card with cards from your hand. Then meld if you like, and <b>throw one card</b> onto the pile.": "Na tua vez, <b>tira duas cartas</b> do baralho ou <b>leva o descarte todo</b>, combinando a carta de cima com cartas da tua mão. Depois baixa combinações, se quiseres, e <b>deita uma carta</b> no descarte.",
+  [`A <b>meld</b> is three or more cards of one rank, at least two of them natural; jokers and 2s are wild ${row([[0, -1], [2, 3]])}, at most three in a meld. Partners build on each other's melds.`]: `Uma <b>combinação</b> são três ou mais cartas do mesmo valor, pelo menos duas delas naturais; os jokers e os 2 são cartas livres ${row([[0, -1], [2, 3]])}, no máximo três por combinação. Os parceiros juntam cartas às mesmas combinações.`,
+  "Seven cards in a meld make a <b>canasta</b>: 500 bonus with no wild cards, 300 with. Your team's first meld must reach 50 points (90 from 1500, 120 from 3000); jokers count 50, aces and 2s 20, 8 to K 10, the rest 5.": "Sete cartas numa combinação fazem uma <b>canastra</b>: bónus de 500 sem cartas livres (limpa), 300 com elas (suja). A primeira descida da tua equipa tem de chegar aos 50 pontos (90 a partir dos 1500, 120 a partir dos 3000); os jokers valem 50, os ases e os 2 valem 20, do 8 ao K 10 e as restantes 5.",
+  [`A wild card on the pile <b>freezes</b> it: take it then only with a natural pair of the top card's rank (it's frozen for a team until its first meld too). A black 3 ${row([[3, 0]])} blocks the next player from taking it.`]: `Uma carta livre no descarte <b>congela-o</b>: a partir daí, só o levas com um par natural do valor da carta de cima (para cada equipa, também está congelado até à sua primeira descida). Um 3 preto ${row([[3, 0]])} impede o jogador seguinte de o levar.`,
+  [`Red 3s ${row([[3, 1], [3, 2]])} go face up for 100 each (800 for all four), or count against a team that hasn't melded. Go out once your team has a canasta, for 100 (200 if all at once). Cards left in hand count against you. First to the target wins.`]: `Os 3 vermelhos ${row([[3, 1], [3, 2]])} ficam à vista e valem 100 cada (800 os quatro), mas descontam a uma equipa que ainda não tenha descido. Podes bater quando a tua equipa tiver uma canastra: vale 100 (200 se baixares tudo de uma vez). As cartas que ficam na mão descontam. Ganha a primeira equipa a chegar à meta.`,
+
+  // settings
+  "Table": "Mesa",
+  "Four, in partnerships": "Quatro, em parceria",
+  "Two, head to head": "Dois, um contra um",
+  "partnerships": "em parceria",
+  "head to head": "um contra um",
+  "Game to": "Jogo até",
+  "to {v}": "até {v}",
+  "Two people": "Duas pessoas",
+  "Against each other": "Uma contra a outra",
+  "As partners": "Como parceiros",
+  "people as partners": "pessoas em parceria",
+
+  // status and result
+  "Hand {n} scored: {a} to {b}": "Fim da mão {n}: {a} a {b}",
+  "{name} is playing…": "{name} está a jogar…",
+  "Your turn: draw or take the pile": "É a tua vez: tira do baralho ou leva o descarte",
+  "Your turn: meld, then throw a card": "É a tua vez: baixa combinações e deita uma carta",
+  "{name}'s turn: draw or take the pile": "É a vez de {name}: tirar do baralho ou levar o descarte",
+  "{name}'s turn: meld, then throw a card": "É a vez de {name}: baixar combinações e deitar uma carta",
+  "{team} won": "Vitória de {team}",
+  "{team}: {n}": "{team}: {n}",
+
+  // table
+  "Joker": "Joker",
+  "{n} {n|card|cards}": "{n} {n|carta|cartas}",
+  " · first meld {n}": " · 1.ª descida: {n}",
+  "{n} in stock": "{n} no baralho",
+  "{n} in pile · {why}": "{n} no descarte · {why}",
+  "empty": "vazio",
+  "blocked": "bloqueado",
+  "frozen": "congelado",
+  "frozen for you": "congelado para ti",
+  "open": "livre",
+  "Your team's melds go here": "As combinações da tua equipa ficam aqui",
+  "No melds yet": "Ainda sem combinações",
+  "+ New meld": "+ Combinação",
+  "Waiting to go down: tap to take back": "À espera de descer: toca para recolher",
+
+  // what was just played
+  "You dealt hand {n}.": "Deste as cartas da mão {n}.",
+  "{name} dealt hand {n}.": "{name} deu as cartas da mão {n}.",
+  "You drew from the stock.": "Tiraste do baralho.",
+  "{name} drew from the stock.": "{name} tirou do baralho.",
+  "You took the pile ({n} {n|card|cards}).": "Levaste o descarte ({n} {n|carta|cartas}).",
+  "{name} took the pile ({n} {n|card|cards}).": "{name} levou o descarte ({n} {n|carta|cartas}).",
+  "You melded {n} {n|card|cards}.": "Baixaste {n} {n|carta|cartas}.",
+  "{name} melded {n} {n|card|cards}.": "{name} baixou {n} {n|carta|cartas}.",
+  "You threw {card}.": "Deitaste {card}.",
+  "{name} threw {card}.": "{name} deitou {card}.",
+
+  // buttons and hints
+  "Draw from the stock, or take the pile": "Tira do baralho ou leva o descarte",
+  "Pick the cards for the pile's top card, then tap the pile": "Escolhe as cartas que combinam com a de cima do descarte e toca nele",
+  "Lay them down ({pts}/{need})": "Baixar ({pts}/{need})",
+  "Take back": "Recolher",
+  "Throw {card}": "Deitar {card}",
+  "Throw a card": "Deitar uma carta",
+  "Clear": "Limpar",
+  "Tap a meld, or New meld": "Toca numa combinação ou em «+ Combinação»",
+  "Meld, then pick a card to throw": "Baixa combinações e escolhe a carta a deitar",
+
+  // refusals
+  "Those don't fit that meld": "Essas cartas não servem nessa combinação",
+  "Your first meld needs {n} points": "A primeira descida precisa de {n} pontos",
+  "Your first meld (the top card included) needs {n} points": "A primeira descida (contando a carta de cima) precisa de {n} pontos",
+  "Those melds can't go down (keep two cards unless you can go out)": "Não podes baixar isso (fica com duas cartas, a não ser que possas bater)",
+  "You can't go out without a canasta": "Não podes bater sem uma canastra",
+  "A meld is cards of one rank (and wild cards)": "Uma combinação tem cartas do mesmo valor (e cartas livres)",
+  "You already have a meld of {rank}s waiting": "Já tens uma combinação de {rank} à espera",
+  "Black 3s go down only when you go out, three or four together": "Os 3 pretos só se baixam ao bater, três ou quatro juntos",
+  "A meld needs at least three cards": "Uma combinação precisa de pelo menos três cartas",
+  "A meld needs at least two natural cards": "Uma combinação precisa de pelo menos duas cartas naturais",
+  "A meld holds at most three wild cards": "Uma combinação leva no máximo três cartas livres",
+  "Keep two cards in hand until your team has a canasta": "Fica com duas cartas na mão até a tua equipa ter uma canastra",
+  "That can't go down": "Não podes baixar isso",
+  "Frozen: you need a natural pair of {rank}s": "Congelado: precisas de um par natural de {rank}",
+  "Frozen: you need a natural pair of {rank}s, and {n} points for your first meld": "Congelado: precisas de um par natural de {rank} e de {n} pontos na primeira descida",
+  "You need a {rank} and a wild card, or a pair": "Precisas de um par de {rank}, ou de {rank} e uma carta livre",
+  "Those cards can't take the pile": "Com essas cartas não podes levar o descarte",
+
+  // the hand's scores
+  "You went out": "Bateste",
+  "{name} went out": "{name} bateu",
+  "You went out concealed": "Bateste de uma só vez",
+  "{name} went out concealed": "{name} bateu de uma só vez",
+  "The stock ran out": "O baralho acabou",
+  "Cards melded": "Cartas baixadas",
+  "Canastas": "Canastras",
+  "{n} natural": "{n} {n|limpa|limpas}",
+  "{n} mixed": "{n} {n|suja|sujas}",
+  "Canasta bonus": "Bónus das canastras",
+  "Red 3s": "3 vermelhos",
+  "Going out": "Bater",
+  "Left in hand": "Ficou na mão",
+  "This hand": "Esta mão",
+  "Deal the next hand": "Dar a mão seguinte",
+};

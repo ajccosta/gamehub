@@ -6,6 +6,7 @@ import { demo } from "../src/games/agricouve/demo.js";
 import { search } from "../src/ai/search.js";
 import { reviewMove } from "../src/ai/review.js";
 import { searchLevel, LEVELS } from "../src/ai/levels.js";
+import { tr } from "../src/i18n.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 let seed = 7;
@@ -74,7 +75,7 @@ test("with a spare room and one worker left it has a child", () => {
   g.spaces.family = { acc: {}, who: -1, kid: false };
   g.players[0].farm[0].t = "room";
   const p = ai.encode(g);
-  assert.equal(ai.describe(search(ai, p, { ms: 200 }).move, p), SPACES.family.name);
+  assert.equal(ai.describe(search(ai, p, { ms: 200 }).move, p), tr(SPACES.family.name));
 });
 
 test("at full strength the computer beats the demo player", () => {

@@ -8,6 +8,9 @@
 // the view passes it round on the hub's live channel. A computer mallet is simulated with the puck.
 //
 // The table stands W × H: side 0 defends the goal at the bottom (y = H), side 1 the one at the top.
+import { scope } from "../../i18n.js";
+
+const { t } = scope("airhockey");
 
 export const W = 100, H = 160, PR = 4, MR = 7, GOAL = 32, DT = 2;
 const FRICTION = 0.9997, WALL_E = 0.9, HIT_E = 0.9, MAX_V = 0.45;
@@ -43,7 +46,7 @@ const levelOf = id => LEVELS.find(l => l.id === id) || LEVELS.find(l => l.def);
 const SHOTS = [{ x: 0 }, { x: -.3 }, { x: .3 }, { x: .2, bank: -1 }, { x: -.2, bank: 1 }];
 
 export const SETTINGS = [
-  { key: "target", label: "Goals to win", def: 7, options: () => TARGETS.map(v => [v, String(v)]), summary: v => `first to ${v}` },
+  { key: "target", label: "Goals to win", def: 7, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("first to {v}", { v }) },
 ];
 
 export const snap = t => Math.floor(t / DT) * DT;

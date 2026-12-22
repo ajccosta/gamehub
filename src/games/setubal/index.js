@@ -1,24 +1,32 @@
 // Setúbal: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, SEVEN, BONUS, MODS, COPIES, KINDS, newGame, act, removePlayer, turnOf, points } from "./rules.js";
-import { icon, card, cardName } from "./art.js";
+import { icon, row, cardName } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope, many } from "../../i18n.js";
 
-const row = cards => `<span class="st-rule-cards">${cards.map(c => card(c, "st-card small")).join("")}</span>`;
+const { t, msg } = scope("setubal");
 
 // The last thing that happened worth a line: a bust, a Second Chance used, seven numbers, a round scored.
-function news(g, name) {
+function news(g, you) {
   const es = g.events || [];
   for (let i = es.length - 1; i >= 0; i--) {
     const e = es[i];
     if (e.k === "round") {
-      const best = Math.max(...e.gains), who = e.gains.map((x, s) => x === best ? name(s) : null).filter(Boolean);
-      return `Round ${e.round}: ${who.join(" and ")} scored ${best}. `;
+      const best = Math.max(...e.gains), top = e.gains.map((x, s) => x !== best ? null : you(s) ? msg("You") : g.players[s].name).filter(Boolean);
+      return t("Round {n}: {names} scored {best}.", { n: e.round, names: many(top, t(" and ")), best }) + " ";
     }
-    if (e.k === "draw" && e.bust) return `${name(e.seat)} drew a second ${e.card}: bust! `;
-    if (e.k === "draw" && e.saved) return `${name(e.seat)}'s Second Chance saved them from a second ${e.card}. `;
-    if (e.k === "give" && e.card !== "second") return `${name(e.seat)} gave ${cardName(e.card)} to ${e.to === e.seat ? "themself" : name(e.to)}. `;
+    if (e.k === "draw" && e.bust || e.k === "draw" && e.saved) {
+      const v = { name: g.players[e.seat].name, card: e.card };
+      if (e.bust) return (you(e.seat) ? t("You drew a second {card}: bust!", v) : t("{name} drew a second {card}: bust!", v)) + " ";
+      return (you(e.seat) ? t("Your Second Chance saved you from a second {card}.", v) : t("{name}'s Second Chance saved them from a second {card}.", v)) + " ";
+    }
+    if (e.k === "give" && e.card !== "second") {
+      const v = { name: g.players[e.seat].name, card: cardName(e.card), to: g.players[e.to].name };
+      return (e.to === e.seat ? (you(e.seat) ? t("You gave {card} to yourself.", v) : t("{name} gave {card} to themself.", v))
+        : you(e.seat) ? t("You gave {card} to {to}.", v) : you(e.to) ? t("{name} gave {card} to you.", v) : t("{name} gave {card} to {to}.", v)) + " ";
+    }
   }
   return "";
 }
@@ -51,22 +59,26 @@ export default {
     return r.state === "in" && pts ? `${g.totals[s]} (+${pts})` : String(g.totals[s]);
   },
   status(g, ctx) {
-    const name = s => ctx.you(s) ? "You" : g.players[s].name;
-    const before = news(g, name);
-    if (g.done) return `${before}Game over`;
+    const before = news(g, ctx.you);
+    if (g.done) return before + t("Game over");
     const s = turnOf(g);
     if (s < 0) return before;
-    if (g.choice) return `${before}${name(s)} drew ${cardName(g.choice.card)}: ${ctx.mine.includes(s) ? "pick who gets it" : "choosing who gets it…"}`;
-    const r = g.rows[s];
-    if (!ctx.mine.includes(s)) return `${before}${g.players[s].name} is thinking…`;
-    return `${before}${ctx.you(s) ? "Your" : g.players[s].name + "'s"} turn: ${r.nums.length} number${r.nums.length === 1 ? "" : "s"}, ${points(r)} points so far. Hit or stay?`;
+    const r = g.rows[s], name = g.players[s].name, mine = ctx.mine.includes(s);
+    if (g.choice) {
+      const v = { name, card: cardName(g.choice.card) };
+      return before + (!mine ? t("{name} drew {card}: choosing who gets it…", v) : ctx.you(s) ? t("You drew {card}: pick who gets it", v) : t("{name} drew {card}: pick who gets it", v));
+    }
+    if (!mine) return before + t("{name} is thinking…", { name });
+    const v = { name, n: r.nums.length, pts: points(r) };
+    return before + (ctx.you(s) ? t("Your turn: {n} {n|number|numbers}, {pts} {pts|point|points} so far. Hit or stay?", v)
+      : t("{name}'s turn: {n} {n|number|numbers}, {pts} {pts|point|points} so far. Hit or stay?", v));
   },
   result(g) {
     if (!g.done) return null;
     const ranked = g.players.map((p, s) => s).sort((a, b) => g.totals[b] - g.totals[a]);
     return {
       winners: g.winners,
-      lines: ranked.map(s => `${g.players[s].name}: ${g.totals[s]}${g.players[s].out ? " (left)" : ""}`),
+      lines: ranked.map(s => g.players[s].out ? t("{name}: {n} (left)", { name: g.players[s].name, n: g.totals[s] }) : t("{name}: {n}", { name: g.players[s].name, n: g.totals[s] })),
     };
   },
   view,

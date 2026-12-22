@@ -3,8 +3,9 @@ import { SETTINGS, ANIMAL, ANIMALS, HABITATS, newGame, act, removePlayer, scores
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
 
-const PHASE = { pick: "take a tile and a token", token: "place the token" };
+const { t } = scope("cascais");
 
 export default {
   id: "cascais",
@@ -22,7 +23,7 @@ export default {
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     "Each turn, <b>take one of the four tile-and-token pairs</b> from the market. Put the tile next to your landscape (tap again to turn it), then put the token on one of your tiles showing that animal, or put it back.",
-    `Five habitats (${Object.values(HABITATS).map(h => h.name.toLowerCase()).join(", ")}) and five animals (${ANIMAL.map(w => ANIMALS[w].icon).join(" ")}). Each tile holds one animal, and only one it shows.`,
+    `Five habitats (${Object.values(HABITATS).map(h => h.name.k.toLowerCase()).join(", ")}) and five animals (${ANIMAL.map(w => ANIMALS[w].icon).join(" ")}). Each tile holds one animal, and only one it shows.`,
     "Put an animal on a single-habitat <b>keystone</b> tile and you earn a <b>chestnut</b> 🌰. Spend one to take any tile with any token, or to swap any tokens in the market.",
     "If all four tokens in the market match they're swapped for free; if three match, you may swap those three once a turn.",
     "After 20 turns each: every animal scores by its <b>scoring card</b>, each habitat scores its largest <b>corridor</b> (tiles joined where the habitats meet), with a bonus for the largest of each among the players, and every chestnut is a point.",
@@ -35,11 +36,11 @@ export default {
   score: (g, i) => String(g.final ? g.final[i] : scores(g)[i].total),
   note: (g, i) => g.players[i].out ? "" : `${g.players[i].nature} 🌰`,
   status(g, ctx) {
-    if (g.done) return "Game over";
-    const p = g.players[g.turn], round = `turn ${p.turns + 1}/${g.turnsEach}`;
-    if (!ctx.mine.includes(g.turn)) return `${p.name} is choosing… · ${round}`;
-    const who = ctx.you(g.turn) ? "Your" : p.name + "'s";
-    return `${who} turn: ${PHASE[g.phase]} · ${round}`;
+    if (g.done) return t("Game over");
+    const p = g.players[g.turn], round = t("turn {n}/{total}", { n: p.turns + 1, total: g.turnsEach }), name = p.name, pick = g.phase === "pick";
+    if (!ctx.mine.includes(g.turn)) return t("{name} is choosing…", { name }) + ` · ${round}`;
+    if (ctx.you(g.turn)) return (pick ? t("Your turn: take a tile and a token") : t("Your turn: place the token")) + ` · ${round}`;
+    return (pick ? t("{name}'s turn: take a tile and a token", { name }) : t("{name}'s turn: place the token", { name })) + ` · ${round}`;
   },
   result(g) {
     if (!g.done) return null;
@@ -49,8 +50,8 @@ export default {
       winners: g.winners,
       lines: [...ranked.map(i => {
         const s = sc[i], wild = ANIMAL.reduce((a, w) => a + s.animals[w], 0), land = Object.keys(HABITATS).reduce((a, h) => a + s.habitats[h] + s.bonus[h], 0);
-        return `${g.players[i].name}: ${s.total} points (wildlife ${wild}, habitats ${land}, chestnuts ${s.nature})`;
-      }), ...(tied ? ["Tied on points: the most chestnuts left wins."] : [])],
+        return t("{name}: {n} points (wildlife {wild}, habitats {land}, chestnuts {nuts})", { name: g.players[i].name, n: s.total, wild, land, nuts: s.nature });
+      }), ...(tied ? [t("Tied on points: the most chestnuts left wins.")] : [])],
     };
   },
   view,

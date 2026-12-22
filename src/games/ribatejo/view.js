@@ -5,6 +5,9 @@
 import { CITIES, ROUTES, TICKETS, CARDS, turnOf, payOptions, network, joined, handSize, stuck } from "./rules.js";
 import { CARD, GREY, W, H, land, slot, cardSvg, ticketPic } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t: say, tr } = scope("ribatejo");
 
 const SLOT_H = 6.5, GAP = 1.6, CITY_R = 5.5, TWIN = 4;
 
@@ -61,7 +64,7 @@ function drawCities(g, me) {
   }
   citiesEl.innerHTML = CITIES.map((c, i) => {
     const anchor = c.x < 60 ? "start" : c.x > 290 ? "end" : "middle", tx = anchor === "start" ? c.x - 5 : anchor === "end" ? c.x + 5 : c.x;
-    return `<g class="rb-city ${ring.get(i) || ""}"><circle cx="${c.x}" cy="${c.y}" r="${CITY_R}"/><text x="${tx}" y="${c.y + 14}" text-anchor="${anchor}">${c.name}</text></g>`;
+    return `<g class="rb-city ${ring.get(i) || ""}"><circle cx="${c.x}" cy="${c.y}" r="${CITY_R}"/><text x="${tx}" y="${c.y + 14}" text-anchor="${anchor}">${tr(c.name)}</text></g>`;
   }).join("");
 }
 
@@ -76,12 +79,12 @@ const cardChip = (c, n) => {
   const b = el("span", "rb-card");
   b.innerHTML = cardSvg(c);
   if (n !== undefined) b.append(el("b", "", String(n)));
-  b.title = CARD[c].name;
+  b.title = tr(CARD[c].name);
   return b;
 };
 const ticketRow = (t, state) => {
   const T = TICKETS[t], row = el("div", "rb-ticket " + (state || ""));
-  row.append(svgOf(ticketPic), el("span", "", `${CITIES[T.a].name} – ${CITIES[T.b].name}`), el("b", "", String(T.value)));
+  row.append(svgOf(ticketPic), el("span", "", `${tr(CITIES[T.a].name)} – ${tr(CITIES[T.b].name)}`), el("b", "", String(T.value)));
   row.querySelector("svg").setAttribute("viewBox", "-1 -1 42 28");
   row.onpointerenter = () => { focus = t; drawCities(G, whose(G)); };
   row.onpointerleave = () => { focus = -1; drawCities(G, whose(G)); };
@@ -94,7 +97,7 @@ function market(g, me) {
   g.faceup.forEach((c, i) => {
     const b = el("button", "rb-take");
     if (c) b.innerHTML = cardSvg(c); else b.append(el("span", "rb-empty"));
-    b.title = c ? `Take ${CARD[c].name.toLowerCase()}` : "";
+    b.title = c ? say("Take {card}", { card: tr(CARD[c].name).toLowerCase() }) : "";
     b.disabled = !can || !c || (c === "loco" && g.drew > 0);
     b.onclick = () => ctx.act({ t: "draw", i });
     row.append(b);
@@ -103,16 +106,16 @@ function market(g, me) {
   deck.innerHTML = `<svg viewBox="-1 -1 42 28" aria-hidden="true"><rect width="40" height="26" rx="4" fill="#4b5363" stroke="#000" stroke-opacity=".2"/>
     <rect x="4" y="4" width="32" height="18" rx="2.5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 2"/></svg>`;
   deck.append(el("b", "", String(g.deck.length + g.discard.length)));
-  deck.title = "Draw from the deck";
+  deck.title = say("Draw from the deck");
   deck.disabled = !can || !(g.deck.length + g.discard.length);
   deck.onclick = () => ctx.act({ t: "draw", i: -1 });
   row.append(deck);
-  const box = section(g.drew ? "Take one more card" : "Cards", row);
+  const box = section(g.drew ? say("Take one more card") : say("Cards"), row);
   if (can && !g.drew) {
-    const tk = button(`Draw tickets (${g.tdeck.length})`, () => ctx.act({ t: "tickets" }), "ghost small", !g.tdeck.length);
+    const tk = button(say("Draw tickets ({n})", { n: g.tdeck.length }), () => ctx.act({ t: "tickets" }), "ghost small", !g.tdeck.length);
     const btns = el("div", "rb-btns");
     btns.append(tk);
-    if (stuck(g, me)) btns.append(button("Pass", () => ctx.act({ t: "pass" }), "ghost small"));
+    if (stuck(g, me)) btns.append(button(say("Pass"), () => ctx.act({ t: "pass" }), "ghost small"));
     box.append(btns);
   }
   return box;
@@ -122,14 +125,14 @@ function market(g, me) {
 function claimBox(g, me) {
   if (picked < 0 || !myMove(g) || g.drew || g.routes[picked] >= 0) { picked = -1; return null; }
   const R = ROUTES[picked], opts = payOptions(g, me, picked);
-  const box = section(`${CITIES[R.a].name} – ${CITIES[R.b].name}: ${R.len} carriage${R.len > 1 ? "s" : ""}`);
+  const box = section(say("{a} – {b}: {n} {n|carriage|carriages}", { a: CITIES[R.a].name, b: CITIES[R.b].name, n: R.len }));
   const btns = el("div", "rb-btns");
   for (const c of opts) {
     const b = button("", () => { const r = picked; picked = -1; ctx.act({ t: "claim", r, color: c }); }, "small rb-pay");
-    b.append(cardChip(c), `Pay ${c === "loco" ? "locomotives" : CARD[c].name.toLowerCase()}`);
+    b.append(cardChip(c), c === "loco" ? say("Pay locomotives") : say("Pay {card}", { card: tr(CARD[c].name).toLowerCase() }));
     btns.append(b);
   }
-  btns.append(button("Cancel", () => { picked = -1; render(); }, "ghost small"));
+  btns.append(button(say("Cancel"), () => { picked = -1; render(); }, "ghost small"));
   box.append(btns);
   return box;
 }
@@ -146,23 +149,23 @@ function offerBox(g, s) {
     row.onclick = () => { keep.has(t) ? keep.delete(t) : keep.add(t); render(); };
     list.append(row);
   }
-  const who = ctx.mine.length > 1 ? `${p.name}: k` : "K";
-  return section(`${who}eep at least ${min} ticket${min > 1 ? "s" : ""}`, list,
-    button(`Keep ${keep.size}`, () => ctx.act({ t: "keep", ids: [...keep] }, s), "", keep.size < min));
+  return section(ctx.mine.length > 1 ? say("{name}: keep at least {n} {n|ticket|tickets}", { name: p.name, n: min })
+    : say("Keep at least {n} {n|ticket|tickets}", { n: min }), list,
+    button(say("Keep {n}", { n: keep.size }), () => ctx.act({ t: "keep", ids: [...keep] }, s), "", keep.size < min));
 }
 
 function handBox(g, s) {
   const p = g.players[s];
-  if (hidden(s)) return section(`${p.name}'s cards`, button(`Show ${p.name}'s cards and tickets`, () => { shownTo = s; render(); }, "ghost"));
+  if (hidden(s)) return section(say("{name}'s cards", { name: p.name }), button(say("Show {name}'s cards and tickets", { name: p.name }), () => { shownTo = s; render(); }, "ghost"));
   const cards = el("div", "rb-hand");
   for (const c of CARDS) if (p.hand[c]) cards.append(cardChip(c, p.hand[c]));
-  if (!cards.childElementCount) cards.append(el("span", "rb-note", "No cards"));
+  if (!cards.childElementCount) cards.append(el("span", "rb-note", say("No cards")));
   const net = network(g, s), tickets = el("div", "rb-tickets");
   for (const t of p.tickets) tickets.append(ticketRow(t, joined(g, s, t, net) ? "done" : ""));
-  const title = ctx.mine.length > 1 || !ctx.you(s) ? `${p.name}'s hand` : "Your hand";
+  const title = ctx.mine.length > 1 || !ctx.you(s) ? say("{name}'s hand", { name: p.name }) : say("Your hand");
   const box = section(title, cards);
   if (p.tickets.length) box.append(tickets);
-  if (ctx.mine.length > 1) box.append(button("Hide", () => { shownTo = -1; render(); }, "ghost small"));
+  if (ctx.mine.length > 1) box.append(button(say("Hide"), () => { shownTo = -1; render(); }, "ghost small"));
   return box;
 }
 
@@ -173,21 +176,21 @@ function playersBox(g) {
     const dot = el("i");
     dot.style.background = p.color;
     const e = g.end && g.end[s];
-    row.append(dot, el("span", "rb-name", p.name),
+    row.append(dot, el("span", "rb-name", who(p.name)),
       el("span", "rb-stat", e ? `${e.total}` : `${p.points}`),
-      el("span", "rb-stat small", `${p.trains} carriages · ${handSize(p)} cards · ${p.tickets.length} tickets`));
-    if (e) row.append(el("div", "rb-sum", `routes ${e.routes}, tickets ${e.made >= 0 ? "+" : ""}${e.made} (${e.tickets.filter(x => x.ok).length}/${e.tickets.length})` +
-      `, line ${e.line}${e.bonus ? ` +${e.bonus}` : ""}`));
+      el("span", "rb-stat small", say("{a} {a|carriage|carriages} · {b} {b|card|cards} · {c} {c|ticket|tickets}", { a: p.trains, b: handSize(p), c: p.tickets.length })));
+    if (e) row.append(el("div", "rb-sum", say("routes {routes}, tickets {made} ({ok}/{of}), line {line}", { routes: e.routes, made: `${e.made >= 0 ? "+" : ""}${e.made}`,
+      ok: e.tickets.filter(x => x.ok).length, of: e.tickets.length, line: `${e.line}${e.bonus ? ` +${e.bonus}` : ""}` })));
     list.append(row);
   });
-  const box = section(g.done ? "Final scores" : g.final >= 0 ? "Last round" : "Players", list);
+  const box = section(g.done ? say("Final scores") : g.final >= 0 ? say("Last round") : say("Players"), list);
   if (g.done) {
     // Every player's tickets, now that they can be shown.
     for (const [s, e] of g.end.entries()) {
       if (!e.tickets.length) continue;
       const t = el("div", "rb-tickets");
       for (const x of e.tickets) t.append(ticketRow(x.t, x.ok ? "done" : "missed"));
-      box.append(el("h4", "", g.players[s].name), t);
+      box.append(el("h4", "", who(g.players[s].name)), t);
     }
   }
   return box;
@@ -195,7 +198,7 @@ function playersBox(g) {
 
 function logBox(g) {
   const list = el("ol", "rb-log");
-  for (const e of g.log.slice(-6).reverse()) list.append(el("li", "", `${g.players[e.s].name} ${e.text}`));
+  for (const e of g.log.slice(-6).reverse()) list.append(el("li", "", typeof e.text === "string" ? `${who(g.players[e.s].name)} ${e.text}` : tr(e.text)));
   return section("", list);
 }
 

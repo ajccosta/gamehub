@@ -1,6 +1,10 @@
 // The map: Portugal and the Spanish towns along the border, drawn for this game (not the published
 // board). Cities sit where they are on a real map (1° of latitude = 100 units, longitude squeezed to
 // match), and a route's length in carriages follows the distance. A new city or route is one entry.
+// A name other languages spell their own way is a msg; names are shown with tr.
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("ribatejo");
 const CITY_LIST = [
   ["vigo", "Vigo", 80, 36], ["ourense", "Ourense", 146, 26], ["viana", "Viana", 72, 91], ["braga", "Braga", 103, 105],
   ["chaves", "Chaves", 176, 86], ["braganca", "Bragança", 231, 79], ["zamora", "Zamora", 309, 110], ["porto", "Porto", 89, 145],
@@ -10,7 +14,7 @@ const CITY_LIST = [
   ["caceres", "Cáceres", 261, 313], ["lisboa", "Lisboa", 48, 388], ["setubal", "Setúbal", 67, 410], ["evora", "Évora", 142, 403],
   ["badajoz", "Badajoz", 215, 372], ["merida", "Mérida", 263, 368], ["sines", "Sines", 69, 464], ["beja", "Beja", 146, 458],
   ["mertola", "Mértola", 162, 496], ["lagos", "Lagos", 84, 548], ["faro", "Faro", 141, 556], ["huelva", "Huelva", 216, 534],
-  ["sevilla", "Sevilla", 291, 521],
+  ["sevilla", msg("Sevilla"), 291, 521],
 ];
 export const CITIES = CITY_LIST.map(([id, name, x, y]) => ({ id, name, x, y }));
 const C = Object.fromEntries(CITIES.map((c, i) => [c.id, i]));

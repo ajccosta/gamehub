@@ -2,6 +2,9 @@
 // is [name, longitude, latitude, disease] (a few nudged apart to leave room on the board); the board
 // projects them, so a new city is one row here and one or two roads below. Roads join cities by
 // name; every city has at least two.
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("pandemonio");
 
 export const CITIES = [
   // 0 blue: the Atlantic north-west
@@ -21,6 +24,11 @@ export const CITIES = [
   ["Salamanca", -5.66, 40.97, 3], ["Zaragoza", -0.88, 41.65, 3], ["Barcelona", 2.17, 41.39, 3],
   ["Madrid", -3.70, 40.42, 3], ["Toledo", -4.02, 39.86, 3], ["Valencia", -0.38, 39.47, 3],
 ];
+
+// The names other languages spell their own way; NAMES is every city's name to show with tr.
+const SPELT = [msg("A Coruña"), msg("Sevilla"), msg("Cádiz"), msg("Córdoba"), msg("Almería"), msg("Murcia"), msg("León"),
+  msg("Bilbao"), msg("Zaragoza"), msg("Valencia")];
+export const NAMES = CITIES.map(([name]) => SPELT.find(m => m.k === name) || name);
 
 const ROADS = [
   "A Coruña-Santiago", "A Coruña-Lugo", "Santiago-Lugo", "Santiago-Vigo", "Santiago-Ourense", "Lugo-Ourense",

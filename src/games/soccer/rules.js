@@ -9,6 +9,9 @@
 // computer's.
 import { W, H, GOAL, DT, SIZES, snap, clamp, clone, inMouth, goalLine, spot, lineUp, centre, keepOn, walls, bump, cap } from "./pitch.js";
 import { COLORS } from "./art.js";
+import { scope } from "../../i18n.js";
+
+const { t, msg, tr } = scope("soccer");
 
 export const BR = 2.6, PR = 4.2;          // ball and player radius
 export const RUN_V = 0.055;               // a person's top speed (pitch units per ms)
@@ -21,12 +24,13 @@ const FOLD_LAG = 1000, FOLD_EVERY = 3000;
 const ROBOT_COOL = 450;                   // the computer kicks at most this often per player
 const STALL_MS = 2500, STALL_R = 8, DROP_MS = 700; // a ball held this long in one spot is dropped nearer the middle
 export const TARGETS = [3, 5, 7, 10];
-export const SKILLS = [["Gentle", 0.034], ["Steady", 0.044], ["Sharp", 0.053]];
+export const SKILLS = [[msg("Gentle"), 0.034], [msg("Steady"), 0.044], [msg("Sharp"), 0.053]];
+export const SKILL_SUMMARIES = [msg("gentle computer"), msg("steady computer"), msg("sharp computer")];
 
 export const SETTINGS = [
-  { key: "size", label: "Players a side", def: 3, options: () => SIZES.map(v => [v, `${v} a side`]), summary: (v, n) => `${Math.max(v, Math.ceil(n / 2))} a side` },
-  { key: "target", label: "Goals to win", def: 5, options: () => TARGETS.map(v => [v, String(v)]), summary: v => `first to ${v}` },
-  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, name]), summary: v => `${SKILLS[v][0].toLowerCase()} computer` },
+  { key: "size", label: "Players a side", def: 3, options: () => SIZES.map(v => [v, t("{v} a side", { v })]), summary: (v, n) => t("{v} a side", { v: Math.max(v, Math.ceil(n / 2)) }) },
+  { key: "target", label: "Goals to win", def: 5, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("first to {v}", { v }) },
+  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, tr(name)]), summary: v => tr(SKILL_SUMMARIES[v]) },
 ];
 
 export const discOf = (g, seat) => g.discs.findIndex(d => d.seat === seat);

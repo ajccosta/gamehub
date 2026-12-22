@@ -14,9 +14,12 @@
 // A position is worth each player's points now, plus goods and family still to be put to work, minus
 // the food the next harvest will be short, against the best rival.
 import {
-  SPACES, VERBS, CARDS, ANIMALS, SIDES, CELLS, MAX_FENCES, ROUNDS, HARVESTS, SOW, GOODS, stageOf,
+  SPACES, VERBS, CARDS, ANIMALS, SIDES, CELLS, MAX_FENCES, ROUNDS, HARVESTS, SOW, GOODS, stageOf, low,
   act, canTake, allowed, regions, fenceProblem, fenceCost, cookRate, bakeFood, fits, scoreSheet, need, turnOf, newGame,
 } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("agricouve");
 
 const SPACE_IDS = Object.keys(SPACES);
 const cells = [...Array(CELLS).keys()];
@@ -337,14 +340,14 @@ export function features(pos, me) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function say(a) {
   switch (a.type) {
-    case "take": return SPACES[a.space].name + (a.pick !== undefined ? ` (${Object.entries(SPACES[a.space].pick[a.pick]).map(([k, n]) => `${n} ${GOODS[k].label.toLowerCase()}`).join(", ")})` : "");
-    case "work": return a.verb === "sow" ? `sow ${a.crop === "veg" ? "vegetables" : "grain"}` : a.verb === "bake" ? `bake ${a.n} grain`
-      : a.verb === "major" ? `${CARDS[a.id].name.toLowerCase()}${a.swap ? " for the fireplace" : ""}` : VERBS[a.verb].label.toLowerCase();
-    case "cook": return `cook ${GOODS[a.good].label.toLowerCase()}`;
-    case "release": return `let a ${GOODS[a.animal].label.toLowerCase()} go`;
-    case "craft": return `craft at the ${CARDS[a.id].name.toLowerCase()}`;
-    case "feed": return "feed the family";
-    case "undo": return "undo";
+    case "take": return tr(SPACES[a.space].name) + (a.pick !== undefined ? ` (${Object.entries(SPACES[a.space].pick[a.pick]).map(([k, n]) => tx("{n} {good}", { n, good: low(GOODS[k].label) })).join(", ")})` : "");
+    case "work": return a.verb === "sow" ? (a.crop === "veg" ? tx("sow vegetables") : tx("sow grain")) : a.verb === "bake" ? tx("bake {n} grain", { n: a.n })
+      : a.verb === "major" ? (a.swap ? tx("{card} for the fireplace", { card: low(CARDS[a.id].name) }) : low(CARDS[a.id].name)) : low(VERBS[a.verb].label);
+    case "cook": return tx("cook {good}", { good: low(GOODS[a.good].label) });
+    case "release": return tx("let a {animal} go", { animal: low(GOODS[a.animal].label) });
+    case "craft": return tx("craft at {card}", { card: CARDS[a.id].the });
+    case "feed": return tx("feed the family");
+    case "undo": return tx("undo");
     default: return "";
   }
 }
@@ -364,7 +367,7 @@ export const ai = {
     if (!plan) return String(m);
     const words = plan.acts.filter(a => a.type !== "fence" && a.type !== "done").map(say);
     const fences = plan.acts.filter(a => a.type === "fence").length;
-    if (fences) words.push(`${fences} fence${fences > 1 ? "s" : ""}`);
+    if (fences) words.push(tx("{n} {n|fence|fences}", { n: fences }));
     return words.filter(Boolean).join(", ");
   },
   nets: [],

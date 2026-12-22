@@ -2,20 +2,23 @@
 // screen) a panel with the tracks, whose turn it is, the actions and everyone's hand. On your turn the
 // cities you can reach are ringed: tap one to see the ways there (driving there goes at once). The
 // other actions (treat, build, share, cure, end turn) are buttons, each with its picture.
-import { CITIES } from "./map.js";
-import { legal, turnOf, cubesAt, cityColor, cityName, ROLES, DISEASES, RATE, MAX_OUTBREAKS, COLORS, N } from "./rules.js";
+import { legal, turnOf, cubesAt, cityColor, cityName, ROLES, DISEASES, COLOURS, RATE, MAX_OUTBREAKS, COLORS, N } from "./rules.js";
 import { HUES, pic, place, land, W, H, SPOTS } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t: tx, tr } = scope("pandemonio");
+const nameOf = p => esc(who(p.name));
 
 const NS = "http://www.w3.org/2000/svg";
 const MOVES = ["drive", "shuttle", "direct", "charter", "fly"];
 // How each way of moving reads on its button.
 const HOW = {
-  drive: () => "Drive",
-  shuttle: () => "Shuttle (station to station)",
-  direct: a => `Fly, spending ${cityName(a.to)}`,
-  charter: (a, g) => `Charter, spending ${cityName(g.at[g.turn])}`,
-  fly: () => "Engineer's flight (spends a spare card)",
+  drive: () => tx("Drive"),
+  shuttle: () => tx("Shuttle (station to station)"),
+  direct: a => tx("Fly, spending {city}", { city: cityName(a.to) }),
+  charter: (a, g) => tx("Charter, spending {city}", { city: cityName(g.at[g.turn]) }),
+  fly: () => tx("Engineer's flight (spends a spare card)"),
 };
 
 let root, svg, dyn, side, ctx, G, sel = -1;
@@ -81,7 +84,7 @@ function draw() {
     out.push(`<circle class="pd-tap" cx="${x}" cy="${y}" r="5.5"/>`);
     if (ring) out.push(`<circle class="pd-ring" cx="${x}" cy="${y}" r="3.6"/>`);
     out.push(`<circle cx="${x}" cy="${y}" r="2" fill="${HUES[d]}" stroke="#fff" stroke-width=".6"/>`);
-    out.push(`<text class="pd-name" x="${x}" y="${y + 5.6}">${CITIES[c][0]}</text>`);
+    out.push(`<text class="pd-name" x="${x}" y="${y + 5.6}">${tr(cityName(c))}</text>`);
     const cubes = [];
     for (let k = 0; k < COLORS; k++) for (let i = 0; i < cubesAt(g, c, k); i++) cubes.push(k);
     cubes.forEach((k, i) => {
@@ -106,33 +109,34 @@ function panel(g, acts) {
   const t = turnOf(g), p = g.turn, h = [];
   // The tracks: outbreaks, infection rate, cures, cubes left, cards left.
   h.push(`<div class="pd-tracks">
-    <span title="Outbreaks (${MAX_OUTBREAKS} lose)">${pic("outbreak")}<b>${g.outbreaks}</b>/${MAX_OUTBREAKS}</span>
-    <span title="Infection rate: cities infected each turn">${pic("rate")}<b>${RATE[g.rate]}</b></span>
-    <span title="Player cards left">${pic("card", "#9aa")}<b>${g.pdeck.length}</b></span>
-    <span class="pd-cures">${g.cured.map((k, d) => `<i title="${DISEASES[d]}: ${["no cure yet", "cured", "eradicated"][k]}">${pic(["nocure", "cure", "gone"][k], HUES[d])}</i>`).join("")}</span>
-    <span class="pd-supply">${g.supply.map((n, d) => `<i title="${DISEASES[d]} cubes left" class="${n < 6 ? "low" : ""}">${pic("cube", HUES[d])}${n}</i>`).join("")}</span>
+    <span title="${tx("Outbreaks ({n} lose)", { n: MAX_OUTBREAKS })}">${pic("outbreak")}<b>${g.outbreaks}</b>/${MAX_OUTBREAKS}</span>
+    <span title="${tx("Infection rate: cities infected each turn")}">${pic("rate")}<b>${RATE[g.rate]}</b></span>
+    <span title="${tx("Player cards left")}">${pic("card", "#9aa")}<b>${g.pdeck.length}</b></span>
+    <span class="pd-cures">${g.cured.map((k, d) => `<i title="${[tx("{disease}: no cure yet", { disease: DISEASES[d] }), tx("{disease}: cured", { disease: DISEASES[d] }), tx("{disease}: eradicated", { disease: DISEASES[d] })][k]}">${pic(["nocure", "cure", "gone"][k], HUES[d])}</i>`).join("")}</span>
+    <span class="pd-supply">${g.supply.map((n, d) => `<i title="${tx("{disease} cubes left", { disease: DISEASES[d] })}" class="${n < 6 ? "low" : ""}">${pic("cube", HUES[d])}${n}</i>`).join("")}</span>
   </div>`);
   // Whose turn and what they can do.
   if (g.done) {
-    h.push(`<div class="pd-turn ${g.won ? "won" : "lost"}">${g.won ? "All four cures found: everyone wins!" : esc(g.why)}</div>`);
+    h.push(`<div class="pd-turn ${g.won ? "won" : "lost"}">${g.won ? tx("All four cures found: everyone wins!") : esc(tr(g.why))}</div>`);
   } else if (g.phase === "discard") {
     const q = g.discarder;
-    h.push(`<div class="pd-turn">${esc(g.players[q].name)} holds too many cards: ${mineNow(g) ? "tap one to discard" : "waiting for a discard…"}</div>`);
+    h.push(`<div class="pd-turn">${esc(mineNow(g) ? tx("{name} holds too many cards: tap one to discard", { name: g.players[q].name })
+      : tx("{name} holds too many cards: waiting for a discard…", { name: g.players[q].name }))}</div>`);
   } else {
     const role = ROLES[g.roles[p]];
-    h.push(`<div class="pd-turn">${pic("pawn", g.players[p].color)}<span><b>${esc(g.players[p].name)}</b>, ${role.name}: ${g.actions} action${g.actions === 1 ? "" : "s"} left<small>${role.text}</small></span></div>`);
+    h.push(`<div class="pd-turn">${pic("pawn", g.players[p].color)}<span>${tx("<b>{name}</b>, {role}: {n} {n|action|actions} left", { name: nameOf(g.players[p]), role: role.name, n: g.actions })}<small>${tr(role.text)}</small></span></div>`);
   }
   if (acts.length && g.phase === "act") h.push(`<div class="pd-acts">${buttons(g, acts)}</div>`);
   else if (sel >= 0) h.push(`<div class="pd-acts"><div class="pd-pick">${cityLine(g, sel)}</div></div>`);
   // Everyone's hand (open in this game), with the role.
   h.push(`<div class="pd-hands">${g.players.map((pl, q) => g.out[q] ? "" : `<div class="pd-hand${q === p && !g.done ? " now" : ""}">
-    <div class="pd-who">${pic("pawn", pl.color)}<b>${esc(pl.name)}</b><span title="${esc(ROLES[g.roles[q]].text)}">${ROLES[g.roles[q]].name}</span><em>${cityName(g.at[q])}</em></div>
+    <div class="pd-who">${pic("pawn", pl.color)}<b>${nameOf(pl)}</b><span title="${esc(tr(ROLES[g.roles[q]].text))}">${tr(ROLES[g.roles[q]].name)}</span><em>${tr(cityName(g.at[q]))}</em></div>
     <div class="pd-cards">${g.hands[q].slice().sort((a, b) => cityColor(a) - cityColor(b) || a - b).map(c => {
       const disc = g.phase === "discard" && q === g.discarder && mineNow(g);
-      return `<${disc ? "button" : "span"} class="pd-card" style="--hue:${HUES[cityColor(c)]}"${disc ? ` data-act='${JSON.stringify({ t: "discard", card: c })}'` : ""}>${esc(cityName(c))}</${disc ? "button" : "span"}>`;
-    }).join("") || "<small>no cards</small>"}</div></div>`).join("")}</div>`);
-  if (g.log.length) h.push(`<div class="pd-log">${g.log.slice(-4).map(s => `<div>${esc(s)}</div>`).join("")}</div>`);
-  if (t >= 0 && !mineNow(g) && !g.done && g.phase === "act") h.push(`<div class="pd-hint">Tap a city to see its cubes.</div>`);
+      return `<${disc ? "button" : "span"} class="pd-card" style="--hue:${HUES[cityColor(c)]}"${disc ? ` data-act='${JSON.stringify({ t: "discard", card: c })}'` : ""}>${esc(tr(cityName(c)))}</${disc ? "button" : "span"}>`;
+    }).join("") || `<small>${tx("no cards")}</small>`}</div></div>`).join("")}</div>`);
+  if (g.log.length) h.push(`<div class="pd-log">${g.log.slice(-4).map(s => `<div>${esc(tr(s))}</div>`).join("")}</div>`);
+  if (t >= 0 && !mineNow(g) && !g.done && g.phase === "act") h.push(`<div class="pd-hint">${tx("Tap a city to see its cubes.")}</div>`);
   return h.join("");
 }
 
@@ -143,28 +147,28 @@ function buttons(g, acts) {
     out.push(`<div class="pd-pick">${cityLine(g, sel)}</div>`);
     const ways = acts.filter(a => a.to === sel && MOVES.includes(a.t));
     for (const a of ways) out.push(b(a, `${pic("pawn", g.players[g.turn].color)}${HOW[a.t](a, g)}`, "move"));
-    for (const a of acts.filter(a => a.t === "dispatch" && a.to === sel)) out.push(b(a, `${pic("pawn", g.players[a.who].color)}Send ${esc(g.players[a.who].name)} here`, "move"));
-    if (!ways.length && !out[1]) out.push(`<small>You can't get there from ${cityName(g.at[g.turn])} this action.</small>`);
-  } else out.push(`<small>Tap a ringed city to move there.</small>`);
+    for (const a of acts.filter(a => a.t === "dispatch" && a.to === sel)) out.push(b(a, `${pic("pawn", g.players[a.who].color)}${tx("Send {name} here", { name: nameOf(g.players[a.who]) })}`, "move"));
+    if (!ways.length && !out[1]) out.push(`<small>${tx("You can't get there from {city} this action.", { city: cityName(g.at[g.turn]) })}</small>`);
+  } else out.push(`<small>${tx("Tap a ringed city to move there.")}</small>`);
   const here = g.at[g.turn];
   for (const a of acts) {
     switch (a.t) {
-      case "treat": out.push(b(a, `${pic("cube", HUES[a.d])}Treat ${DISEASES[a.d].toLowerCase()}`)); break;
-      case "build": out.push(b(a, `${pic("station")}Build a station`)); break;
-      case "cure": out.push(b(a, `${pic("cure", HUES[a.d])}Cure ${DISEASES[a.d].toLowerCase()}`, "big")); break;
-      case "give": out.push(b(a, `${pic("card", HUES[cityColor(a.card)])}Give ${esc(cityName(a.card))} to ${esc(g.players[a.to].name)}`)); break;
-      case "take": out.push(b(a, `${pic("card", HUES[cityColor(a.card)])}Take ${esc(cityName(a.card))} from ${esc(g.players[a.from].name)}`)); break;
-      case "dispatch": if (sel < 0 && a.to === here) out.push(b(a, `${pic("pawn", g.players[a.who].color)}Bring ${esc(g.players[a.who].name)} here`)); break;
+      case "treat": out.push(b(a, `${pic("cube", HUES[a.d])}${tx("Treat {colour}", { colour: COLOURS[a.d] })}`)); break;
+      case "build": out.push(b(a, `${pic("station")}${tx("Build a station")}`)); break;
+      case "cure": out.push(b(a, `${pic("cure", HUES[a.d])}${tx("Cure {colour}", { colour: COLOURS[a.d] })}`, "big")); break;
+      case "give": out.push(b(a, `${pic("card", HUES[cityColor(a.card)])}${tx("Give {city} to {name}", { city: cityName(a.card), name: nameOf(g.players[a.to]) })}`)); break;
+      case "take": out.push(b(a, `${pic("card", HUES[cityColor(a.card)])}${tx("Take {city} from {name}", { city: cityName(a.card), name: nameOf(g.players[a.from]) })}`)); break;
+      case "dispatch": if (sel < 0 && a.to === here) out.push(b(a, `${pic("pawn", g.players[a.who].color)}${tx("Bring {name} here", { name: nameOf(g.players[a.who]) })}`)); break;
     }
   }
-  out.push(b({ t: "pass" }, g.actions > 1 ? `End turn (skip ${g.actions} actions)` : "End turn", "end"));
+  out.push(b({ t: "pass" }, g.actions > 1 ? tx("End turn (skip {n} actions)", { n: g.actions }) : tx("End turn"), "end"));
   return out.join("");
 }
 
 // A city's name, its cubes and who's there.
 function cityLine(g, c) {
   const cubes = [...Array(COLORS).keys()].map(d => cubesAt(g, c, d) ? `${pic("cube", HUES[d])}${cubesAt(g, c, d)}` : "").join("");
-  return `<b style="--hue:${HUES[cityColor(c)]}">${esc(cityName(c))}</b>${g.stations.includes(c) ? pic("station") : ""}${cubes || "<small>no cubes</small>"}`;
+  return `<b style="--hue:${HUES[cityColor(c)]}">${esc(tr(cityName(c)))}</b>${g.stations.includes(c) ? pic("station") : ""}${cubes || `<small>${tx("no cubes")}</small>`}`;
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);

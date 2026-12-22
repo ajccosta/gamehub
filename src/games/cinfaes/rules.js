@@ -7,6 +7,9 @@
 // the five of a kind box is filled is a joker: 100 more if that box holds its 50, and it stands in for
 // a full house or a straight (see usable for where it may go). Most points once every box is full wins.
 import { readSettings } from "../../settings.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("cinfaes");
 
 export const DICE = 5, MAX_ROLLS = 3;
 export const UPPER_GOAL = 63, UPPER_BONUS = 35, JOKER_BONUS = 100;
@@ -27,27 +30,27 @@ const run = (n, len) => { let k = 0; for (let v = 1; v <= 6; v++) { k = n[v] ? k
 //   par       what a good player gets from it on average, which is what using it up costs (ai.js)
 const upper = (face, name, par) => ({ id: "n" + face, name, face, score: n => n[face] * face, pic: ["die", face], par });
 export const BOXES = [
-  upper(1, "Ones", 2.1),
-  upper(2, "Twos", 5.3),
-  upper(3, "Threes", 8.6),
-  upper(4, "Fours", 12.2),
-  upper(5, "Fives", 15.7),
-  upper(6, "Sixes", 19.2),
-  { id: "three", name: "3 of a kind", score: n => most(n) >= 3 ? sum(n) : 0, pic: ["tiles", "aaa.."], par: 21.7 },
-  { id: "four", name: "4 of a kind", score: n => most(n) >= 4 ? sum(n) : 0, pic: ["tiles", "aaaa."], par: 13.1 },
-  { id: "full", name: "Full house", score: n => n.includes(3) && n.includes(2) ? 25 : 0, joker: 25, pic: ["tiles", "aaabb"], par: 22.6 },
-  { id: "small", name: "Small straight", score: n => run(n, 4) ? 30 : 0, joker: 30, pic: ["stairs", 4], par: 29.5 },
-  { id: "large", name: "Large straight", score: n => run(n, 5) ? 40 : 0, joker: 40, pic: ["stairs", 5], par: 32.7 },
-  { id: "five", name: "5 of a kind", score: n => most(n) === 5 ? 50 : 0, pic: ["tiles", "aaaaa"], par: 16.9 },
-  { id: "chance", name: "Chance", score: sum, pic: ["any"], par: 22 },
+  upper(1, msg("Ones"), 2.1),
+  upper(2, msg("Twos"), 5.3),
+  upper(3, msg("Threes"), 8.6),
+  upper(4, msg("Fours"), 12.2),
+  upper(5, msg("Fives"), 15.7),
+  upper(6, msg("Sixes"), 19.2),
+  { id: "three", name: msg("3 of a kind"), score: n => most(n) >= 3 ? sum(n) : 0, pic: ["tiles", "aaa.."], par: 21.7 },
+  { id: "four", name: msg("4 of a kind"), score: n => most(n) >= 4 ? sum(n) : 0, pic: ["tiles", "aaaa."], par: 13.1 },
+  { id: "full", name: msg("Full house"), score: n => n.includes(3) && n.includes(2) ? 25 : 0, joker: 25, pic: ["tiles", "aaabb"], par: 22.6 },
+  { id: "small", name: msg("Small straight"), score: n => run(n, 4) ? 30 : 0, joker: 30, pic: ["stairs", 4], par: 29.5 },
+  { id: "large", name: msg("Large straight"), score: n => run(n, 5) ? 40 : 0, joker: 40, pic: ["stairs", 5], par: 32.7 },
+  { id: "five", name: msg("5 of a kind"), score: n => most(n) === 5 ? 50 : 0, pic: ["tiles", "aaaaa"], par: 16.9 },
+  { id: "chance", name: msg("Chance"), score: sum, pic: ["any"], par: 22 },
 ];
 export const boxById = id => BOXES.find(b => b.id === id);
 
 export const SETTINGS = [
-  { key: "joker", label: "Later fives of a kind", def: 1, options: () => [[1, "+100 and a joker"], [0, "Nothing extra"]],
-    summary: v => v ? "" : "no jokers" },
-  { key: "boxes", label: "Score sheet", def: 0, options: () => [[0, "All thirteen boxes"], [1, "Combinations only (quick)"]],
-    summary: v => v ? "combinations only" : "" },
+  { key: "joker", label: "Later fives of a kind", def: 1, options: () => [[1, tx("+100 and a joker")], [0, tx("Nothing extra")]],
+    summary: v => v ? "" : tx("no jokers") },
+  { key: "boxes", label: "Score sheet", def: 0, options: () => [[0, tx("All thirteen boxes")], [1, tx("Combinations only (quick)")]],
+    summary: v => v ? tx("combinations only") : "" },
 ];
 // The boxes a game is played with.
 export const boxesOf = g => g.boxes ? BOXES.filter(b => !b.face) : BOXES;

@@ -8,6 +8,9 @@ import { PR, BR, RUN_V, KICK_REACH, stepTo, advance, act, discOf, teamColor } fr
 import { ball, player } from "./art.js";
 import { makePitch, orient, toPitch, screenDir, group, put } from "./stage.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("soccer");
 
 const SEND_MS = 40, HIT_GAP = 60, PRED_MS = 1000, GOAL_MS = 1300, MAX_FRAME = 50, KICK_WAIT = 220, TAP_MS = 250;
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
@@ -196,7 +199,7 @@ function draw(s, now) {
   const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
   if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
   const l = s.last, team = me ? G.discs[discOf(G, me.seat)].team : -1;
-  const msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (team < 0 ? "Goal!" : l.team === team ? "Goal!" : "Conceded")
-    : !s.done && s.t <= s.serveAt && !l ? "Kick-off" : "";
+  const msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (team < 0 || l.team === team ? tx("Goal!") : tx("Conceded"))
+    : !s.done && s.t <= s.serveAt && !l ? tx("Kick-off") : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;
 }

@@ -4,6 +4,9 @@ import { newGame, act, canPlace, tableOf, snookerValue } from "../src/games/pool
 import { ai, shots } from "../src/games/pool/ai.js";
 import { search } from "../src/ai/search.js";
 import pool from "../src/games/pool/index.js";
+import { scope } from "../src/i18n.js";
+
+const { tr } = scope("pool");
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 // A game of `variant` after the break, seat 0 to shoot, with these balls ([id, x, y]).
@@ -41,7 +44,7 @@ test("a straight pot keeps the turn; a miss passes it", () => {
   assert.deepEqual(ids(s), [0, 9]);
   assert.equal(s.turn, 0);
   assert.equal(s.inHand, null);
-  assert.match(s.last.text, /Potted the 1/);
+  assert.match(tr(s.last.text), /Potted the 1/);
   const miss = act(g, 0, shot(1, 0.9, .3), 0);
   assert.equal(miss.turn, 1);
 });
@@ -52,7 +55,7 @@ test("the white in a pocket is a foul: ball in hand for the other player", () =>
   assert.equal(s.turn, 1);
   assert.equal(s.inHand, "table");
   assert.ok(!s.balls.some(b => b.id === 0));
-  assert.match(s.last.text, /Foul/);
+  assert.match(tr(s.last.text), /Foul/);
   assert.equal(act(s, 1, shot(1, 0), 0), null, "the white has to be put down first");
   assert.equal(act(s, 1, { ...shot(1, 0), at: { x: 60, y: 60 } }, 0), null, "not on another ball");
   assert.ok(act(s, 1, { ...shot(1, 0), at: { x: 30, y: 60 } }, 0));

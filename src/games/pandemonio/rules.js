@@ -3,10 +3,15 @@
 // raises the infection rate and brings back the infected cities), then cities on the infection deck
 // get a cube each. Too many cubes of a colour in one city makes it break out into its neighbours.
 // Shuffles come from a seed kept in the state, so every device agrees.
-import { CITIES, NB, START } from "./map.js";
+import { CITIES, NAMES, NB, START } from "./map.js";
+import { scope } from "../../i18n.js";
+
+const { msg, tr } = scope("pandemonio");
 
 export const N = CITIES.length, COLORS = 4;
-export const DISEASES = ["Blue", "Yellow", "Red", "Purple"];
+// The diseases, on their own and inside a sentence.
+export const DISEASES = [msg("Blue"), msg("Yellow"), msg("Red"), msg("Purple")];
+export const COLOURS = [msg("blue"), msg("yellow"), msg("red"), msg("purple")];
 export const RATE = [2, 2, 2, 2, 3, 3, 4];
 export const EPIDEMIC = 99;
 export const HAND = 7, CUBES = 24, MAX_OUTBREAKS = 8, MAX_STATIONS = 6, CURE = 4;
@@ -15,24 +20,24 @@ const cityColor = c => CITIES[c][3];
 // The specialists. One entry each: `cure` overrides how many cards a cure takes; the rest is read
 // where the power applies (by id). Text is what the panel shows.
 export const ROLES = [
-  { id: "medic", name: "Field Medic", text: "Treating removes every cube of that colour. Cured diseases vanish wherever the medic goes." },
-  { id: "virologist", name: "Virologist", text: `Discovers a cure with ${CURE - 1} cards instead of ${CURE}.`, cure: CURE - 1 },
-  { id: "archivist", name: "Archivist", text: "Can give any city card to a player in the same city, who can also take any card from the archivist." },
-  { id: "engineer", name: "Engineer", text: "Builds a station without a card. Once a turn, from a station, flies anywhere for any city card." },
-  { id: "warden", name: "Warden", text: "No cubes land in the warden's city or the cities next to it." },
-  { id: "coordinator", name: "Coordinator", text: "As an action, moves any pawn to a city where another pawn is." },
+  { id: "medic", name: msg("Field Medic"), text: msg("Treating removes every cube of that colour. Cured diseases vanish wherever the medic goes.") },
+  { id: "virologist", name: msg("Virologist"), text: msg("Discovers a cure with {n} cards instead of {usual}.", { n: CURE - 1, usual: CURE }), cure: CURE - 1 },
+  { id: "archivist", name: msg("Archivist"), text: msg("Can give any city card to a player in the same city, who can also take any card from the archivist.") },
+  { id: "engineer", name: msg("Engineer"), text: msg("Builds a station without a card. Once a turn, from a station, flies anywhere for any city card.") },
+  { id: "warden", name: msg("Warden"), text: msg("No cubes land in the warden's city or the cities next to it.") },
+  { id: "coordinator", name: msg("Coordinator"), text: msg("As an action, moves any pawn to a city where another pawn is.") },
 ];
 const roleOf = (g, p) => ROLES[g.roles[p]];
 const has = (g, p, id) => ROLES[g.roles[p]].id === id;
 export const cureCost = (g, p) => roleOf(g, p).cure || CURE;
 
 export const LEVELS = [
-  { id: "intro", name: "Introductory (4 epidemics)", epidemics: 4 },
-  { id: "normal", name: "Standard (5 epidemics)", epidemics: 5 },
-  { id: "heroic", name: "Heroic (6 epidemics)", epidemics: 6 },
+  { id: "intro", name: msg("Introductory (4 epidemics)"), short: msg("Introductory"), epidemics: 4 },
+  { id: "normal", name: msg("Standard (5 epidemics)"), short: msg("Standard"), epidemics: 5 },
+  { id: "heroic", name: msg("Heroic (6 epidemics)"), short: msg("Heroic"), epidemics: 6 },
 ];
 export const SETTINGS = [
-  { key: "level", label: "Difficulty", def: "intro", options: () => LEVELS.map(l => [l.id, l.name]), summary: v => (LEVELS.find(l => l.id === v) || LEVELS[0]).name.split(" (")[0] },
+  { key: "level", label: "Difficulty", def: "intro", options: () => LEVELS.map(l => [l.id, tr(l.name)]), summary: v => tr((LEVELS.find(l => l.id === v) || LEVELS[0]).short) },
 ];
 
 // A seeded random number generator kept in the state (mulberry32).
@@ -103,7 +108,7 @@ function place(g, c, d, k, broke) {
   if (g.done || g.cured[d] === 2 || guarded(g, c, d)) return;
   for (let i = 0; i < k; i++) {
     if (cubesAt(g, c, d) === 3) { outbreak(g, c, d, broke); return; }
-    if (g.supply[d] === 0) { lose(g, `The ${DISEASES[d].toLowerCase()} cubes ran out.`); return; }
+    if (g.supply[d] === 0) { lose(g, msg("The {colour} cubes ran out.", { colour: COLOURS[d] })); return; }
     g.cubes[c * COLORS + d]++; g.supply[d]--;
   }
 }
@@ -112,8 +117,8 @@ function outbreak(g, c, d, broke) {
   broke.push(c);
   g.outbreaks++;
   if (!g.sim) g.infected.push({ c, d, outbreak: true });
-  say(g, `Outbreak in ${CITIES[c][0]}!`);
-  if (g.outbreaks >= MAX_OUTBREAKS) { lose(g, `${MAX_OUTBREAKS} outbreaks: the region is lost.`); return; }
+  say(g, msg("Outbreak in {city}!", { city: name(c) }));
+  if (g.outbreaks >= MAX_OUTBREAKS) { lose(g, msg("{n} outbreaks: the region is lost.", { n: MAX_OUTBREAKS })); return; }
   for (const n of NB[c]) place(g, n, d, 1, broke);
 }
 function infect(g, c, k) {
@@ -164,7 +169,7 @@ export function legal(g) {
 const same = (a, b) => a.t === b.t && a.to === b.to && a.d === b.d && a.card === b.card && a.from === b.from && a.who === b.who;
 export function act(g, seat, a, now) {
   if (!a || g.done) return null;
-  if (a.t === "concede") { const s = clone(g); lose(s, `${g.players[seat] ? g.players[seat].name : "A player"} called it off.`); return s; }
+  if (a.t === "concede") { const s = clone(g); lose(s, msg("{name} called it off.", { name: g.players[seat] ? g.players[seat].name : msg("A player") })); return s; }
   const who = g.phase === "discard" ? g.discarder : g.turn;
   if (seat !== who || !legal(g).some(b => same(a, b))) return null;
   return apply(clone(g), a);
@@ -177,7 +182,7 @@ function spare(g, p) {
   return hand.reduce((best, c) => count(cityColor(c)) < count(cityColor(best)) ? c : best);
 }
 const drop = (g, p, card) => { g.hands[p].splice(g.hands[p].indexOf(card), 1); g.pdis.push(card); };
-const name = c => CITIES[c][0];
+const name = c => NAMES[c];
 
 // Plays a legal action on g (changing it) and runs whatever follows: the draws, the infections, the
 // next turn. Returns g.
@@ -186,7 +191,7 @@ export function apply(g, a) {
   g.moves++;
   if (a.t === "discard") {
     drop(g, g.discarder, a.card);
-    say(g, `${g.players[g.discarder].name} discarded ${name(a.card)}.`);
+    say(g, msg("{name} discarded {city}.", { name: g.players[g.discarder].name, city: name(a.card) }));
     g.phase = "act"; g.discarder = -1;
     return settle(g);
   }
@@ -195,23 +200,23 @@ export function apply(g, a) {
     case "direct": drop(g, p, a.to); g.at[p] = a.to; break;
     case "charter": drop(g, p, here); g.at[p] = a.to; break;
     case "fly": drop(g, p, spare(g, p)); g.at[p] = a.to; g.flew = true; break;
-    case "build": if (!has(g, p, "engineer")) drop(g, p, here); g.stations.push(here); say(g, `${who} built a station in ${name(here)}.`); break;
+    case "build": if (!has(g, p, "engineer")) drop(g, p, here); g.stations.push(here); say(g, msg("{name} built a station in {city}.", { name: who, city: name(here) })); break;
     case "treat": {
       const d = a.d;
       if (g.cured[d] || has(g, p, "medic")) clearCubes(g, here, d);
       else { g.cubes[here * COLORS + d]--; g.supply[d]++; if (g.cured[d] === 1 && g.supply[d] === CUBES) g.cured[d] = 2; }
       break;
     }
-    case "give": g.hands[p].splice(g.hands[p].indexOf(a.card), 1); g.hands[a.to].push(a.card); say(g, `${who} gave ${name(a.card)} to ${g.players[a.to].name}.`); break;
-    case "take": g.hands[a.from].splice(g.hands[a.from].indexOf(a.card), 1); g.hands[p].push(a.card); say(g, `${who} took ${name(a.card)} from ${g.players[a.from].name}.`); break;
+    case "give": g.hands[p].splice(g.hands[p].indexOf(a.card), 1); g.hands[a.to].push(a.card); say(g, msg("{name} gave {city} to {other}.", { name: who, city: name(a.card), other: g.players[a.to].name })); break;
+    case "take": g.hands[a.from].splice(g.hands[a.from].indexOf(a.card), 1); g.hands[p].push(a.card); say(g, msg("{name} took {city} from {other}.", { name: who, city: name(a.card), other: g.players[a.from].name })); break;
     case "cure": {
       const d = a.d, need = cureCost(g, p);
       // The cards of that colour this player can best spare: those of the cities furthest from trouble.
       const mine = g.hands[p].filter(c => cityColor(c) === a.d).sort((x, y) => cubesIn(g, x) - cubesIn(g, y)).slice(0, need);
       for (const c of mine) drop(g, p, c);
       g.cured[d] = g.supply[d] === CUBES ? 2 : 1;
-      say(g, `${who} found the cure for ${DISEASES[d].toLowerCase()}!`);
-      if (g.cured.every(Boolean)) { g.done = true; g.won = true; g.why = "All four cures found."; return g; }
+      say(g, msg("{name} found the cure for {colour}!", { name: who, colour: COLOURS[d] }));
+      if (g.cured.every(Boolean)) { g.done = true; g.won = true; g.why = msg("All four cures found."); return g; }
       break;
     }
     case "dispatch": g.at[a.who] = a.to; break;
@@ -229,14 +234,14 @@ export function apply(g, a) {
 export function draw(g) {
   const p = g.turn;
   g.phase = "act"; g.infected = [];
-  if (g.pdeck.length < 2) { lose(g, "The player deck ran out."); return g; }
+  if (g.pdeck.length < 2) { lose(g, msg("The player deck ran out.")); return g; }
   for (let k = 0; k < 2; k++) {
     const card = g.pdeck.pop();
     if (card !== EPIDEMIC) { g.hands[p].push(card); continue; }
     g.pdis.push(card);
     g.rate = Math.min(RATE.length - 1, g.rate + 1);
     const c = g.ideck.shift();
-    if (c !== undefined) { say(g, `Epidemic in ${name(c)}!`); infect(g, c, 3); g.idis.push(c); }
+    if (c !== undefined) { say(g, msg("Epidemic in {city}!", { city: name(c) })); infect(g, c, 3); g.idis.push(c); }
     if (g.done) return g;
     // The infected cities so far go back on top, shuffled: they'll come up again soon.
     g.ideck.push(...shuffle(g, g.idis));
@@ -274,12 +279,12 @@ export function removePlayer(g, seat) {
   const s = clone(g);
   s.out[seat] = true;
   s.pdis.push(...s.hands[seat]); s.hands[seat] = [];
-  if (s.out.every(Boolean)) { lose(s, "Everyone left."); return s; }
+  if (s.out.every(Boolean)) { lose(s, msg("Everyone left.")); return s; }
   if (s.phase === "discard" && s.discarder === seat) { s.phase = "act"; s.discarder = -1; return settle(s); }
   if (s.turn === seat) { s.actions = 1; s.pending = true; s.turn = seat; return settle(s); }
   return s;
 }
 
 export const turnOf = g => g.done ? -1 : g.phase === "discard" ? g.discarder : g.turn;
-export const cityName = name;
+export const cityName = name;   // to show with tr
 export { cityColor };

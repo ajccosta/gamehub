@@ -9,10 +9,13 @@
 // their open areas should bring (a city's chance of being finished falls with its open edges and the
 // tiles left), measured against the best rival.
 import { TILES, START, FOLLOWERS, newGame } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("lissabonne");
 
 const LETTERS = Object.keys(TILES), KI = Object.fromEntries(LETTERS.map((k, i) => [k, i])), K = LETTERS.length;
 const FIELD = 0, ROAD = 1, CITY = 2, CLOISTER = 3, TYPE = { field: FIELD, road: ROAD, city: CITY, cloister: CLOISTER };
-const NAMES = ["field", "road", "city", "cloister"];
+const ON = [() => tx("follower on the field"), () => tx("follower on the road"), () => tx("follower on the city"), () => tx("follower on the cloister")];
 // Per kind: its features {t, shield, cities}, and per turn which feature is at each of the 12 positions.
 const FEAT = LETTERS.map(k => TILES[k].features.map(f => ({ t: TYPE[f.t], shield: f.shield ? 1 : 0, cities: f.cities || [] })));
 const OWN = LETTERS.map(k => [0, 1, 2, 3].map(r => Array.from({ length: 12 }, (_, q) => TILES[k].owner[(q - 3 * r + 12) % 12])));
@@ -338,10 +341,11 @@ export const ai = {
   describe(m, p) {
     if (m >= FOLLOW) {
       const f = m - FOLLOW - 1;
-      return f < 0 ? "no follower" : `follower on the ${NAMES[FEAT[p.ck[p.placed]][f].t]}`;
+      return f < 0 ? tx("no follower") : ON[FEAT[p.ck[p.placed]][f].t]();
     }
     const [x, y, r] = square(m);
-    return `tile ${p.tile >= 0 ? LETTERS[p.tile] : "?"} at ${x},${y}${r ? `, turned ${r * 90}°` : ""}`;
+    const v = { tile: p.tile >= 0 ? LETTERS[p.tile] : "?", x, y, deg: r * 90 };
+    return r ? tx("tile {tile} at {x},{y}, turned {deg}°", v) : tx("tile {tile} at {x},{y}", v);
   },
   temperature: 0.1, // a point is a small step in the value: the levels pick more tightly than in games of capture
   nets: [],

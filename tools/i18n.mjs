@@ -139,13 +139,19 @@ export async function stray(dir) {
   for (const p of sources(dir)) {
     const src = readFileSync(p, "utf8"), file = relative(SRC, p);
     for (const l of literals(src)) {
-      if (!reads(l.text) || known.has(l.text) || code(l.text, l.before) || className(l.text, l.before)) continue;
+      if (!reads(l.text) || known.has(l.text) || pieceOf(l.text, known) || code(l.text, l.before) || className(l.text, l.before)) continue;
       const allowed = NOT_TEXT.some(([f, rule]) => (f === "" || file === f || file.startsWith(f + "/")) && (rule instanceof RegExp ? rule.test(l.text) : rule === l.text));
       if (!allowed) out.push({ where: `${relative(ROOT, p)}:${lineAt(src, l.at)}`, text: l.text.replace(/\s+/g, " ").slice(0, 90) });
     }
   }
   return out;
 }
+// A long template or part of a sentence whose finished text is known: a rules line built from the game's numbers.
+const pieceOf = (text, known) => {
+  if (text.replace(/\$\{\}/g, "").trim().length < 12 || !text.includes(" ")) return false;
+  const re = new RegExp(text.split("${}").map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^]*"));
+  return [...known].some(k => re.test(k));
+};
 // [file or folder under src ("" for any), the text or a pattern of it]: names, English kept on purpose, code.
 export const NOT_TEXT = [
   ["accounts.js", "Google"],
@@ -153,6 +159,20 @@ export const NOT_TEXT = [
   ["main.js", "(pointer: fine)"],
   ["tournaments.js", "${}'s ${} cup"],             // what the server keeps, shown by cupName
   ["tournaments.js", "ghost small"],
+  ["", /^(ghost|small|danger|dev)( (ghost|small|danger|rb-pay))+$/],   // button classes
+  ["games/airhockey/rules.js", "Computer"],        // a seat's name, shown by who()
+  ["games/touchhockey/rules.js", "Computer"],
+  ["games/azulem/art.js", "first player"],         // a tile's key
+  ["games/snakes/index.js", ", on unless switched off"],
+  ["games/canasta/rules.js", /^(bad meld|no canasta)$/],
+  ["games/chainpop/view.js", "burst boom"],
+  ["games/cinfaes/view.js", "input, textarea, select, [contenteditable]"],
+  ["games/settlers/rules.js", /^(Forest|Hills|Pasture|Fields|Mountains)$/],   // shown nowhere
+  ["games/lissabonne/rules.js", /^(city|road|field) [NESW]/],
+  ["games/cascais/rules.js", /^(mountain|forest|prairie|wetland|river|bear|elk|salmon|hawk|fox) \w+$/],
+  ["games/ribatejo/map.js", /^[A-Z][a-z]+( Real)?$/],   // cities: names, through who() or tr()
+  ["games/pandemonio/map.js", /^[A-Z][a-z]+$/],
+  ["games/pandemonio/art.js", /^[A-Z][a-z]+$/],
 ];
 
 // The hub's catalogue may also hold words several games share.

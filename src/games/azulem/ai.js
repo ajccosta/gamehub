@@ -5,6 +5,7 @@
 import { act, takes, newGame, placeScore, floorPenalty, colAt, N, TO_FLOOR, BONUS } from "./rules.js";
 import { TILES } from "./art.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
 
 export function encode(g) {
   const { last, ...rest } = g;
@@ -76,11 +77,13 @@ export function order(p, list) {
   return list.map(m => [m, score(m)]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
 }
 
+const { t: tx } = scope("azulem");
 const describe = (m, p) => {
   const a = listOf(p)[m];
   if (!a) return "?";
   const n = (a.from === -1 ? p.g.centre : p.g.factories[a.from])[a.c];
-  return `${n} ${TILES[a.c].name} → ${a.line === TO_FLOOR ? "floor" : "line " + (a.line + 1)}`;
+  const tiles = TILES[a.c].of(n);
+  return a.line === TO_FLOOR ? tx("{tiles} → floor", { tiles }) : tx("{tiles} → line {k}", { tiles, k: a.line + 1 });
 };
 
 export const ai = {

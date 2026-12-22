@@ -7,6 +7,9 @@
 // Ball 0 is the white. Pool balls are 1..15 (1-7 solids, 8, 9-15 stripes); snooker's reds are 1..15
 // and its colours 16..21 (yellow, green, brown, blue, pink, black).
 import { start, run } from "./physics.js";
+import { scope, many } from "../../i18n.js";
+
+const { t, msg, tr } = scope("pool");
 
 const POOL = { L: 254, W: 127, R: 2.8575, corner: 8.1, middle: 6.6, rail: 11 };
 const SNOOKER = { L: 356.9, W: 177.8, R: 2.625, corner: 6.4, middle: 5.4, rail: 13 };
@@ -17,7 +20,7 @@ const clone = g => JSON.parse(JSON.stringify(g));
 const BAULK = 73.7, D_R = 29.2;
 const SPOTS = { 16: [BAULK, SNOOKER.W / 2 + D_R], 17: [BAULK, SNOOKER.W / 2 - D_R], 18: [BAULK, SNOOKER.W / 2],
   19: [SNOOKER.L / 2, SNOOKER.W / 2], 20: [SNOOKER.L * .75, SNOOKER.W / 2], 21: [SNOOKER.L - 32.4, SNOOKER.W / 2] };
-export const COLOUR_NAMES = { 16: "yellow", 17: "green", 18: "brown", 19: "blue", 20: "pink", 21: "black" };
+const COLOURS = { 16: msg("the yellow"), 17: msg("the green"), 18: msg("the brown"), 19: msg("the blue"), 20: msg("the pink"), 21: msg("the black") };
 export const snookerValue = id => id >= 16 ? id - 14 : 1;
 const isRed = id => id >= 1 && id <= 15;
 
@@ -60,17 +63,17 @@ function respot(g, id, spots) {
 }
 const footSpot = g => [[tableOf(g).L * .75, tableOf(g).W / 2]];
 
-const names = (g, ids) => ids.map(id => VARIANTS[g.variant].ballName(id)).join(", ");
-const potText = (g, ids) => ids.length ? `Potted ${names(g, ids)}.` : "";
+// What settle() returns is a list of sentences (msg), kept in the state for every device to show.
+const potText = (g, ids) => ids.length ? msg("Potted {balls}.", { balls: many(ids.map(id => VARIANTS[g.variant].ballName(id))) }) : null;
 
 // ---- 8-ball -----------------------------------------------------------------------------------------
-export const GROUPS = { solids: "solids", stripes: "stripes" };
+
 const groupOf = id => id >= 1 && id <= 7 ? "solids" : id >= 9 ? "stripes" : id === 8 ? "eight" : null;
 const left = (g, group) => g.balls.filter(b => groupOf(b.id) === group).length;
 
 const eight = {
-  name: "8-ball", table: POOL, zone: "kitchen", inHand: "table",
-  ballName: id => id === 0 ? "the white" : `the ${id}`,
+  name: msg("8-ball"), table: POOL, zone: "kitchen", inHand: "table",
+  ballName: id => id === 0 ? msg("the white") : msg("the {n}", { n: id }),
   rack(box) {
     const spots = rack(POOL, POOL.L * .75, [1, 2, 3, 4, 5]);
     const solids = shuffle([1, 2, 3, 4, 5, 6, 7], box), stripes = shuffle([9, 10, 11, 12, 13, 14, 15], box);
@@ -89,21 +92,24 @@ const eight = {
   },
   target(g, seat) {
     const mine = g.groups[seat];
-    return !mine ? "open table" : left(g, mine) ? `pot ${mine}` : "pot the 8";
+    return !mine ? t("open table") : !left(g, mine) ? t("pot the 8") : mine === "solids" ? t("pot solids") : t("pot stripes");
   },
-  score: (g, i) => g.groups[i] ? `${g.groups[i]} · ${left(g, g.groups[i])} left` : "",
+  score(g, i) {
+    const n = left(g, g.groups[i]);
+    return !g.groups[i] ? "" : g.groups[i] === "solids" ? t("solids · {n} left", { n }) : t("stripes · {n} left", { n });
+  },
   settle(g, seat, o) {
     const opp = 1 - seat, brk = o.shots === 0, mine = g.groups[seat], onEight = mine && !o.before.some(id => groupOf(id) === mine);
     let foul = null;
-    if (o.cue) foul = "the white went in";
-    else if (o.first === null) foul = "nothing was hit";
-    else if (!brk && !o.on.includes(o.first)) foul = `${eight.ballName(o.first)} was hit first`;
-    else if (!brk && !o.potted.length && !o.rail) foul = "no ball reached a cushion";
+    if (o.cue) foul = msg("the white went in");
+    else if (o.first === null) foul = msg("nothing was hit");
+    else if (!brk && !o.on.includes(o.first)) foul = msg("{ball} was hit first", { ball: eight.ballName(o.first) });
+    else if (!brk && !o.potted.length && !o.rail) foul = msg("no ball reached a cushion");
     const objects = o.potted.filter(id => id !== 0 && id !== 8);
     if (o.potted.includes(8)) {
       if (!brk) {
         g.done = true; g.winner = onEight && !foul ? seat : opp;
-        return g.winner === seat ? "Potted the 8!" : foul ? `The 8 went in on a foul (${foul}).` : "The 8 went in too early.";
+        return [g.winner === seat ? msg("Potted the 8!") : foul ? msg("The 8 went in on a foul ({foul}).", { foul }) : msg("The 8 went in too early.")];
       }
       respot(g, 8, footSpot(g));
     }
@@ -115,8 +121,9 @@ const eight = {
     const keep = !foul && (now && !brk ? objects.some(id => groupOf(id) === now) : objects.length > 0);
     g.turn = keep ? seat : opp;
     g.inHand = foul ? "table" : null;
-    return [potText(g, o.potted.filter(id => id !== 0)), foul && `Foul: ${foul}. Ball in hand.`,
-      !mine && now ? `${g.players[seat].name} has ${now}.` : ""].filter(Boolean).join(" ");
+    const name = g.players[seat].name;
+    return [potText(g, o.potted.filter(id => id !== 0)), foul && msg("Foul: {foul}. Ball in hand.", { foul }),
+      mine || !now ? null : now === "solids" ? msg("{name} has solids.", { name }) : msg("{name} has stripes.", { name })];
   },
   // How the frame stands for `me`, -1..1, before whose turn it is.
   value(g, me) {
@@ -128,30 +135,30 @@ const eight = {
 // ---- 9-ball -----------------------------------------------------------------------------------------
 const lowest = g => Math.min(...g.balls.map(b => b.id).filter(id => id !== 0));
 const nine = {
-  name: "9-ball", table: POOL, zone: "kitchen", inHand: "table",
+  name: msg("9-ball"), table: POOL, zone: "kitchen", inHand: "table",
   ballName: eight.ballName,
   rack(box) {
     const spots = rack(POOL, POOL.L * .75, [1, 2, 3, 2, 1]), rest = shuffle([2, 3, 4, 5, 6, 7, 8], box);
     return spots.map((s, i) => ({ id: i === 0 ? 1 : i === 4 ? 9 : rest.pop(), ...s }));
   },
   on: g => [lowest(g)],
-  target: g => `hit the ${lowest(g)} first`,
+  target: g => t("hit the {n} first", { n: lowest(g) }),
   score: () => "",
   settle(g, seat, o) {
     const opp = 1 - seat, brk = o.shots === 0;
     let foul = null;
-    if (o.cue) foul = "the white went in";
-    else if (o.first === null) foul = "nothing was hit";
-    else if (!o.on.includes(o.first)) foul = `the ${o.first} was hit before the ${o.on[0]}`;
-    else if (!brk && !o.potted.length && !o.rail) foul = "no ball reached a cushion";
+    if (o.cue) foul = msg("the white went in");
+    else if (o.first === null) foul = msg("nothing was hit");
+    else if (!o.on.includes(o.first)) foul = msg("the {a} was hit before the {b}", { a: o.first, b: o.on[0] });
+    else if (!brk && !o.potted.length && !o.rail) foul = msg("no ball reached a cushion");
     const objects = o.potted.filter(id => id !== 0);
     if (objects.includes(9)) {
-      if (!foul) { g.done = true; g.winner = seat; return "Potted the 9!"; }
+      if (!foul) { g.done = true; g.winner = seat; return [msg("Potted the 9!")]; }
       respot(g, 9, footSpot(g));
     }
     g.turn = !foul && objects.length ? seat : opp;
     g.inHand = foul ? "table" : null;
-    return [potText(g, objects), foul && `Foul: ${foul}. Ball in hand.`].filter(Boolean).join(" ");
+    return [potText(g, objects), foul && msg("Foul: {foul}. Ball in hand.", { foul })];
   },
   value: g => (9 - g.balls.length) * .02,
 };
@@ -162,8 +169,8 @@ const reds = g => g.balls.filter(b => isRed(b.id)).length;
 const onAfter = g => reds(g) ? "red" : Math.min(...g.balls.map(b => b.id).filter(id => id >= 16), 21);
 const remaining = g => reds(g) * 8 + g.balls.filter(b => b.id >= 16 && (reds(g) || b.id >= g.on)).reduce((a, b) => a + snookerValue(b.id), 0);
 const snooker = {
-  name: "Snooker", table: SNOOKER, zone: "D", inHand: "D",
-  ballName: id => id === 0 ? "the white" : isRed(id) ? "a red" : `the ${COLOUR_NAMES[id]}`,
+  name: msg("Snooker"), table: SNOOKER, zone: "D", inHand: "D",
+  ballName: id => id === 0 ? msg("the white") : isRed(id) ? msg("a red") : COLOURS[id],
   rack() {
     const t = SNOOKER, apex = SPOTS[20][0] + 2 * t.R + 0.5;
     return [...rack(t, apex, [1, 2, 3, 4, 5]).map((s, i) => ({ id: i + 1, ...s })),
@@ -173,23 +180,23 @@ const snooker = {
     const ids = g.balls.map(b => b.id);
     return g.on === "red" ? ids.filter(isRed) : g.on === "colour" ? ids.filter(id => id >= 16) : [g.on];
   },
-  target: g => g.on === "red" ? "on a red" : g.on === "colour" ? "on a colour" : `on the ${COLOUR_NAMES[g.on]}`,
+  target: g => g.on === "red" ? t("on a red") : g.on === "colour" ? t("on a colour") : t("on {ball}", { ball: COLOURS[g.on] }),
   score: (g, i) => String(g.scores[i]),
   settle(g, seat, o) {
     const opp = 1 - seat, nominated = g.on === "colour" && o.first >= 16 ? o.first : null;
     const legalPot = id => g.on === "red" ? isRed(id) : g.on === "colour" ? id === nominated : id === g.on;
     let foul = null;
-    if (o.cue) foul = "the white went in";
-    else if (o.first === null) foul = "nothing was hit";
-    else if (!o.on.includes(o.first)) foul = `${snooker.ballName(o.first)} was hit first`;
-    else { const bad = o.potted.find(id => !legalPot(id)); if (bad !== undefined) foul = `${snooker.ballName(bad)} went in`; }
+    if (o.cue) foul = msg("the white went in");
+    else if (o.first === null) foul = msg("nothing was hit");
+    else if (!o.on.includes(o.first)) foul = msg("{ball} was hit first", { ball: snooker.ballName(o.first) });
+    else { const bad = o.potted.find(id => !legalPot(id)); if (bad !== undefined) foul = msg("{ball} went in", { ball: snooker.ballName(bad) }); }
     const objects = o.potted.filter(id => id !== 0), last = g.on === 21;
-    let text = potText(g, objects);
+    const text = [potText(g, objects)];
     if (foul) {
       const onValue = g.on === "red" ? 1 : g.on === "colour" ? 7 : snookerValue(g.on);
       const pts = Math.max(4, g.on === "colour" ? 4 : onValue, o.first === null ? 0 : snookerValue(o.first), ...objects.map(snookerValue));
       g.scores[opp] += pts;
-      text += ` Foul: ${foul}. ${pts} to ${g.players[opp].name}.`;
+      text.push(msg("Foul: {foul}. {pts} to {name}.", { foul, pts, name: g.players[opp].name }));
     } else g.scores[seat] += objects.reduce((a, id) => a + snookerValue(id), 0);
     // Colours come back while reds are left, after a foul, or when not the one on.
     for (const id of objects) if (id >= 16 && (foul || g.on === "red" || g.on === "colour" || id !== g.on)) respot(g, id, [SPOTS[id], ...[21, 20, 19, 18, 17, 16].map(c => SPOTS[c])]);
@@ -198,7 +205,7 @@ const snooker = {
         if (objects.includes(21) && !g.balls.some(b => b.id === 21)) respot(g, 21, [SPOTS[21]]);
         g.balls = g.balls.filter(b => b.id !== 0);
         g.turn = opp; g.inHand = "D"; g.on = 21;
-        return text + " Level: the black is spotted again.";
+        return [...text, msg("Level: the black is spotted again.")];
       }
       g.done = true; g.winner = g.scores[0] > g.scores[1] ? 0 : 1;
       return text;
@@ -208,7 +215,7 @@ const snooker = {
     else g.on = onAfter(g);
     g.turn = keep ? seat : opp;
     g.inHand = o.cue ? "D" : null;
-    return text.trim();
+    return text;
   },
   value: (g, me) => (g.scores[me] - g.scores[1 - me]) / (remaining(g) + 25),
 };
@@ -218,7 +225,7 @@ export const tableOf = g => VARIANTS[g.variant].table;
 export const onBalls = (g, seat) => VARIANTS[g.variant].on(g, seat);
 
 export const SETTINGS = [
-  { key: "variant", label: "Game", def: "eight", options: () => Object.entries(VARIANTS).map(([k, v]) => [k, v.name]), summary: v => (VARIANTS[v] || eight).name },
+  { key: "variant", label: "Game", def: "eight", options: () => Object.entries(VARIANTS).map(([k, v]) => [k, tr(v.name)]), summary: v => tr((VARIANTS[v] || eight).name) },
 ];
 
 export function newGame(players, settings, now) {
@@ -261,8 +268,8 @@ export function act(g, seat, a, now) {
     on: V.on(s), before: before.map(b => b.id), shots: s.shots };
   s.balls = sim.balls.map(b => ({ id: b.id, x: b.x, y: b.y }));
   s.shots++;
-  const text = V.settle(s, seat, o);
-  s.last = { seat, before, shot, potted: sim.potted, foul: / Foul: |Foul: /.test(" " + text), text, n: s.shots };
+  const said = V.settle(s, seat, o).filter(Boolean);
+  s.last = { seat, before, shot, potted: sim.potted, foul: said.some(m => m.k.startsWith("Foul: ")), text: said.length ? many(said, " ") : "", n: s.shots };
   return s;
 }
 

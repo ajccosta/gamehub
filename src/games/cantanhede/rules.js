@@ -8,14 +8,17 @@
 // runners go home and the turn's climb is lost. Reach the top of a column and stop there to claim it:
 // it's yours, and nobody else climbs it again. Claim three columns (by the setting) to win.
 import { readSettings } from "../../settings.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("cantanhede");
 
 export const COLS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 export const HEIGHTS = { 2: 3, 3: 5, 4: 7, 5: 9, 6: 11, 7: 13, 8: 11, 9: 9, 10: 7, 11: 5, 12: 3 };
 export const RUNNERS = 3;
 
 export const SETTINGS = [
-  { key: "target", label: "Columns to win", def: 3, options: () => [[2, "Two (quick)"], [3, "Three"], [4, "Four (long)"]],
-    summary: v => v === 3 ? "" : `${v} columns to win` },
+  { key: "target", label: "Columns to win", def: 3, options: () => [[2, tx("Two (quick)")], [3, tx("Three")], [4, tx("Four (long)")]],
+    summary: v => v === 3 ? "" : tx("{v} columns to win", { v }) },
 ];
 
 export const clone = o => JSON.parse(JSON.stringify(o));

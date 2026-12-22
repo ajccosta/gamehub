@@ -1,14 +1,15 @@
 // Canasta: the hub-facing module (see games/index.js for the shape). Seats the table fills with
 // computers aren't the hub's: they play through tick, and the strip shows only the people.
 import { SETTINGS, newGame, act, tick, removePlayer, turnOf, mates, minimum, NATURAL_BONUS, MIXED_BONUS } from "./rules.js";
-import { icon, face } from "./art.js";
+import { icon, row } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { scope, many } from "../../i18n.js";
 
-const row = cards => `<span class="cn-rule-cards">${cards.map(([r, s]) => face(r, s)).join("")}</span>`;
+const { t: tx } = scope("canasta");
 // Whose move it is, as the hub sees it: a person's seat, or -1 while a computer plays.
 const hubTurn = g => { const s = turnOf(g); return s >= 0 && !g.players[s].computer ? s : -1; };
-const team = (g, t) => mates(g, t).map(p => g.players[p].name).join(" & ");
+const team = (g, t) => many(mates(g, t).map(p => g.players[p].name), " & ");
 
 export default {
   id: "canasta",
@@ -36,13 +37,13 @@ export default {
   turnOf: hubTurn,
   score: (g, s) => g.players[s] ? String(g.scores[g.team[s]]) : "",
   status(g, ctx) {
-    const name = p => ctx.you(p) ? "You" : g.players[p].name;
-    if (g.done) return "Game over";
-    if (g.phase === "scored") return `Hand ${g.deal} scored: ${g.scores[0]} to ${g.scores[1]}`;
-    const p = g.turn;
-    if (g.players[p].computer) return `${g.players[p].name} is playing…`;
-    if (!ctx.mine.includes(p)) return `${g.players[p].name}'s turn`;
-    return `${ctx.you(p) ? "Your" : g.players[p].name + "'s"} turn: ${g.phase === "draw" ? "draw or take the pile" : "meld, then throw a card"}`;
+    if (g.done) return tx("Game over");
+    if (g.phase === "scored") return tx("Hand {n} scored: {a} to {b}", { n: g.deal, a: String(g.scores[0]), b: String(g.scores[1]) });
+    const p = g.turn, name = g.players[p].name;
+    if (g.players[p].computer) return tx("{name} is playing…", { name });
+    if (!ctx.mine.includes(p)) return tx("{name}'s turn", { name });
+    if (ctx.you(p)) return g.phase === "draw" ? tx("Your turn: draw or take the pile") : tx("Your turn: meld, then throw a card");
+    return g.phase === "draw" ? tx("{name}'s turn: draw or take the pile", { name }) : tx("{name}'s turn: meld, then throw a card", { name });
   },
   result(g) {
     if (!g.done) return null;
@@ -50,8 +51,8 @@ export default {
     const won = people.filter(s => g.winners.includes(g.team[s]));
     return {
       winners: won,
-      title: won.length ? undefined : `${team(g, g.winners[0])} won`,
-      lines: [0, 1].sort((a, b) => g.scores[b] - g.scores[a]).map(t => `${team(g, t)}: ${g.scores[t]}`),
+      title: won.length ? undefined : tx("{team} won", { team: team(g, g.winners[0]) }),
+      lines: [0, 1].sort((a, b) => g.scores[b] - g.scores[a]).map(t => tx("{team}: {n}", { team: team(g, t), n: String(g.scores[t]) })),
     };
   },
   view,

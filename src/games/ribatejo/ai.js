@@ -15,6 +15,10 @@
 // card in hand, against the best of the others.
 import { CITIES, ROUTES, TICKETS, COLORS, CARDS, POINTS, PER_COLOR, LOCOS, LAST, FACEUP, newGame, turnOf, routeOpen, payOptions, joined, network, handSize } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { CARD } from "./art.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("ribatejo");
 
 const N = CARDS.length, LOCO = N - 1, CI = Object.fromEntries(CARDS.map((c, i) => [c, i]));
 const TOTAL = CARDS.map(c => c === "loco" ? LOCOS : PER_COLOR);
@@ -304,10 +308,13 @@ export function moveOf(a, p) {
 }
 export function describe(m, p) {
   const a = action(m, p);
-  if (a.t === "claim") { const R = ROUTES[a.r]; return `${CITIES[R.a].name}–${CITIES[R.b].name}`; }
-  if (a.t === "keep") return `keep ${a.ids.length}`;
-  if (a.t === "draw") return a.i === -1 ? "deck" : CARDS[p.faceup[a.i]] || "card";
-  return a.t;
+  if (a.t === "claim") { const R = ROUTES[a.r]; return `${tr(CITIES[R.a].name)}–${tr(CITIES[R.b].name)}`; }
+  if (a.t === "keep") return tx("keep {n}", { n: a.ids.length });
+  if (a.t === "draw") {
+    const c = CARDS[p.faceup[a.i]];
+    return a.i === -1 ? tx("deck") : !c ? tx("card") : c === "loco" ? tx("loco") : tr(CARD[c].name).toLowerCase();
+  }
+  return a.t === "tickets" ? tx("tickets") : tx("pass");
 }
 
 export const ai = {

@@ -5,7 +5,9 @@ import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope, who } from "../../i18n.js";
 
+const { t, tr } = scope("pool");
 
 export default {
   id: "pool",
@@ -31,23 +33,24 @@ export default {
   score: (g, i) => VARIANTS[g.variant].score(g, i),
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     const V = VARIANTS[g.variant], mine = ctx.mine.includes(g.turn) && !g.players[g.turn].computer;
-    const what = `${V.name}, ${V.target(g, g.turn)}`;
-    if (!mine) return `${what}: waiting for ${g.players[g.turn].name}…`;
-    return `${what}: ${g.inHand ? "place the white, then " : ""}pull back from the white to shoot`;
+    const what = { game: V.name, target: V.target(g, g.turn) };
+    if (!mine) return t("{game}, {target}: waiting for {name}…", { ...what, name: g.players[g.turn].name });
+    return g.inHand ? t("{game}, {target}: place the white, then pull back from the white to shoot", what)
+      : t("{game}, {target}: pull back from the white to shoot", what);
   },
   result(g) {
     if (!g.done) return null;
     const V = VARIANTS[g.variant], w = g.winner, line = i => V.score(g, i);
     // A ranking, winner first; how it ended goes on the line of whoever ended it.
     const ender = g.conceded !== undefined ? g.conceded : g.last ? g.last.seat : -1;
-    const why = g.conceded !== undefined ? "conceded" : g.last && g.last.text;
+    const why = g.conceded !== undefined ? t("conceded") : g.last && tr(g.last.text);
     const order = w >= 0 ? [w, 1 - w] : [0, 1];
     return {
       winners: w >= 0 ? [w] : [],
       lines: order.map(i => { const p = g.players[i];
-        return `${p.name}${line(i) ? ": " + line(i) : ""}${i === ender && why ? ` (${why.replace(/[.!]$/, "").toLowerCase()})` : ""}${p.out ? " (left)" : ""}`; }),
+        return `${who(p.name)}${line(i) ? ": " + line(i) : ""}${i === ender && why ? ` (${why.replace(/[.!]$/, "").toLowerCase()})` : ""}${p.out ? t(" (left)") : ""}`; }),
     };
   },
   view,

@@ -4,8 +4,10 @@
 // its own: the same game in typed arrays. play() here must do exactly what rules.js's play() does;
 // test/chainpop-ai.test.mjs plays random games with every modifier through both to keep them equal.
 // (The AI also sees hidden bombs: it reads the same state the host keeps.)
-import { SHRINK_ROUNDS, MODS, newGame, diagonal } from "./rules.js";
+import { SHRINK_ROUNDS, MODS, OPENERS, newGame, diagonal } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
+const { tr } = scope("chainpop");
 
 const ROCK = 1, BOMB = 2, GOLD = 3;
 const TERRAIN = { rock: ROCK, bomb: BOMB, gold: GOLD };
@@ -352,7 +354,7 @@ export const ai = {
   action: (cell, p) => p && cell >= p.N ? { type: OPENER_TYPES[cell - p.N] } : { type: "pop", cell },
   moveOf: (a, p) => !a ? null : a.type === "pop" ? a.cell : p && OPENER_TYPES.includes(a.type) ? p.N + OPENER_TYPES.indexOf(a.type) : null,
   // A square's name in review: column letter, row number from the top ("C4").
-  describe: (cell, p) => cell >= p.N ? OPENER_TYPES[cell - p.N] : String.fromCharCode(65 + cell % p.size) + (Math.floor(cell / p.size) + 1),
+  describe: (cell, p) => cell >= p.N ? tr(OPENERS.find(r => r.type === OPENER_TYPES[cell - p.N]).word) : String.fromCharCode(65 + cell % p.size) + (Math.floor(cell / p.size) + 1),
   // Trained networks, each one entry (tools/train.mjs writes the file), e.g.
   //   { id: "v1", name: "Network v1", url: new URL("./nets/v1.json", import.meta.url).href }
   nets: [],

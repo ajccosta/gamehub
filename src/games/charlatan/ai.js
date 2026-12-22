@@ -11,8 +11,11 @@
 // value of a position is my expected final total against the best rival's, through tanh with a
 // spread that shrinks as the turns run out: behind, a long shot is worth more than its average; ahead,
 // a safe build is.
-import { RES, MAP, KNIGHTS, BUILDINGS, MAX_ROLLS, newGame } from "./rules.js";
+import { RES, RES_INFO, MAP, KNIGHTS, BUILDINGS, MAX_ROLLS, newGame } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("charlatan");
 
 const GOLD = 5, FACES = 6, DICE = 6, TRADE = 2;
 const bit = i => 1 << i;
@@ -346,9 +349,10 @@ export function features(p, me) {
     forecast(p.P[rq], turnsLeft(p, rq)) / 100, tm / 20, p.n / 8, p.turn === me ? 1 : 0, p.rolls / 3, p.building ? 1 : 0]);
 }
 
-const name = P => P.kind === "spot" ? `${BUILDINGS[MAP.spots[P.id].kind].label.toLowerCase()} ${P.points}` :
-  P.kind === "knight" ? `knight ${P.points}` : "a road";
-const listOf = code => countsOf(code).flatMap((n, f) => n ? [`${n} ${RES[f]}`] : []).join(", ");
+const name = P => P.kind === "spot" ? `${tr(BUILDINGS[MAP.spots[P.id].kind].label).toLowerCase()} ${P.points}` :
+  P.kind === "knight" ? tx("knight {n}", { n: P.points }) : tx("a road");
+const resName = f => tr(RES_INFO[RES[f]].label).toLowerCase();
+const listOf = code => countsOf(code).flatMap((n, f) => n ? [`${n} ${resName(f)}`] : []).join(", ");
 
 export const ai = {
   encode, moves, play, turn, result, hash, evaluate, order, features, FEATURES, FEATURE_NAMES,
@@ -384,12 +388,12 @@ export const ai = {
     return null;
   },
   describe(m, p) {
-    if (m === END) return "end the turn";
-    if (m >= CALL) return `knight ${((m - CALL) >> 3) + 1} for ${RES[(m - CALL) & 7]}`;
-    if (m >= SWAP) return `gold for ${RES[m - SWAP]}`;
+    if (m === END) return tx("end the turn");
+    if (m >= CALL) return tx("knight {n} for {res}", { n: ((m - CALL) >> 3) + 1, res: resName((m - CALL) & 7) });
+    if (m >= SWAP) return tx("gold for {res}", { res: resName(m - SWAP) });
     if (m >= BUILD) return name(PIECES[m - BUILD]);
-    if (p.rolls === 0) return "roll";
-    return m ? `keep ${listOf(m)}, reroll` : "reroll all";
+    if (p.rolls === 0) return tx("roll");
+    return m ? tx("keep {list}, reroll", { list: listOf(m) }) : tx("reroll all");
   },
   nets: [],
   training: {

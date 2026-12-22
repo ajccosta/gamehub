@@ -28,6 +28,9 @@
 import { RES, RES_INFO, BUILD, DEV, HEXES, VERTS, EDGES, ACTIONS, HAND_LIMIT, settle, canSettle, canRoad, canCity, count,
   has, handSize, rate, victims, playable, publicVP, totalVP, turnOf, newGame } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr: show } = scope("settlers");
 
 const odds = n => n ? (6 - Math.abs(7 - n)) / 36 : 0;
 
@@ -131,8 +134,8 @@ const sameCards = (a, b) => RES.every(r => (a[r] || 0) === (b[r] || 0));
 // covers. list(p, s): the slots playable now. action(i, p, s) and of(a, p, s): slot <-> hub action.
 // chance(p, s, i): [[probability, rng, prep(q)?]] when the outcome is luck, else null. after(q, s):
 // fix-ups once played. rank: tried in this order. name(i, p): for the review.
-const res = i => RES[i], label = r => RES_INFO[r].label.toLowerCase();
-const where = (p, v) => VERTS[v].hexes.map(h => p.hexes[h].num).filter(Boolean).join("·") || "the coast";
+const res = i => RES[i], label = r => show(RES_INFO[r].label).toLowerCase();
+const where = (p, v) => VERTS[v].hexes.map(h => p.hexes[h].num).filter(Boolean).join("·") || tx("the coast");
 export const KINDS = [
   { id: "place", n: VERTS.length, type: "place", rank: 1,
     list(p, s) {
@@ -140,20 +143,20 @@ export const KINDS = [
       const all = range(VERTS.length, v => canSettle(p, s, v)), rich = all.filter(v => VERTS[v].hexes.length > 1);
       return rich.length ? rich : all;
     },
-    action: v => ({ type: "place", v }), of: a => a.v, name: (v, p) => `settle on ${where(p, v)}` },
+    action: v => ({ type: "place", v }), of: a => a.v, name: (v, p) => tx("settle on {place}", { place: where(p, v) }) },
   { id: "setupRoad", n: EDGES.length, type: "road", rank: 1,
     list: (p, s) => p.phase === "setup" && p.setup.v !== -1 ? range(EDGES.length, e => canRoad(p, s, e)) : [],
-    action: e => ({ type: "road", e }), of: a => a.e, name: () => "road" },
+    action: e => ({ type: "road", e }), of: a => a.e, name: () => tx("road") },
   { id: "city", n: VERTS.length, type: "build", match: a => a.kind === "city", rank: 0,
     list: (p, s) => p.phase === "main" && afford(p, s, "city") && count(p, s, "city") < BUILD.city.max ? range(VERTS.length, v => canCity(p, s, v)) : [],
-    action: v => ({ type: "build", kind: "city", at: v }), of: a => a.at, name: (v, p) => `city on ${where(p, v)}` },
+    action: v => ({ type: "build", kind: "city", at: v }), of: a => a.at, name: (v, p) => tx("city on {place}", { place: where(p, v) }) },
   { id: "settlement", n: VERTS.length, type: "build", match: a => a.kind === "settlement", rank: 1,
     list: (p, s) => p.phase === "main" && afford(p, s, "settlement") && count(p, s, "settlement") < BUILD.settlement.max ? range(VERTS.length, v => canSettle(p, s, v)) : [],
-    action: v => ({ type: "build", kind: "settlement", at: v }), of: a => a.at, name: (v, p) => `settlement on ${where(p, v)}` },
+    action: v => ({ type: "build", kind: "settlement", at: v }), of: a => a.at, name: (v, p) => tx("settlement on {place}", { place: where(p, v) }) },
   { id: "knight", n: 1, type: "dev", match: a => a.kind === "knight", rank: 2,
-    list: (p, s) => s === p.me && playable(p, s, "knight") ? [0] : [], action: () => ({ type: "dev", kind: "knight" }), of: () => 0, name: () => "knight" },
+    list: (p, s) => s === p.me && playable(p, s, "knight") ? [0] : [], action: () => ({ type: "dev", kind: "knight" }), of: () => 0, name: () => tx("knight") },
   { id: "devRoads", n: 1, type: "dev", match: a => a.kind === "roads", rank: 2,
-    list: (p, s) => s === p.me && playable(p, s, "roads") ? [0] : [], action: () => ({ type: "dev", kind: "roads" }), of: () => 0, name: () => "road building" },
+    list: (p, s) => s === p.me && playable(p, s, "roads") ? [0] : [], action: () => ({ type: "dev", kind: "roads" }), of: () => 0, name: () => tx("road building") },
   { id: "plenty", n: 25, type: "dev", match: a => a.kind === "plenty", rank: 2,
     list: (p, s) => s === p.me && playable(p, s, "plenty") ? range(25, i => {
       const a = Math.floor(i / 5), b = i % 5;
@@ -161,13 +164,13 @@ export const KINDS = [
     }) : [],
     action: i => ({ type: "dev", kind: "plenty", res: res(Math.floor(i / 5)), res2: res(i % 5) }),
     of: a => { const x = RES.indexOf(a.res), y = RES.indexOf(a.res2); return x < 0 || y < 0 ? null : Math.min(x, y) * 5 + Math.max(x, y); },
-    name: i => `year of plenty: ${label(res(Math.floor(i / 5)))} and ${label(res(i % 5))}` },
+    name: i => tx("year of plenty: {a} and {b}", { a: label(res(Math.floor(i / 5))), b: label(res(i % 5)) }) },
   { id: "monopoly", n: 5, type: "dev", match: a => a.kind === "monopoly", rank: 2,
     list: (p, s) => s === p.me && playable(p, s, "monopoly") ? range(5, r => p.players.some((q, i) => i !== s && q.hand[res(r)])) : [],
-    action: r => ({ type: "dev", kind: "monopoly", res: res(r) }), of: a => RES.indexOf(a.res), name: r => `monopoly on ${label(res(r))}` },
+    action: r => ({ type: "dev", kind: "monopoly", res: res(r) }), of: a => RES.indexOf(a.res), name: r => tx("monopoly on {res}", { res: label(res(r)) }) },
   { id: "buy", n: 1, type: "buy", rank: 3,
     list: (p, s) => p.phase === "main" && p.deck.length && afford(p, s, "dev") ? [0] : [],
-    action: () => ({ type: "buy" }), of: () => 0, name: () => "buy a development card",
+    action: () => ({ type: "buy" }), of: () => 0, name: () => tx("buy a development card"),
     // My own draw is luck: any card I haven't seen. Drawing one someone else holds swaps it with the
     // deck's top card, as if the shuffle had gone the other way. Someone else's draw I don't see.
     chance(p, s) {
@@ -187,7 +190,7 @@ export const KINDS = [
   { id: "road", n: EDGES.length, type: "build", match: a => a.kind === "road", rank: 4,
     list: (p, s) => (p.phase === "roads" || (p.phase === "main" && afford(p, s, "road"))) && count(p, s, "road") < BUILD.road.max
       ? range(EDGES.length, e => canRoad(p, s, e)) : [],
-    action: e => ({ type: "build", kind: "road", at: e }), of: a => a.at, name: () => "road" },
+    action: e => ({ type: "build", kind: "road", at: e }), of: a => a.at, name: () => tx("road") },
   { id: "bank", n: 25, type: "bank", rank: 5,
     list(p, s) {
       if (p.phase !== "main") return [];
@@ -201,25 +204,25 @@ export const KINDS = [
     },
     action: i => ({ type: "bank", give: res(Math.floor(i / 5)), get: res(i % 5) }),
     of: a => { const g = RES.indexOf(a.give), t = RES.indexOf(a.get); return g < 0 || t < 0 ? null : g * 5 + t; },
-    name: (i, p) => `trade ${rate(p, p.turn, res(Math.floor(i / 5)))} ${label(res(Math.floor(i / 5)))} for 1 ${label(res(i % 5))}` },
+    name: (i, p) => tx("trade {n} {a} for 1 {b}", { n: rate(p, p.turn, res(Math.floor(i / 5))), a: label(res(Math.floor(i / 5))), b: label(res(i % 5)) }) },
   { id: "roll", n: 1, type: "roll", rank: 6,
-    list: p => p.phase === "roll" ? [0] : [], action: () => ({ type: "roll" }), of: () => 0, name: () => "roll",
+    list: p => p.phase === "roll" ? [0] : [], action: () => ({ type: "roll" }), of: () => 0, name: () => tx("roll"),
     chance: () => DICE },
   { id: "robber", n: HEXES.length, type: "robber", rank: 0,
     list: (p, s) => p.phase === "robber" ? robberHexes(p, s) : [],
-    action: h => ({ type: "robber", hex: h }), of: a => a.hex, name: (h, p) => `robber on ${p.hexes[h].num || "the desert"}`,
+    action: h => ({ type: "robber", hex: h }), of: a => a.hex, name: (h, p) => p.hexes[h].num ? tx("robber on {n}", { n: p.hexes[h].num }) : tx("robber on the desert"),
     // With one player to rob, the steal comes at once.
     chance(p, s, h) { const can = victims(p, s, h); return can.length === 1 ? stealOutcomes(p.players[can[0]].hand) : null; } },
   { id: "steal", n: 8, type: "steal", rank: 0,
     list: (p, s) => p.phase === "steal" ? victims(p, s) : [], action: v => ({ type: "steal", from: v }), of: a => a.from,
-    name: (v, p) => `steal from ${p.players[v].name}`, chance: (p, s, v) => stealOutcomes(p.players[v].hand) },
+    name: (v, p) => tx("steal from {name}", { name: p.players[v].name }), chance: (p, s, v) => stealOutcomes(p.players[v].hand) },
   { id: "discard", n: 8, type: "discard", rank: 0,
     list: (p, s) => p.phase === "discard" ? discards(p, s).map((_, i) => i) : [],
     action: (i, p, s) => ({ type: "discard", cards: discards(p, s)[i] }),
     of: (a, p, s) => { const i = discards(p, s).findIndex(c => sameCards(c, a.cards || {})); return i < 0 ? null : i; },
-    name: (i, p) => `discard ${RES.filter(r => discards(p, turnOf(p))[i][r]).map(r => discards(p, turnOf(p))[i][r] + " " + label(r)).join(", ")}` },
+    name: (i, p) => tx("discard {list}", { list: RES.filter(r => discards(p, turnOf(p))[i][r]).map(r => tx("{n} {res}", { n: discards(p, turnOf(p))[i][r], res: label(r) })).join(", ") }) },
   { id: "end", n: 1, type: "end", rank: 7,
-    list: p => p.phase === "main" ? [0] : [], action: () => ({ type: "end" }), of: () => 0, name: () => "end turn" },
+    list: p => p.phase === "main" ? [0] : [], action: () => ({ type: "end" }), of: () => 0, name: () => tx("end turn") },
 ];
 // The dice: each total with its chance, as the pair of dice rules.js's roll draws.
 const DICE = Array.from({ length: 11 }, (_, k) => {

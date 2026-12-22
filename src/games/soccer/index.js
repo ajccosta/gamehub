@@ -6,17 +6,23 @@ import { icon, flickIcon } from "./art.js";
 import { view } from "./view.js";
 import { view as flickView } from "./flickview.js";
 import { demo, flickDemo } from "./demo.js";
+import { scope, many } from "../../i18n.js";
+
+const { t: tx, msg } = scope("soccer");
 
 const css = new URL("./style.css", import.meta.url).href;
-const name = (g, i, ctx) => ctx && ctx.you(i) ? "You" : g.players[i].name;
+
 // Both games: seat i plays for team i % 2; the result lists each team's goals.
 function result(g, members) {
   if (!g.done) return null;
   const w = g.winner, winners = members(g, w);
   return {
     winners,
-    ...(!winners.length && { title: "The computer wins" }),
-    lines: [0, 1].map(t => `${members(g, t).map(i => g.players[i].name).join(", ") || "Computer"}: ${g.score[t]}`),
+    ...(!winners.length && { title: tx("The computer wins") }),
+    lines: [0, 1].map(t => {
+      const m = members(g, t);
+      return tx("{team}: {n}", { team: m.length ? many(m.map(i => g.players[i].name), ", ") : msg("Computer"), n: g.score[t] });
+    }),
   };
 }
 const liveMembers = (g, team) => g.players.map((_, i) => i).filter(i => i % 2 === team && !g.players[i].out);
@@ -46,9 +52,9 @@ export default {
   score: (g, i) => String(g.score[i % 2]),
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Full time";
+    if (g.done) return tx("Full time");
     const playing = ctx.mine.some(i => live.discOf(g, i) >= 0);
-    return playing ? `First to ${g.target}: run at the ball, tap beside it to kick` : `${g.size} a side, first to ${g.target}`;
+    return playing ? tx("First to {target}: run at the ball, tap beside it to kick", { target: g.target }) : tx("{n} a side, first to {target}", { n: g.size, target: g.target });
   },
   result: g => result(g, liveMembers),
   view,
@@ -80,11 +86,12 @@ export const buttonSoccer = {
   score: (g, i) => String(g.score[i % 2]),
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Full time";
+    if (g.done) return tx("Full time");
     const seat = flick.turnOf(g);
-    if (seat < 0) return "The computer is flicking";
-    const again = g.flicks ? ` (flick ${g.flicks + 1} of ${flick.FLICKS})` : "";
-    return ctx.you(seat) ? `Your flick${again}: pull back from a disc and let go` : `${name(g, seat, ctx)} flicks${again}`;
+    if (seat < 0) return tx("The computer is flicking");
+    const name = g.players[seat].name, k = g.flicks + 1, n = flick.FLICKS;
+    if (ctx.you(seat)) return g.flicks ? tx("Your flick (flick {k} of {n}): pull back from a disc and let go", { k, n }) : tx("Your flick: pull back from a disc and let go");
+    return g.flicks ? tx("{name} flicks (flick {k} of {n})", { name, k, n }) : tx("{name} flicks", { name });
   },
   result: g => result(g, (g, team) => g.members[team]),
   view: flickView,
