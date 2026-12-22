@@ -8,7 +8,9 @@
 // stamped with the host's time it happened: an action only adds to the queue, and the simulation
 // applies each change at its time. The host folds the simulation in every couple of seconds (tick),
 // always FOLD_LAG behind its clock, so a change that took a moment to arrive still lands where it
-// happened, and every device re-runs from the folded state with the changes it has (view.js).
+// happened, and every device re-runs from the folded state with the changes it has (view.js). One that
+// took longer counts from the earliest moment still open: a player's last word is never thrown away.
+// g.last holds each seat's newest change the host has taken, so devices know which it still lacks.
 //
 // Positions are in arena units (a tile is TILE); speeds in units per ms; times in ms.
 import { TILE, MAPS, mapOf } from "./maps.js";
@@ -19,7 +21,7 @@ const { t: tx, tr, msg } = scope("mortagua");
 export const DT = 20;
 export const FLOW_MS = 200;                    // how often the dead look for the way to the players again
 const FOLD_LAG = 1000, FOLD_EVERY = 2000;      // folds are multiples of FLOW_MS behind the clock
-const EARLY = 500, LATE = FOLD_LAG - 100;      // how far a control change's time may be from the host's clock
+export const EARLY = 500, LATE = FOLD_LAG - 100;      // how far a control change's time may be from the host's clock
 const MAX_INPUTS = 400;
 const START_MS = 2500, WAVE_GAP = 4000, RESPAWN_MS = 5000, FX_MS = 600, DROP_MS = 15000, COMBO_MS = 3000;
 export const PR = 4.5, FR = 4.5;               // player and foe radius
@@ -210,7 +212,7 @@ export function newGame(players, settings, now) {
     p: all.map((_, i) => spawnPlayer(grid, i, t)),
     foes: [], shots: [], props: [], drops: [], fx: [],
     wave: { n: 0, left: 0, nextAt: t + START_MS, every: 0, devils: 0 },
-    inputs: [], kills: 0, done: false, winners: [],
+    inputs: [], last: all.map(() => 0), kills: 0, done: false, winners: [],
   };
 }
 
@@ -304,7 +306,7 @@ function bullet(s, grid, p, i, ux, uy, w) {
     if (f) foes.add(f); else if (j >= 0) players.add(j);
     if ((f || j >= 0) && !w.pierce) break;
   }
-  s.fx.push({ k: "shot", at: s.t, x: p.x, y: p.y, x2: x, y2: y, w: p.w });
+  s.fx.push({ k: "shot", at: s.t, seat: i, x: p.x, y: p.y, x2: x, y2: y, w: p.w });
   for (const f of foes) hurtFoe(s, f, w.dmg, i);
   for (const j of players) hurtPlayer(s, j, w.dmg, i);
 }
@@ -563,21 +565,20 @@ export function stepTo(s, to) {
   while (s.t + DT <= to && !s.done) step(s);
   return s;
 }
-// The arena at time `to`, with `extra` control changes (this device's, not yet back from the host) mixed in.
+// The arena at time `to`, with `extra` control changes (ones the host's state doesn't have yet) mixed in.
 export function advance(g, to, extra = []) {
   const s = clone(g);
-  if (extra.length) {
-    const have = new Set(s.inputs.map(a => a.s + ":" + a.id));
-    for (const a of extra) if (a.at >= s.t && !have.has(a.s + ":" + a.id)) s.inputs.push({ ...a });
-    s.inputs.sort(byTime);
-  }
+  for (const a of extra) if (lacks(g, a)) s.inputs.push({ ...a, at: Math.max(a.at, s.t) });
+  if (extra.length) s.inputs.sort(byTime);
   return stepTo(s, to);
 }
+// Whether the host has yet to take control change `a`. (States from before g.last only show the queue.)
+export const lacks = (g, a) => g.last ? a.id > g.last[a.s] : a.at >= g.t && !g.inputs.some(b => b.s === a.s && b.id === a.id);
 const byTime = (a, b) => a.at - b.at || a.s - b.s || a.id - b.id;
 
 // Actions:
 //   {t: "in", at, id, d, f, w}  that seat's controls from time `at`: run way d (-1 stands), trigger f
-//                               held, weapon w; id counts up per seat
+//                               held, weapon w; id counts up per seat. Sent twice, it counts once
 //   {t: "robot"}                the computer takes that seat over
 //   {t: "sync"}                 run the arena on to now (the hover preview)
 export function act(g, seat, a, now) {
@@ -586,10 +587,13 @@ export function act(g, seat, a, now) {
   if (a.t === "robot") return g.robot[seat] ? null : handOver(g, seat, now);
   if (a.t !== "in" || g.robot[seat] || !Number.isInteger(a.id) || !Number.isFinite(a.at)) return null;
   if (!(Number.isInteger(a.d) && a.d >= -1 && a.d < 8) || typeof a.f !== "boolean" || (a.w != null && !WEAPONS[a.w])) return null;
-  const at = snap(a.at);
-  if (at < g.t || at < now - LATE || at > now + EARLY || g.inputs.length >= MAX_INPUTS) return null;
-  if (g.inputs.some(b => b.s === seat && b.id >= a.id)) return null;
+  if (g.inputs.length >= MAX_INPUTS || (g.last && a.id <= g.last[seat])) return null;
+  const mine = g.inputs.filter(b => b.s === seat);
+  if (mine.some(b => b.id >= a.id)) return null;
+  // Too late or too early it moves to the nearest time that's open, and never before the seat's last one.
+  const at = Math.max(Math.min(snap(a.at), snap(now + EARLY)), snap(now - LATE), g.t, ...mine.map(b => b.at));
   const s = clone(g);
+  if (s.last) s.last[seat] = a.id;
   s.inputs.push({ s: seat, id: a.id, at, d: a.d, f: a.f, w: a.w || null });
   s.inputs.sort(byTime);
   return s;

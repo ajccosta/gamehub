@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import game from "../src/games/mortagua/index.js";
 import { MAPS } from "../src/games/mortagua/maps.js";
 import { ITEMS } from "../src/games/mortagua/art.js";
-import { DT, FLOW_MS, DIRS, WEAPONS, WEAPON_KEYS, RANKS, START, UPGRADES, gun, LEVELS, gridOf, advance, stepTo, dirOf } from "../src/games/mortagua/rules.js";
+import { DT, FLOW_MS, DIRS, WEAPONS, WEAPON_KEYS, RANKS, START, UPGRADES, gun, LEVELS, gridOf, advance, stepTo, dirOf, lacks, LATE, EARLY } from "../src/games/mortagua/rules.js";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const input = (at, id, d, f = false, w = null) => ({ t: "in", at, id, d, f, w });
@@ -42,8 +44,6 @@ test("a new game: everyone up with a pistol and crates, the first wave on its wa
 
 test("a control change waits in the queue and moves the player from its time", () => {
   const g = game.newGame(players(1), {}, 0), x0 = g.p[0].x;
-  assert.equal(game.act(g, 0, input(g.t - 20, 1, 0), g.t), null, "before the state's time");
-  assert.equal(game.act(g, 0, input(g.t + 5000, 1, 0), g.t), null, "too far ahead");
   const g2 = game.act(g, 0, input(g.t + 200, 1, 0), g.t + 100);
   assert.equal(g2.t, g.t, "acting doesn't run the arena on");
   assert.equal(g2.inputs.length, 1);
@@ -53,6 +53,39 @@ test("a control change waits in the queue and moves the player from its time", (
   assert.equal(s.p[0].dir, 0);
   assert.equal(advance(g2, g.t + 200).p[0].x, x0, "not before its time");
   assert.equal(s.inputs.length, 0);
+});
+
+test("a change that comes too late or too early counts from the nearest time still open", () => {
+  const g = advance(game.newGame(players(2), {}, 0), 10000), at = a => a.inputs.at(-1).at;
+  const late = game.act(g, 0, input(g.t - 3000, 1, 0), g.t + 200);
+  assert.equal(at(late), g.t, "not before the state");
+  assert.equal(at(game.act(g, 0, input(g.t, 1, 0), g.t + 3000)), g.t + 3000 - LATE, "not longer ago than LATE");
+  assert.equal(at(game.act(g, 0, input(g.t + 9000, 1, 0), g.t)), g.t + EARLY, "not further ahead than EARLY");
+  const next = game.act(game.act(g, 0, input(g.t + 400, 1, 0), g.t + 400), 0, input(g.t + 100, 2, -1), g.t + 420);
+  assert.deepEqual(next.inputs.map(a => [a.id, a.at]), [[1, g.t + 400], [2, g.t + 400]], "in the order they were made");
+});
+
+test("a change sent again, or heard from another device first, counts once", () => {
+  const g = game.newGame(players(2), {}, 0), a = input(200, 5, 0);
+  const has = game.act(g, 0, a, 250), folded = advance(has, 1200);
+  assert.ok(lacks(g, { ...a, s: 0 }));
+  for (const s of [has, folded]) {
+    assert.ok(!lacks(s, { ...a, s: 0 }));
+    assert.equal(game.act(s, 0, a, 1300), null);
+    assert.deepEqual(advance(s, 2000, [{ ...a, s: 0 }]), advance(s, 2000));
+  }
+  assert.ok(game.act(folded, 1, a, 1300), "each seat counts its own");
+  // Heard directly, the arena is already what it will be once the host has the change.
+  assert.deepEqual(advance(g, 2000, [{ ...a, s: 0 }]).p, advance(has, 2000).p);
+});
+
+test("over a bad connection nobody alive jumps about on either screen, and no control is refused", () => {
+  const out = execFileSync(process.execPath, [fileURLToPath(new URL("../tools/netplay.mjs", import.meta.url)),
+    "--game", "mortagua", "--net", "bad", "--seconds", "20", "--seeds", "1"], { encoding: "utf8" });
+  assert.match(out, /refused 0\.0/);
+  const snaps = [...out.matchAll(/self\s+([\d.]+) .*?other\s+([\d.]+) /g)];
+  assert.equal(snaps.length, 2, out);
+  for (const [, self, other] of snaps) assert.ok(+self <= 6 && +other <= 6, out);   // over a hundred a minute before
 });
 
 test("the same state runs on the same on every device", () => {
