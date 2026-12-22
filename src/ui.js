@@ -15,6 +15,7 @@ import { sheetOpen, closeSheet } from "./sheets.js";
 import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
 import { voiceBadge } from "./voice.js";
+import { holdStage } from "./screen.js";
 
 // A game's picture, the same on its card, open rooms, tournaments and profiles.
 export const gameIcon = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
@@ -26,6 +27,14 @@ export function show(screen) {
   const noChat = screen === "home" || allHere();
   $("chat-btn").hidden = noChat;
   if (noChat && sheetOpen("chat")) closeSheet();
+  if (screen !== "game") holdStage(null);
+}
+// The game that may have the screen to itself now (its `stageFullscreen`), or null when there's no
+// game, or a result or review over it.
+export function stageOption() {
+  const room = state.room;
+  if (!room || room.phase !== "game" || !$("result").hidden || reviewing()) return null;
+  return gameById(room.gameId).stageFullscreen || null;
 }
 // Everyone in the room is on this device (and nobody is watching): there's no one to chat with.
 const allHere = () => state.role === "host" && !!state.room && state.conns.size === 0 && state.room.seats.every((s, i) => state.mine.includes(i) || s.ai);
@@ -60,7 +69,7 @@ export function render() {
   renderChat();
   document.body.classList.toggle("in-game", room.phase === "game");
   if (room.phase === "lobby") { mounted = null; renderLobby(); show("lobby"); $("result").hidden = true; }
-  else { show("game"); renderGame(); }
+  else { show("game"); renderGame(); holdStage(stageOption()); }
 }
 
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host

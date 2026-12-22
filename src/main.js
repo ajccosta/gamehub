@@ -6,7 +6,7 @@ import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenH
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
-import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName } from "./ui.js";
+import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
@@ -71,7 +71,7 @@ $("public-on").addEventListener("change", e => setPublic(e.target.checked));
 $("again").addEventListener("click", sendLobby);
 $("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
 $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
-$("fullscreen").addEventListener("click", toggleFullscreen);
+for (const id of ["fullscreen", "exit-stage"]) $(id).addEventListener("click", () => toggleFullscreen(stageOption()));
 $("facing-on").addEventListener("change", e => toggleFacing(e.target.checked));
 $("facing-toggle").addEventListener("click", () => toggleFacing());
 for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => {

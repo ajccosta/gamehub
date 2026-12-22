@@ -37,6 +37,12 @@
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
 //   onePerDevice: true when each player needs a screen of their own (a real-time game where everyone
 //     steers at once): the lobby then offers no extra players on the host's device
+//   stageFullscreen: {exitTop?} when full screen should be just the game's stage, without the player
+//     strip, status and buttons, for a game that has a whole screen of its own (best with
+//     onePerDevice: the stage alone doesn't turn to face players). The hub comes back for the
+//     result. Where the browser has no full screen (iPhones) a small exit button sits at the
+//     stage's right edge, `exitTop` (a CSS length, default the corner) down, clear of the game's
+//     own controls.
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
 //   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then

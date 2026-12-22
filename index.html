@@ -160,7 +160,12 @@
       <div class="chips" id="chips"></div>
       <p class="info" id="info"></p>
       <div class="status" id="status"></div>
-      <div id="stage"><div id="turner"></div></div>
+      <div id="stage">
+        <div id="turner"></div>
+        <button class="ghost small icon" id="exit-stage" type="button" aria-label="Exit full screen" title="Exit full screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+        </button>
+      </div>
       <div class="game-foot">
         <button class="ghost small danger" id="leave-game">Leave</button>
         <button class="ghost small danger" id="remove-turn" hidden>Remove player</button>

@@ -350,6 +350,17 @@ body.fullscreen.in-game .chips { margin-right: calc(140px * var(--ui, 1)); }
   body.in-game .chips { margin-right: calc(140px * var(--ui, 1)); }
 }
 body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+/* Full screen with only the game's stage (stageFullscreen, screen.js): the hub around it goes, and the
+   game keeps clear of notches. The exit button is for browsers without a full screen to leave. */
+body.stage-only.in-game { padding: 0; }
+body.stage-only.in-game #app { max-width: none; gap: 0; }
+body.stage-only :is(header, #lost, #chat-toast, .chips, #info, .status, .game-foot) { display: none; }
+body.stage-only #stage { background: #000; --fs-top: env(safe-area-inset-top, 0px); --fs-right: env(safe-area-inset-right, 0px); }
+body.stage-only #turner { inset: var(--fs-top) var(--fs-right) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  width: auto; height: auto; transform: none; transition: none; background: var(--bg); }
+#exit-stage { display: none; }
+body.stage-only.immersive #exit-stage { display: grid; position: absolute; z-index: 1; right: calc(var(--fs-right) + 8px);
+  top: calc(var(--fs-top) + max(8px, var(--fs-exit-top, 0px))); color: #fff; background: rgb(20 23 34 / .6); border-color: rgb(255 255 255 / .35); }
 
 /* Game review (review.js): the board on one side, the graph, accuracy and moves on the other. */
 .review { position: fixed; inset: 0; z-index: 7; background: var(--bg); overflow: auto; }

@@ -26,6 +26,9 @@ export default {
   turnOf: () => -1,
   score: (g, i) => g.places ? (g.places.indexOf(g.players[i].name) + 1 || "–") + "" : "",
   onePerDevice: true,
+  // Its pause and camera buttons run along the top right, the map is top left, and the pedals and
+  // steering take the bottom: the exit goes under pause, which grows with the screen's area.
+  stageFullscreen: { exitTop: "calc(6vmin + 5.5vmax)" },
   status(g) {
     if (g.error) return g.error;
     if (g.done) return "Race over";
