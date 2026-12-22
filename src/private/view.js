@@ -7,7 +7,8 @@
 // Messages can be lost while a device reconnects, so a page that can't miss any asks for them again.
 import { el } from "../utils.js";
 import { t, who } from "../i18n.js";
-import { device, start } from "./device.js";
+import { device, didntStart, start } from "./device.js";
+import { loadGame } from "./frame.js";
 import { lockBox } from "./box.js";
 import { joiner, pieces } from "./pieces.js";
 
@@ -32,9 +33,14 @@ export function roomView(game) {
     frame = el("iframe", "private-frame");
     frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock"].join(";");
     frame.title = game.name;
-    frame.src = `${url}?room=${alone ? "solo" : me() === 0 ? "host" : "guest"}`;
+    const mine = frame, loading = loadGame(frame, `${url}?room=${alone ? "solo" : me() === 0 ? "host" : "guest"}`);
     root.replaceChildren(frame);
     frame.focus();
+    if (await loading || frame !== mine) return;
+    frame = null;
+    didntStart(game);
+    root.replaceChildren();
+    draw();
   }
   function draw() {
     if (frame) {

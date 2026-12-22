@@ -9,6 +9,7 @@ import { checksum, isToken, keyFor, lock, newPassword, tokenFrom } from "../src/
 import { cacheName, unpack } from "../src/private/package.js";
 import { PRIVATE, privateById } from "../src/private/games.js";
 import { joiner, pieces } from "../src/private/pieces.js";
+import { loadGame } from "../src/private/frame.js";
 import { GAMES, CATEGORIES, gameById } from "../src/games/index.js";
 import { pack } from "../tools/private/pack.mjs";
 
@@ -127,6 +128,30 @@ test("a package holds what the page loads and nothing else", async () => {
     assert.match(text("game.html"), /href="\.\.\/\.\.\/"/);
     assert.throws(() => pack(root, "none.html", "None"), /no none\.html/);
   } finally { rmSync(root, { recursive: true }); }
+});
+
+test("a frame that got another page asks for the game again, and gives up in the end", async () => {
+  // A frame that gets `pages` one after the other: the game, the site's "not found", or one it can't look into.
+  const frameOf = pages => {
+    const frame = new EventTarget(), classes = new Set(), asked = [];
+    let page;
+    const go = address => { asked.push(address); page = pages.shift(); queueMicrotask(() => frame.dispatchEvent(new Event("load"))); };
+    Object.defineProperties(frame, {
+      src: { set: go },
+      contentDocument: { get() { if (page === "closed") throw new Error("SecurityError"); return { querySelector: () => page === "game" ? {} : null }; } },
+    });
+    frame.contentWindow = { location: { replace: go } };
+    frame.classList = { add: c => classes.add(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c) };
+    return { frame, asked, classes };
+  };
+  for (const [pages, ok, times] of [[["game"], true, 1], [["404", "game"], true, 2], [["closed", "404", "game"], true, 3], [["404", "404", "404", "game"], false, 3]]) {
+    const { frame, asked, classes } = frameOf([...pages]);
+    assert.equal(await loadGame(frame, "g.html?room=solo"), ok, pages.join());
+    assert.deepEqual(asked, Array(times).fill("g.html?room=solo"));
+    assert.equal(classes.has("loading"), !ok);
+    frame.dispatchEvent(new Event("load"));   // the game moving on by itself is its own business
+    assert.equal(asked.length, times);
+  }
 });
 
 test("the service worker reads the cache the package is put in", () => {

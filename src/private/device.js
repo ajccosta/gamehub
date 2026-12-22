@@ -14,6 +14,7 @@ const WRONG = msg("That's not the password."), CHANGED = msg("This game's passwo
 const PROBLEMS = {
   busy: msg("Too many tries. Wait a few minutes, then try again."),
   offline: msg("The game couldn't be downloaded. Check your connection and try again."),
+  start: msg("The game didn't start. Reload the page to try again."),
 };
 
 // Per game: {mine: undefined until looked up, null while locked, or {key, have}; busy, said: texts to show}.
@@ -70,6 +71,8 @@ export async function start(game) {
   set(d, { busy: null, mine: { key, have: now } });
   return `${BASE}${game.lock.id}/${now.start}`;
 }
+// Its page didn't load all the same: says so.
+export const didntStart = game => set(device(game), { said: PROBLEMS.start });
 // Registers the worker that serves the games and waits until it does.
 async function serving() {
   const reg = await navigator.serviceWorker.register(BASE + "sw.js");
