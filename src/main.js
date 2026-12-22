@@ -2,11 +2,11 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat, hostLeave, canHost } from "./host.js";
+import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
-import { renderHome, pickHome, homeError, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
+import { renderHome, pickHome, homeError, renderClocks, confirmTap, askHostLeave, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer, answerSignIn } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
@@ -89,9 +89,7 @@ function askLeave(id, ask) {
     if (ask) confirmTap($(id), t("Leave? Go back again"), leave); else leave();
     return;
   }
-  // Someone else connected takes over as host; with nobody to take it, leaving closes the room.
-  const heir = state.room.seats.some(canHost);
-  confirmTap($(id), heir ? t("Someone else becomes host. Tap again") : t("Leaving ends it for everyone. Tap again"), hostLeave);
+  askHostLeave($(id));
 }
 for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => askLeave(id));
 $("copy-link").addEventListener("click", async () => {

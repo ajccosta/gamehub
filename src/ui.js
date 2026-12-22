@@ -7,7 +7,7 @@ import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut, canHost, handOver, sharesDevice } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice } from "./host.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
@@ -88,14 +88,14 @@ export function render() {
 
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host
 // switches the room's game with them.
-function gameCards(box, selected, onPick, interactive = true, preview = false, all = GAMES) {
+function gameCards(box, selected, onPick, interactive = true, preview = false) {
   box.replaceChildren(...CATEGORIES.flatMap(c => {
-    const games = all.filter(g => g.category === c.id);
+    const games = [...GAMES, ...PRIVATE].filter(g => g.category === c.id);
     return games.length ? [el("h3", "gc-category", t(c.name)), ...games.map(card)] : [];
   }));
   function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
-    if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id)); b.setAttribute("aria-pressed", g.id === selected); }
+    if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id, b)); b.setAttribute("aria-pressed", g.id === selected); }
     const players = g.minPlayers === g.maxPlayers ? t("{n} players", { n: g.minPlayers }) : t("{min}–{max} players", { min: g.minPlayers, max: g.maxPlayers });
     b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", gameText(g).t(g.tagline)),
       el("span", "gc-players", g.lock ? `${players} · ${t("Password")}` : players));
@@ -120,7 +120,7 @@ export function pickHome(id) { state.pickedGame = id; store.set("gh-game", id); 
 export function renderHome() {
   const id = state.pickedGame || store.get("gh-game"), locked = privateById(id), picked = locked || gameById(id);
   state.pickedGame = picked.id;
-  gameCards($("home-games"), picked.id, pickHome, true, true, [...GAMES, ...PRIVATE]);
+  gameCards($("home-games"), picked.id, pickHome, true, true);
   showPrivate(locked);
   $("create").hidden = !!locked;
   $("create").textContent = t("Create room · {game}", { game: picked.name });
@@ -179,6 +179,11 @@ function renderOpenRooms(list) {
   }));
 }
 
+// A private game has no rooms here (private/home.js): picking one leaves this room for its place on the home screen.
+function pickInLobby(id, card) {
+  if (!privateById(id)) return pickGame(id);
+  askHostLeave(card.querySelector(".gc-tag"), () => { hostLeave(); pickHome(id); });
+}
 function renderLobby() {
   const room = state.room, mine = state.mine, game = gameById(room.gameId);
   const host = state.role === "host";
@@ -188,7 +193,7 @@ function renderLobby() {
   $("host-controls").hidden = !host;
   $("public-on").checked = roomsPublic();
   $("wait-note").hidden = host;
-  gameCards($("lobby-games"), game.id, pickGame, host);
+  gameCards($("lobby-games"), game.id, pickInLobby, host);
   $("lobby-rules-title").textContent = t("How to play {game}", { game: game.name });
   rulesList($("lobby-rules"), game);
   $("seat-count").textContent = t("Players ({n}/{max})", { n: room.seats.length, max: game.maxPlayers });
@@ -490,6 +495,14 @@ export function confirmTap(btn, prompt, action) {
   // Put the label back now: the button outlives the room (e.g. Leave), and the next tap must ask again.
   btn.dataset.confirm = ""; btn.textContent = btn.dataset.was;
   action();
+}
+
+// The host leaving a room, by `go`: `btn` asks first when there are others in it. Someone else connected
+// takes over as host; with nobody to take it, leaving closes the room.
+export function askHostLeave(btn, go = hostLeave) {
+  const seats = state.room.seats;
+  if (seats.length < 2) return go();
+  confirmTap(btn, seats.some(canHost) ? t("Someone else becomes host. Tap again") : t("Leaving ends it for everyone. Tap again"), go);
 }
 
 // Chat lives in a sheet off the header. While it's closed, the button counts what you haven't read and
