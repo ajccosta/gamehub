@@ -1,0 +1,372 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import game from "../src/games/minhocas/index.js";
+import { GAMES } from "../src/games/index.js";
+import { THEMES } from "../src/games/minhocas/themes.js";
+import { WEAPONS, WEAPON_KEYS, FUSES } from "../src/games/minhocas/weapons.js";
+import { ITEMS } from "../src/games/minhocas/art.js";
+import { W, H, WATER, landOf, landKey, remember, solid, stands, addHole } from "../src/games/minhocas/land.js";
+import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, world, wormAt, trace } from "../src/games/minhocas/sim.js";
+import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
+
+const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
+const T0 = 1000;
+const FLOOR = 400;                                // the flat land's top row of earth: feet at FLOOR - 1
+const UP = DIRS / 4;
+
+// A mask of our own, put under a game through the land cache (which keeps the ones in use).
+const flat = (top = () => FLOOR) => {
+  const m = new Uint8Array(W * H);
+  for (let x = 0; x < W; x++) for (let y = top(x); y < H; y++) m[y * W + x] = 1;
+  return m;
+};
+let made = 0;
+// A game on level ground (or `top(x)`), no wind, with the worms at xs[seat][i]; seat 0 is on turn.
+function arena(xs, { top = () => FLOOR, ...more } = {}) {
+  const g = game.newGame(players(xs.length), { worms: xs[0].length, land: 0 }, T0);
+  g.seed0 = 5e9 + ++made;                         // a seed no real game has
+  g.worms = xs.map(t => t.map(x => ({ x, y: top(x) - 1, hp: 100, f: 1 })));
+  g.turn = 0; g.wind = 0; g.cur = xs.map(() => 0);
+  Object.assign(g, more);
+  remember(g, flat(top));
+  return g;
+}
+const fire = (g, w, more = {}, walk = []) => game.act(g, g.turn, { t: "fire", walk, w, ...more }, T0 + 5000);
+const end = (g, walk = [], now = T0 + 9000) => game.act(g, g.turn, { t: "end", walk }, now);
+const hp = (g, seat, i = 0) => g.worms[seat][i].hp;
+
+test("module shape: registered, numeric settings, a picture for every weapon and all that flies", () => {
+  assert.ok(GAMES.includes(game));
+  assert.equal(game.category, "action");
+  for (const s of game.settings) {
+    const values = s.options().map(([v]) => v);
+    assert.ok(values.every(v => typeof v === "number"), s.key);
+    assert.ok(values.includes(s.def), s.key);
+    for (const v of values) assert.equal(typeof s.summary(v), "string");
+  }
+  for (const k of WEAPON_KEYS) {
+    assert.ok(ITEMS[k], k);
+    for (const pic of [WEAPONS[k].pic, WEAPONS[k].split?.pic]) if (pic) assert.ok(ITEMS[pic], pic);
+  }
+});
+
+test("a new game: every setting takes hold, and bad ones fall back", () => {
+  for (const land of THEMES.keys()) for (const [n, worms] of [[2, 1], [3, 3], [4, 4]]) {
+    const g = game.newGame(players(n), { worms, health: 150, time: 20, land }, T0 + land);
+    assert.equal(g.theme, land);
+    assert.equal(g.time, 20);
+    assert.equal(g.worms.length, n);
+    for (const b of g.worms.flat()) {
+      assert.equal(b.hp, 150);
+      assert.ok(stands(landOf(g), b.x, b.y) && b.y < WATER, "stands on dry land");
+    }
+    assert.equal(new Set(g.worms.flat().map(b => b.x + "," + b.y)).size, n * worms);
+    assert.ok(Math.abs(g.wind) <= MAX_WIND);
+    assert.deepEqual(JSON.parse(JSON.stringify(g)), g);
+  }
+  const g = game.newGame(players(2), { worms: 99, health: "x", land: -1 }, T0);
+  assert.equal(g.worms[0].length, 3);
+  assert.equal(g.full, 100);
+  assert.ok(THEMES[g.theme]);
+});
+
+test("directions are unit vectors made without sin or cos, and mirror left to right", () => {
+  for (let a = 0; a < DIRS; a++) {
+    const [x, y] = dirOf(a), [mx, my] = dirOf(mirror(a));
+    assert.ok(Math.abs(x * x + y * y - 1) < 1e-12);
+    assert.ok(Math.abs(x - Math.cos(a / DIRS * 2 * Math.PI)) < 1e-9 && Math.abs(y + Math.sin(a / DIRS * 2 * Math.PI)) < 1e-9);
+    assert.ok(Math.abs(x + mx) < 1e-9 && Math.abs(y - my) < 1e-9);
+  }
+});
+
+test("the rules use nothing whose digits browsers may disagree on", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const f of ["sim", "land", "rules", "weapons", "themes"]) {
+    const src = (await readFile(new URL(`../src/games/minhocas/${f}.js`, import.meta.url), "utf8")).replace(/\/\/.*/g, "");
+    assert.doesNotMatch(src, /Math\.(sin|cos|tan|atan|atan2|asin|acos|hypot|pow|exp|log|random)\b|\*\*|Date\b/, f);
+  }
+});
+
+test("the same seed and actions give the same game, and a view's replay the same result", () => {
+  const run = through => {
+    let g = game.newGame(players(2), { worms: 2, health: 50 }, 777);
+    const seen = [];
+    for (let k = 0; k < 14 && !g.done; k++) {
+      const next = game.act(g, g.turn, game.ai.decide(g, g.turn, "easy"), 1000 * k);
+      const rec = { frames: [], events: [] };
+      assert.deepEqual(play(g, next.last, next.at, rec), next);
+      assert.ok(rec.frames.length * 20 < 40000, "a turn is over in reasonable time");
+      seen.push(JSON.stringify(next));
+      g = through(next);
+    }
+    return seen;
+  };
+  assert.deepEqual(run(g => g), run(g => JSON.parse(JSON.stringify(g))));
+});
+
+test("the land is rebuilt the same from its seed and craters, and act leaves the old state alone", () => {
+  let g = game.newGame(players(2), { land: 1 }, 42);
+  const before = JSON.stringify(g), base = landOf(g).slice();
+  const next = game.act(g, g.turn, { t: "fire", walk: [], w: "grenade", a: UP, p: 5, f: 1 }, 2000);
+  assert.equal(JSON.stringify(g), before);
+  assert.deepEqual(landOf(g), base);
+  assert.ok(next.holes.length >= 3);
+  const worked = landOf(next).slice(), [x, y, r] = next.holes;
+  assert.ok(!solid(worked, x, y) && !solid(worked, x, y + r - 1), "the crater is empty");
+  // Other games push it out of the cache; then it comes from the seed.
+  for (let i = 0; i < 6; i++) landOf(game.newGame(players(2), {}, 5000 + i));
+  assert.notEqual(landOf(next), worked);
+  assert.deepEqual(landOf(next), worked);
+  assert.notEqual(landKey(next), landKey(g));
+});
+
+test("a crater inside a bigger one is forgotten", () => {
+  assert.deepEqual(addHole([10, 10, 5, 100, 10, 5], 12, 10, 20), [100, 10, 5, 12, 10, 20]);
+});
+
+test("walking, jumping, backflips and turning round", () => {
+  const at = walk => { const g = arena([[500], [1200]]); return end(g, walk).worms[0][0]; };
+  assert.deepEqual([at([RIGHT, 60]).x, at([LEFT, 60]).x], [560, 440]);
+  assert.equal(at([LEFT, 60]).f, -1);
+  assert.equal(at([TURN, 1]).f, -1);
+  assert.ok(at([HOP, 1]).x > 540, "a jump goes forward");
+  assert.ok(at([BACKFLIP, 1]).x < 500, "a backflip goes back");
+  assert.equal(at([HOP, 1]).y, FLOOR - 1);
+  assert.equal(at([HOP, 1]).hp, 100);
+});
+
+test("walls stop a walk; a jump doesn't get over a high one", () => {
+  const top = x => x >= 600 ? FLOOR - 120 : FLOOR;
+  assert.ok(end(arena([[500], [1200]], { top }), [RIGHT, 400]).worms[0][0].x < 600);
+  assert.ok(end(arena([[500], [1200]], { top }), [RIGHT, 95, HOP, 1, IDLE, 80, RIGHT, 100]).worms[0][0].x < 600);
+});
+
+test("walks that couldn't be are refused", () => {
+  const g = arena([[500], [1200]]), steps = legsLeft(g);
+  const bad = [null, "x", [RIGHT], [9, 5], [RIGHT, 0], [RIGHT, -5], [RIGHT, 1.5], [RIGHT, steps + 1], [RIGHT, steps, LEFT, 1], Array(MAX_LEGS * 2 + 2).fill(1)];
+  for (const walk of bad) assert.equal(end(g, walk), null, JSON.stringify(walk));
+  assert.ok(end(g, [IDLE, steps]));
+  // A claimed place counts for nothing.
+  assert.equal(game.act(g, 0, { t: "end", walk: [], x: 900, y: 10 }, 2000).worms[0][0].x, 500);
+});
+
+test("other actions refused: not their turn, no such weapon, no ammo, aims out of range, blocked teleports", () => {
+  const g = arena([[500], [1200]]);
+  assert.equal(game.act(g, 1, { t: "end", walk: [] }, 2000), null);
+  assert.equal(game.act(g, 0, null, 2000), null);
+  assert.equal(game.act(g, 0, { t: "walk", walk: [] }, 2000), null);
+  for (const [w, more] of [
+    ["rope", {}], ["constructor", {}],
+    ["bazooka", { a: 100 }], ["bazooka", { a: DIRS, p: 50 }], ["bazooka", { a: 1.5, p: 50 }], ["bazooka", { a: 10, p: 0 }], ["bazooka", { a: 10, p: 101 }], ["bazooka", { a: 10, p: "50" }],
+    ["grenade", { a: 10, p: 50 }], ["grenade", { a: 10, p: 50, f: 9 }],
+    ["strike", {}], ["strike", { x: -1, y: 10 }], ["strike", { x: 10, y: H }],
+    ["teleport", { x: 700, y: FLOOR + 50 }], ["teleport", { x: 700, y: FLOOR }], ["teleport", { x: W, y: 100 }],
+  ]) assert.equal(fire(g, w, more), null, w + JSON.stringify(more));
+  const dry = arena([[500], [1200]]);
+  dry.ammo[0][WEAPON_KEYS.indexOf("teleport")] = 0;
+  assert.equal(fire(dry, "teleport", { x: 700, y: 300 }), null);
+  const done = { ...g, done: true };
+  assert.equal(end(done), null);
+});
+
+test("bazooka: goes off on touch, hurts the nearer the more, and the wind carries it", () => {
+  const shot = wind => { const g = arena([[300], [1200]], { wind }), w = world(g, landOf(g)); return trace(w, wormAt(w, 0, 0), shotOf({ w: "bazooka", a: 128, p: 70 }))[0][0]; };
+  assert.ok(shot(-MAX_WIND) < shot(0) - 30 && shot(0) + 30 < shot(MAX_WIND));
+  const x = shot(0), g = arena([[300, 500], [x + 5, x + 40]]), next = fire(g, "bazooka", { a: 128, p: 70 });
+  assert.ok(hp(next, 1, 0) < hp(next, 1, 1) && hp(next, 1, 1) < 100);
+  assert.equal(hp(next, 0), 100);
+  assert.equal(next.phase, "retreat");
+  assert.equal(next.turn, 0);
+  assert.equal(next.holes.length, 3);
+  assert.equal(ammoOf(next, 0, "bazooka"), -1);
+});
+
+test("grenade: bounces until the chosen fuse runs out, wind or not", () => {
+  const where = (f, wind = 0) => { const g = arena([[300], [1200]], { wind }), w = world(g, landOf(g)); return trace(w, wormAt(w, 0, 0), shotOf({ w: "grenade", a: 128, p: 40, f }))[0]; };
+  const xs = FUSES.map(f => where(f)[0]);
+  assert.ok(xs[0] < xs[1] && xs[1] <= xs[4]);
+  assert.ok(where(1)[1] < FLOOR - 20, "a short fuse goes off in the air");
+  assert.ok(where(5)[1] > FLOOR - 10, "a long one on the ground");
+  assert.deepEqual(where(3, 10), where(3, 0));
+});
+
+test("cluster bomb: bursts into its bomblets", () => {
+  const g = arena([[300], [1200]]), w = world(g, landOf(g));
+  assert.equal(trace(w, wormAt(w, 0, 0), shotOf({ w: "cluster", a: 128, p: 50, f: 3 })).length, 1 + WEAPONS.cluster.split.v.length);
+  const next = fire(g, "cluster", { a: 128, p: 50, f: 3 });
+  assert.equal(ammoOf(next, 0, "cluster"), WEAPONS.cluster.ammo - 1);
+  assert.ok(next.holes.length > 6);
+});
+
+test("shotgun: two shots, one weapon, one round of ammunition", () => {
+  const g = arena([[500], [560]]), one = fire(g, "shotgun", { a: 0 });
+  assert.equal(hp(one, 1), 100 - WEAPONS.shotgun.dmg);
+  assert.deepEqual([one.phase, one.using, one.left, one.turn], ["aim", "shotgun", 1, 0]);
+  assert.equal(fire(one, "bazooka", { a: 0, p: 50 }), null, "no changing in between");
+  const two = fire(one, "shotgun", { a: 0 });
+  assert.equal(two.phase, "retreat");
+  assert.equal(fire(two, "shotgun", { a: 0 }), null, "no third");
+  // Into the ground: a small crater.
+  assert.equal(fire(arena([[500], [900]]), "shotgun", { a: DIRS - 100 }).holes[2], WEAPONS.shotgun.r);
+});
+
+test("dynamite: waits for the retreat, and catches whoever stays", () => {
+  const lit = fire(arena([[500], [530]]), "dynamite");
+  assert.deepEqual(lit.charge, [500, FLOOR - 1]);
+  assert.equal(hp(lit, 1), 100);
+  assert.equal(lit.holes.length, 0);
+  const away = end(lit, [LEFT, 200]);
+  assert.equal(hp(away, 0), 100);
+  assert.ok(hp(away, 1) < 60);
+  assert.equal(away.turn, 1);
+  assert.equal(away.charge, null);
+  const stayed = game.tick(lit, lit.until + 1e5);
+  assert.ok(hp(stayed, 0) < 40);
+});
+
+test("bat: knocks away only who is in front and in reach", () => {
+  const next = fire(arena([[500, 480], [518, 600]]), "bat", { a: 90 });
+  assert.equal(hp(next, 1, 0), 100 - WEAPONS.bat.dmg);
+  assert.ok(next.worms[1][0].x > 600);
+  assert.equal(hp(next, 1, 1), 100);
+  assert.equal(hp(next, 0, 1), 100);
+});
+
+test("air strike: bombs along the spot", () => {
+  const next = fire(arena([[200], [900]]), "strike", { x: 900, y: FLOOR - 5 });
+  assert.ok(hp(next, 1) < 80);
+  assert.equal(hp(next, 0), 100);
+  assert.ok(next.holes.length >= 9);
+  assert.equal(fire({ ...next, phase: "aim", using: null }, "strike", { x: 900, y: 300 }), null, "only the one");
+});
+
+test("teleport: moves the worm, lets it down gently and ends the turn", () => {
+  const next = fire(arena([[200], [900]]), "teleport", { x: 700, y: FLOOR - 30 });
+  assert.deepEqual([next.worms[0][0].x, next.worms[0][0].y, hp(next, 0)], [700, FLOOR - 1, 100]);
+  assert.equal(next.turn, 1);
+});
+
+test("long falls hurt, short ones don't, and hurting yourself ends the turn", () => {
+  const cliff = drop => arena([[500], [1200]], { top: x => x < 520 ? FLOOR - drop : FLOOR });
+  const small = end(cliff(60), [RIGHT, 100]), big = end(cliff(250), [RIGHT, 100]);
+  assert.equal(hp(small, 0), 100);
+  assert.ok(hp(big, 0) < 100 && hp(big, 0) > 0);
+  const shot = fire(cliff(250), "bazooka", { a: 128, p: 80 }, [RIGHT, 100]);
+  assert.equal(shot.turn, 1);
+  assert.equal(shot.holes.length, 0, "the shot never went off");
+});
+
+test("water drowns", () => {
+  const g = arena([[500, 300], [1200, 1100]], { top: x => x > 520 && x < 700 ? H : FLOOR }), next = end(g, [RIGHT, 100]);
+  assert.equal(hp(next, 0, 0), 0);
+  assert.equal(hp(next, 0, 1), 100);
+  assert.equal(next.turn, 1);
+  assert.ok(!next.done);
+});
+
+test("teams take turns, and each team's worms too, past the fallen", () => {
+  let g = arena([[200, 260, 320], [700, 760, 820], [1100, 1160, 1220]]);
+  g.worms[1][1].hp = 0;
+  const seen = [];
+  for (let k = 0; k < 9; k++) { seen.push(g.turn + ":" + g.cur[g.turn]); g = end(g); }
+  // The other teams start on their next worm, as cur holds the one that went last.
+  assert.deepEqual(seen, ["0:0", "1:2", "2:1", "0:1", "1:0", "2:2", "0:2", "1:2", "2:0"]);
+  assert.equal(g.round, 4);
+});
+
+test("the wind changes from turn to turn", () => {
+  let g = arena([[200], [700]]);
+  const winds = [];
+  for (let k = 0; k < 20; k++) { g = end(g); winds.push(g.wind); }
+  assert.ok(new Set(winds).size > 6 && winds.every(w => Number.isInteger(w) && Math.abs(w) <= MAX_WIND));
+});
+
+test("time runs out: the turn passes, after a grace for the last action", () => {
+  const g = arena([[200], [700]]);
+  assert.equal(game.tick(g, g.until), null);
+  assert.equal(game.clock(g, 0, g.until - 3000), 3000);
+  const next = game.tick(g, g.until + 2500);
+  assert.equal(next.turn, 1);
+  assert.ok(next.until >= next.at + next.time * 1000);
+  const shot = fire(arena([[200], [1200]]), "bazooka", { a: 128, p: 60 });
+  assert.ok(shot.until <= shot.at + shot.dur + 3000);
+  assert.equal(game.tick(shot, shot.until + 2500).turn, 1);
+  assert.equal(end(shot, [RIGHT, legsLeft(shot) + 1]), null, "a retreat is only so long");
+});
+
+test("sudden death: after enough rounds the sea rises every turn until someone drowns", () => {
+  let g = arena([[200], [700]]);
+  while (g.round <= SUDDEN) { assert.equal(g.water, WATER); g = end(g); }
+  g = end(g);
+  assert.equal(g.water, WATER - RISE);
+  let n = 0;
+  while (!g.done) { assert.ok(++n < 60); g = end(g); }
+  assert.equal(g.winner, null, "both on the same level: a draw");
+  assert.match(game.result(g).title, /draw/);
+  assert.deepEqual(game.result(g).winners, []);
+});
+
+test("the last team standing wins; everyone gone is a draw", () => {
+  const g = arena([[200], [900]]);
+  g.worms[1][0].hp = 5;
+  const won = fire(g, "strike", { x: 900, y: FLOOR - 5 });
+  assert.ok(won.done);
+  assert.deepEqual(game.result(won).winners, [0]);
+  assert.equal(game.turnOf(won), -1);
+  assert.equal(game.tick(won, 1e12), null);
+  const both = arena([[500], [520]]);
+  both.worms[0][0].hp = both.worms[1][0].hp = 5;
+  const draw = fire(both, "bazooka", { a: DIRS * 3 / 4, p: 50 });
+  assert.ok(draw.done);
+  assert.equal(draw.winner, null);
+});
+
+test("a player leaving takes their worms along", () => {
+  const g = arena([[200], [700], [1100]]);
+  const out = game.removePlayer(g, 0, 5000);
+  assert.equal(out.turn, 1);
+  assert.equal(hp(out, 0), 0);
+  assert.ok(!out.done);
+  assert.equal(game.removePlayer(out, 0, 6000), out, "only once");
+  const other = game.removePlayer(g, 2, 5000);
+  assert.equal(other.turn, 0);
+  assert.equal(other.until, g.until, "the turn goes on");
+  const last = game.removePlayer(out, 2, 6000);
+  assert.ok(last.done);
+  assert.deepEqual(game.result(last).winners, [1]);
+});
+
+test("the state stays small over a long match of four full teams", () => {
+  let g = game.newGame(players(4), { worms: 4, health: 200 }, 99), most = 0, n = 0;
+  while (!g.done && n < 400) {
+    // Everyone lobs things towards the middle, all over the place.
+    const a = g.phase === "retreat" ? { t: "end", walk: [] } : { t: "fire", walk: [TURN, 1, TURN, 1], w: ammoOf(g, g.turn, "cluster") ? "cluster" : "grenade", a: active(g).x < W / 2 ? 90 + n * 7 % 120 : mirror(90 + n * 7 % 120), p: 40 + n * 13 % 60, f: 3 };
+    g = game.act(g, g.turn, a, 1000 * ++n);
+    assert.ok(g);
+    most = Math.max(most, JSON.stringify(g).length);
+  }
+  assert.ok(g.done, "the sea sees to an end");
+  assert.ok(most < 4000, "largest state: " + most);
+});
+
+test("computer players: legal moves, quick, and easy loses to hard", () => {
+  const wins = [0, 0];
+  let slowest = 0;
+  // Two worms each: with one, a lucky hit settles too many games.
+  for (let k = 0; k < 8; k++) {
+    let g = game.newGame(players(2), { worms: 2, land: k % 4 }, 31 + k * 977), n = 0;
+    const levels = (k >> 2) % 2 ? ["hard", "easy"] : ["easy", "hard"];
+    while (!g.done) {
+      assert.ok(++n < 300);
+      const t = performance.now(), a = game.ai.decide(g, g.turn, levels[g.turn]);
+      slowest = Math.max(slowest, performance.now() - t);
+      const next = game.act(g, g.turn, a, 1000 * n);
+      assert.ok(next, JSON.stringify(a));
+      g = next;
+    }
+    if (g.winner !== null) wins[levels[g.winner] === "hard" ? 1 : 0]++;
+  }
+  assert.ok(wins[1] > wins[0], "easy–hard " + wins.join("–"));
+  assert.ok(slowest < 2000, "slowest decision " + Math.round(slowest) + " ms");
+  assert.equal(game.ai.decide({ done: true, turn: 0 }, 0, "hard"), null);
+});

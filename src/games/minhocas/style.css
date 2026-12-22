@@ -1,0 +1,65 @@
+/* Minhocas. Scoped under .mn: the map fills the stage, with the clock and wind over its corner; below it
+   the weapon in hand and, on touch screens, the buttons. */
+.mn { position: relative; height: 100%; display: flex; flex-direction: column; outline: none; user-select: none; -webkit-user-select: none; }
+.mn-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 8px; }
+.mn-back, .mn-front { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mn-back { pointer-events: none; }
+.mn-front { touch-action: none; cursor: grab; }
+.mn-land { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.mn-front text { font: 800 11px var(--display); text-anchor: middle; paint-order: stroke; stroke: #fffc; stroke-width: 3px; stroke-linejoin: round; }
+.mn-front .mn-num { stroke: #0009; stroke-width: 2.5px; }
+.mn-cross { fill: none; stroke: #d6453d; stroke-width: 1.8; }
+
+.mn-hud {
+  position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 4px 10px; padding: 4px 10px; border-radius: 8px;
+  background: var(--panel); color: var(--ink); font: 600 13px/1.2 var(--display); pointer-events: none;
+}
+.mn-hud b { font-size: 22px; min-width: 1.3em; text-align: center; }
+.mn-hud b:empty { display: none; }
+.mn-hud span { display: flex; align-items: center; gap: 4px; }
+.mn-hud small { opacity: .7; }
+.mn-hud .mn-late { color: var(--danger); }
+.mn-wind { width: 64px; height: 16px; }
+.mn-zoom { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+.mn-zoom button { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: var(--panel); color: var(--ink); }
+.mn-msg {
+  position: absolute; left: 0; right: 0; top: 22%; text-align: center; pointer-events: none;
+  font: 800 clamp(20px, 6cqmin, 44px) var(--display); color: var(--ink); text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg);
+}
+.mn-msg:empty { display: none; }
+
+.mn-ico { width: 22px; height: 22px; display: block; }
+.mn-big { width: 34px; height: 34px; display: block; }
+.mn-inline { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -.35em; }
+.mn-tray { display: none; align-items: center; gap: 8px; min-height: 46px; padding: 4px 6px; font: 600 14px/1 var(--display); }
+.mn-mine .mn-tray { display: flex; }
+.mn-w {
+  display: flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); font: inherit;
+}
+.mn-end { margin-left: auto; }
+.mn-fuse { display: flex; align-items: center; gap: 2px; }
+.mn-fuse button { min-width: 28px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; }
+.mn-fuse button.on { background: var(--accent); color: #fff; }
+.mn-sheet {
+  position: absolute; z-index: 2; left: 6px; right: 6px; bottom: 54px; max-width: 520px; padding: 8px; border-radius: 10px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 18px #0004;
+}
+.mn-sheet[hidden] { display: none; }
+.mn-sheet .mn-w { position: relative; flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 12px; }
+.mn-sheet .mn-w.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mn-sheet .mn-w:disabled { opacity: .35; }
+.mn-sheet small { position: absolute; top: 4px; right: 6px; opacity: .75; }
+
+.mn-pad { display: none; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 6px 8px; touch-action: none; }
+@media (pointer: coarse) {
+  .mn-mine .mn-pad { display: flex; }
+  .mn-sheet { bottom: 156px; }
+}
+.mn-pad span { display: flex; flex-direction: column; gap: 6px; }
+.mn-pad button { width: 56px; height: 72px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); touch-action: none; }
+.mn-pad span button { width: 54px; height: 44px; }
+.mn-pad button.on { background: var(--line); }
+.mn-pad .mn-fire { width: 80px; height: 80px; border: none; border-radius: 50%; background: #d6453d; color: #fff; }
+.mn-sign { width: 24px; height: 24px; display: block; }
+.mn-fire .mn-sign { width: 40px; height: 40px; }
