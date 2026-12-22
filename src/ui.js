@@ -3,6 +3,7 @@
 import { GAMES, CATEGORIES, gameById } from "./games/index.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
+import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver, sharesDevice } from "./host.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
@@ -58,18 +59,20 @@ export function setLost(line) {
 export function receive(room, mine, now) {
   const was = state.room;
   if (!was || was.phase !== "game" || room.phase !== "game") { state.resultDismissed = false; state.viewing = null; }
-  if (now) state.clockOffset = state.role === "host" ? 0 : now - Date.now();
+  if (now && state.role !== "host") state.clock.heard(now, Date.now());
   state.room = room;
   state.mine = mine;
   render();
 }
-// Another device's live data for the game on screen (see ctx.live).
-export function liveIn(seat, data) {
+// Another device's live data for the game on screen (see ctx.live), sent at `when` by the host's clock.
+const inbox = new LiveInbox();
+export function liveIn(seat, data, when) {
   const room = state.room, game = room && room.phase === "game" && mounted && gameById(room.gameId);
-  if (game && game.view.live) game.view.live(seat, data);
+  if (!game || !game.view.live || (game.view.latest && !inbox.fresh(seat, when))) return;
+  game.view.live(seat, data, when);
 }
 
-export const hostNow = () => Date.now() + state.clockOffset;
+export const hostNow = () => state.role === "client" ? state.clock.now(Date.now()) : Date.now();
 
 export function render() {
   const room = state.room;
@@ -377,7 +380,7 @@ function renderGame() {
     // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
     act: (action, seat = game.turnOf(state.room.game)) => { if (mine.includes(seat)) sendAction(seat, action); },
     // Passes `data` to the other devices' view.live without changing the game (where a mallet is).
-    live: (data, seat) => { if (mine.includes(seat)) sendLive(seat, data); },
+    live: (data, seat) => { if (mine.includes(seat)) sendLive(seat, data, !!game.view.latest); },
   };
   const st = $("status");
   st.replaceChildren();

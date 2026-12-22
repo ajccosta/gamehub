@@ -18,7 +18,6 @@ export const THEMES = [
 ];
 export const themeOf = id => THEMES.find(t => t.id === id) || THEMES[0];
 
-const glow = t => t.glow ? ` filter="url(#th-glow)"` : "";
 const starPath = r => Array.from({ length: 10 }, (_, i) => {
   const a = Math.PI * i / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r;
   return `${i ? "L" : "M"}${(Math.cos(a) * k).toFixed(2)} ${(Math.sin(a) * k).toFixed(2)}`;
@@ -26,39 +25,46 @@ const starPath = r => Array.from({ length: 10 }, (_, i) => {
 
 // The table for game g: its theme, and each end's goal mouth.
 const K = W / 100;  // the pictures were laid out on a table 100 wide
+
+// Shapes with lines `width` wide, and in a glowing theme wider, fainter lines beneath. Not a blur filter:
+// the whole table is drawn again whenever the puck moves, and blurring it took most of a frame.
+const HALO = [[3.8 * K, .1], [2.4 * K, .15], [1.2 * K, .25]];  // how much wider, how strong
+const lit = (t, width, shapes) => (t.glow ? HALO.map(([w, o]) => `<g stroke-width="${width + w}" stroke-opacity="${o}">${shapes}</g>`).join("") : "")
+  + `<g stroke-width="${width}">${shapes}</g>`;
+const disc = (t, r, color) => lit(t, 0, `<circle r="${r}" fill="${color}" stroke="${color}"/>`);
 export function table(g) {
   const t = themeOf(g.theme), lw = 1.4 * K, cx = W / 2, cy = H / 2, R = W * .17, A = W * .2;
   const slot = side => {
     const [a, b] = mouth(g, side), y = side === 0 ? H - K : -4 * K;
-    return `<rect x="${a}" y="${y}" width="${b - a}" height="${5 * K}" rx="${2 * K}" fill="${t.glow ? t.arcs[side] : "#1d232b"}"${glow(t)}/>`;
+    const color = t.glow ? t.arcs[side] : "#1d232b";
+    return lit(t, 0, `<rect x="${a}" y="${y}" width="${b - a}" height="${5 * K}" rx="${2 * K}" fill="${color}" stroke="${color}"/>`);
   };
   const sq = 6 * K, grid = t.grid ? Array.from({ length: Math.floor(W / sq) }, (_, i) => `<line x1="${(i + 1) * sq}" y1="0" x2="${(i + 1) * sq}" y2="${H}"/>`).join("")
     + Array.from({ length: Math.floor(H / sq) }, (_, i) => `<line x1="0" y1="${(i + 1) * sq}" x2="${W}" y2="${(i + 1) * sq}"/>`).join("") : "";
   const sky = t.stars ? [[14, 20], [80, 34], [30, 62], [88, 96], [12, 118], [62, 140], [44, 12], [70, 70]]
     .map(([x, y], i) => `<path d="${starPath((1.4 + (i % 3) * .5) * K)}" transform="translate(${x * W / 100} ${y * H / 160})" fill="${t.stars}"/>`).join("") : "";
-  return `<defs><filter id="th-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${1.2 * K}" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-    <rect x="${-3 * K}" y="${-3 * K}" width="${W + 6 * K}" height="${H + 6 * K}" rx="${9 * K}" fill="${t.rim}"/>
+  return `<rect x="${-3 * K}" y="${-3 * K}" width="${W + 6 * K}" height="${H + 6 * K}" rx="${9 * K}" fill="${t.rim}"/>
     <rect x="0" y="0" width="${W}" height="${H}" rx="${6 * K}" fill="${t.table}"/>
     ${grid && `<g stroke="${t.grid}" stroke-width="${.4 * K}">${grid}</g>`}${sky}
-    <g fill="none" stroke-width="${lw}"${glow(t)}>
+    <g fill="none">${lit(t, lw, `
       <line x1="0" y1="${cy}" x2="${W}" y2="${cy}" stroke="${t.line}" stroke-dasharray="${5 * K} ${3 * K}"/>
       <circle cx="${cx}" cy="${cy}" r="${R}" stroke="${t.line}"/>
       <path d="M${cx - A} ${H} A${A} ${A} 0 0 1 ${cx + A} ${H}" stroke="${t.arcs[0]}"/>
       <path d="M${cx - A} 0 A${A} ${A} 0 0 0 ${cx + A} 0" stroke="${t.arcs[1]}"/>
       ${t.glow ? `<rect x="0" y="0" width="${W}" height="${H}" rx="${6 * K}" stroke="${t.line}"/>` : ""}
-    </g>${slot(0)}${slot(1)}`;
+    `)}</g>${slot(0)}${slot(1)}`;
 }
 
 export function puck(r, g) {
   const t = themeOf(g && g.theme);
-  return `<g${glow(t)}><circle r="${r}" fill="${t.puck}"/><circle r="${r * .72}" fill="none" stroke="${t.ring}" stroke-width="${r * .16}"/>`
+  return `<g>${disc(t, r, t.puck)}<circle r="${r * .72}" fill="none" stroke="${t.ring}" stroke-width="${r * .16}"/>`
     + (t.star ? `<path d="${starPath(r * .55)}" fill="${t.star}"/>` : "") + `</g>`;
 }
 
 // A mallet seen from above: a rim in the player's colour, a darker ring and the knob in the middle.
 export function mallet(r, color, g) {
   const t = themeOf(g && g.theme);
-  return `<g${glow(t)}><circle r="${r}" fill="${color}"/><circle r="${r * .78}" fill="#000" fill-opacity=".22"/>`
+  return `<g>${disc(t, r, color)}<circle r="${r * .78}" fill="#000" fill-opacity=".22"/>`
     + `<circle r="${r * .62}" fill="${color}"/><circle r="${r * .36}" fill="#fff" fill-opacity=".28"/></g>`;
 }
 
