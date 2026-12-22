@@ -1,0 +1,47 @@
+// Minhocas ("earthworms"), hub-facing (see games/index.js for the shape): teams of worms lobbing things
+// at each other across a landscape that comes apart.
+import { newGame, act, tick, removePlayer, turnOf, health, alive, result, SETTINGS, SUDDEN } from "./rules.js";
+import { WEAPONS, WEAPON_KEYS } from "./weapons.js";
+import { icon, itemSvg } from "./art.js";
+import { view } from "./view.js";
+import { demo } from "./demo.js";
+import { ai } from "./ai.js";
+
+const legend = WEAPON_KEYS.map(k => `${itemSvg(k, "mn-inline")} ${WEAPONS[k].name}${WEAPONS[k].ammo > 0 ? ` (${WEAPONS[k].ammo})` : ""}`).join(", ");
+
+export default {
+  id: "minhocas",
+  name: "Minhocas",
+  category: "action",
+  emoji: "🪱",
+  icon,
+  tagline: "Earthworms with bazookas take turns blowing up the garden.",
+  minPlayers: 2,
+  maxPlayers: 4,
+  css: new URL("./style.css", import.meta.url).href,
+  rules: [
+    "Teams take turns, a different earthworm of theirs each time. Walk, aim and use <b>one weapon</b> before the time runs out, then get away in the few seconds that are left. The last team with an earthworm wins.",
+    "Walk with <b>← →</b>, aim with <b>↑ ↓</b> (or drag the sight), jump with <b>Enter</b> and backflip with <b>Backspace</b>. Hold <b>space</b> for power and let go to fire. <b>Q</b>, <b>E</b> and <b>R</b> choose a weapon, <b>1–5</b> the fuse, <b>X</b> ends the turn. On a phone, use the buttons; drag the map to look round.",
+    "Each team has: " + legend + ". Those without a number never run out. The wind, new every turn, pushes the bazooka's rockets; the shotgun fires twice; dynamite goes off once you've run; for the air strike and the teleport, tap a spot and fire.",
+    "Blasts dig <b>craters</b>, hurt more the nearer they are and throw earthworms about. Long falls hurt too, and the <b>water</b> drowns. After round " + SUDDEN + " the sea starts to rise. If nobody is left, it's a draw.",
+  ],
+  settings: SETTINGS,
+  newGame: (players, settings, now) => newGame(players, settings, now),
+  act: (g, seat, a, now) => act(g, seat, a, now),
+  tick,
+  removePlayer,
+  turnOf,
+  score: (g, i) => g.worms[i] ? String(health(g, i)) : "",
+  note: (g, i) => g.worms[i] && !alive(g, i) ? "out" : "",
+  clock: (g, seat, now) => seat === turnOf(g) && g.phase === "aim" ? Math.max(0, Math.min(g.time * 1000, g.until - now)) : null,
+  status(g, ctx) {
+    if (g.done) return "Game over";
+    const who = g.players[g.turn].name;
+    if (!ctx.you(g.turn)) return `${who}'s turn`;
+    return g.phase === "retreat" ? "Get away!" : g.using ? "One more shot" : "Your turn: walk, aim and fire";
+  },
+  result,
+  view,
+  demo,
+  ai,
+};
