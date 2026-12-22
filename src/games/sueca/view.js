@@ -2,7 +2,8 @@
 // opponents left and right (play goes round to the right), the trick in the middle and a bar with the
 // trump, the hand's points and the games. Each device shows only its own hand; the others show backs.
 // A finished trick stays on the table a moment before it goes to the winner (busy() meanwhile), and
-// the last trick of a hand a little longer, with the hand's result over it.
+// the last trick of a hand a little longer, with the hand's result over it. A round dealt again says so
+// before anyone leads.
 import { legal, teamOf, SEATS, TOTAL } from "./rules.js";
 import { cardSvg, backSvg } from "./art.js";
 import { el } from "../../utils.js";
@@ -10,7 +11,7 @@ import { scope, who } from "../../i18n.js";
 
 const { t } = scope("sueca");
 
-const TRICK_MS = 1300, HAND_MS = 3200;
+const TRICK_MS = 1300, HAND_MS = 3200, REDEAL_MS = 3200;
 const PLACES = ["bottom", "right", "top", "left"];   // seat positions from the bottom player's view
 
 let root, bar, table, hand, ctx, g = null, shownSeq = -1, hold = null, holdTimer = null;
@@ -24,6 +25,27 @@ export function handLine(game) {
   const pts = h.points[h.team], values = { no: h.no, team: teamName(game, h.team), pts, n: h.games };
   return pts === TOTAL ? t("Hand {no}: {team} took {pts} (all!), +{n} {n|game|games}", values)
     : t("Hand {no}: {team} took {pts}, +{n} {n|game|games}", values);
+}
+
+// Why the cards were dealt again, if they were: the last deal thrown in.
+export function redealLine(game) {
+  const r = (game.redeals || []).at(-1);
+  return r ? t("Dealt again: {name} had only {pts} pts", { name: game.players[r.seat].name, pts: r.points }) : "";
+}
+// What to say before a hand's first card: how the last one went, and whether this one was dealt again.
+export const freshLines = game => game.plays.length || game.done ? [] : [handLine(game), redealLine(game)].filter(Boolean);
+
+// What the table stops to show on reaching this state, in order, each for `ms`.
+function pauses(game) {
+  const list = [], trick = game.last && game.last.trick;
+  if (trick) list.push({ trick, handOver: !!game.last.handOver, ms: game.last.handOver ? HAND_MS : TRICK_MS });
+  if (!game.done && !game.plays.length && redealLine(game)) list.push({ redeal: true, ms: REDEAL_MS });
+  return list;
+}
+function pause(list) {
+  clearTimeout(holdTimer);
+  hold = list[0] || null;
+  if (hold) holdTimer = setTimeout(() => { pause(list.slice(1)); draw(); ctx.redraw(); }, hold.ms);
 }
 
 export const view = {
@@ -41,11 +63,7 @@ export const view = {
     ctx = c;
     const fresh = game.seq !== shownSeq;
     g = game; shownSeq = game.seq;
-    if (fresh && game.last && game.last.trick && game.seq > 0) {
-      clearTimeout(holdTimer);
-      hold = { trick: game.last.trick, handOver: !!game.last.handOver };
-      holdTimer = setTimeout(() => { hold = null; draw(); ctx.redraw(); }, hold.handOver ? HAND_MS : TRICK_MS);
-    } else if (fresh) hold = null;
+    if (fresh) pause(pauses(game));
     draw();
   },
   busy: () => !!hold,
@@ -66,7 +84,7 @@ function card(c, cls = "") {
 function draw() {
   if (!g || !root) return;
   const me = bottomSeat(), place = s => PLACES[(s - me + SEATS) % SEATS];
-  const trick = hold ? hold.trick.plays : g.trick;
+  const trick = hold && hold.trick ? hold.trick.plays : g.trick;
   const turn = hold || g.done ? -1 : g.turn;
 
   // The bar: trump, this hand's points, games.
@@ -98,11 +116,16 @@ function draw() {
   }
   const mid = el("div", "sc-trick");
   for (const pl of trick) {
-    const won = hold && pl.seat === hold.trick.winner;
+    const won = hold && hold.trick && pl.seat === hold.trick.winner;
     mid.append(card(pl.card, `played ${place(pl.seat)}` + (won ? " won" : "")));
   }
   if (hold && hold.handOver) mid.append(el("div", "sc-handover", handLine(g)));
-  else if (!trick.length && g.lastHand && g.plays.length === 0 && !g.done) mid.append(el("div", "sc-handover soft", handLine(g)));
+  else if (hold && hold.redeal) mid.append(el("div", "sc-handover", redealLine(g)));
+  else if (!trick.length && freshLines(g).length) {
+    const note = el("div", "sc-handover soft");
+    note.append(...freshLines(g).map(line => el("div", "", line)));
+    mid.append(note);
+  }
   table.append(mid);
 
   // The hand: this device's cards, the ones it may play raised when it's its turn.

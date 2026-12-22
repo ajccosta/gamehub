@@ -3,7 +3,8 @@
 // Four seats play in seat order; seats 0 and 2 are one team, 1 and 3 the other. A card is a number
 // suit * 10 + rank, ranks running from the lowest (2) to the highest (A) as RANKS lists them. Each hand
 // is dealt from a shuffle of the seed kept in the state, so every device deals the same cards; the
-// dealer's last card is the trump, shown to all. Ten tricks, then the next dealer deals at once: the
+// dealer's last card is the trump, shown to all. A deal that leaves anyone under MIN_POINTS is thrown in
+// and the same dealer deals again. Ten tricks, then the next dealer deals at once: the
 // hand just played stays in `lastHand` for the view to show.
 
 import { scope } from "../../i18n.js";
@@ -17,6 +18,7 @@ export const RANKS = [
   { id: "7", points: 10 }, { id: "A", points: 11 },
 ];
 export const SEATS = 4, HAND = 10, TOTAL = 120;
+export const MIN_POINTS = 12;   // a starting hand with fewer has the round dealt again
 export const TARGETS = [1, 2, 4, 6];
 // What a hand is worth to the team that took `pts` of the 120 points: the first entry it reaches.
 export const HAND_GAMES = [{ min: 120, games: 4 }, { min: 91, games: 2 }, { min: 61, games: 1 }];
@@ -31,6 +33,7 @@ export const pointsOf = c => RANKS[rankOf(c)].points;
 export const teamOf = seat => seat % 2;
 export const nameOf = c => RANKS[rankOf(c)].id + "♣♦♥♠"[suitOf(c)];
 export const gamesFor = pts => (HAND_GAMES.find(h => pts >= h.min) || { games: 0 }).games;
+export const handPoints = hand => hand.reduce((sum, c) => sum + pointsOf(c), 0);
 const clone = g => JSON.parse(JSON.stringify(g));
 
 // A small seeded generator (mulberry32): returns [value in 0..1, next seed].
@@ -41,8 +44,8 @@ function rand(seed) {
   return [((t ^ (t >>> 14)) >>> 0) / 4294967296, (seed + 0x6d2b79f5) | 0];
 }
 
-// Shuffles a fresh deck with g.seed and deals ten each, the dealer's last card face up as trump.
-function deal(g) {
+// Ten cards each from a fresh deck shuffled with g.seed.
+function shuffled(g) {
   const deck = Array.from({ length: 40 }, (_, i) => i);
   for (let i = deck.length - 1; i > 0; i--) {
     const [r, next] = rand(g.seed);
@@ -50,7 +53,19 @@ function deal(g) {
     const j = Math.floor(r * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
-  g.hands = Array.from({ length: SEATS }, (_, s) => deck.slice(s * HAND, s * HAND + HAND));
+  return Array.from({ length: SEATS }, (_, s) => deck.slice(s * HAND, s * HAND + HAND));
+}
+
+// Deals a round, the dealer's last card face up as trump, again and again until every hand has
+// MIN_POINTS. `redeals` keeps each deal thrown in, as its poorest hand ({seat, points}), for the view.
+function deal(g) {
+  g.redeals = [];
+  for (;;) {
+    g.hands = shuffled(g);
+    const points = g.hands.map(handPoints), low = Math.min(...points);
+    if (low >= MIN_POINTS) break;
+    g.redeals.push({ seat: points.indexOf(low), points: low });
+  }
   g.trump = g.hands[g.dealer][HAND - 1];
   for (const h of g.hands) h.sort((a, b) => a - b);
   g.leader = g.turn = (g.dealer + 1) % SEATS;
