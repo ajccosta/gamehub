@@ -155,6 +155,8 @@ export default {
   "View board": "Ver o tabuleiro",
   "Close": "Fechar",
   "Leave": "Sair",
+  "Stop game": "Terminar a partida",
+  "Tap again to stop": "Toca outra vez para terminar",
   "Share": "Partilhar",
 
   // review
