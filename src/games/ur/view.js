@@ -4,6 +4,9 @@
 // States arriving meanwhile wait in a queue.
 import { cellOf, movable, target, PIECES, HOME, OFF, ROSETTES } from "./rules.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("ur");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22,7 +25,7 @@ export const view = {
     panel = el("div", "ur-panel ui-scale");
     dice = el("div", "ur-dice");
     rolled = el("div", "ur-rolled");
-    rollBtn = el("button", null, "Roll");
+    rollBtn = el("button", null, tx("Roll"));
     rollBtn.addEventListener("click", () => ctx.act({ type: "roll" }));
     hint = el("div", "ur-hint note");
     panel.append(dice, rolled, rollBtn, hint);
@@ -91,7 +94,7 @@ function build(g) {
     const gap = r !== 1 && (c === 4 || c === 5);
     const sq = el("div", "ur-sq" + (gap ? " tray" : ""));
     setRC(sq, r, c);
-    if (gap) sq.append(el("span", "tray-label", c === 4 ? "start" : "off"));
+    if (gap) sq.append(el("span", "tray-label", c === 4 ? tx("start") : tx("off")));
     board.append(sq);
   }
   // Rosettes: path squares 4 and 14 on both outer rows, 8 in the middle.
@@ -131,7 +134,9 @@ function draw(g, { dice: rollingDice, rolling, moving }) {
       pe.classList.toggle("can", can);
       pe.classList.remove("hot");
       pe.tabIndex = can ? 0 : -1;
-      pe.setAttribute("aria-label", `${g.players[seat].name}'s piece, ${p === HOME ? "waiting" : p === OFF ? "borne off" : "square " + p}`);
+      pe.setAttribute("aria-label", p === HOME ? tx("{name}'s piece, waiting", { name: g.players[seat].name })
+        : p === OFF ? tx("{name}'s piece, borne off", { name: g.players[seat].name })
+        : tx("{name}'s piece, square {n}", { name: g.players[seat].name, n: p }));
     });
   });
   // Where each movable piece would land: tap the piece or its target.
@@ -139,7 +144,7 @@ function draw(g, { dice: rollingDice, rolling, moving }) {
     const to = target(g, g.turn, i), { row, col } = cellOf(to);
     const t = el("button", "ur-target" + (to === OFF ? " off" : ""));
     t.style.setProperty("--pc", g.players[g.turn].color);
-    t.setAttribute("aria-label", to === OFF ? "Bear off" : `Move to square ${to}`);
+    t.setAttribute("aria-label", to === OFF ? tx("Bear off") : tx("Move to square {n}", { n: to }));
     setRC(t, rowOf(g.turn, row), col);
     t.addEventListener("click", () => ctx.act({ type: "move", piece: i }));
     const pe = pieceEls[g.turn][i];
@@ -155,7 +160,7 @@ function draw(g, { dice: rollingDice, rolling, moving }) {
   rolled.textContent = shownRoll === null ? "" : String(shownRoll);
   rolled.classList.toggle("zero", shownRoll === 0);
   rollBtn.hidden = !(live && g.roll === null);
-  hint.textContent = rolling ? "" : g.last && g.last.type === "roll" && g.last.pass ? `${g.players[g.last.seat].name}: no move` : "";
+  hint.textContent = rolling ? "" : g.last && g.last.type === "roll" && g.last.pass ? tx("{name}: no move", { name: g.players[g.last.seat].name }) : "";
   panel.style.setProperty("--pc", g.done ? "var(--line)" : g.players[g.turn].color);
 }
 
@@ -175,5 +180,5 @@ function drawDice(values, rolling, spent) {
     d.classList.remove("rolling");
     if (rolling) { void d.offsetWidth; d.style.setProperty("--k", k); d.classList.add("rolling"); }
   });
-  dice.setAttribute("aria-label", values ? `Dice: ${values.filter(Boolean).length} marked` : "Dice not rolled");
+  dice.setAttribute("aria-label", values ? tx("Dice: {n} marked", { n: values.filter(Boolean).length }) : tx("Dice not rolled"));
 }

@@ -12,6 +12,7 @@ import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
 import { becomeClient, leave, NO_SERVER } from "./client.js";
+import { msg as say } from "./i18n.js";
 import { advertise, relist, unlist } from "./lobbies.js";
 import { myPid, reportResult } from "./profile.js";
 import { driveAI } from "./ai/driver.js";
@@ -87,9 +88,9 @@ export function createGame(gameId, match) {
 
 // `resumed`: the code is already out there, so never swap it for a new one; wait for it instead.
 function openHost(resumed) {
-  if (typeof Peer === "undefined") { setNetNote("Online play is unavailable (couldn't load PeerJS). You can still play on this device."); return; }
+  if (typeof Peer === "undefined") { setNetNote(say("Online play is unavailable (couldn't load PeerJS). You can still play on this device.")); return; }
   if (state.peer) state.peer.destroy();
-  setNetNote(resumed ? "Reopening the room…" : "Opening the room online…");
+  setNetNote(resumed ? say("Reopening the room…") : say("Opening the room online…"));
   keepAwake(true);
   const peer = state.peer = new Peer(peerId(state.room.code), peerOptions());
   const rebuild = () => openHost(true);
@@ -99,16 +100,16 @@ function openHost(resumed) {
     if (!peer.pipe) peer.pipe = listenPipe(peer, accept);
     state.hostOpened = true;
     relist();
-    setNetNote("Share the code or link. Friends join from their own browser.");
+    setNetNote(say("Share the code or link. Friends join from their own browser."));
     render();
   });
   peer.on("error", e => {
     if (peer !== state.peer || e.type === "peer-unavailable") return;
     if (e.type === "unavailable-id" && !resumed && !state.hostOpened) { state.room.code = newCode(); broadcast(); openHost(false); return; }
     // After a reload the server may still hold our old registration for a few seconds: keep trying.
-    setNetNote(e.type === "unavailable-id" ? "Waiting for the room code to free up…"
-      : state.hostOpened ? "Reconnecting to the matchmaking server… Local players still work."
-      : NO_SERVER + " Local players still work.");
+    setNetNote(e.type === "unavailable-id" ? say("Waiting for the room code to free up…")
+      : state.hostOpened ? say("Reconnecting to the matchmaking server… Local players still work.")
+      : say("{problem} Local players still work.", { problem: NO_SERVER }));
     healPeer(rebuild);
   });
   peer.on("disconnected", () => { if (peer === state.peer) healPeer(rebuild); });
@@ -381,7 +382,7 @@ export function handOver(token, staying) {
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
   state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };
   unlist();
-  setNetNote(`Handing the room to ${seat.name}…`);
+  setNetNote(say("Handing the room to {name}…", { name: seat.name }));
   render();
 }
 
@@ -413,7 +414,7 @@ function handoverFailed() {
   const { staying } = state.handover;
   state.handover = null;
   if (!staying) { leave(); return; }
-  setNetNote("Couldn't hand the room over. You're still the host.");
+  setNetNote(say("Couldn't hand the room over. You're still the host."));
   render();
 }
 

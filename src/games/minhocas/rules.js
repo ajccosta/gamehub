@@ -14,6 +14,9 @@ import { THEMES } from "./themes.js";
 import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "./weapons.js";
 import { W, H, WATER, landOf, remember, dice, places } from "./land.js";
 import { world, wormAt, stroll, use, blast, settle, flood, fits, dirOf, DT, STEPS, DIRS, MAX_WIND, TURN } from "./sim.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("minhocas");
 
 export const SUDDEN = 12, RISE = 14;      // rounds before the sea starts to rise, and by how much each turn
 export const MAX_LEGS = 120;              // a walk's most pieces
@@ -23,10 +26,10 @@ const NEXT_SHOT = 10000;                  // at least this long for a turn's nex
 const pick = (key, label, def, values, say, sum = say) => ({ key, label, def, options: () => values.map(v => [v, say(v)]), summary: v => sum(v) });
 const RANDOM = THEMES.length;
 export const SETTINGS = [
-  pick("worms", "Earthworms each", 3, [1, 2, 3, 4], v => String(v), v => `${v} earthworm${v > 1 ? "s" : ""} each`),
-  pick("health", "Starting health", 100, [50, 100, 150, 200], v => String(v), v => `${v} health`),
-  pick("time", "Turn time", 40, [20, 30, 40, 60, 90], v => `${v} seconds`, v => `${v} s a turn`),
-  pick("land", "Landscape", RANDOM, [RANDOM, ...THEMES.keys()], v => v === RANDOM ? "Surprise" : THEMES[v].name, v => v === RANDOM ? "" : THEMES[v].name),
+  pick("worms", "Earthworms each", 3, [1, 2, 3, 4], v => String(v), n => tx("{n} {n|earthworm|earthworms} each", { n })),
+  pick("health", "Starting health", 100, [50, 100, 150, 200], v => String(v), n => tx("{n} health", { n })),
+  pick("time", "Turn time", 40, [20, 30, 40, 60, 90], n => tx("{n} seconds", { n }), n => tx("{n} s a turn", { n })),
+  pick("land", "Landscape", RANDOM, [RANDOM, ...THEMES.keys()], v => v === RANDOM ? tx("Surprise") : tr(THEMES[v].name), v => v === RANDOM ? "" : tr(THEMES[v].name)),
 ];
 const setting = (st, key) => { const s = SETTINGS.find(s => s.key === key), v = Number(st && st[key]); return s.options().some(([o]) => o === v) ? v : s.def; };
 
@@ -181,7 +184,8 @@ export function result(g) {
   if (!g.done) return null;
   return {
     winners: g.winner === null ? [] : [g.winner],
-    ...(g.winner === null && { title: "Nobody left: a draw" }),
-    lines: g.players.map((p, i) => `${p.name}: ${p.out ? "left" : alive(g, i) ? `${g.worms[i].filter(b => b.hp > 0).length} left, ${health(g, i)} health` : "all gone"}`),
+    ...(g.winner === null && { title: tx("Nobody left: a draw") }),
+    lines: g.players.map((p, i) => p.out ? tx("{name}: left", { name: p.name })
+      : alive(g, i) ? tx("{name}: {n} left, {hp} health", { name: p.name, n: g.worms[i].filter(b => b.hp > 0).length, hp: health(g, i) }) : tx("{name}: all gone", { name: p.name })),
   };
 }

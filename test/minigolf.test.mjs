@@ -4,6 +4,9 @@ import game from "../src/games/minigolf/index.js";
 import { HOLES, course } from "../src/games/minigolf/holes.js";
 import { MAX_PUTT, roll, onFelt } from "../src/games/minigolf/course.js";
 import { CAP } from "../src/games/minigolf/rules.js";
+import { scope } from "../src/i18n.js";
+
+const { tr } = scope("minigolf");
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const start = (n, settings = {}) => game.newGame(players(n), { holes: 9, cpus: 0, skill: 1, ...settings }, 0);
@@ -12,8 +15,8 @@ const at = (g, x, y, speed) => { const b = g.balls[g.turn], dx = x - b.x, dy = y
 
 test("every hole has its tee and cup on the felt, and courses pick distinct holes", () => {
   HOLES.forEach((h, i) => {
-    assert.ok(onFelt(i, ...h.tee), `${h.name}: tee`);
-    assert.ok(onFelt(i, ...h.cup), `${h.name}: cup`);
+    assert.ok(onFelt(i, ...h.tee), `${tr(h.name)}: tee`);
+    assert.ok(onFelt(i, ...h.cup), `${tr(h.name)}: cup`);
   });
   assert.equal(new Set(course(3)).size, 3);
   assert.deepEqual(course(9), HOLES.map((_, i) => i));
@@ -31,7 +34,7 @@ test("a roll comes out the same every time and stops", () => {
   for (let h = 0; h < HOLES.length; h++) {
     const [x, y] = HOLES[h].tee, a = roll(h, { x, y }, .05, -.2, 1234), b = roll(h, { x, y }, .05, -.2, 1234);
     assert.deepEqual(a, b);
-    assert.ok(a.in || onFelt(h, a.x, a.y), `${HOLES[h].name}: stopped off the felt`);
+    assert.ok(a.in || onFelt(h, a.x, a.y), `${tr(HOLES[h].name)}: stopped off the felt`);
   }
 });
 

@@ -2,6 +2,8 @@
 // watches the chain reaction; states arriving meanwhile wait in a queue.
 import { play, canPlay, waveDelays, ring, openersFor, dropsFor } from "./rules.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+const { t: tx, tr } = scope("chainpop");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -77,8 +79,8 @@ function draw(g, cells, wave, last, settled) {
   if (openers.dataset.k !== extra.map(r => r.type).join()) {
     openers.dataset.k = extra.map(r => r.type).join();
     openers.replaceChildren(...extra.map(r => {
-      const b = el("button", "ghost", r.label);
-      b.title = r.hint;
+      const b = el("button", "ghost", tr(r.label));
+      b.title = tr(r.hint);
       b.addEventListener("click", () => ctx.act({ type: r.type }));
       return b;
     }));
@@ -97,8 +99,11 @@ function draw(g, cells, wave, last, settled) {
     cell.classList.toggle("can", interactive && canPlay(g, i));
     cell.classList.toggle("last", i === last);
     cell.classList.toggle("hint", i === hinted);
-    const what = t === "rock" ? "rock" : t === "bomb" ? "bomb" : t === "gold" ? "golden square" : "";
-    cell.setAttribute("aria-label", (x.o < 0 ? what || "empty" : `${g.players[x.o].name}, ${x.n} dots`) + (x.o >= 0 && what ? `, on a ${what}` : ""));
+    const blob = x.o >= 0 && { name: g.players[x.o].name, n: x.n };
+    cell.setAttribute("aria-label", !blob ? (t === "rock" ? tx("rock") : t === "bomb" ? tx("bomb") : t === "gold" ? tx("golden square") : tx("empty"))
+      : t === "bomb" ? tx("{name}, {n} {n|dot|dots}, on a bomb", blob)
+      : t === "gold" ? tx("{name}, {n} {n|dot|dots}, on a golden square", blob)
+      : tx("{name}, {n} {n|dot|dots}", blob));
     const k = Math.min(x.n, g.popAt);
     const key = (x.o < 0 ? "" : x.o + ":" + k) + "/" + t;
     if (cell.dataset.k !== key) {

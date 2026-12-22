@@ -1,0 +1,83 @@
+// Snakes and Ladders in European Portuguese (see src/i18n.js; the words agreed on are in src/lang/pt-PT.md).
+export default {
+  "A new board every game: roll one die, or risk two.": "Serpentes e Escadas com um tabuleiro novo em cada partida: lança um dado, ou arrisca dois.",
+
+  // rules
+  "Race your counter from the start up the winding board to the <b>last square</b>. Every game deals a <b>new board</b>, checked to take about as long as a board without snakes or ladders.": "Leva a tua ficha do início até à <b>última casa</b>, pelo tabuleiro acima às curvas. Cada partida tem um <b>tabuleiro novo</b>, verificado para demorar mais ou menos o mesmo que um sem serpentes nem escadas.",
+  "Land at the foot of a <b>ladder</b> to climb it; land on a <b>snake's head</b> to slide down to its tail.": "Se parares ao pé de uma <b>escada</b>, sobes por ela; se parares na <b>cabeça de uma serpente</b>, escorregas até à cauda.",
+  "Each turn, roll <b>one die</b> or <b>two</b> (unless the game is set to one): two move you by their sum, but <b>doubles move you back</b> that much (two 5s: back 10).": "Na tua vez, lança <b>um dado</b> ou <b>dois</b> (a não ser que a partida seja só com um): com dois avanças a soma, mas um <b>duplo faz-te recuar</b> esse número de casas (dois 5: recuas 10).",
+  "With <b>more than one counter</b>, pick which to move; get them all home to win.": "Com <b>mais do que uma ficha</b>, escolhe qual mover; ganha quem as levar todas à meta.",
+  "<b>Duels</b> (twist, on unless switched off): Land on another player's counter and you both roll a die. The lower roll goes back to the nearest snake behind it and slides down (or to the start, with no snake behind). Ties roll again.": "<b>Duelos</b> (variante, ativa se não a desligares): Se parares na casa de uma ficha de outro jogador, cada um lança um dado. Quem tirar menos recua até à serpente mais próxima atrás de si e escorrega por ela (ou volta ao início, se não houver nenhuma). Em caso de empate, lançam outra vez.",
+  "<b>Exact finish</b> (twist, on unless switched off): Reach the last square with the exact number; the rest of the move bounces back down.": "<b>Chegada exata</b> (variante, ativa se não a desligares): Só chegas à última casa com o número certo; o que sobrar da jogada faz-te recuar.",
+
+  // settings
+  "Board": "Tabuleiro",
+  "Snakes and ladders": "Serpentes e escadas",
+  "Few": "Poucas",
+  "Normal": "Normal",
+  "Many": "Muitas",
+  "few snakes and ladders": "poucas serpentes e escadas",
+  "many snakes and ladders": "muitas serpentes e escadas",
+  "Dice": "Dados",
+  "One die": "Um dado",
+  "One or two, your call": "Um ou dois, à escolha",
+  "one or two dice": "um ou dois dados",
+  "one die": "um dado",
+  "Counters each": "Fichas por jogador",
+  "One": "Uma",
+  "Two": "Duas",
+  "Three": "Três",
+  "{v} counters each": "{v} fichas por jogador",
+  "Twists": "Variantes",
+  "Duels": "Duelos",
+  "duels": "duelos",
+  "Land on another player's counter and you both roll a die. The lower roll goes back to the nearest snake behind it and slides down (or to the start, with no snake behind). Ties roll again.": "Se parares na casa de uma ficha de outro jogador, cada um lança um dado. Quem tirar menos recua até à serpente mais próxima atrás de si e escorrega por ela (ou volta ao início, se não houver nenhuma). Em caso de empate, lançam outra vez.",
+  "Exact finish": "Chegada exata",
+  "exact finish": "chegada exata",
+  "Reach the last square with the exact number; the rest of the move bounces back down.": "Só chegas à última casa com o número certo; o que sobrar da jogada faz-te recuar.",
+
+  // status
+  "home": "meta",
+  "start": "início",
+  "{a} and {b}": "{a} e {b}",
+  "Doubles: You went back {n}, then slid to {to}.": "Duplo: recuaste {n} e foste parar à casa {to}.",
+  "Doubles: {name} went back {n}, then slid to {to}.": "Duplo: {name} recuou {n} e foi parar à casa {to}.",
+  "Doubles: You went back {n}.": "Duplo: recuaste {n}.",
+  "Doubles: {name} went back {n}.": "Duplo: {name} recuou {n}.",
+  "You climbed to {to}!": "Subiste à casa {to}!",
+  "{name} climbed to {to}!": "{name} subiu à casa {to}!",
+  "You slid down to {to}.": "Escorregaste até à casa {to}.",
+  "{name} slid down to {to}.": "{name} escorregou até à casa {to}.",
+  "Duel, {a} to {b}: You went down the snake at {head} to {to}.": "Duelo, {a} contra {b}: desceste pela serpente da casa {head} até à {to}.",
+  "Duel, {a} to {b}: {name} went down the snake at {head} to {to}.": "Duelo, {a} contra {b}: {name} desceu pela serpente da casa {head} até à {to}.",
+  "Duel, {a} to {b}: You went back to the start.": "Duelo, {a} contra {b}: voltaste ao início.",
+  "Duel, {a} to {b}: {name} went back to the start.": "Duelo, {a} contra {b}: {name} voltou ao início.",
+  "Rolled {dice} (back {n}): pick one of {count} counters": "Saiu {dice} (recuar {n}): escolhe uma de {count} fichas",
+  "Rolled {dice} (+{n}): pick one of {count} counters": "Saiu {dice} (+{n}): escolhe uma de {count} fichas",
+
+  // result
+  "{name}: home": "{name}: chegou à meta",
+  "{name}: {n} {n|square|squares} to go (left)": "{name}: a {n} {n|casa|casas} da meta (saiu)",
+  "{name}: {n} {n|square|squares} to go": "{name}: a {n} {n|casa|casas} da meta",
+
+  // table
+  "Start##square": "Início",
+  "{name}'s counter, at the start": "Ficha de {name}, no início",
+  "{name}'s counter, home": "Ficha de {name}, na meta",
+  "{name}'s counter, on {s}": "Ficha de {name}, na casa {s}",
+  "Move back {n} to square {to}": "Recuar {n}, até à casa {to}",
+  "Move {n} to square {to}": "Avançar {n}, até à casa {to}",
+  "Pick a counter: tap it, or where it ends up": "Escolhe uma ficha: toca nela ou na casa onde vai parar",
+  "Roll one die": "Lançar um dado",
+  "Roll two dice": "Lançar dois dados",
+  "Dice: {dice}": "Dados: {dice}",
+  "Dice not rolled": "Dados por lançar",
+
+  // the computer's moves
+  "roll one die": "lançar um dado",
+  "roll two dice": "lançar dois dados",
+  "counter {c} back {n} to {to}": "ficha {c}, recuar {n} até à casa {to}",
+  "counter {c} +{n} to {to}": "ficha {c}, +{n} até à casa {to}",
+  "back {n} to {to}": "recuar {n} até à casa {to}",
+  "+{n} to {to}": "+{n} até à casa {to}",
+};

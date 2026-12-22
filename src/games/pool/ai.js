@@ -6,6 +6,9 @@
 import { act, newGame, tableOf, onBalls, canPlace, VARIANTS } from "./rules.js";
 import { pockets, firstBall } from "./physics.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("pool");
 
 const POTS = 6, SAFE = 4;
 const STROKES = [[.45, 0], [.6, 0], [.8, 0], [.6, -.7], [.6, .7]];
@@ -136,7 +139,7 @@ export const ai = {
   encode, moves, play, turn, result, hash, evaluate, order,
   action: (m, p) => listOf(p)[m],
   moveOf: () => null,
-  describe: (m, p) => { const a = listOf(p)[m]; return a ? `shot at ${Math.round(a.power * 100)}%` : "?"; },
+  describe: (m, p) => { const a = listOf(p)[m]; return a ? t("shot at {n}%", { n: Math.round(a.power * 100) }) : "?"; },
   nets: [],
   training: {
     newGame(rand) {

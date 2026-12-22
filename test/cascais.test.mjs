@@ -6,6 +6,9 @@ import {
 } from "../src/games/cascais/rules.js";
 import cascais from "../src/games/cascais/index.js";
 import { readSettings } from "../src/settings.js";
+import { scope } from "../src/i18n.js";
+
+const { tr } = scope("cascais");
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const zero = () => 0;
@@ -95,7 +98,7 @@ test("market: four alike are wiped for free, three alike may be swapped once a t
   g.market.tokens = ["bear", "bear", "bear", "elk"];
   g.bag = ["elk", "elk", "elk"];
   g = must(g, 0, { type: "cull" });
-  assert.ok(g.log.some(l => l.includes("wiped")));
+  assert.ok(g.log.some(l => tr(l).includes("wiped")));
   assert.ok(!g.market.tokens.every(w => w === g.market.tokens[0]));
   assert.ok(g.market.tokens.every(Boolean));
   assert.equal(g.bag.length, 3);

@@ -1,11 +1,14 @@
 // Mortágua: the hub-facing module (see games/index.js for the shape).
-import { newGame, act, tick, removePlayer, SETTINGS, MODES, WEAPON_KEYS } from "./rules.js";
+import { newGame, act, tick, removePlayer, SETTINGS, WEAPON_KEYS } from "./rules.js";
 import { icon, itemSvg } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
 
-const legend = WEAPON_KEYS.map(k => itemSvg(k, "mt-ico mt-inline")).join("");
+const { t } = scope("mortagua");
+
+export const legend = WEAPON_KEYS.map(k => itemSvg(k, "mt-ico mt-inline")).join("");
 
 export default {
   id: "mortagua",
@@ -32,16 +35,20 @@ export default {
   score: (g, i) => String(g.mode === "versus" ? g.p[i].frags : g.p[i].score),
   stillBoard: true,
   status(g) {
-    if (g.done) return "Game over";
-    return g.mode === "versus" ? `${MODES.versus}: first to ${g.frags} knockouts` : `Wave ${g.wave.n || 1}: hold them off together`;
+    if (g.done) return t("Game over");
+    return g.mode === "versus" ? t("Against each other: first to {n} knockouts", { n: g.frags }) : t("Wave {n}: hold them off together", { n: g.wave.n || 1 });
   },
   result(g) {
     if (!g.done) return null;
     const versus = g.mode === "versus", w = g.winners[0], computer = versus && g.players[w].computer;
     return {
       winners: versus && !computer ? [w] : [],
-      ...(!versus ? { title: `Overrun in wave ${g.wave.n}` } : computer && { title: "The computer wins" }),
-      lines: g.players.map((p, i) => `${p.name}: ${versus ? `${g.p[i].frags} knockouts` : `${g.p[i].score} points, ${g.p[i].kills} down`}${p.out ? " (left)" : ""}`),
+      ...(!versus ? { title: t("Overrun in wave {n}", { n: g.wave.n }) } : computer && { title: t("The computer wins") }),
+      lines: g.players.map((p, i) => {
+        const line = { name: p.name, n: versus ? g.p[i].frags : g.p[i].score, kills: g.p[i].kills };
+        if (versus) return p.out ? t("{name}: {n} {n|knockout|knockouts} (left)", line) : t("{name}: {n} {n|knockout|knockouts}", line);
+        return p.out ? t("{name}: {n} points, {kills} down (left)", line) : t("{name}: {n} points, {kills} down", line);
+      }),
     };
   },
   view,

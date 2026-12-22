@@ -3,9 +3,12 @@
 import {
   GOODS, ANIMALS, HOUSE, SPACES, CARDS, MAJORS, VERBS, ROWS, COLS, CELLS, EDGES, HARVESTS, ROUNDS,
   MAX_FENCES, MAX_STABLES, regions, homes, arrange, fits, canTake, allowed, doneProblem, canVerb, cookRate, bakeFood,
-  roomCost, stableCost, fenceCost, renovateCost, cardCost, goodsText, need, scoreSheet, stageOf,
+  roomCost, stableCost, fenceCost, renovateCost, cardCost, goodsText, need, scoreSheet, stageOf, low,
 } from "./rules.js";
 import { el } from "../../utils.js";
+import { scope, many, who } from "../../i18n.js";
+
+const { t: tx, msg, tr } = scope("agricouve");
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}, text) => {
@@ -25,15 +28,14 @@ const edgeEnds = e => {
 const ROOM_FILL = { wood: "#c49a63", clay: "#d98455", stone: "#a7aeb6" };
 // Cell tools: what tapping a farm space does, one per kind of work that happens on a space.
 const TOOLS = [
-  { verb: "room", label: "Room", cost: (g, s) => roomCost(g, s) },
-  { verb: "stable", label: "Stable", cost: (g, s) => stableCost(g, s) },
-  { verb: "plow", label: "Plow" },
-  { verb: "sow", crop: "grain", label: `Sow ${GOODS.grain.icon}` },
-  { verb: "sow", crop: "veg", label: `Sow ${GOODS.veg.icon}` },
-  { verb: "fence", label: "Fences" },
+  { verb: "room", label: msg("Room"), cost: (g, s) => roomCost(g, s) },
+  { verb: "stable", label: msg("Stable"), cost: (g, s) => stableCost(g, s) },
+  { verb: "plow", label: msg("Plow") },
+  { verb: "sow", crop: "grain", label: msg("Sow {good}", { good: GOODS.grain.icon }) },
+  { verb: "sow", crop: "veg", label: msg("Sow {good}", { good: GOODS.veg.icon }) },
+  { verb: "fence", label: msg("Fences") },
 ];
 const toolKey = t => t ? t.verb + (t.crop || "") : "";
-const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 let ui = {};
 let tool = null;     // the TOOLS entry tapping the farm uses
@@ -82,7 +84,7 @@ export const view = {
     drawTask(g, ctx, myMove, eater);
     drawKitchen(g, ctx, me);
     drawGoods(g, ctx, shown);
-    ui.log.replaceChildren(...g.log.slice(-5).reverse().map(t => el("div", null, t)));
+    ui.log.replaceChildren(...g.log.slice(-5).reverse().map(line => el("div", null, tr(line))));
   },
 };
 
@@ -123,20 +125,20 @@ function drawBoard(g, ctx, myMove) {
     const can = myMove && canTake(g, g.turn, id);
     const b = el(can ? "button" : "div", "ag-space" + (can ? " can" : "") + (sp.who >= 0 ? " taken" : "") + (picking === id ? " on" : ""));
     if (round) b.append(el("span", "ag-round", `${round}${HARVESTS.includes(round) ? " 🌾" : ""}`));
-    b.append(el("span", "ag-icon", S.icon), el("b", "ag-name", S.name));
-    const what = S.text || (S.pick ? S.pick.map(goodsText).join(" or ") : goodsText(S.gain || S.acc || {}) + (S.acc ? " each round" : ""));
+    b.append(el("span", "ag-icon", S.icon), el("b", "ag-name", tr(S.name)));
+    const what = S.text ? tr(S.text) : S.pick ? S.pick.map(goodsText).join(tx(" or ")) : S.acc ? tx("{goods} each round", { goods: goodsText(S.gain || S.acc) }) : goodsText(S.gain || {});
     b.append(el("span", "ag-text", what));
     const pile = goodsText(sp.acc);
     if (S.acc) b.append(el("span", "ag-pile", pile || "—"));
     if (sp.who >= 0) {
       const w = el("span", "ag-worker", sp.kid ? "👶" : g.players[sp.who].name.slice(0, 1).toUpperCase());
       w.style.setProperty("--c", g.players[sp.who].color);
-      w.title = g.players[sp.who].name + (sp.kid ? " and a newborn" : "");
+      w.title = sp.kid ? tx("{name} and a newborn", { name: g.players[sp.who].name }) : who(g.players[sp.who].name);
       b.append(w);
     }
     if (can) {
       b.type = "button";
-      b.setAttribute("aria-label", `Take ${S.name}`);
+      b.setAttribute("aria-label", tx("Take {space}", { space: S.name }));
       b.addEventListener("click", () => {
         if (S.pick) { picking = picking === id ? null : id; redraw(); }
         else ctx.act({ type: "take", space: id });
@@ -152,10 +154,10 @@ function drawBoard(g, ctx, myMove) {
   for (let r = 1; r <= ROUNDS; r++) {
     if (r <= g.round) { rounds.append(space(g.rounds[r - 1], r)); continue; }
     const d = el("div", "ag-space later");
-    d.append(el("span", "ag-round", `${r}${HARVESTS.includes(r) ? " 🌾" : ""}`), el("span", "ag-text", `Stage ${stageOf(r)}`));
+    d.append(el("span", "ag-round", `${r}${HARVESTS.includes(r) ? " 🌾" : ""}`), el("span", "ag-text", tx("Stage {n}", { n: stageOf(r) })));
     rounds.append(d);
   }
-  cards.push(el("p", "ag-label", "Rounds · 🌾 harvest after"), rounds);
+  cards.push(el("p", "ag-label", tx("Rounds · 🌾 harvest after")), rounds);
 
   // Major improvements: who has each, and a button to build it when the visit allows.
   const majors = el("div", "ag-majors");
@@ -166,23 +168,26 @@ function drawBoard(g, ctx, myMove) {
     const box = el("div", "ag-major" + (owner >= 0 ? " owned" : "") + (ok || swap ? " can" : ""));
     if (owner >= 0) box.style.setProperty("--c", g.players[owner].color);
     const head = el("div", "ag-major-head");
-    head.append(el("span", "ag-icon", c.icon), el("b", null, c.name), el("span", "ag-pts", `${c.pts}★`));
+    head.append(el("span", "ag-icon", c.icon), el("b", null, tr(c.name)), el("span", "ag-pts", `${c.pts}★`));
     box.append(head, el("span", "ag-text", majorText(c)));
-    box.append(el("span", "ag-cost", owner >= 0 ? g.players[owner].name : goodsText(c.cost) + (c.swap ? " or a fireplace" : "")));
-    if (ok) box.append(button(`Build · ${goodsText(cardCost(g, g.turn, id))}`, () => ctx.act({ type: "work", verb: "major", id }), "small"));
-    if (swap) box.append(button("Trade in fireplace", () => ctx.act({ type: "work", verb: "major", id, swap: true }), "small ghost"));
+    box.append(el("span", "ag-cost", owner >= 0 ? who(g.players[owner].name) : c.swap ? tx("{cost} or a fireplace", { cost: goodsText(c.cost) }) : goodsText(c.cost)));
+    if (ok) box.append(button(tx("Build · {cost}", { cost: goodsText(cardCost(g, g.turn, id)) }), () => ctx.act({ type: "work", verb: "major", id }), "small"));
+    if (swap) box.append(button(tx("Trade in fireplace"), () => ctx.act({ type: "work", verb: "major", id, swap: true }), "small ghost"));
     majors.append(box);
   }
-  cards.push(el("p", "ag-label", "Major improvements"), majors);
+  cards.push(el("p", "ag-label", tx("Major improvements")), majors);
   ui.board.replaceChildren(...cards);
 }
 function majorText(c) {
   const parts = [];
-  if (c.cook) parts.push("Cook " + ["veg", ...ANIMALS].map(a => `${GOODS[a].icon}${c.cook[a]}`).join(" "));
-  if (c.bake) parts.push(`Bake ${c.bake.max ? `up to ${c.bake.max} ` : ""}🌾→${c.bake.per}🍲${c.bakeNow ? ", bake on building" : ""}`);
-  if (c.craft) { const [k, n] = Object.entries(c.craft)[0]; parts.push(`Harvest: 1${GOODS[k].icon}→${n}🍲`); }
-  if (c.bonus) parts.push(`End: ${c.bonus.at.join("/")}${GOODS[c.bonus.good].icon} = 1/2/3★`);
-  if (c.built && c.name === "Well") parts.push("1🍲 on each of the next 5 rounds");
+  if (c.cook) parts.push(tx("Cook {goods}", { goods: ["veg", ...ANIMALS].map(a => `${GOODS[a].icon}${c.cook[a]}`).join(" ") }));
+  if (c.bake) {
+    const bake = c.bake.max ? tx("Bake up to {n} 🌾→{food}🍲", { n: c.bake.max, food: c.bake.per }) : tx("Bake 🌾→{food}🍲", { food: c.bake.per });
+    parts.push(c.bakeNow ? tx("{bake}, bake on building", { bake }) : bake);
+  }
+  if (c.craft) { const [k, n] = Object.entries(c.craft)[0]; parts.push(tx("Harvest: 1{good}→{n}🍲", { good: GOODS[k].icon, n })); }
+  if (c.bonus) parts.push(tx("End: {goods} = 1/2/3★", { goods: c.bonus.at.join("/") + GOODS[c.bonus.good].icon }));
+  if (c === CARDS.well) parts.push(tx("1🍲 on each of the next 5 rounds"));
   return parts.join(" · ");
 }
 
@@ -192,11 +197,12 @@ function drawFarm(g, ctx, s, working) {
   const fences = [...p.fences, ...(d ? d.fences : [])], newF = new Set(d ? d.fences : []);
   const reg = regions(fences), fencing = tool && tool.verb === "fence" && working;
   svgEl.replaceChildren();
-  svgEl.setAttribute("aria-label", `${p.name}'s farm`);
+  svgEl.setAttribute("aria-label", tx("{name}'s farm", { name: p.name }));
   ui.farmHead.replaceChildren();
   const sw = el("span", "swatch"); sw.style.background = p.color;
-  ui.farmHead.append(sw, el("b", null, ctx.you(s) ? "Your farm" : `${p.name}'s farm`),
-    el("span", "note", `${HOUSE[p.house].label} · ${p.people}👤 · ${p.fences.length}/${MAX_FENCES} fences · ${p.farm.filter(c => c.stable).length}/${MAX_STABLES} stables`));
+  ui.farmHead.append(sw, el("b", null, ctx.you(s) ? tx("Your farm") : tx("{name}'s farm", { name: p.name })),
+    el("span", "note", [tr(HOUSE[p.house].label), `${p.people}👤`, tx("{n}/{max} fences", { n: p.fences.length, max: MAX_FENCES }),
+      tx("{n}/{max} stables", { n: p.farm.filter(c => c.stable).length, max: MAX_STABLES })].join(" · ")));
 
   // Where the animals are: fill each home with the kind the arrangement gave it.
   const hs = homes({ ...p, fences }), pick = arrange({ ...p, fences }) || hs.map(() => null), left = { ...p.goods }, herd = {};
@@ -234,7 +240,7 @@ function drawFarm(g, ctx, s, working) {
       if (ok) {
         const hit = svg("rect", { x: x + 4, y: y + 4, width: C - 8, height: C - 8, rx: 12, class: fencing ? "ag-hit soft" : "ag-hit" });
         gc.append(hit);
-        tap(gc, fencing ? "Fence this space in" : `${tool.label} here`,
+        tap(gc, fencing ? tx("Fence this space in") : tx("{tool} here", { tool: tool.label }),
           () => ctx.act(fencing ? { type: "enclose", at: i } : { type: "work", verb: tool.verb, at: i, crop: tool.crop }));
       }
     }
@@ -247,7 +253,7 @@ function drawFarm(g, ctx, s, working) {
     if (!built && !fencing) continue;
     const ge = svg("g", { class: "ag-edge" + (built ? " built" : "") + (newF.has(e) ? " new" : "") });
     ge.append(svg("line", { x1, y1, x2, y2, class: "ag-edge-hit" }), svg("line", { x1, y1, x2, y2, class: "ag-fence" }));
-    if (fencing && !p.fences.includes(e)) tap(ge, newF.has(e) ? "Take this fence back" : "Put a fence here", () => ctx.act({ type: "fence", e }));
+    if (fencing && !p.fences.includes(e)) tap(ge, newF.has(e) ? tx("Take this fence back") : tx("Put a fence here"), () => ctx.act({ type: "fence", e }));
     svgEl.append(ge);
   }
 }
@@ -260,9 +266,11 @@ function drawTask(g, ctx, myMove, eater) {
   if (g.done) { box.hidden = true; return; }
 
   if (g.phase === "feed") {
-    if (eater < 0) { add(el("p", "note", `Waiting for ${g.players.filter(p => !p.fed).map(p => p.name).join(", ")} to feed their families.`)); box.hidden = false; return; }
+    if (eater < 0) { add(el("p", "note", tx("Waiting for {names} to feed their families.", { names: many(g.players.filter(p => !p.fed).map(p => p.name)) }))); box.hidden = false; return; }
     const p = g.players[eater], want = need(p), short = Math.max(0, want - p.goods.food);
-    add(el("p", "ag-ask", `Harvest: ${ctx.you(eater) ? "your" : p.name + "'s"} family eats ${want} 🍲 (${plural(p.people, "person")}${p.babies ? `, ${p.babies} newborn` : ""}). You have ${p.goods.food}.`));
+    const people = p.babies ? tx("{n} {n|person|persons}, {b} newborn", { n: p.people, b: p.babies }) : tx("{n} {n|person|persons}", { n: p.people });
+    add(el("p", "ag-ask", ctx.you(eater) ? tx("Harvest: your family eats {n} 🍲 ({people}). You have {food}.", { n: want, people, food: p.goods.food })
+      : tx("Harvest: {name}'s family eats {n} 🍲 ({people}). You have {food}.", { name: p.name, n: want, people, food: p.goods.food })));
     const crafts = p.cards.filter(id => CARDS[id].craft && !p.crafted.includes(id));
     if (crafts.length) {
       const row = el("div", "ag-row");
@@ -272,8 +280,8 @@ function drawTask(g, ctx, myMove, eater) {
       }
       add(row);
     }
-    if (short) add(el("p", "note", `Short by ${short}: cook something below, or take ${plural(short, "begging card")} (−${3 * short} points).`));
-    add(button(short ? `Feed and beg for ${short}` : `Feed (${want} 🍲)`, () => ctx.act({ type: "feed" }, eater), short ? "danger ghost" : "", !fits(p)));
+    if (short) add(el("p", "note", tx("Short by {n}: cook something below, or take {n} {n|begging card|begging cards} (−{pts} points).", { n: short, pts: 3 * short })));
+    add(button(short ? tx("Feed and beg for {n}", { n: short }) : tx("Feed ({n} 🍲)", { n: want }), () => ctx.act({ type: "feed" }, eater), short ? "danger ghost" : "", !fits(p)));
     box.hidden = false;
     return;
   }
@@ -284,25 +292,25 @@ function drawTask(g, ctx, myMove, eater) {
   if (!g.doing) {
     if (picking) {
       const S = SPACES[picking], row = el("div", "ag-row");
-      add(el("p", "ag-ask", `${S.name}: take which?`));
+      add(el("p", "ag-ask", tx("{space}: take which?", { space: S.name })));
       S.pick.forEach((o, k) => row.append(button(goodsText(o), () => ctx.act({ type: "take", space: picking, pick: k }), "ghost small",
         Object.entries(o).some(([r, n]) => n < 0 && p.goods[r] < -n))));
-      row.append(button("Cancel", () => { picking = null; redraw(); }, "ghost small"));
+      row.append(button(tx("Cancel"), () => { picking = null; redraw(); }, "ghost small"));
       add(row);
-    } else add(el("p", "ag-ask", `Pick an action space for one of your ${plural(p.left, "worker")} left.`));
+    } else add(el("p", "ag-ask", tx("Pick an action space for one of your {n} {n|worker|workers} left.", { n: p.left })));
     return;
   }
 
   const d = g.doing, S = SPACES[d.space], can = allowed(g);
-  add(el("p", "ag-ask", `${S.icon} ${S.name}${S.text ? ": " + S.text.toLowerCase() : ""}`));
+  add(el("p", "ag-ask", `${S.icon} ${tr(S.name)}${S.text ? ": " + low(S.text) : ""}`));
   const ts = toolsFor(g);
   if (ts.length) {
     const row = el("div", "ag-tools");
     for (const t of ts) {
-      const on = toolKey(t) === toolKey(tool), cost = t.cost ? goodsText(t.cost(g, s)) : t.crop ? `${p.goods[t.crop]} left` : "";
+      const on = toolKey(t) === toolKey(tool), cost = t.cost ? goodsText(t.cost(g, s)) : t.crop ? tx("{n} left", { n: p.goods[t.crop] }) : "";
       const b = button("", () => { tool = t; redraw(); }, "tool" + (on ? " on" : ""));
       b.setAttribute("aria-pressed", on);
-      b.append(el("span", "tool-name", t.label));
+      b.append(el("span", "tool-name", tr(t.label)));
       if (cost) b.append(el("span", "tool-cost", cost));
       row.append(b);
     }
@@ -310,26 +318,27 @@ function drawTask(g, ctx, myMove, eater) {
   }
   if (tool && tool.verb === "fence") {
     const n = d.fences.length;
-    add(el("p", "note", `Tap a space to fence it in, tap a fence to add or take it back. ${plural(n, "new fence")} = ${goodsText(fenceCost(g, s, n)) || "0🪵"} (you have ${p.goods.wood}🪵), ${MAX_FENCES - p.fences.length - n} left.`));
-  } else if (tool) add(el("p", "note", `Tap a lit space on your farm: ${tool.label.toLowerCase()}.`));
-  if (can.includes("renovate")) add(button(`Renovate to ${HOUSE[HOUSE[p.house].next]?.label.toLowerCase() || "—"} · ${goodsText(renovateCost(g, s))}`,
+    add(el("p", "note", tx("Tap a space to fence it in, tap a fence to add or take it back. {n} {n|new fence|new fences} = {cost} (you have {wood}🪵), {left} left.",
+      { n, cost: goodsText(fenceCost(g, s, n)) || "0🪵", wood: p.goods.wood, left: MAX_FENCES - p.fences.length - n })));
+  } else if (tool) add(el("p", "note", tx("Tap a lit space on your farm: {tool}.", { tool: low(tool.label) })));
+  if (can.includes("renovate")) add(button(tx("Renovate to {house} · {cost}", { house: HOUSE[p.house].next ? low(HOUSE[HOUSE[p.house].next].label) : "—", cost: goodsText(renovateCost(g, s)) }),
     () => ctx.act({ type: "work", verb: "renovate" }), "", !canVerb(g, s, "renovate")));
-  if (can.includes("major") && !(SPACES[d.space].first === "major" && d.used.major)) add(el("p", "note", "Build a major improvement from the list with the action spaces."));
+  if (can.includes("major") && !(SPACES[d.space].first === "major" && d.used.major)) add(el("p", "note", tx("Build a major improvement from the list with the action spaces.")));
   if (can.includes("bake")) {
     const max = p.goods.grain, row = el("div", "ag-row");
     bakeN = Math.max(1, Math.min(bakeN, max));
-    if (!max || !bakeFood(p, 1)) row.append(el("span", "note", p.cards.some(id => CARDS[id].bake) ? "No grain to bake." : "Baking needs a fireplace, hearth or oven."));
+    if (!max || !bakeFood(p, 1)) row.append(el("span", "note", p.cards.some(id => CARDS[id].bake) ? tx("No grain to bake.") : tx("Baking needs a fireplace, hearth or oven.")));
     else {
       row.append(button("−", () => { bakeN--; redraw(); }, "ghost small", bakeN <= 1), el("b", "ag-count", `${bakeN}🌾`),
         button("+", () => { bakeN++; redraw(); }, "ghost small", bakeN >= max),
-        button(`Bake → ${bakeFood(p, bakeN)}🍲`, () => ctx.act({ type: "work", verb: "bake", n: bakeN }), "small"));
+        button(tx("Bake → {n}🍲", { n: bakeFood(p, bakeN) }), () => ctx.act({ type: "work", verb: "bake", n: bakeN }), "small"));
     }
     add(row);
   }
   const problem = doneProblem(g), row = el("div", "ag-row");
-  row.append(button("Done", () => ctx.act({ type: "done" }), "", !!problem), button("Undo", () => ctx.act({ type: "undo" }), "ghost small"));
+  row.append(button(tx("Done"), () => ctx.act({ type: "done" }), "", !!problem), button(tx("Undo"), () => ctx.act({ type: "undo" }), "ghost small"));
   add(row);
-  if (problem) add(el("p", "ag-problem", problem));
+  if (problem) add(el("p", "ag-problem", tr(problem)));
 }
 
 // ---- Cooking: any time on your turn or at a harvest; letting animals go when there's no room ------
@@ -343,13 +352,13 @@ function drawKitchen(g, ctx, me) {
     const r = cookRate(p, k);
     if (r && p.goods[k]) row.append(button(`${GOODS[k].icon} → ${r}🍲`, () => ctx.act({ type: "cook", good: k }, me), "ghost small"));
   }
-  box.append(el("p", "ag-label", "Kitchen"));
+  box.append(el("p", "ag-label", tx("Kitchen")));
   if (row.childElementCount) box.append(row);
-  else box.append(el("p", "note", "Nothing to cook. Grain and vegetables are 1🍲 raw; animals need a fireplace or hearth."));
+  else box.append(el("p", "note", tx("Nothing to cook. Grain and vegetables are 1🍲 raw; animals need a fireplace or hearth.")));
   if (!fits(p)) {
     const over = el("div", "ag-row");
-    box.append(el("p", "ag-problem", "Your animals don't all fit: cook some, or let some go."));
-    for (const a of ANIMALS) if (p.goods[a]) over.append(button(`Let a ${GOODS[a].icon} go`, () => ctx.act({ type: "release", animal: a }, me), "ghost small danger"));
+    box.append(el("p", "ag-problem", tx("Your animals don't all fit: cook some, or let some go.")));
+    for (const a of ANIMALS) if (p.goods[a]) over.append(button(tx("Let a {animal} go", { animal: GOODS[a].icon }), () => ctx.act({ type: "release", animal: a }, me), "ghost small danger"));
     box.append(over);
   }
 }
@@ -357,22 +366,22 @@ function drawKitchen(g, ctx, me) {
 // ---- Goods and score of the farm shown ----------------------------------------------------------
 function drawGoods(g, ctx, s) {
   const p = g.players[s], box = ui.goods;
-  box.replaceChildren(el("p", "ag-label", ctx.you(s) ? "Your goods" : `${p.name}'s goods`));
+  box.replaceChildren(el("p", "ag-label", ctx.you(s) ? tx("Your goods") : tx("{name}'s goods", { name: p.name })));
   const row = el("div", "ag-chips");
   for (const [k, G] of Object.entries(GOODS)) {
     const c = el("span", "ag-chip" + (p.goods[k] ? "" : " none"), `${G.icon} ${p.goods[k]}`);
-    c.title = G.label;
+    c.title = tr(G.label);
     row.append(c);
   }
   if (p.begging) row.append(el("span", "ag-chip bad", `🥺 ${p.begging}`));
   box.append(row);
-  if (p.cards.length) box.append(el("p", "note", p.cards.map(id => `${CARDS[id].icon} ${CARDS[id].name}`).join(" · ")));
-  const future = Object.entries(p.future).map(([r, n]) => `round ${r}: ${n}🍲`);
-  if (future.length) box.append(el("p", "note", `Coming: ${future.join(", ")}`));
+  if (p.cards.length) box.append(el("p", "note", p.cards.map(id => `${CARDS[id].icon} ${tr(CARDS[id].name)}`).join(" · ")));
+  const future = Object.entries(p.future).map(([r, n]) => tx("round {r}: {n}🍲", { r: Number(r), n }));
+  if (future.length) box.append(el("p", "note", tx("Coming: {list}", { list: future.join(", ") })));
   const sheet = scoreSheet(p), det = el("details", "ag-score");
-  det.append(el("summary", null, `Score now: ${sheet.total}`));
+  det.append(el("summary", null, tx("Score now: {n}", { n: sheet.total })));
   const t = el("div", "ag-sheet");
-  for (const r of sheet.rows) t.append(el("span", null, `${r.icon} ${r.label}`), el("span", "n", String(r.n)), el("b", r.pts < 0 ? "bad" : null, (r.pts > 0 ? "+" : "") + r.pts));
+  for (const r of sheet.rows) t.append(el("span", null, `${r.icon} ${tr(r.label)}`), el("span", "n", String(r.n)), el("b", r.pts < 0 ? "bad" : null, (r.pts > 0 ? "+" : "") + r.pts));
   det.append(t);
   box.append(det);
 }

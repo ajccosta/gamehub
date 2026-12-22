@@ -12,6 +12,9 @@
 //
 // Positions are in arena units (a tile is TILE); speeds in units per ms; times in ms.
 import { TILE, MAPS, mapOf } from "./maps.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr, msg } = scope("mortagua");
 
 export const DT = 20;
 export const FLOW_MS = 200;                    // how often the dead look for the way to the players again
@@ -48,16 +51,16 @@ export const FOES = {
 // every: ms between shots; range: how far it reaches (what the computer goes by); ammo: given when
 // earned and by an ammo box (Infinity for the pistol). Friendly fire: bullets and blasts hurt everyone.
 export const WEAPONS = {
-  pistol: { name: "Pistol", kind: "hit", dmg: 22, every: 330, range: 200, ammo: Infinity },
-  crate: { name: "Crates", kind: "place", hp: 120, every: 400, ammo: 6 },
-  uzi: { name: "Uzi", kind: "hit", dmg: 14, every: 90, range: 210, ammo: 150 },
-  shotgun: { name: "Shotgun", kind: "hit", dmg: 18, every: 650, range: 120, pellets: 5, ammo: 40 },
-  barrel: { name: "Barrels", kind: "place", hp: 30, every: 400, ammo: 5, blast: 34, blastDmg: 140 },
-  grenade: { name: "Grenades", kind: "shell", every: 700, v: 0.14, life: 700, fuse: true, range: 100, blast: 34, blastDmg: 130, ammo: 10 },
-  rocket: { name: "Rockets", kind: "shell", dmg: 60, every: 900, v: 0.22, life: 1600, range: 300, blast: 30, blastDmg: 110, ammo: 12 },
-  mine: { name: "Mines", kind: "place", hp: 1, every: 400, flat: true, step: true, blast: 30, blastDmg: 150, ammo: 6 },
-  railgun: { name: "Railgun", kind: "hit", dmg: 120, every: 1100, range: 320, pierce: true, ammo: 10 },
-  charge: { name: "Charge packs", kind: "place", hp: 1, every: 600, flat: true, fuse: 2000, blast: 56, blastDmg: 260, ammo: 3 },
+  pistol: { name: msg("Pistol"), kind: "hit", dmg: 22, every: 330, range: 200, ammo: Infinity },
+  crate: { name: msg("Crates"), kind: "place", hp: 120, every: 400, ammo: 6 },
+  uzi: { name: msg("Uzi"), kind: "hit", dmg: 14, every: 90, range: 210, ammo: 150 },
+  shotgun: { name: msg("Shotgun"), kind: "hit", dmg: 18, every: 650, range: 120, pellets: 5, ammo: 40 },
+  barrel: { name: msg("Barrels"), kind: "place", hp: 30, every: 400, ammo: 5, blast: 34, blastDmg: 140 },
+  grenade: { name: msg("Grenades"), kind: "shell", every: 700, v: 0.14, life: 700, fuse: true, range: 100, blast: 34, blastDmg: 130, ammo: 10 },
+  rocket: { name: msg("Rockets"), kind: "shell", dmg: 60, every: 900, v: 0.22, life: 1600, range: 300, blast: 30, blastDmg: 110, ammo: 12 },
+  mine: { name: msg("Mines"), kind: "place", hp: 1, every: 400, flat: true, step: true, blast: 30, blastDmg: 150, ammo: 6 },
+  railgun: { name: msg("Railgun"), kind: "hit", dmg: 120, every: 1100, range: 320, pierce: true, ammo: 10 },
+  charge: { name: msg("Charge packs"), kind: "place", hp: 1, every: 600, flat: true, fuse: 2000, blast: 56, blastDmg: 260, ammo: 3 },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS);
 
@@ -78,7 +81,7 @@ export const RANKS = [
 ];
 export const START = WEAPON_KEYS.filter(k => !RANKS.some(r => r.weapon === k));
 // How each upgraded stat reads on screen.
-export const UPGRADES = { every: "faster", dmg: "harder hitting", range: "longer reach", hp: "sturdier", ammo: "more ammo", blast: "bigger blast", blastDmg: "stronger blast" };
+export const UPGRADES = { every: msg("faster"), dmg: msg("harder hitting"), range: msg("longer reach"), hp: msg("sturdier"), ammo: msg("more ammo"), blast: msg("bigger blast"), blastDmg: msg("stronger blast") };
 // Weapon k as player p has it, upgrades and all.
 export function gun(p, k) {
   const w = { ...WEAPONS[k] };
@@ -91,7 +94,7 @@ const FAN = [[0.9781476007338057, -0.20791169081775934], [0.9945218953682733, -0
 // Waves: how many of the dead (a share of them devils) and how fast they come in.
 const wave = n => ({ count: 6 + n * 4, devils: n < 3 ? 0 : Math.floor((n - 1) / 2), every: Math.max(300, 1100 - n * 80) });
 
-export const MODES = { coop: "Together", versus: "Against each other" };
+export const MODES = { coop: msg("Together"), versus: msg("Against each other") };
 export const FRAGS = [5, 10, 20];
 export const LEVELS = [
   { id: "easy", name: "Easy", look: 400, aim: 14 },
@@ -103,9 +106,9 @@ const levelOf = id => LEVELS.find(l => l.id === id) || LEVELS.find(l => l.def);
 export const MODE_KEYS = Object.keys(MODES);
 // The lobby keeps settings as numbers, so the arena and the mode are picked by their place in the list.
 export const SETTINGS = [
-  { key: "map", label: "Arena", def: 0, options: () => MAPS.map((m, i) => [i, m.name]), summary: v => (MAPS[v] || MAPS[0]).name },
-  { key: "mode", label: "Mode", def: 0, options: () => MODE_KEYS.map((k, i) => [i, MODES[k]]), summary: v => MODES[MODE_KEYS[v]] || MODES.coop },
-  { key: "frags", label: "Fight to", def: 10, options: () => FRAGS.map(n => [n, `${n} knockouts`]), summary: v => `first to ${v}`, hidden: st => MODE_KEYS[st.mode] !== "versus" },
+  { key: "map", label: "Arena", def: 0, options: () => MAPS.map((m, i) => [i, tr(m.name)]), summary: v => tr((MAPS[v] || MAPS[0]).name) },
+  { key: "mode", label: "Mode", def: 0, options: () => MODE_KEYS.map((k, i) => [i, tr(MODES[k])]), summary: v => tr(MODES[MODE_KEYS[v]] || MODES.coop) },
+  { key: "frags", label: "Fight to", def: 10, options: () => FRAGS.map(n => [n, tx("{n} knockouts", { n })]), summary: n => tx("first to {n}", { n }), hidden: st => MODE_KEYS[st.mode] !== "versus" },
 ];
 
 const clone = g => JSON.parse(JSON.stringify(g));

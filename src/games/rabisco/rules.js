@@ -5,6 +5,9 @@
 import { LANGS, judge } from "./words.js";
 import { validOp, validOps, carriesOn } from "./ink.js";
 import { readSettings } from "../../settings.js";
+import { scope, language } from "../../i18n.js";
+
+const { t: tx, tr } = scope("rabisco");
 
 export const CHOICES = 3, PICK_MS = 15000, REVEAL_MS = 6000;
 export const GUESS_MAX = 40, LOG_KEEP = 40;
@@ -14,9 +17,11 @@ const DRAWER = 200;              // the drawer's points when everyone guessed it
 const choice = (key, label, def, values, text) =>
   ({ key, label, def, options: () => values.map(v => [v, text(v)]), summary: text });
 export const SETTINGS = [
-  choice("rounds", "Rounds", 2, [1, 2, 3, 4, 5], n => `${n} round${n === 1 ? "" : "s"}`),
-  choice("secs", "Drawing time", 80, [40, 60, 80, 100, 120, 180], n => `${n} s to draw`),
-  choice("lang", "Words", 0, LANGS.map((_, i) => i), i => LANGS[i].name),
+  choice("rounds", "Rounds", 2, [1, 2, 3, 4, 5], n => tx("{n} {n|round|rounds}", { n })),
+  choice("secs", "Drawing time", 80, [40, 60, 80, 100, 120, 180], n => tx("{n} s to draw", { n })),
+  // The lobby starts on the host's own language; where there's no page, and so no host, on the first.
+  Object.defineProperty(choice("lang", "Words", 0, LANGS.map((_, i) => i), i => tr(LANGS[i].name)), "def",
+    { enumerable: true, get: () => typeof document === "undefined" ? 0 : Math.max(0, LANGS.findIndex(l => l.id === language())) }),
 ];
 
 // The same shuffle on every device, from a seed.

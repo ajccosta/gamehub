@@ -5,6 +5,7 @@ import {
   removePlayer, turnOf, hEdge, vEdge, SIDES, SPACES, CELLS, ROUNDS, ANIMALS, MAJORS, CARDS, need,
 } from "../src/games/agricouve/rules.js";
 import agricouve from "../src/games/agricouve/index.js";
+import { tr } from "../src/i18n.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const zero = () => 0;
@@ -61,8 +62,8 @@ test("fences: a closed loop makes a pasture, a stray fence or a gap doesn't", ()
   assert.equal(fenceProblem(p, big), "");
   assert.notEqual(fenceProblem(p, [...big, hEdge(1, 3)]), ""); // between 3 and 8, still joined via 4–9
   // Fencing in the house is not allowed, nor pastures apart from each other.
-  assert.match(fenceProblem(p, around([5])), /rooms/);
-  assert.match(fenceProblem(p, [...around([0]), ...around([4])]), /touch/);
+  assert.match(tr(fenceProblem(p, around([5]))), /rooms/);
+  assert.match(tr(fenceProblem(p, [...around([0]), ...around([4])])), /touch/);
   // The farm edge counts as nothing: a pasture against it still needs a fence there.
   assert.equal(regions(around([14]).filter(e => e !== vEdge(2, 5))).pastures.length, 0);
 });
@@ -101,7 +102,7 @@ test("taking animals you can't keep: cook or let go before the turn ends", () =>
   const t = g.turn;
   g = must(g, t, { type: "take", space: "sheep" });
   assert.equal(g.turn, t);
-  assert.match(doneProblem(g), /animals/);
+  assert.match(tr(doneProblem(g)), /animals/);
   assert.equal(act(g, t, { type: "cook", good: "sheep" }), null); // no fireplace
   g = must(g, t, { type: "release", animal: "sheep" });
   g = must(g, t, { type: "release", animal: "sheep" });
@@ -157,10 +158,10 @@ test("fencing a pasture by taps, paying wood on done", () => {
   // Not enough wood, or fences that close nothing, can't be finished.
   let h = visit(start(2), "fences", { wood: 2 });
   h = must(h, h.turn, { type: "enclose", at: 4 });
-  assert.match(doneProblem(h), /wood/);
+  assert.match(tr(doneProblem(h)), /wood/);
   h = must(h, h.turn, { type: "enclose", at: 4 }); // tapped again: taken back
   h = must(h, h.turn, { type: "fence", e: hEdge(0, 0) });
-  assert.match(doneProblem(h), /close off/);
+  assert.match(tr(doneProblem(h)), /close off/);
 });
 
 test("sowing and baking, ovens, hearths and cooking", () => {
@@ -214,7 +215,7 @@ test("renovation and family growth", () => {
   const t = r.turn;
   r = visit(r, "renovate", { clay: 2, reed: 1 });
   assert.deepEqual(allowed(r), ["renovate"]);
-  assert.match(doneProblem(r), /Renovate first/);
+  assert.match(tr(doneProblem(r)), /Renovate first/);
   r = must(r, t, { type: "work", verb: "renovate" });
   assert.equal(r.players[t].house, "clay");
   assert.equal(r.players[t].goods.clay, 0);
@@ -269,7 +270,7 @@ test("crafts at a harvest: once each", () => {
 test("scoring: every row of the table", () => {
   const p = farmer();
   let sheet = scoreSheet(p);
-  const row = l => sheet.rows.find(r => r.label === l).pts;
+  const row = l => sheet.rows.find(r => tr(r.label) === l).pts;
   // An empty start farm: −1 for each of the 7 categories, 13 unused spaces, 2 people.
   assert.equal(row("Unused spaces"), -13);
   assert.equal(row("Family"), 6);

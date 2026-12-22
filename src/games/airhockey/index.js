@@ -4,8 +4,9 @@ import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
 
-const name = (g, i, ctx) => ctx && ctx.you(i) ? "You" : g.players[i].name;
+const { t } = scope("airhockey");
 
 export default {
   id: "airhockey",
@@ -31,17 +32,17 @@ export default {
   score: (g, i) => String(g.score[i]),
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     const sides = ctx.mine.filter(i => i < 2 && !g.robot[i]);
-    return sides.length ? `First to ${g.target}: move your mallet on your half` : `${name(g, 0)} against ${name(g, 1)}, first to ${g.target}`;
+    return sides.length ? t("First to {target}: move your mallet on your half", { target: g.target }) : t("{a} against {b}, first to {target}", { a: g.players[0].name, b: g.players[1].name, target: g.target });
   },
   result(g) {
     if (!g.done) return null;
     const w = g.winner, computer = g.players[w].computer;
     return {
       winners: computer ? [] : [w],
-      ...(computer && { title: "The computer wins" }),
-      lines: g.players.map((p, i) => `${p.name}: ${g.score[i]}${p.out ? " (left)" : ""}`),
+      ...(computer && { title: t("The computer wins") }),
+      lines: g.players.map((p, i) => t("{name}: {n}", { name: p.name, n: g.score[i] }) + (p.out ? t(" (left)") : "")),
     };
   },
   view,

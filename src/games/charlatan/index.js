@@ -4,6 +4,9 @@ import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { FACES } from "./art.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("charlatan");
 
 export default {
   id: "charlatan",
@@ -35,20 +38,20 @@ export default {
   turnOf: g => g.done ? -1 : g.turn,
   score: (g, i) => String(total(g.players[i])),
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return tx("Game over");
     const p = g.players[g.turn], t = g.t, mineNow = ctx.mine.includes(g.turn);
-    const who = ctx.you(g.turn) ? "Your" : p.name + "'s";
-    const round = `Round ${Math.min(g.round, g.rounds)}/${g.rounds} · `;
-    if (!mineNow) return `${round}Waiting for ${p.name}…`;
-    if (t.rolls === 0) return `${round}${who} turn: roll the dice`;
-    if (!t.building && t.rolls < MAX_ROLLS) return `${round}${who} turn: keep dice and reroll, or build`;
-    return `${round}${who} turn: build, then end your turn`;
+    const yours = ctx.you(g.turn), name = p.name;
+    const round = tx("Round {n}/{total} · ", { n: Math.min(g.round, g.rounds), total: g.rounds });
+    if (!mineNow) return round + tx("Waiting for {name}…", { name });
+    if (t.rolls === 0) return round + (yours ? tx("Your turn: roll the dice") : tx("{name}'s turn: roll the dice", { name }));
+    if (!t.building && t.rolls < MAX_ROLLS) return round + (yours ? tx("Your turn: keep dice and reroll, or build") : tx("{name}'s turn: keep dice and reroll, or build", { name }));
+    return round + (yours ? tx("Your turn: build, then end your turn") : tx("{name}'s turn: build, then end your turn", { name }));
   },
   result(g) {
     const w = winners(g);
     if (!w) return null;
     const ranked = g.players.map((p, i) => [p, i]).sort((a, b) => total(b[0]) - total(a[0]));
-    return { winners: w, lines: ranked.map(([p]) => `${p.name}: ${total(p)}${p.out ? " (left)" : ""}`) };
+    return { winners: w, lines: ranked.map(([p]) => tx("{name}: {n}", { name: p.name, n: total(p) }) + (p.out ? tx(" (left)") : "")) };
   },
   view,
   demo,

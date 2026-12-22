@@ -6,20 +6,24 @@
 import { legal, teamOf, SEATS, TOTAL } from "./rules.js";
 import { cardSvg, backSvg } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t } = scope("sueca");
 
 const TRICK_MS = 1300, HAND_MS = 3200;
 const PLACES = ["bottom", "right", "top", "left"];   // seat positions from the bottom player's view
 
 let root, bar, table, hand, ctx, g = null, shownSeq = -1, hold = null, holdTimer = null;
 
-export const teamName = (game, team) => `${game.players[team].name} & ${game.players[team + 2].name}`;
+export const teamName = (game, team) => t("{a} & {b}", { a: game.players[team].name, b: game.players[team + 2].name });
 
 export function handLine(game) {
   const h = game.lastHand;
   if (!h) return "";
-  if (h.team < 0) return `Hand ${h.no}: 60–60, a draw`;
-  const pts = h.points[h.team];
-  return `Hand ${h.no}: ${teamName(game, h.team)} took ${pts}${pts === TOTAL ? " (all!)" : ""}, +${h.games} game${h.games > 1 ? "s" : ""}`;
+  if (h.team < 0) return t("Hand {no}: 60–60, a draw", { no: h.no });
+  const pts = h.points[h.team], values = { no: h.no, team: teamName(game, h.team), pts, n: h.games };
+  return pts === TOTAL ? t("Hand {no}: {team} took {pts} (all!), +{n} {n|game|games}", values)
+    : t("Hand {no}: {team} took {pts}, +{n} {n|game|games}", values);
 }
 
 export const view = {
@@ -51,7 +55,7 @@ export const view = {
 const bottomSeat = () => ctx.mine.length ? ctx.mine[0] : 0;
 // The home screen's preview has no player of its own: it shows the bottom hand face up to show off.
 const peek = () => ctx.seats.length > 0 && ctx.seats.every(s => s.ctrl === "demo");
-const name = i => ctx.you(i) ? "You" : g.players[i].name;
+const name = i => ctx.you(i) ? t("You") : who(g.players[i].name);
 
 function card(c, cls = "") {
   const d = el("div", "sc-card " + cls);
@@ -68,12 +72,12 @@ function draw() {
   // The bar: trump, this hand's points, games.
   const trump = el("div", "sc-trump");
   trump.append(card(hold && hold.handOver ? g.lastHand.trump : g.trump, "small"),
-    el("span", "sc-label", "Trumps"));
+    el("span", "sc-label", t("Trumps")));
   const myTeam = teamOf(me), shown = hold && hold.handOver ? g.lastHand.points : g.taken;
   const score = team => {
     const d = el("div", "sc-team" + (team === myTeam && ctx.mine.length ? " us" : ""));
     d.append(el("span", "sc-names", teamName(g, team)),
-      el("span", "sc-pts", `${shown[team]} pts`), el("span", "sc-games", `${g.games[team]}/${g.target} games`));
+      el("span", "sc-pts", t("{n} pts", { n: shown[team] })), el("span", "sc-games", t("{n}/{target} games", { n: g.games[team], target: g.target })));
     return d;
   };
   bar.replaceChildren(trump, score(myTeam), score(1 - myTeam));
@@ -83,7 +87,7 @@ function draw() {
   for (let s = 0; s < SEATS; s++) {
     const p = place(s), seat = el("div", `sc-seat ${p}` + (s === turn ? " turn" : "") + (g.players[s].out ? " out" : ""));
     seat.style.setProperty("--c", (ctx.seats[s] && ctx.seats[s].color) || g.players[s].color);
-    seat.append(el("span", "sc-name", name(s) + (s === g.dealer ? " · deals" : "")));
+    seat.append(el("span", "sc-name", s === g.dealer ? t("{name} · deals", { name: name(s) }) : name(s)));
     // The others' cards, face down: a fan as long as the hand.
     if (p !== "bottom" && g.hands[s].length) {
       const fan = el("div", "sc-fan");

@@ -8,6 +8,9 @@ import { DT } from "./pitch.js";
 import { makePitch, orient, group, put } from "./stage.js";
 import { slingshot, replay } from "../slingshot.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("soccer");
 
 const FRAME_STEPS = 4;          // the replay keeps every 4th step of the roll
 const PULL = 0.008;             // flick speed per pitch unit pulled back
@@ -70,8 +73,8 @@ const flipped = () => !!G && ctx.mine.length > 0 && ctx.mine.every(i => G.member
 
 function words(g) {
   const l = g.last, mine = t => ctx.mine.some(i => g.members[t].includes(i)), ours = mine(l.team) && !mine(1 - l.team);
-  if (l.type === "goal") return l.own ? "Own goal!" : mine(1 - l.team) && !mine(l.team) ? "Conceded" : "Goal!";
-  if (l.type === "again" && ours) return "Again!";
+  if (l.type === "goal") return l.own ? tx("Own goal!") : mine(1 - l.team) && !mine(l.team) ? tx("Conceded") : tx("Goal!");
+  if (l.type === "again" && ours) return tx("Again!");
   return "";
 }
 
@@ -108,7 +111,7 @@ function draw(at, now) {
   const near = flipped() ? 1 : 0, far = 1 - near, col = t => teamColor(g, t);
   const score = `<b style="color:${col(far)}">${g.score[far]}</b><b style="color:${col(near)}">${g.score[near]}</b>`;
   if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
-  const text = anim ? "" : msg && msg.text && now - msg.at < MSG_MS ? msg.text : !g.done && seat >= 0 && !g.last ? "Kick-off" : "";
+  const text = anim ? "" : msg && msg.text && now - msg.at < MSG_MS ? msg.text : !g.done && seat >= 0 && !g.last ? tx("Kick-off") : "";
   if (msgEl.textContent !== text) msgEl.textContent = text;
   root.classList.toggle("sc-thinking", !anim && computerTurn(g));
 }

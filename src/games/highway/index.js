@@ -4,6 +4,9 @@ import { icon } from "./art.js";
 import { view } from "./view.js";
 import { setup } from "./setup.js";
 import { demo } from "./demo.js";
+import { scope, who } from "../../i18n.js";
+
+const { t, tr } = scope("highway");
 
 export default {
   id: "highway",
@@ -32,13 +35,13 @@ export default {
   // steering take the bottom: the exit goes under pause, which grows with the screen's area.
   stageFullscreen: { exitTop: "calc(6vmin + 5.5vmax)" },
   status(g) {
-    if (g.error) return g.error;
-    if (g.done) return "Race over";
-    return g.room === null ? "Setting up the race" : "Racing";
+    if (g.error) return tr(g.error);
+    if (g.done) return t("Race over");
+    return g.room === null ? t("Setting up the race") : t("Racing");
   },
   result(g) {
     if (!g.done) return null;
-    return { winners: winners(g), ...(g.error && { title: "No race" }), lines: g.places || [] };
+    return { winners: winners(g), ...(g.error && { title: t("No race") }), lines: (g.places || []).map(who) };
   },
   view,
   demo,

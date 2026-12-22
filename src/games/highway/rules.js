@@ -5,6 +5,9 @@
 
 import { CARS, MAPS } from "./catalogue.js";
 import { ROWS } from "./art.js";
+import { scope } from "../../i18n.js";
+
+const { t, msg, tr } = scope("highway");
 
 export const MAX_PLAYERS = 8;
 
@@ -13,21 +16,21 @@ export const MAX_PLAYERS = 8;
 // page link. A new option is one entry here: the lobby's row (setup.js), the summary and the request
 // follow. The map, which has no `race`, goes as the race's seed; it and the car have a picture to pick
 // them by instead of a row (`shown`).
-const TRACKS = [["voronoi", "Country"], ["circuit", "Circuit"], ["mixed", "Mixed"], ["tiles", "Tiles"], ["climb", "Hill climb"]];
+const TRACKS = [["voronoi", msg("Country")], ["circuit", msg("Circuit")], ["mixed", msg("Mixed")], ["tiles", msg("Tiles")], ["climb", msg("Hill climb")]];
 const climb = st => TRACKS[st.track]?.[0] === "climb";
-const pick = names => () => names.map((name, i) => [i, name]);
+const pick = names => () => names.map((name, i) => [i, tr(name)]);
 
 export const SETTINGS = [
-  { key: "map", shown: "map", label: "Track", def: 0, first: r => Math.floor(r * MAPS.length), options: pick(MAPS.map(m => m.name)), summary: v => MAPS[v]?.name },
-  { key: "track", race: "track", icon: ROWS.track, label: "Type", def: 0, options: pick(TRACKS.map(t => t[1])), value: v => TRACKS[v][0], summary: v => TRACKS[v][1].toLowerCase() },
-  { key: "car", race: "car", shown: "car", label: "Car", def: 0, options: pick(CARS.map(c => c.name)), value: v => CARS[v].id, summary: v => `everyone in the ${CARS[v].name}` },
+  { key: "map", shown: "map", label: "Track", def: 0, first: r => Math.floor(r * MAPS.length), options: () => MAPS.map((m, i) => [i, m.name]), summary: v => MAPS[v]?.name },
+  { key: "track", race: "track", icon: ROWS.track, label: "Type", def: 0, options: pick(TRACKS.map(([, name]) => name)), value: v => TRACKS[v][0], summary: v => tr(TRACKS[v][1]).toLowerCase() },
+  { key: "car", race: "car", shown: "car", label: "Car", def: 0, options: pick(CARS.map(c => c.name)), value: v => CARS[v].id, summary: v => t("everyone in the {car}", { car: tr(CARS[v].name) }) },
   { key: "laps", race: "laps", icon: ROWS.laps, label: "Laps", def: 3, options: () => [1, 2, 3, 5, 10].map(v => [v, String(v)]),
-    summary: v => `${v} lap${v === 1 ? "" : "s"}`, hidden: climb },
-  { key: "size", race: "size", icon: ROWS.size, label: "Length", def: 60, options: () => [[30, "Short"], [60, "Medium"], [120, "Long"], [240, "Very long"]],
-    summary: v => ({ 30: "short", 60: "", 120: "long", 240: "very long" })[v] },
-  { key: "hills", race: "hills", icon: ROWS.hills, label: "Hills", def: 60, options: () => [[0, "Flat"], [30, "Rolling"], [60, "Hilly"], [90, "Mountains"]],
-    summary: v => ({ 0: "flat", 30: "rolling", 60: "", 90: "mountains" })[v] },
-  { key: "collisions", race: "collisions", icon: ROWS.collisions, label: "Collisions", def: 0, options: () => [[0, "Off"], [1, "On"]], summary: v => v ? "collisions on" : "" },
+    summary: v => t("{v} {v|lap|laps}", { v }), hidden: climb },
+  { key: "size", race: "size", icon: ROWS.size, label: "Length", def: 60, options: () => [[30, t("Short")], [60, t("Medium")], [120, t("Long")], [240, t("Very long")]],
+    summary: v => ({ 30: t("short"), 60: "", 120: t("long"), 240: t("very long") })[v] },
+  { key: "hills", race: "hills", icon: ROWS.hills, label: "Hills", def: 60, options: () => [[0, t("Flat")], [30, t("Rolling")], [60, t("Hilly")], [90, t("Mountains")]],
+    summary: v => ({ 0: t("flat"), 30: t("rolling"), 60: "", 90: t("mountains") })[v] },
+  { key: "collisions", race: "collisions", icon: ROWS.collisions, label: "Collisions", def: 0, options: () => [[0, t("Off")], [1, t("On")]], summary: v => v ? t("collisions on") : "" },
 ];
 
 // The race the settings pick: {track: "circuit", car: "gt", laps: 5, ...}, by each option's `race` name.
@@ -51,8 +54,9 @@ const ACTIONS = {
   room: (g, a) => g.room === null && Number.isInteger(a.room) && typeof a.a === "string" ? { ...g, room: a.room, a: a.a.slice(0, 200) } : null,
   // The finish order, by name, fastest first.
   result: (g, a) => g.room !== null && Array.isArray(a.places) ? { ...g, places: a.places.map(n => String(n).slice(0, 24)).slice(0, 32), done: true } : null,
-  // The race couldn't be set up (no server): the game ends with nobody winning.
-  failed: (g, a) => ({ ...g, error: String(a.why || "The race server didn't answer.").slice(0, 120), done: true }),
+  // The race couldn't be set up (no server): the game ends with nobody winning. `why` is a msg or plain text.
+  failed: (g, a) => ({ ...g, error: a.why && typeof a.why.k === "string" ? msg(a.why.k.slice(0, 120), { n: Number(a.why.v?.n) || 0 })
+    : a.why ? String(a.why).slice(0, 120) : msg("The race server didn't answer."), done: true }),
 };
 
 // Only the first seat's device speaks for the race.

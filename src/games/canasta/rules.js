@@ -5,6 +5,9 @@
 // alternating; with two players each is a team of one. Seats past the people's are computers, which
 // the host plays through tick, a step at a time. Everything random comes from the seed in the state.
 import { botStep, botTake } from "./bot.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("canasta");
 
 export const JOKER = 104, DECK = 108;
 export const rank = c => c >= JOKER ? 0 : c % 13 + 1;      // 0 for a joker
@@ -25,11 +28,11 @@ const NEXT_HAND_MS = 30000;   // the scores stay up this long unless someone dea
 
 export const TARGETS = [1500, 3000, 5000];
 export const SETTINGS = [
-  { key: "table", label: "Table", def: 4, options: () => [[4, "Four, in partnerships"], [2, "Two, head to head"]],
-    summary: (v, n) => v === 2 && n <= 2 ? "head to head" : "partnerships" },
-  { key: "target", label: "Game to", def: 5000, options: () => TARGETS.map(v => [v, String(v)]), summary: v => `to ${v}` },
-  { key: "pair", label: "Two people", def: 0, options: () => [[0, "Against each other"], [1, "As partners"]],
-    summary: (v, n, st) => n === 2 && st.table !== 2 && v ? "people as partners" : "", hidden: st => st.table === 2 },
+  { key: "table", label: "Table", def: 4, options: () => [[4, t("Four, in partnerships")], [2, t("Two, head to head")]],
+    summary: (v, n) => v === 2 && n <= 2 ? t("head to head") : t("partnerships") },
+  { key: "target", label: "Game to", def: 5000, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("to {v}", { v: String(v) }) },
+  { key: "pair", label: "Two people", def: 0, options: () => [[0, t("Against each other")], [1, t("As partners")]],
+    summary: (v, n, st) => n === 2 && st.table !== 2 && v ? t("people as partners") : "", hidden: st => st.table === 2 },
 ];
 
 // The smallest initial meld for a team with this score.

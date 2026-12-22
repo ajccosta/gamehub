@@ -8,6 +8,9 @@
 import { COLS, HEIGHTS, PAIRINGS, options } from "./rules.js";
 import { SHAPES, pic, die, colColor } from "./art.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("cantanhede");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -129,8 +132,8 @@ function draw(g, { dice, rolling, bust, fresh }) {
   if (live && g.dice) {
     options(g, g.dice).forEach((sums, i) => {
       const b = el("button", "ch-pick");
-      b.innerHTML = sums.map(c => `<span class="ch-sum" style="--cc:${colColor(c)}">${c}</span>`).join(`<span class="ch-and">and</span>`);
-      b.setAttribute("aria-label", `Move up ${sums.join(" and ")}`);
+      b.innerHTML = sums.map(c => `<span class="ch-sum" style="--cc:${colColor(c)}">${c}</span>`).join(`<span class="ch-and">${tx("and")}</span>`);
+      b.setAttribute("aria-label", sums.length > 1 ? tx("Move up {a} and {b}", { a: sums[0], b: sums[1] }) : tx("Move up {a}", { a: sums[0] }));
       b.classList.toggle("hinted", !!hinted && hinted.type === "pick" && hinted.i === i);
       b.addEventListener("click", () => { preview = null; ctx.act({ type: "pick", i }); });
       const show = on => { preview = on ? sums : null; drawBoard(g, { ghost: preview }); ringDice(g.dice, on ? sums : null); };
@@ -140,11 +143,11 @@ function draw(g, { dice, rolling, bust, fresh }) {
     });
   } else if (live) {
     const roll = el("button", "ch-roll primary");
-    roll.innerHTML = `<span class="ch-roll-dice">${die(4).repeat(2)}</span>Roll`;
+    roll.innerHTML = `<span class="ch-roll-dice">${die(4).repeat(2)}</span>${tx("Roll")}`;
     roll.addEventListener("click", () => ctx.act({ type: "roll" }));
     btns.push(roll);
     if (Object.keys(g.runners).length) {
-      const stop = el("button", "ch-stop", "Stop");
+      const stop = el("button", "ch-stop", tx("Stop"));
       stop.addEventListener("click", () => ctx.act({ type: "stop" }));
       btns.push(stop);
     }
@@ -153,9 +156,9 @@ function draw(g, { dice, rolling, bust, fresh }) {
   buttons.replaceChildren(...btns);
   buttons.hidden = !btns.length;
   const n = Object.keys(g.runners).length;
-  hint.textContent = bust ? "Bust! No pair fits: the runners go home." :
-    !live ? "" : g.dice ? "Pick how to pair the dice" :
-    n ? `${n} of 3 runners out. Roll on, or stop to keep the climb` : "Roll four dice";
+  hint.textContent = bust ? tx("Bust! No pair fits: the runners go home.") :
+    !live ? "" : g.dice ? tx("Pick how to pair the dice") :
+    n ? tx("{n} of 3 runners out. Roll on, or stop to keep the climb", { n }) : tx("Roll four dice");
   hint.classList.toggle("bad", !!bust);
 }
 
@@ -169,7 +172,7 @@ function drawDice(values, rolling, spent) {
     d.classList.remove("rolling");
     if (rolling) { void d.offsetWidth; d.style.setProperty("--k", k); d.classList.add("rolling"); }
   });
-  diceEl.setAttribute("aria-label", values ? `Dice: ${values.join(", ")}` : "Dice not rolled");
+  diceEl.setAttribute("aria-label", values ? tx("Dice: {dice}", { dice: values.join(", ") }) : tx("Dice not rolled"));
 }
 // Rings the dice that make each of these sums in the sum's colour (the first pairing that does).
 function ringDice(values, sums) {

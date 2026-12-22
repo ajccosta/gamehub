@@ -5,6 +5,8 @@
 // for #stage, and styles.css (`body.stage-only`) hides the hub around it, so both ways look the same.
 // Nothing moves in the DOM: a game running in a frame would reload.
 
+import { t, onLanguage } from "./i18n.js";
+
 // `doc` and `wait` are for the test, which has no browser.
 export function makeScreen(doc, wait = 600) {
   const root = doc.documentElement, body = doc.body, stage = doc.getElementById("stage");
@@ -63,7 +65,7 @@ export function makeScreen(doc, wait = 600) {
     stage.style.setProperty("--fs-exit-top", only && option && option.exitTop || "0px");
     const b = doc.getElementById("fullscreen");
     b.setAttribute("aria-pressed", on);
-    b.title = b.ariaLabel = on ? "Exit full screen" : "Full screen";
+    b.title = b.ariaLabel = on ? t("Exit full screen") : t("Full screen");
     // The button took the keyboard from a game in a frame: give it back.
     const frame = only !== was && stage.querySelector("iframe");
     if (frame) frame.focus();
@@ -74,6 +76,7 @@ export function makeScreen(doc, wait = 600) {
   }
   doc.addEventListener("fullscreenchange", changed);
   doc.addEventListener("webkitfullscreenchange", changed);
+  onLanguage(sync);
 
   return { isFullscreen, toggle, holdStage };
 }

@@ -3,16 +3,24 @@ import { SETTINGS, newGame, act, removePlayer, turnOf, publicVP, totalVP, handSi
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
 
-// One line per phase for the status bar: [what you see on your move, what everyone else sees].
+const { t } = scope("settlers");
+
+// One line per phase for the status bar: [what you see on your move, the same for another player on
+// this device, what everyone else sees]. `v` is {name, n}: the player and how many cards they owe.
 const STATUS = {
-  setup: (g, n) => g.setup.v === -1 ? [`place a settlement`, `${n} is placing a settlement`] : [`build a road from it`, `${n} is placing a road`],
-  roll: (g, n) => [`roll the dice`, `${n} is about to roll`],
-  discard: (g, n, s) => [`discard ${g.discard[s]} cards`, `${n} is discarding`],
-  robber: (g, n) => [`move the robber`, `${n} is moving the robber`],
-  steal: (g, n) => [`pick someone to steal from`, `${n} is stealing`],
-  main: (g, n) => [g.offer ? "waiting on your offer" : "build, trade or end your turn", g.offer ? `${n} is offering a trade` : `${n} is building and trading`],
-  roads: (g, n) => [`place ${g.free} free road${g.free > 1 ? "s" : ""}`, `${n} is building roads`],
+  setup: (g, v) => g.setup.v === -1
+    ? [t("Your turn: place a settlement"), t("{name}'s turn: place a settlement", v), t("{name} is placing a settlement…", v)]
+    : [t("Your turn: build a road from it"), t("{name}'s turn: build a road from it", v), t("{name} is placing a road…", v)],
+  roll: (g, v) => [t("Your turn: roll the dice"), t("{name}'s turn: roll the dice", v), t("{name} is about to roll…", v)],
+  discard: (g, v) => [t("Your turn: discard {n} {n|card|cards}", v), t("{name}'s turn: discard {n} {n|card|cards}", v), t("{name} is discarding…", v)],
+  robber: (g, v) => [t("Your turn: move the robber"), t("{name}'s turn: move the robber", v), t("{name} is moving the robber…", v)],
+  steal: (g, v) => [t("Your turn: pick someone to steal from"), t("{name}'s turn: pick someone to steal from", v), t("{name} is stealing…", v)],
+  main: (g, v) => g.offer
+    ? [t("Your turn: waiting on your offer"), t("{name}'s turn: waiting on your offer", v), t("{name} is offering a trade…", v)]
+    : [t("Your turn: build, trade or end your turn"), t("{name}'s turn: build, trade or end your turn", v), t("{name} is building and trading…", v)],
+  roads: (g, v) => [t("Your turn: place {n} free {n|road|roads}", { n: g.free }), t("{name}'s turn: place {n} free {n|road|roads}", { ...v, n: g.free }), t("{name} is building roads…", v)],
 };
 
 export default {
@@ -41,22 +49,22 @@ export default {
   score: (g, i) => String(publicVP(g, i)),
   note: (g, i) => g.players[i].out ? "" : `${handSize(g.players[i].hand)} 🃏`,
   status(g, ctx) {
-    if (g.winner !== -1) return "Game over";
+    if (g.winner !== -1) return t("Game over");
     // While discarding, anyone here who still owes cards is on the move, whoever's listed first.
     const owing = g.phase === "discard" ? ctx.mine.find(i => g.discard[i]) : undefined;
     const s = owing ?? turnOf(g), p = g.players[s];
-    const [mine, theirs] = STATUS[g.phase](g, p.name, s);
+    const [mine, named, theirs] = STATUS[g.phase](g, { name: p.name, n: g.discard?.[s] || 0 });
     if (!ctx.mine.includes(s)) {
       // Someone else's move, but an offer you could answer is worth saying.
-      if (g.offer && ctx.mine.some(i => i !== g.turn)) return `${p.name} offers a trade`;
-      return theirs + "…";
+      if (g.offer && ctx.mine.some(i => i !== g.turn)) return t("{name} offers a trade", { name: p.name });
+      return theirs;
     }
-    return `${ctx.you(s) ? "Your" : p.name + "'s"} turn: ${mine}`;
+    return ctx.you(s) ? mine : named;
   },
   result(g) {
     if (g.winner === -1) return null;
     const ranked = g.players.map((p, i) => i).sort((a, b) => totalVP(g, b) - totalVP(g, a));
-    return { winners: [g.winner], lines: ranked.map(i => `${g.players[i].name}: ${totalVP(g, i)} points${g.players[i].out ? " (left)" : ""}`) };
+    return { winners: [g.winner], lines: ranked.map(i => t("{name}: {n} {n|point|points}", { name: g.players[i].name, n: totalVP(g, i) }) + (g.players[i].out ? t(" (left)") : "")) };
   },
   view,
   demo,

@@ -6,6 +6,10 @@
 // west), W0 W1 W2 on the west (south to north). Positions 0–11 in that order. A city covers all three
 // segments of its edges, a road the middle one, and fields whatever's left.
 
+import { scope, many } from "../../i18n.js";
+
+const { t: tx, msg } = scope("lissabonne");
+
 // ---- The tiles ----------------------------------------------------------------------------------
 const SIDES = "NESW";
 const pos = name => name.length === 1 ? [0, 1, 2].map(i => SIDES.indexOf(name) * 3 + i) : [SIDES.indexOf(name[0]) * 3 + Number(name[1])];
@@ -55,10 +59,10 @@ export const TILES = Object.fromEntries(SET.map(([k, count, specs]) => {
 }));
 
 export const SETTINGS = [
-  { key: "farmers", label: "Farmers", def: 1, options: () => [[1, "On"], [0, "Off"]],
-    summary: v => v ? "" : "no farmers" },
-  { key: "length", label: "Tiles", def: 72, options: () => [[72, "All 72"], [40, "Quick (40)"]],
-    summary: v => v < 72 ? `quick game (${v} tiles)` : "" },
+  { key: "farmers", label: "Farmers", def: 1, options: () => [[1, tx("On")], [0, tx("Off")]],
+    summary: v => v ? "" : tx("no farmers") },
+  { key: "length", label: "Tiles", def: 72, options: () => [[72, tx("All 72")], [40, tx("Quick (40)")]],
+    summary: v => v < 72 ? tx("quick game ({v} tiles)", { v }) : "" },
 ];
 export const FOLLOWERS = 7;
 
@@ -129,7 +133,7 @@ function draw(g) {
     const k = g.deck.pop();
     if (spots(g, k).length) { g.tile = k; return; }
     g.discarded++;
-    g.log.push(`A tile that fit nowhere was put aside`);
+    g.log.push(msg("A tile that fit nowhere was put aside"));
   }
   finish(g);
 }
@@ -190,11 +194,17 @@ export function owners(a) {
   const most = Math.max(0, ...Object.values(n));
   return most ? Object.keys(n).filter(s => n[s] === most).map(Number) : [];
 }
-const NAMES = { road: "road", city: "city", cloister: "cloister", field: "field" };
+// What the log says of an area scored: finished, and still open at the end.
+const SCORED = {
+  road: [v => msg("{names} +{n} for a road", v), v => msg("{names} +{n} for an unfinished road", v)],
+  city: [v => msg("{names} +{n} for a city", v), v => msg("{names} +{n} for an unfinished city", v)],
+  cloister: [v => msg("{names} +{n} for a cloister", v), v => msg("{names} +{n} for an unfinished cloister", v)],
+  field: [v => msg("{names} +{n} for a field", v), v => msg("{names} +{n} for an unfinished field", v)],
+};
 function award(g, a, ended) {
   const pts = worth(a), who = owners(a);
   for (const s of who) g.players[s].score += pts;
-  if (who.length && pts) g.log.push(`${who.map(s => g.players[s].name).join(" & ")} +${pts} for a${ended && a.open ? "n unfinished" : ""} ${NAMES[a.t]}`);
+  if (who.length && pts) g.log.push(SCORED[a.t][ended && a.open ? 1 : 0]({ names: many(who.map(s => g.players[s].name), " & "), n: pts }));
   return who.length ? { pts, who, t: a.t } : null;
 }
 // Followers go back to their players.
@@ -270,7 +280,7 @@ export function removePlayer(g, seat) {
   if (!g.players[seat] || g.players[seat].out || g.winner !== -1) return g;
   const n = clone(g);
   n.players[seat].out = true;
-  n.log.push(`${n.players[seat].name} left`);
+  n.log.push(msg("{name} left", { name: n.players[seat].name }));
   const live = alive(n);
   if (live.length === 1) { n.done = true; n.phase = "done"; n.winners = live; n.winner = live[0]; return n; }
   if (n.turn === seat) {

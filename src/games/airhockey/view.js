@@ -11,6 +11,9 @@
 import * as rules from "./rules.js";
 import * as art from "./art.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("airhockey");
 
 export const view = makeView(rules, art);
 
@@ -154,7 +157,7 @@ export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance
     const near = flip ? 1 : 0, far = 1 - near, col = i => G.players[i].color || "#888";
     const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
     if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
-    const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) ? "Goal!" : mine.length ? "Conceded" : `${G.players[l.side].name} scores`) : "";
+    const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) ? tx("Goal!") : mine.length ? tx("Conceded") : tx("{name} scores", { name: G.players[l.side].name })) : "";
     if (msgEl.textContent !== msg) msgEl.textContent = msg;
   }
 

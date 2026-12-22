@@ -1,8 +1,11 @@
 // Agricoula: the hub-facing module (see games/index.js for the shape).
-import { SETTINGS, SPACES, ROUNDS, HARVESTS, newGame, act, removePlayer, turnOf, scoreSheet, need } from "./rules.js";
+import { SETTINGS, SPACES, ROUNDS, HARVESTS, newGame, act, removePlayer, turnOf, scoreSheet, need, low } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope, many } from "../../i18n.js";
+
+const { t, tr } = scope("agricouve");
 
 const nextHarvest = g => HARVESTS.find(r => r >= g.round);
 
@@ -35,24 +38,26 @@ export default {
   score: (g, i) => String(scoreSheet(g.players[i]).total),
   note: (g, i) => { const p = g.players[i]; return p.out ? "" : `${p.people}👤 ${p.goods.food}🍲`; },
   status(g, ctx) {
-    if (g.done) return "Game over";
-    const round = `Round ${g.round}/${ROUNDS}`, h = nextHarvest(g);
-    const when = h === g.round ? "harvest after this round" : `harvest after round ${h}`;
+    if (g.done) return t("Game over");
+    const round = t("Round {n}/{total}", { n: g.round, total: ROUNDS }), h = nextHarvest(g);
+    const when = h === g.round ? t("harvest after this round") : t("harvest after round {n}", { n: h });
     if (g.phase === "feed") {
       const mine = ctx.mine.filter(s => !g.players[s].fed);
-      if (!mine.length) return `${round} · Harvest: waiting for ${g.players.filter(p => !p.fed).map(p => p.name).join(", ")} to eat…`;
+      if (!mine.length) return `${round} · ${t("Harvest: waiting for {names} to eat…", { names: many(g.players.filter(p => !p.fed).map(p => p.name)) })}`;
       const s = mine[0], p = g.players[s];
-      return `${round} · Harvest: ${ctx.you(s) ? "feed your family" : `feed ${p.name}'s family`} (${need(p)} 🍲)`;
+      return `${round} · ${ctx.you(s) ? t("Harvest: feed your family ({n} 🍲)", { n: need(p) }) : t("Harvest: feed {name}'s family ({n} 🍲)", { name: p.name, n: need(p) })}`;
     }
     const p = g.players[g.turn];
-    if (!ctx.mine.includes(g.turn)) return `${round} · ${p.name} is ${g.doing ? `on ${SPACES[g.doing.space].name}` : "choosing a space"}… · ${when}`;
-    const who = ctx.you(g.turn) ? "Your" : p.name + "'s";
-    return `${round} · ${who} turn: ${g.doing ? SPACES[g.doing.space].name.toLowerCase() : "pick an action space"} · ${when}`;
+    if (!ctx.mine.includes(g.turn)) return `${round} · ${g.doing ? t("{name} is on {space}…", { name: p.name, space: tr(SPACES[g.doing.space].name) }) : t("{name} is choosing a space…", { name: p.name })} · ${when}`;
+    const mine = ctx.you(g.turn), space = g.doing && low(SPACES[g.doing.space].name);
+    const what = space ? (mine ? t("Your turn: {space}", { space }) : t("{name}'s turn: {space}", { name: p.name, space }))
+      : mine ? t("Your turn: pick an action space") : t("{name}'s turn: pick an action space", { name: p.name });
+    return `${round} · ${what} · ${when}`;
   },
   result(g) {
     if (!g.done) return null;
     const ranked = g.players.map((_, i) => i).filter(i => !g.players[i].out).sort((a, b) => scoreSheet(g.players[b]).total - scoreSheet(g.players[a]).total);
-    return { winners: g.winners, lines: ranked.map(i => `${g.players[i].name}: ${scoreSheet(g.players[i]).total} points`) };
+    return { winners: g.winners, lines: ranked.map(i => t("{name}: {n} {n|point|points}", { name: g.players[i].name, n: scoreSheet(g.players[i]).total })) };
   },
   view,
   demo,

@@ -9,6 +9,9 @@ import { hole, cup, ball, bar, COLORS } from "./art.js";
 import { makeBoard, orient, group, put } from "../board.js";
 import { slingshot, replay } from "../slingshot.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t: tx, tr } = scope("minigolf");
 
 const PULL = 0.006;   // putt speed per course unit pulled back
 const MSG_MS = 1600;
@@ -64,11 +67,11 @@ const mySeat = () => { const s = G ? turnOf(G) : -1; return s >= 0 && ctx.mine.i
 
 function words(g) {
   const l = g.last;
-  if (l.type === "wet") return "Splash! +1";
-  if (l.type === "cap") return "Picked up";
+  if (l.type === "wet") return tx("Splash! +1");
+  if (l.type === "cap") return tx("Picked up");
   if (l.type !== "in") return "";
-  if (l.n === 1) return "Hole in one!";
-  return { [-3]: "Albatross!", [-2]: "Eagle!", [-1]: "Birdie!", 0: "Par", 1: "Bogey" }[l.n - l.par] || "In";
+  if (l.n === 1) return tx("Hole in one!");
+  return { [-3]: tx("Albatross!"), [-2]: tx("Eagle!"), [-1]: tx("Birdie!"), 0: tx("Par"), 1: tx("Bogey") }[l.n - l.par] || tx("In");
 }
 
 function startReplay(g) {
@@ -119,8 +122,8 @@ function draw(at, now) {
   ringEl.classList.toggle("on", mySeat() >= 0);
   shot.draw();
   // The hole, and the computers' strokes (the player strip only lists people).
-  const cpus = g.players.map((p, i) => p.cpu && !p.out ? `<i><em style="background:${p.color}"></em>${p.name}: ${total(g, i)}</i>` : "").join("");
-  const hud = g.done ? "" : `<b>Hole ${g.hole + 1}<small>/${g.holes.length}</small></b><span>${HOLES[holeOf(g)].name} · par ${HOLES[holeOf(g)].par}</span>${cpus}`;
+  const cpus = g.players.map((p, i) => p.cpu && !p.out ? `<i><em style="background:${p.color}"></em>${who(p.name)}: ${total(g, i)}</i>` : "").join("");
+  const hud = g.done ? "" : `<b>${tx("Hole {n}", { n: g.hole + 1 })}<small>/${g.holes.length}</small></b><span>${tx("{hole} · par {par}", { hole: tr(HOLES[holeOf(g)].name), par: HOLES[holeOf(g)].par })}</span>${cpus}`;
   if (hudEl.innerHTML !== hud) hudEl.innerHTML = hud;
   const text = at ? "" : msg && msg.text && now - msg.at < MSG_MS ? msg.text : "";
   if (msgEl.textContent !== text) msgEl.textContent = text;

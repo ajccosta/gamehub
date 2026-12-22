@@ -3,9 +3,12 @@
 // best line through its own actions and its teammates' turns alike. The end-of-turn draws are chance:
 // the decks' unknown order is reshuffled a few ways (the true order stays hidden from the search).
 // Positions are the game state itself, with `sim` set so the draws wait for chance().
-import { legal, apply, clone, turnOf, cubesAt, cubesIn, cityColor, cureCost, cityName, draw, N, COLORS, DISEASES, CUBES,
+import { legal, apply, clone, turnOf, cubesAt, cubesIn, cityColor, cureCost, cityName, draw, N, COLORS, COLOURS, CUBES,
   MAX_OUTBREAKS, RATE, HAND, EPIDEMIC } from "./rules.js";
 import { DIST, NB } from "./map.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("pandemonio");
 
 // One entry per kind of action: its fields packed into a move number as [type, a, b].
 const KINDS = [
@@ -60,16 +63,16 @@ export const ai = {
   describe(m, g) {
     const a = unpack(m), p = g.turn;
     switch (a.t) {
-      case "drive": case "shuttle": return `${a.t === "drive" ? "Drive" : "Shuttle"} to ${cityName(a.to)}`;
-      case "direct": case "charter": case "fly": return `Fly to ${cityName(a.to)}`;
-      case "build": return `Station in ${cityName(g.at[p])}`;
-      case "treat": return `Treat ${DISEASES[a.d].toLowerCase()}`;
-      case "give": return `Give ${cityName(a.card)}`;
-      case "take": return `Take ${cityName(a.card)}`;
-      case "cure": return `Cure ${DISEASES[a.d].toLowerCase()}`;
-      case "dispatch": return `Send ${g.players[a.who].name} to ${cityName(a.to)}`;
-      case "discard": return `Discard ${cityName(a.card)}`;
-      default: return "End turn";
+      case "drive": case "shuttle": return a.t === "drive" ? t("Drive to {city}", { city: cityName(a.to) }) : t("Shuttle to {city}", { city: cityName(a.to) });
+      case "direct": case "charter": case "fly": return t("Fly to {city}", { city: cityName(a.to) });
+      case "build": return t("Station in {city}", { city: cityName(g.at[p]) });
+      case "treat": return t("Treat {colour}", { colour: COLOURS[a.d] });
+      case "give": return t("Give {city}", { city: cityName(a.card) });
+      case "take": return t("Take {city}", { city: cityName(a.card) });
+      case "cure": return t("Cure {colour}", { colour: COLOURS[a.d] });
+      case "dispatch": return t("Send {name} to {city}", { name: g.players[a.who].name, city: cityName(a.to) });
+      case "discard": return t("Discard {city}", { city: cityName(a.card) });
+      default: return t("End turn");
     }
   },
 };

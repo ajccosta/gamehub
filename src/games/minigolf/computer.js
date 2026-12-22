@@ -4,8 +4,11 @@
 import { W, H, HOLES } from "./holes.js";
 import { R, WALL, MAX_PUTT, roll, segments, onFelt } from "./course.js";
 import { nextSeed } from "../bodies.js";
+import { scope } from "../../i18n.js";
 
-export const SKILLS = [["Gentle", .16, 8], ["Steady", .06, 24], ["Sharp", .015, 60]]; // [name, aim noise, tries]
+const { msg } = scope("minigolf");
+
+export const SKILLS = [[msg("Gentle"), .16, 8], [msg("Steady"), .06, 24], [msg("Sharp"), .015, 60]]; // [name, aim noise, tries]
 const CELL = 2, NX = W / CELL, NY = H / CELL, FAR = 1e9;
 const REACH = 444;                            // how far a putt rolls on the felt per unit of speed
 

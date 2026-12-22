@@ -4,6 +4,9 @@
 import { HABITATS, HAB, ANIMALS, ANIMAL, TILES, spots, homes, threeOf, scores, cardFor, unkey } from "./rules.js";
 import { el } from "../../utils.js";
 import { camera } from "../camera.js";
+import { scope, many } from "../../i18n.js";
+
+const { t: tx, tr } = scope("cascais");
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}, text) => {
@@ -61,7 +64,7 @@ export const view = {
     pick = preview = wipe = null; seen = ""; shown = -1;
     const root = el("div", "cs");
     ui.wrap = el("div", "cs-mapwrap");
-    ui.map = svg("svg", { class: "cs-map", role: "img", "aria-label": "The landscape" });
+    ui.map = svg("svg", { class: "cs-map", role: "img", "aria-label": tx("The landscape") });
     ui.layer = svg("g");
     ui.map.append(ui.layer);
     ui.whose = el("div", "cs-whose");
@@ -89,14 +92,14 @@ export const view = {
     drawMarket(g, ctx, mine);
     drawAsk(g, ctx, mine, here);
     drawCards(g, seat);
-    ui.log.replaceChildren(...g.log.slice(-5).reverse().map(t => el("li", null, t)));
+    ui.log.replaceChildren(...g.log.slice(-5).reverse().map(line => el("li", null, tr(line))));
   },
 };
 
 function drawBoard(g, ctx, seat, here) {
   const p = g.players[seat], board = p.board, L = ui.layer;
   L.replaceChildren();
-  ui.whose.textContent = ctx.you(seat) ? "Your landscape" : `${p.name}'s landscape`;
+  ui.whose.textContent = ctx.you(seat) ? tx("Your landscape") : tx("{name}'s landscape", { name: p.name });
   ui.whose.style.setProperty("--c", p.color);
   const cells = Object.keys(board);
   for (const k of cells) {
@@ -115,7 +118,7 @@ function drawBoard(g, ctx, seat, here) {
       const [x, y] = center(k), on = preview && preview.k === k;
       if (on) L.append(tileArt(t, preview.rot, x, y));
       const h = svg("polygon", { points: poly([0, 1, 2, 3, 4, 5], S - 4), transform: `translate(${x} ${y})`, class: "cs-spot" + (on ? " on" : "") });
-      tap(h, on ? "Turn the tile" : "Try the tile here", () => {
+      tap(h, on ? tx("Turn the tile") : tx("Try the tile here"), () => {
         if (on) { if (!single) preview.rot = (preview.rot + 1) % 6; }
         else preview = { k, rot: preview ? preview.rot : 0 };
         redraw();
@@ -127,7 +130,7 @@ function drawBoard(g, ctx, seat, here) {
     for (const k of homes(board, g.hold)) {
       const [x, y] = center(k), c = svg("circle", { cx: x, cy: y, r: 30, class: "cs-home" });
       c.style.setProperty("--c", p.color);
-      L.append(tap(c, `Put the ${ANIMALS[g.hold].name.toLowerCase()} here`, () => ctx.act({ type: "token", at: k })));
+      L.append(tap(c, tx("Put {animal} here", { animal: ANIMALS[g.hold].the }), () => ctx.act({ type: "token", at: k })));
     }
   }
   const pts = extent.map(center), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
@@ -148,13 +151,14 @@ function drawMarket(g, ctx, mine) {
       const pic = svg("svg", { viewBox: `${-W / 2 - 2} ${-S - 2} ${W + 4} ${2 * S + 4}`, "aria-hidden": "true" });
       pic.append(tileArt(t, pick && pick.tile === i && preview ? preview.rot : 0, 0, 0));
       tb.append(pic);
-      tb.setAttribute("aria-label", `Tile: ${TILES[t].h.map(h => HABITATS[h].name).join(" and ")}, for ${TILES[t].w.map(a => ANIMALS[a].name).join(", ")}`);
+      const [a, b] = TILES[t].h.map(h => HABITATS[h].name), animals = many(TILES[t].w.map(a => ANIMALS[a].name), ", ");
+      tb.setAttribute("aria-label", b ? tx("Tile: {a} and {b}, for {animals}", { a, b, animals }) : tx("Tile: {a}, for {animals}", { a, animals }));
     }
     tb.disabled = !picking || t === null || !!wipe;
     tb.addEventListener("click", () => { pick = { tile: i, token: i }; redraw(); });
     const wb = el("button", "cs-mtoken" + (pick && pick.token === i ? " on" : "") + (wipe && wipe.includes(i) ? " marked" : "") + (w ? "" : " gone"), w ? icon(w) : "");
     wb.type = "button";
-    if (w) wb.setAttribute("aria-label", ANIMALS[w].name);
+    if (w) wb.setAttribute("aria-label", tr(ANIMALS[w].name));
     wb.disabled = !picking || !w;
     wb.addEventListener("click", () => {
       if (wipe) wipe = wipe.includes(i) ? wipe.filter(x => x !== i) : [...wipe, i];
@@ -173,38 +177,38 @@ function drawAsk(g, ctx, mine, here) {
   const btn = (label, fn, cls = null) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", fn); return b; };
   const hint = text => el("p", "cs-hint", text);
   const row = (...kids) => { const r = el("div", "cs-btns"); r.append(...kids.filter(Boolean)); return r; };
-  if (g.done) { a.append(hint("Every landscape is finished.")); return; }
-  if (!mine) { a.append(hint(`${p.name} is ${g.phase === "pick" ? "choosing from the market" : `placing a ${ANIMALS[g.hold].name.toLowerCase()}`}.`)); return; }
+  if (g.done) { a.append(hint(tx("Every landscape is finished."))); return; }
+  if (!mine) { a.append(hint(g.phase === "pick" ? tx("{name} is choosing from the market.", { name: p.name }) : tx("{name} is placing {animal}.", { name: p.name, animal: ANIMALS[g.hold].one }))); return; }
   if (g.phase === "token") {
-    const n = homes(p.board, g.hold).length;
+    const n = homes(p.board, g.hold).length, { the, one } = ANIMALS[g.hold];
     const held = el("div", "cs-held");
     held.append(el("span", "cs-mtoken on", icon(g.hold)),
-      hint(!here ? `Show your landscape to place the ${ANIMALS[g.hold].name.toLowerCase()}.` : n ? `Tap a glowing tile to put the ${ANIMALS[g.hold].name.toLowerCase()} there, or put it back.` : `No tile of yours takes a ${ANIMALS[g.hold].name.toLowerCase()}: put it back.`));
-    a.append(held, row(btn("Put it back", () => ctx.act({ type: "token", at: null }), "ghost")));
+      hint(!here ? tx("Show your landscape to place {animal}.", { animal: the }) : n ? tx("Tap a glowing tile to put {animal} there, or put it back.", { animal: the }) : tx("No tile of yours takes {animal}: put it back.", { animal: one })));
+    a.append(held, row(btn(tx("Put it back"), () => ctx.act({ type: "token", at: null }), "ghost")));
     return;
   }
   if (wipe) {
-    a.append(hint(`Tap the tokens to swap, for one 🌰 (you have ${p.nature}).`),
-      row(btn("Cancel", () => { wipe = null; redraw(); }, "ghost"),
-        Object.assign(btn(`Swap ${wipe.length || ""}`.trim(), () => { const slots = wipe; wipe = null; ctx.act({ type: "wipe", slots }); redraw(); }), { disabled: !wipe.length })));
+    a.append(hint(tx("Tap the tokens to swap, for one 🌰 (you have {n}).", { n: p.nature })),
+      row(btn(tx("Cancel"), () => { wipe = null; redraw(); }, "ghost"),
+        Object.assign(btn(wipe.length ? tx("Swap {n}", { n: wipe.length }) : tx("Swap"), () => { const slots = wipe; wipe = null; ctx.act({ type: "wipe", slots }); redraw(); }), { disabled: !wipe.length })));
     return;
   }
   const three = threeOf(g);
   const extras = row(
-    three && !g.culled && btn(`Swap the three ${icon(three)}`, () => { pick = preview = null; ctx.act({ type: "cull" }); }, "ghost"),
-    p.nature > 0 && btn("Swap tokens (🌰)", () => { wipe = []; pick = preview = null; redraw(); }, "ghost"));
+    three && !g.culled && btn(tx("Swap the three {icon}", { icon: icon(three) }), () => { pick = preview = null; ctx.act({ type: "cull" }); }, "ghost"),
+    p.nature > 0 && btn(tx("Swap tokens (🌰)"), () => { wipe = []; pick = preview = null; redraw(); }, "ghost"));
   if (!pick) {
-    a.append(hint(p.nature ? "Tap a pair in the market. With a chestnut you can take any tile with any token." : "Tap a pair in the market to take it."));
+    a.append(hint(p.nature ? tx("Tap a pair in the market. With a chestnut you can take any tile with any token.") : tx("Tap a pair in the market to take it.")));
     if (extras.children.length) a.append(extras);
     return;
   }
   const split = pick.token !== pick.tile, single = TILES[g.market.tiles[pick.tile]].h.length === 1;
-  a.append(hint(!here ? "Show your landscape to place the tile."
-    : (split ? "Tile and token from different pairs: costs 🌰. " : "") + (preview ? (single ? "Place it here?" : "Tap the tile to turn it, then Place.") : "Tap a glowing hex next to your landscape.")));
+  a.append(hint(!here ? tx("Show your landscape to place the tile.")
+    : (split ? tx("Tile and token from different pairs: costs 🌰.") + " " : "") + (preview ? (single ? tx("Place it here?") : tx("Tap the tile to turn it, then Place.")) : tx("Tap a glowing hex next to your landscape."))));
   a.append(row(
-    btn("Cancel", () => { pick = preview = null; redraw(); }, "ghost"),
-    !single && btn("Turn ⟳", () => { if (preview) preview.rot = (preview.rot + 1) % 6; redraw(); }, "ghost"),
-    Object.assign(btn("Place", () => {
+    btn(tx("Cancel"), () => { pick = preview = null; redraw(); }, "ghost"),
+    !single && btn(tx("Turn ⟳"), () => { if (preview) preview.rot = (preview.rot + 1) % 6; redraw(); }, "ghost"),
+    Object.assign(btn(tx("Place"), () => {
       if (!preview) return;
       const [q, r] = unkey(preview.k);
       ctx.act({ type: "take", tile: pick.tile, token: pick.token, q, r, rot: preview.rot });
@@ -222,24 +226,24 @@ function drawCards(g, seat) {
     return r;
   };
   const head = el("div", "cs-head");
-  head.append(el("span", null, `${g.players[seat].name}: ${s.total} points`));
+  head.append(el("span", null, tx("{name}: {n} points", { name: g.players[seat].name, n: s.total })));
   const cards = el("details", "cs-group");
   const sum = el("summary");
-  sum.append(el("span", null, "Wildlife"), el("b", null, String(ANIMAL.reduce((a, w) => a + s.animals[w], 0))));
+  sum.append(el("span", null, tx("Wildlife")), el("b", null, String(ANIMAL.reduce((a, w) => a + s.animals[w], 0))));
   cards.append(sum, ...ANIMAL.map(w => {
-    const card = cardFor(w, g.cards[w]), r = line(el("span", "cs-ic", icon(w)), `${card.name} (${card.set})`, String(s.animals[w]));
-    r.append(el("small", "cs-text", card.text));
+    const card = cardFor(w, g.cards[w]), r = line(el("span", "cs-ic", icon(w)), `${tr(card.name)} (${card.set})`, String(s.animals[w]));
+    r.append(el("small", "cs-text", tr(card.text)));
     return r;
   }));
   folding(cards, "wild");
   const land = el("details", "cs-group"), lsum = el("summary");
-  lsum.append(el("span", null, "Habitats"), el("b", null, String(HAB.reduce((a, h) => a + s.habitats[h] + s.bonus[h], 0))));
+  lsum.append(el("span", null, tx("Habitats")), el("b", null, String(HAB.reduce((a, h) => a + s.habitats[h] + s.bonus[h], 0))));
   land.append(lsum, ...HAB.map(h => {
     const sw = el("span", "cs-sw"); sw.style.background = HABITATS[h].color;
-    return line(sw, `${HABITATS[h].name}: largest ${s.habitats[h]}`, s.bonus[h] ? `${s.habitats[h]}+${s.bonus[h]}` : String(s.habitats[h]));
+    return line(sw, tx("{habitat}: largest {n}", { habitat: HABITATS[h].name, n: s.habitats[h] }), s.bonus[h] ? `${s.habitats[h]}+${s.bonus[h]}` : String(s.habitats[h]));
   }));
   folding(land, "land");
-  const nuts = line(el("span", "cs-ic", "🌰"), "Chestnuts", String(s.nature));
+  const nuts = line(el("span", "cs-ic", "🌰"), tx("Chestnuts"), String(s.nature));
   nuts.classList.add("cs-nuts");
   c.replaceChildren(head, cards, land, nuts);
 }

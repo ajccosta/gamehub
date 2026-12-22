@@ -7,6 +7,9 @@
 // fewer, everyone gets one last turn. Then tickets score their value if joined by your own routes and
 // lose it if not, and the longest continuous line earns a bonus.
 import { CITIES, ROUTES, TICKETS } from "./map.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("ribatejo");
 
 export { CITIES, ROUTES, TICKETS };
 export const COLORS = ["red", "orange", "yellow", "green", "blue", "purple", "black", "white"];
@@ -15,7 +18,7 @@ export const PER_COLOR = 12, LOCOS = 14, HAND = 4, FACEUP = 5, OFFER = 3, LAST =
 export const POINTS = [0, 1, 2, 4, 7, 10, 15];   // by route length
 
 export const SETTINGS = [
-  { key: "trains", label: "Carriages each", def: 30, options: () => [[20, "20 (quick)"], [30, "30"], [40, "40 (long)"]], summary: v => `${v} carriages` },
+  { key: "trains", label: "Carriages each", def: 30, options: () => [[20, tx("20 (quick)")], [30, "30"], [40, tx("40 (long)")]], summary: v => tx("{n} carriages", { n: v }) },
 ];
 
 const clone = g => JSON.parse(JSON.stringify(g));
@@ -137,7 +140,14 @@ export function turnOf(g) {
   if (g.phase === "setup") return g.players.findIndex(p => p.offer && !p.out);
   return g.turn;
 }
-const say = (g, s, text) => { g.log.push({ s, text }); if (g.log.length > 40) g.log.shift(); };
+// What the log says when a face-up card is taken.
+const TOOK = {
+  red: msg("{name} took a red card"), orange: msg("{name} took an orange card"), yellow: msg("{name} took a yellow card"),
+  green: msg("{name} took a green card"), blue: msg("{name} took a blue card"), purple: msg("{name} took a purple card"),
+  black: msg("{name} took a black card"), white: msg("{name} took a white card"), loco: msg("{name} took a locomotive"),
+};
+// `text` is a message in which {name} is the player.
+const say = (g, s, text) => { g.log.push({ s, text: { ...text, v: { ...text.v, name: g.players[s].name } } }); if (g.log.length > 40) g.log.shift(); };
 
 function nextTurn(g) {
   const s = g.turn, p = g.players[s];
@@ -146,7 +156,7 @@ function nextTurn(g) {
     if (--g.lastTurns <= 0) return finish(g);
   } else if (p.trains <= LAST) {
     g.final = s; g.lastTurns = active(g);
-    say(g, s, `is down to ${p.trains} carriage${p.trains === 1 ? "" : "s"}: everyone gets one last turn`);
+    say(g, s, msg("{name} is down to {n} {n|carriage|carriages}: everyone gets one last turn", { n: p.trains }));
   }
   if (active(g) < 2) return finish(g);
   do g.turn = (g.turn + 1) % g.players.length; while (g.players[g.turn].out);
@@ -173,7 +183,7 @@ export function act(g0, seat, a, now) {
     // Ordinary tickets go back under the pile; long ones leave the game.
     for (const t of p.offer) if (!ids.includes(t) && !TICKETS[t].long) g.tdeck.push(t);
     p.offer = null;
-    say(g, seat, `kept ${ids.length} ticket${ids.length > 1 ? "s" : ""}`);
+    say(g, seat, msg("{name} kept {n} {n|ticket|tickets}", { n: ids.length }));
     if (g.phase === "setup") {
       if (g.players.every(q => !q.offer || q.out)) { g.phase = "play"; g.turn = g.players.findIndex(q => !q.out); }
       return g;
@@ -186,13 +196,13 @@ export function act(g0, seat, a, now) {
     if (a.i === -1) {
       card = drawCard(g);
       if (!card) return null;
-      say(g, seat, "drew from the deck");
+      say(g, seat, msg("{name} drew from the deck"));
     } else {
       card = g.faceup[a.i];
       if (!Number.isInteger(a.i) || !card || (card === "loco" && g.drew)) return null;
       g.faceup[a.i] = null;
       p.shown[card]++;
-      say(g, seat, `took ${card === "loco" ? "a locomotive" : "a " + card + " card"}`);
+      say(g, seat, TOOK[card]);
       refill(g);
     }
     p.hand[card]++;
@@ -213,7 +223,7 @@ export function act(g0, seat, a, now) {
     const R = ROUTES[r];
     g.routes[r] = seat; p.trains -= R.len; p.points += POINTS[R.len];
     g.last = { s: seat, r };
-    say(g, seat, `claimed ${CITIES[R.a].name}–${CITIES[R.b].name} (+${POINTS[R.len]})`);
+    say(g, seat, msg("{name} claimed {a}–{b} (+{n})", { a: CITIES[R.a].name, b: CITIES[R.b].name, n: POINTS[R.len] }));
     if (!g.faceup.some(Boolean)) refill(g);
     return nextTurn(g);
   }
@@ -221,12 +231,12 @@ export function act(g0, seat, a, now) {
     if (!g.tdeck.length) return null;
     p.offer = g.tdeck.splice(0, OFFER);
     g.last = null;
-    say(g, seat, `drew ${p.offer.length} tickets`);
+    say(g, seat, msg("{name} drew {n} {n|ticket|tickets}", { n: p.offer.length }));
     return g;
   }
   if (a.t === "pass") {
     if (!stuck(g, seat)) return null;
-    say(g, seat, "passed");
+    say(g, seat, msg("{name} passed"));
     return nextTurn(g);
   }
   return null;
@@ -259,7 +269,7 @@ export function removePlayer(g0, seat) {
   p.out = true;
   if (p.offer) { for (const t of p.offer) if (!TICKETS[t].long) g.tdeck.push(t); p.offer = null; }
   for (const c of CARDS) { for (let k = 0; k < p.hand[c]; k++) g.discard.push(c); p.hand[c] = 0; }
-  say(g, seat, "left the game");
+  say(g, seat, msg("{name} left the game"));
   if (active(g) < 2) return finish(g);
   if (g.phase === "setup") {
     if (g.players.every(q => !q.offer || q.out)) { g.phase = "play"; g.turn = g.players.findIndex(q => !q.out); }

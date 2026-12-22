@@ -15,6 +15,9 @@ import { paint } from "./paint.js";
 import { look } from "./look.js";
 import { group, put } from "../board.js";
 import { el } from "../../utils.js";
+import { scope, language } from "../../i18n.js";
+
+const { t: tx, tr } = scope("minhocas");
 
 const CHARGE_MS = 1500;               // from no power to full
 const TURN_SPEED = .22;               // directions a ms, holding an aim key
@@ -24,12 +27,13 @@ const LIVE_MS = 90, RESEND_MS = 3000;
 const NS = "http://www.w3.org/2000/svg";
 
 let root, wrap, canvas, cx, front, back, L, cam, hud, tray, sheet, pad, msgEl, ctx, G, raf = 0;
-let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words;
+let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled;
 
 export const view = {
+  keep: true,   // the walk not sent yet and the replay outlive a change of language: render changes the texts
   mount(stage, c) {
     ctx = c;
-    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = null; sea = H; lastNow = 0;
+    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = labelled = null; sea = H; lastNow = 0;
     prefs = {};                       // each seat's last weapon, fuse and elevation, kept between turns
     theme = -1;
     root = el("div", "mn"); root.tabIndex = 0;
@@ -46,8 +50,8 @@ export const view = {
     root.append(wrap, sheet, tray, pad);
     stage.append(root);
     cam = look(front, [back, front], canvas, { grab: grabAim, tap });
-    for (const [k, label, title, fn] of [["−", "−", "Zoom out", () => cam.zoom(1 / 1.3)], ["+", "+", "Zoom in", () => cam.zoom(1.3)], ["c", buttonSvg("center", "mn-ico"), "Follow the action", () => cam.follow()]]) {
-      const b = el("button", "ghost small"); b.type = "button"; b.innerHTML = label; b.title = title; b.dataset.k = k;
+    for (const [k, label, fn] of [["−", "−", () => cam.zoom(1 / 1.3)], ["+", "+", () => cam.zoom(1.3)], ["c", buttonSvg("center", "mn-ico"), () => cam.follow()]]) {
+      const b = el("button", "ghost small"); b.type = "button"; b.innerHTML = label; b.dataset.k = k;
       b.addEventListener("click", fn); zoom.append(b);
     }
     buildPad();
@@ -67,6 +71,7 @@ export const view = {
       else { anim = null; showLand(g); sea = g.water; }
       if (!was || was.at !== g.at) { ctl = null; remote = null; closeSheet(); }
     }
+    if (labelled !== language()) label();
     drawTray();
     if (myTurn() && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
     if (!raf) raf = requestAnimationFrame(frame);
@@ -144,7 +149,7 @@ const FX = {
   ray: { ms: 180, draw: (e, k) => `<path d="M${e.x} ${e.y}L${e.x2} ${e.y2}" stroke="#fff3cf" stroke-width="2" opacity="${1 - k}"/>` },
   swing: { ms: 1, draw: () => "" },   // the bat itself: holding()
   puff: { ms: 500, draw: (e, k) => `<circle cx="${e.x}" cy="${e.y}" r="${6 + 16 * k}" fill="none" stroke="#7a4fb0" stroke-width="${4 * (1 - k)}"/>` },
-  rise: { ms: 1, start: () => say("The sea rises!"), draw: () => "" },
+  rise: { ms: 1, start: () => say(tx("The sea rises!")), draw: () => "" },
 };
 const say = t => { words = { t, at: ctx.now() }; };
 
@@ -166,7 +171,7 @@ function takeControl() {
   if (G.using) p.w = G.using;
   if (!ammoOf(G, seat, p.w) && !G.using) p.w = "bazooka";
   hold = {};
-  if (G.phase === "aim" && !G.using) { cam.follow(); if (ctx.mine.length > 1) say(`${G.players[seat].name}'s turn`); else say("Your turn"); }
+  if (G.phase === "aim" && !G.using) { cam.follow(); if (ctx.mine.length > 1) say(tx("{name}'s turn", { name: G.players[seat].name })); else say(tx("Your turn")); }
   drawTray();
 }
 
@@ -217,7 +222,7 @@ const end = () => { if (ctl && !ctl.sent) send({ t: "end" }); };
 function press() {
   if (!myTurn() || !legal() || ctl.power) return;
   const { p, spot } = ctl;
-  if (targets(p.w) && !spot) return say("Tap a spot on the map first");
+  if (targets(p.w) && !spot) return say(tx("Tap a spot on the map first"));
   if (charges(p.w)) ctl.power = 1; else fire();
 }
 function release() { if (ctl && ctl.power) fire(); }
@@ -252,7 +257,7 @@ function tap(x, y) {
   if (WEAPONS[ctl.p.w].kind === "teleport") {
     // The nearest height it fits at.
     const m = landOf(G), ok = v => v < G.water && fits(m, x, v), at = Array.from({ length: 80 }, (_, i) => y + (i % 2 ? 1 : -1) * Math.ceil(i / 2)).find(ok);
-    if (at === undefined || at < 0) return say("It doesn't fit there");
+    if (at === undefined || at < 0) return say(tx("It doesn't fit there"));
     y = at;
   }
   ctl.spot = { x, y };
@@ -288,7 +293,7 @@ function key(e) {
 function letGo() { hold = {}; if (ctl) ctl.power = 0; }
 
 function buildPad() {
-  const b = k => `<button type="button" data-do="${k}" class="mn-${k}" aria-label="${NAMES[k]}" title="${NAMES[k]}">${buttonSvg(k, "mn-sign")}</button>`;
+  const b = k => `<button type="button" data-do="${k}" class="mn-${k}">${buttonSvg(k, "mn-sign")}</button>`;
   pad.innerHTML = `${b("left")}${b("right")}<span>${b("jump")}${b("flip")}</span><span>${b("up")}${b("down")}</span>${b("fire")}`;
   for (const n of pad.querySelectorAll("button")) {
     const f = DO[n.dataset.do];
@@ -297,7 +302,19 @@ function buildPad() {
     n.addEventListener("contextmenu", e => e.preventDefault());
   }
 }
-const NAMES = { left: "Walk left", right: "Walk right", jump: "Jump", flip: "Backflip", up: "Aim up", down: "Aim down", fire: "Fire" };
+// What each button is called, by its data-do or, for the map's, its data-k.
+const NAMES = {
+  left: () => tx("Walk left"), right: () => tx("Walk right"), jump: () => tx("Jump"), flip: () => tx("Backflip"), up: () => tx("Aim up"), down: () => tx("Aim down"), fire: () => tx("Fire"),
+  "−": () => tx("Zoom out"), "+": () => tx("Zoom in"), c: () => tx("Follow the action"),
+};
+function label() {
+  labelled = language();
+  closeSheet();
+  for (const b of root.querySelectorAll(".mn-pad button, .mn-zoom button")) {
+    b.title = NAMES[b.dataset.do || b.dataset.k]();
+    b.setAttribute("aria-label", b.title);
+  }
+}
 
 const can = k => ctl && G.phase === "aim" && (G.using ? G.using === k : ammoOf(G, ctl.seat, k) !== 0);
 function choose(k) { if (!can(k) || ctl.power || ctl.sent) return; ctl.p.w = k; ctl.spot = null; drawTray(); }
@@ -320,14 +337,14 @@ function toggleSheet() {
   if (!ctl || G.phase !== "aim" || G.using) return closeSheet();
   sheet.hidden = !sheet.hidden;
   const left = k => { const n = ammoOf(G, ctl.seat, k); return n < 0 ? "∞" : n; };
-  sheet.innerHTML = WEAPON_KEYS.map(k => `<button type="button" data-w="${k}" class="mn-w${k === ctl.p.w ? " on" : ""}" ${can(k) ? "" : "disabled"}>${itemSvg(k, "mn-big")}<span>${WEAPONS[k].name}</span><small>${left(k)}</small></button>`).join("");
+  sheet.innerHTML = WEAPON_KEYS.map(k => `<button type="button" data-w="${k}" class="mn-w${k === ctl.p.w ? " on" : ""}" ${can(k) ? "" : "disabled"}>${itemSvg(k, "mn-big")}<span>${tr(WEAPONS[k].name)}</span><small>${left(k)}</small></button>`).join("");
 }
 function drawTray() {
   const on = myTurn() && ctl, html = !on ? "" : G.phase === "aim"
-    ? `<button type="button" data-do="picker" class="mn-w on" title="Choose a weapon">${itemSvg(ctl.p.w, "mn-ico")}<span>${WEAPONS[ctl.p.w].name}${G.using ? ` (${G.left} more)` : ""}</span></button>`
-      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-f="${f}" class="${f === ctl.p.f ? "on" : ""}" title="${f} second fuse">${f}</button>`).join("")}<small>s</small></span>` : "")
-      + `<button type="button" data-do="end" class="ghost small mn-end">Skip</button>`
-    : `<b>Get away!</b><button type="button" data-do="end" class="ghost small mn-end">Done</button>`;
+    ? `<button type="button" data-do="picker" class="mn-w on" title="${tx("Choose a weapon")}">${itemSvg(ctl.p.w, "mn-ico")}<span>${G.using ? tx("{weapon} ({n} more)", { weapon: tr(WEAPONS[ctl.p.w].name), n: G.left }) : tr(WEAPONS[ctl.p.w].name)}</span></button>`
+      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-f="${f}" class="${f === ctl.p.f ? "on" : ""}" title="${tx("{n} second fuse", { n: f })}">${f}</button>`).join("")}<small>s</small></span>` : "")
+      + `<button type="button" data-do="end" class="ghost small mn-end">${tx("Skip")}</button>`
+    : `<b>${tx("Get away!")}</b><button type="button" data-do="end" class="ghost small mn-end">${tx("Done")}</button>`;
   if (tray.dataset.html !== html) { tray.dataset.html = html; tray.innerHTML = html; }
   root.classList.toggle("mn-mine", mySeat() >= 0);
 }
@@ -433,8 +450,8 @@ function holding(who, a) {
 function drawHud(now) {
   const g = G, w = g.wind / MAX_WIND, left = g.done ? 0 : Math.max(0, Math.ceil((g.until - now) / 1000)), calm = anim || g.done;
   const span = g.phase === "aim" ? Math.min(left, g.time) : left;
-  const wind = `<svg class="mn-wind" viewBox="-32 -8 64 16" role="img" aria-label="Wind ${g.wind}"><path d="M0-6V6" stroke="currentColor" stroke-width="1"/><path d="M0-3H${26 * w}V3H0z" fill="#4a8fd0"/>${g.wind ? `<path d="M${26 * w}-6 ${26 * w + 6 * Math.sign(w)} 0 ${26 * w} 6z" fill="#4a8fd0"/>` : ""}</svg>`;
-  const html = `<b class="${span <= 5 && !calm ? "mn-late" : ""}">${calm ? "" : span}</b><span>Wind ${wind}</span><small>${g.round > SUDDEN ? "The sea is rising" : `Round ${g.round}`}</small>`;
+  const wind = `<svg class="mn-wind" viewBox="-32 -8 64 16" role="img" aria-label="${tx("Wind {n}", { n: g.wind })}"><path d="M0-6V6" stroke="currentColor" stroke-width="1"/><path d="M0-3H${26 * w}V3H0z" fill="#4a8fd0"/>${g.wind ? `<path d="M${26 * w}-6 ${26 * w + 6 * Math.sign(w)} 0 ${26 * w} 6z" fill="#4a8fd0"/>` : ""}</svg>`;
+  const html = `<b class="${span <= 5 && !calm ? "mn-late" : ""}">${calm ? "" : span}</b><span>${tx("Wind")} ${wind}</span><small>${g.round > SUDDEN ? tx("The sea is rising") : tx("Round {n}", { n: g.round })}</small>`;
   if (hud.dataset.html !== html) { hud.dataset.html = html; hud.innerHTML = html; }
   const t = words && now - words.at < 1500 ? words.t : "";
   if (msgEl.textContent !== t) msgEl.textContent = t;

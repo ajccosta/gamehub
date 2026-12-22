@@ -8,26 +8,30 @@
 // Cells are axial hex coordinates (q, r), keyed "q,r". g.board maps a key to its stack, bottom to
 // top, of pieces [seat, bug, n] (n tells copies of a bug apart, so the view can follow a piece).
 
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("hive");
+
 // Every bug: how many each player has, and where one can go from `from` on board `b` (the board
 // with the moving piece lifted off). `exp` bugs come from expansions and are settings, off by default.
 // A new bug is one entry here plus its picture in art.js.
 export const BUGS = {
-  queen: { name: "Queen Bee", count: 1, moves: (b, from) => slides(b, from) },
-  beetle: { name: "Beetle", count: 2, moves: (b, from) => climbs(b, from) },
-  hopper: { name: "Grasshopper", count: 3, moves: (b, from) => jumps(b, from) },
-  spider: { name: "Spider", count: 2, moves: (b, from) => walk(b, from, 3) },
-  ant: { name: "Soldier Ant", count: 3, moves: (b, from) => walk(b, from, Infinity) },
-  mosquito: { name: "Mosquito", count: 1, exp: true, moves: (b, from, g) => mimic(b, from, g),
+  queen: { name: msg("Queen Bee"), count: 1, moves: (b, from) => slides(b, from) },
+  beetle: { name: msg("Beetle"), count: 2, moves: (b, from) => climbs(b, from) },
+  hopper: { name: msg("Grasshopper"), count: 3, moves: (b, from) => jumps(b, from) },
+  spider: { name: msg("Spider"), count: 2, moves: (b, from) => walk(b, from, 3) },
+  ant: { name: msg("Soldier Ant"), count: 3, moves: (b, from) => walk(b, from, Infinity) },
+  mosquito: { name: msg("Mosquito"), count: 1, exp: true, moves: (b, from, g) => mimic(b, from, g),
     hint: "Moves like any bug it touches; on top of the hive, like a beetle." },
-  ladybug: { name: "Ladybug", count: 1, exp: true, moves: (b, from) => ladybug(b, from),
+  ladybug: { name: msg("Ladybug"), count: 1, exp: true, moves: (b, from) => ladybug(b, from),
     hint: "Two steps over the top of the hive, then one down." },
 };
 export const QUEEN_BY = 4;           // a player's Queen Bee must be down by their fourth turn
 
 export const SETTINGS = Object.entries(BUGS).filter(([, d]) => d.exp).map(([k, d]) => ({
-  key: k, label: d.name, hint: d.hint, group: "Expansions", def: 0,
-  options: () => [[0, "Off"], [1, "On"]],
-  summary: v => v ? `with the ${d.name}` : "",
+  key: k, label: d.name.k, hint: d.hint, group: "Expansions", def: 0,
+  options: () => [[0, tx("Off")], [1, tx("On")]],
+  summary: v => v ? tx("with the {name}", { name: d.name }) : "",
 }));
 export const bugsIn = g => Object.keys(BUGS).filter(k => !BUGS[k].exp || g.settings[k]);
 

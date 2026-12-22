@@ -31,10 +31,17 @@
 //     a player's mallet is). Nothing checks or orders it against moves.
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
+//     keep: true for a view that can't be mounted again mid-game: a change of language only renders it
+//   All text in English here and in the code; lang/<language>.js in the game's folder translates it
+//     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
+//     rules, a setting's label, hint and group, ai level and net names. What functions return (options,
+//     summary, score, status, note, result, describe) and what the view draws, the game translates with
+//     its scope's t. Sentences kept in the state are msg(...), never translated text.
 // Optional:
 //   setup: {mount(el, ctx), render(settings, ctx)}: the game's own lobby panel, in place of the
 //     dropdowns, when choosing needs pictures. Everyone in the room sees it; ctx = {host, set(key,
-//     value)}, and only the host may set. It still works from `settings`.
+//     value)}, and only the host may set. It still works from `settings`. Another language mounts it again.
+//   lang: the folder with the translations, for a game whose id isn't its folder's name
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
 //   clock(game, seat, now) -> ms left on that player's clock, or null; shown in the player strip
 //   note(game, seat) -> short text for the player strip ("out of time")
@@ -120,8 +127,10 @@ import highway from "./highway/index.js";
 import mortagua from "./mortagua/index.js";
 import bombarral from "./bombarral/index.js";
 import minhocas from "./minhocas/index.js";
+import { gameText } from "../i18n.js";
 
 export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, rabisco, highway];
+for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;

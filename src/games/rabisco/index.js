@@ -4,6 +4,9 @@ import { SETTINGS, newGame, act, tick, removePlayer, turnOf, hasGot, winners } f
 import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("rabisco");
 
 export default {
   id: "rabisco",
@@ -29,19 +32,22 @@ export default {
   removePlayer,
   turnOf,
   score: (g, i) => String(g.scores[i]),
-  note: (g, i) => g.done || g.players[i].out ? "" : i === g.drawer ? "drawing" : hasGot(g, i) ? "got it" : "",
+  note: (g, i) => g.done || g.players[i].out ? "" : i === g.drawer ? t("drawing") : hasGot(g, i) ? t("got it") : "",
   status(g, ctx) {
-    if (g.done) return "Game over";
-    const mine = ctx.mine.includes(g.drawer), who = g.players[g.drawer].name;
-    if (g.phase === "pick") return mine ? "Your turn to draw: pick a word" : `${who} is picking a word…`;
-    if (g.phase === "reveal") return `The word was “${g.word}”`;
-    if (mine) return "Draw your word";
-    return ctx.mine.some(i => hasGot(g, i)) ? "You got it!" : `${who} is drawing: what is it?`;
+    if (g.done) return t("Game over");
+    const mine = ctx.mine.includes(g.drawer), name = g.players[g.drawer].name;
+    if (g.phase === "pick") return mine ? t("Your turn to draw: pick a word") : t("{name} is picking a word…", { name });
+    if (g.phase === "reveal") return t("The word was “{word}”", { word: g.word });
+    if (mine) return t("Draw your word");
+    return ctx.mine.some(i => hasGot(g, i)) ? t("You got it!") : t("{name} is drawing: what is it?", { name });
   },
   result(g) {
     if (!g.done) return null;
     const ranked = g.players.map((_, i) => i).sort((a, b) => g.scores[b] - g.scores[a]);
-    return { winners: winners(g), lines: ranked.map(i => `${g.players[i].name}: ${g.scores[i]}${g.players[i].out ? " (left)" : ""}`) };
+    return { winners: winners(g), lines: ranked.map(i => {
+      const v = { name: g.players[i].name, n: g.scores[i] };
+      return g.players[i].out ? t("{name}: {n} (left)", v) : t("{name}: {n}", v);
+    }) };
   },
   view,
   demo,

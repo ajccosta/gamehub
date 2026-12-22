@@ -4,6 +4,9 @@ import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("azulem");
 
 export default {
   id: "azulem",
@@ -29,11 +32,11 @@ export default {
   turnOf: g => g.done ? -1 : g.turn,
   score: (g, i) => String(g.boards[i].score),
   status(g, ctx) {
-    if (g.done) return "Game over";
-    const p = g.players[g.turn], round = `round ${g.round}`;
-    if (!ctx.mine.includes(g.turn)) return `${p.name} is choosing tiles… · ${round}`;
-    const who = ctx.you(g.turn) ? "Your" : p.name + "'s";
-    return `${who} turn: take tiles of one colour, then pick a line · ${round}`;
+    if (g.done) return t("Game over");
+    const v = { name: g.players[g.turn].name, n: g.round };
+    if (!ctx.mine.includes(g.turn)) return t("{name} is choosing tiles… · round {n}", v);
+    return ctx.you(g.turn) ? t("Your turn: take tiles of one colour, then pick a line · round {n}", v)
+      : t("{name}'s turn: take tiles of one colour, then pick a line · round {n}", v);
   },
   result(g) {
     if (!g.done) return null;
@@ -41,8 +44,9 @@ export default {
     return {
       winners: g.winners,
       lines: ranked.map(i => {
-        const x = bonuses(g.boards[i].wall);
-        return `${g.players[i].name}: ${g.boards[i].score} points (${x.rows} rows, ${x.cols} columns, ${x.colours} colours complete)${g.players[i].out ? " (left)" : ""}`;
+        const x = { ...bonuses(g.boards[i].wall), name: g.players[i].name, n: g.boards[i].score };
+        return g.players[i].out ? t("{name}: {n} {n|point|points} ({rows} {rows|row|rows}, {cols} {cols|column|columns}, {colours} {colours|colour|colours} complete) (left)", x)
+          : t("{name}: {n} {n|point|points} ({rows} {rows|row|rows}, {cols} {cols|column|columns}, {colours} {colours|colour|colours} complete)", x);
       }),
     };
   },

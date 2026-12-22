@@ -117,12 +117,16 @@ const cars = CARS.map(id => {
 });
 if (specs.size !== CARS.length) console.warn(`the game has ${specs.size} cars, the lobby ${CARS.length}: ${[...specs.keys()]}`);
 
-const rows = list => list.map(x => `  ${JSON.stringify(x)},`).join("\n");
+// The texts for a player go through msg(), so the translation check (tools/i18n.mjs) finds them.
+const rows = (list, texts = []) => list.map(x => `  {${Object.entries(x).map(([k, v]) => `"${k}":${texts.includes(k) ? `msg(${JSON.stringify(v)})` : JSON.stringify(v)}`)}},`).join("\n");
 writeFileSync(new URL("catalogue.js", out), `// Made by tools/highway from the game's own code; change it there, not here.
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("highway");
 
 // ratings: speed, acceleration, handling, grip, brakes, off-road, 0 to 1 as in the game's garage.
 export const CARS = [
-${rows(cars)}
+${rows(cars, ["name", "blurb"])}
 ];
 
 // The tracks to pick from: a name, and the game's seed for it (what typing the name there gives).

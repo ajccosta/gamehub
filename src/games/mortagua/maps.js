@@ -2,10 +2,14 @@
 // where the dead come in, `P` where players start. Every row is the same length; the lobby lists
 // them by name and the rules read the rest, so a new arena is one new entry here.
 
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("mortagua");
+
 export const TILE = 16;
 
 export const MAPS = [
-  { id: "yard", name: "The Yard", rows: [
+  { id: "yard", name: msg("The Yard"), rows: [
     "#############SS#############",
     "#..........................#",
     "#..........................#",
@@ -22,7 +26,7 @@ export const MAPS = [
     "#..........................#",
     "#############SS#############",
   ] },
-  { id: "town", name: "Town Square", rows: [
+  { id: "town", name: msg("Town Square"), rows: [
     "######SS############SS######",
     "#..........................#",
     "#.###.....####..####.....###",
@@ -36,7 +40,7 @@ export const MAPS = [
     "#........##......##.....#..#",
     "######SS############SS######",
   ] },
-  { id: "maze", name: "Warehouse", rows: [
+  { id: "maze", name: msg("Warehouse"), rows: [
     "#####SS##########SS#########",
     "#..........................#",
     "#.##.####.##..##.####.##...#",

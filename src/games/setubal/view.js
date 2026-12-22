@@ -10,13 +10,16 @@ import { points, targets, turnOf } from "./rules.js";
 import { card, back, cardName } from "./art.js";
 import { encode, bustRisk } from "./ai.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t: tx, msg, tr } = scope("setubal");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DEAL_MS = 240, ROUND_MS = 1700;
 
 // How a row stands, as the lane's badge.
-const BADGES = { in: "", stay: "Stayed", frozen: "Frozen", bust: "Bust", seven: "Seven!", out: "Left" };
+const BADGES = { in: "", stay: msg("Stayed"), frozen: msg("Frozen"), bust: msg("Bust"), seven: msg("Seven!"), out: msg("Left") };
 
 let root, lanes, panel, deckEl, discardEl, info, buttons, ctx, shown = null, queue = [], busy = false, hinted = null;
 
@@ -118,17 +121,17 @@ function draw(g, rows, { from, events, gains } = {}) {
     lane.classList.toggle("hint", !!hinted && hinted.type === "give" && Number(hinted.to) === s && giving.includes(s));
     lane.classList.add(r.state);
     if (giving.includes(s)) {
-      lane.setAttribute("aria-label", `Give ${cardName(g.choice.card)} to ${p.name}`);
+      lane.setAttribute("aria-label", tx("Give {card} to {name}", { card: cardName(g.choice.card), name: p.name }));
       if (live) lane.addEventListener("click", () => ctx.act({ type: "give", to: s }));
       else lane.disabled = true;
     }
     const head = el("div", "st-head");
-    const name = el("div", "st-name", ctx.you(s) ? "You" : p.name);
+    const name = el("div", "st-name", ctx.you(s) ? tx("You") : who(p.name));
     const total = el("div", "st-total", String(g.totals[s]));
     const sub = el("div", "st-sub");
     const pts = points(r);
-    if (gains) sub.textContent = r.state === "out" ? "Left" : gains[s] ? `+${gains[s]}` : r.state === "bust" ? "Bust" : "+0";
-    else sub.textContent = BADGES[r.state] || (r.nums.length || r.mods.length ? `+${pts}` : "");
+    if (gains) sub.textContent = r.state === "out" ? tr(BADGES.out) : gains[s] ? `+${gains[s]}` : r.state === "bust" ? tr(BADGES.bust) : "+0";
+    else sub.textContent = tr(BADGES[r.state]) || (r.nums.length || r.mods.length ? `+${pts}` : "");
     if (!gains && BADGES[r.state] && r.state !== "bust" && r.state !== "out") sub.textContent += ` +${pts}`;
     sub.classList.toggle("bad", r.state === "bust");
     head.append(name, total, sub);
@@ -147,21 +150,21 @@ function draw(g, rows, { from, events, gains } = {}) {
   const deckN = g.deck.length, discN = g.discard.length;
   deckEl.innerHTML = back("st-pile-card") + `<span>${deckN}</span>`;
   deckEl.classList.toggle("empty", !deckN);
-  deckEl.title = `${deckN} cards in the deck`;
+  deckEl.title = tx("{n} {n|card|cards} in the deck", { n: deckN });
   discardEl.innerHTML = (discN ? back("st-pile-card") : "") + `<span>${discN}</span>`;
   discardEl.classList.toggle("empty", !discN);
-  discardEl.title = `${discN} cards in the discard pile`;
-  info.innerHTML = gains ? `Round ${g.lastRound.round} scored` : `Round ${g.round} · to ${g.target}`;
+  discardEl.title = tx("{n} {n|card|cards} in the discard pile", { n: discN });
+  info.innerHTML = gains ? tx("Round {n} scored", { n: g.lastRound.round }) : tx("Round {n} · to {target}", { n: g.round, target: g.target });
 
   buttons.replaceChildren();
   if (g.done || gains || events) return n;
   if (g.choice) {
     const c = g.choice.card, row = el("div", "st-give");
     row.innerHTML = card(c, "st-card small");
-    row.append(el("span", null, live ? `Give ${cardName(c)} to:` : `${g.players[g.choice.seat].name} gives ${cardName(c)}…`));
+    row.append(el("span", null, live ? tx("Give {card} to:", { card: cardName(c) }) : tx("{name} gives {card}…", { name: g.players[g.choice.seat].name, card: cardName(c) })));
     buttons.append(row);
     if (live) for (const s of giving) {
-      const b = el("button", "small ghost", ctx.you(s) ? "You" : g.players[s].name);
+      const b = el("button", "small ghost", ctx.you(s) ? tx("You") : who(g.players[s].name));
       b.style.setProperty("--pc", g.players[s].color);
       b.classList.toggle("hint", !!hinted && hinted.type === "give" && Number(hinted.to) === s);
       b.addEventListener("click", () => ctx.act({ type: "give", to: s }));
@@ -170,14 +173,14 @@ function draw(g, rows, { from, events, gains } = {}) {
     return n;
   }
   const risk = seat >= 0 ? bustRisk(encode(g), seat) : 0;
-  const hit = el("button", "st-hit", "Hit"), stay = el("button", "st-stay ghost", "Stay");
+  const hit = el("button", "st-hit", tx("Hit")), stay = el("button", "st-stay ghost", tx("Stay"));
   hit.disabled = stay.disabled = !live || !settled;
-  hit.title = `Take a card: ${Math.round(risk * 100)}% chance of a number you have`;
+  hit.title = tx("Take a card: {n}% chance of a number you have", { n: Math.round(risk * 100) });
   hit.classList.toggle("hint", !!hinted && hinted.type === "hit");
   stay.classList.toggle("hint", !!hinted && hinted.type === "stay");
   hit.addEventListener("click", () => ctx.act({ type: "hit" }));
   stay.addEventListener("click", () => ctx.act({ type: "stay" }));
   buttons.append(hit, stay);
-  if (live) buttons.append(el("div", "st-risk note", `Bust risk ${Math.round(risk * 100)}%`));
+  if (live) buttons.append(el("div", "st-risk note", tx("Bust risk {n}%", { n: Math.round(risk * 100) })));
   return n;
 }

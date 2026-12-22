@@ -3,6 +3,9 @@ import { SETTINGS, FOLLOWERS, newGame, act, removePlayer } from "./rules.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("lissabonne");
 
 export default {
   id: "lissabonne",
@@ -32,16 +35,16 @@ export default {
   score: (g, i) => String(g.players[i].score),
   note: (g, i) => g.players[i].out ? "" : `${g.players[i].left} ♟`,
   status(g, ctx) {
-    if (g.done) return "Game over";
-    const p = g.players[g.turn], left = `${g.deck.length + 1} tile${g.deck.length ? "s" : ""} left`;
-    if (!ctx.mine.includes(g.turn)) return `${p.name} is ${g.phase === "place" ? "placing a tile" : "choosing where to put a follower"}… · ${left}`;
-    const who = ctx.you(g.turn) ? "Your" : p.name + "'s";
-    return `${who} turn: ${g.phase === "place" ? "place the tile" : "put a follower on the tile, or skip"} · ${left}`;
+    if (g.done) return t("Game over");
+    const p = g.players[g.turn], left = t("{n} {n|tile|tiles} left", { n: g.deck.length + 1 }), place = g.phase === "place", name = p.name;
+    if (!ctx.mine.includes(g.turn)) return (place ? t("{name} is placing a tile…", { name }) : t("{name} is choosing where to put a follower…", { name })) + ` · ${left}`;
+    if (ctx.you(g.turn)) return (place ? t("Your turn: place the tile") : t("Your turn: put a follower on the tile, or skip")) + ` · ${left}`;
+    return (place ? t("{name}'s turn: place the tile", { name }) : t("{name}'s turn: put a follower on the tile, or skip", { name })) + ` · ${left}`;
   },
   result(g) {
     if (!g.done) return null;
     const ranked = g.players.map((_, i) => i).filter(i => !g.players[i].out).sort((a, b) => g.players[b].score - g.players[a].score);
-    return { winners: g.winners, lines: ranked.map(i => `${g.players[i].name}: ${g.players[i].score} points`) };
+    return { winners: g.winners, lines: ranked.map(i => t("{name}: {n} points", { name: g.players[i].name, n: g.players[i].score })) };
   },
   view,
   demo,

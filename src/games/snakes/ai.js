@@ -8,6 +8,9 @@
 // average from where they stand (expectedTurns, computed once per board).
 import { boardOf, choices, moveCounter, settleDuel, home, deltas, deltaOf, counts, expectedTurns, newGame, SIZES } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("snakes");
 
 // Moves: a counter's index once the dice are down; before, ROLL + the number of dice.
 const ROLL = 64;
@@ -136,9 +139,10 @@ export const ai = {
     return mine.indexOf(mine[a.token]);
   },
   describe(m, p) {
-    if (m >= ROLL) return m - ROLL === 1 ? "roll one die" : "roll two dice";
-    const to = landingTo(p, m), d = p.delta;
-    return `${p.tokens[p.turn].length > 1 ? `counter ${m + 1} ` : ""}${d < 0 ? "back " + -d : "+" + d} to ${to}`;
+    if (m >= ROLL) return m - ROLL === 1 ? tx("roll one die") : tx("roll two dice");
+    const back = p.delta < 0, v = { c: m + 1, n: Math.abs(p.delta), to: landingTo(p, m) };
+    if (p.tokens[p.turn].length > 1) return back ? tx("counter {c} back {n} to {to}", v) : tx("counter {c} +{n} to {to}", v);
+    return back ? tx("back {n} to {to}", v) : tx("+{n} to {to}", v);
   },
   nets: [],
   training: {

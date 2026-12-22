@@ -10,6 +10,9 @@
 // best of the market for the player about to pick, else the best of four drawn from the bag), plus an
 // average for the turns after, measured against the best rival.
 import { TILES, DECK_SIZE, HABITATS, HAB, ANIMALS, ANIMAL, PER_ANIMAL, SETS, newGame } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("cascais");
 
 const NA = ANIMAL.length, NH = HAB.length, BEAR = 0, ELK = 1, SALMON = 2, HAWK = 3, FOX = 4;
 const G = 64, O = 32, MAXN = 32;
@@ -487,8 +490,8 @@ export function features(p, me) {
     p.nature[me] / 10, p.nature[r] / 10, p.n / 4, p.turn === me ? 1 : 0]);
 }
 
-const habName = t => THAB[t].map(h => HABITATS[HAB[h]].name.toLowerCase()).join("-");
-const animal = a => ANIMALS[ANIMAL[a]].name.toLowerCase();
+const habName = t => THAB[t].map(h => tr(HABITATS[HAB[h]].name).toLowerCase()).join("-");
+const animal = a => ANIMALS[ANIMAL[a]];
 export const ai = {
   encode, moves, play, chance, turn, result, hash, evaluate, order, features, FEATURES, FEATURE_NAMES,
   // A point or two moves the value little, so the levels' random pick is narrowed to match.
@@ -517,12 +520,13 @@ export const ai = {
     return null;
   },
   describe(m, p) {
-    if (m === CULL) return `swap the three ${animal(threeOf(p))}`;
-    if (m > WIPE) { const n = [0, 1, 2, 3].filter(i => (m - WIPE) >> i & 1).length; return `a chestnut to swap ${n} token${n > 1 ? "s" : ""}`; }
-    if (m === BACK) return `put the ${animal(p.hold)} back`;
-    if (m >= TOKEN) return `${animal(p.hold)} on ${qr(m - TOKEN).join(",")}`;
+    if (m === CULL) return tx("swap the three {animal}", { animal: animal(threeOf(p)).several });
+    if (m > WIPE) { const n = [0, 1, 2, 3].filter(i => (m - WIPE) >> i & 1).length; return tx("a chestnut to swap {n} {n|token|tokens}", { n }); }
+    if (m === BACK) return tx("put {animal} back", { animal: animal(p.hold).the });
+    if (m >= TOKEN) return tx("{animal} on {at}", { animal: tr(animal(p.hold).name).toLowerCase(), at: qr(m - TOKEN).join(",") });
     const c = m % (G * G), k = Math.floor(m / (G * G)), rot = k % 6, i = Math.floor(k / 24), j = Math.floor(k / 6) % 4, t = p.mt[i];
-    return `${habName(t)} tile at ${qr(c).join(",")}${rot && THAB[t].length > 1 ? `, turned ${rot * 60}°` : ""} with the ${animal(p.mk[j])}${i !== j ? " (a chestnut)" : ""}`;
+    const v = { land: habName(t), at: qr(c).join(","), deg: rot * 60, animal: animal(p.mk[j]).the };
+    return (rot && THAB[t].length > 1 ? tx("{land} tile at {at}, turned {deg}° with {animal}", v) : tx("{land} tile at {at} with {animal}", v)) + (i !== j ? " " + tx("(a chestnut)") : "");
   },
   nets: [],
   training: {

@@ -79,6 +79,38 @@ Self-play writes positions and how each game ended into `data/<game>/` (not in g
 
 Each game lives in its own folder under `src/games/` and is listed in `src/games/index.js`. That file documents the interface a game provides: its rules as pure functions over plain JSON state (`newGame`, `act`, `turnOf`, `result`, …), its lobby settings (dropdowns, or chips to switch on and combine when they share a `group`), and a `view` that draws its board. Optional hooks add chess clocks (`clock`, `tick`), notes in the player strip, per-player boards picked from the strip (`pickPlayer`), a board that stays still when the screen turns for pass-and-play (`stillBoard`), full screen that shows only the game and not the strip around it (`stageFullscreen`), holding the result until an animation ends (`view.busy`), an automatic player for the home screen's hover preview (`demo`, in the game's `demo.js`), an SVG `icon` for its card, a map to drag and pinch (`src/games/camera.js`), a real-time game that sends each player's moves to the others as they happen instead of taking turns (`ctx.live` and `view.live`, with `tick` folding in what happened), acting as a seat other than the one on turn (`ctx.act(action, seat)`, for discarding or answering a trade), and computer players with game review (`ai`, in the game's `ai.js`). The hub handles everything else: the game picker, lobby, settings controls, networking and reconnection, player strip, chat, results, full screen and fitting the board to the screen (the view draws into a CSS size container, so `cqw`/`cqh` units size it). Give the panels around your board (not the board) the class `ui-scale` and they follow the player's "Text and buttons" size from the ⚙ sheet; `var(--ui)` is that factor if a column width should grow with it too. `src/games/charlatan/`, `src/games/settlers/`, `src/games/lissabonne/`, `src/games/cascais/`, `src/games/agricouve/`, `src/games/ur/`, `src/games/hive/`, `src/games/snakes/`, `src/games/chainpop/`, `src/games/airhockey/`, `src/games/pool/`, `src/games/azulem/` and `src/games/avelar/` are the references.
 
+## Languages
+
+The hub is in English and European Portuguese. It follows the browser's language, or the one picked with the flag in the header, and players in one room can each read their own. `src/i18n.js` has the details; in short, the English text in the code is the key, and each language has catalogues that map it to a translation:
+
+```
+src/lang/<id>.js                 the hub's text, and words several games share
+src/games/<folder>/lang/<id>.js  one game's text
+src/lang/<id>.md                 the glossary: which word stands for what, everywhere
+```
+
+**Adding a language** is one entry in `LANGUAGES` (`src/i18n.js`: its name, plurals and a small flag) plus those files, and its lines in the small table in `signin.html`. What isn't translated yet shows in English. `node tools/i18n.mjs` counts what is missing, `node tools/i18n.mjs hub fr` or `node tools/i18n.mjs sueca fr` prints the missing lines ready to fill in, and the tests (`test/i18n.test.mjs`, `test/i18n-games.test.mjs`) fail until every key, placeholder and plural is there.
+
+**A game's text**:
+
+```js
+import { scope, who } from "../../i18n.js";
+const { t, msg, tr } = scope("sueca");               // the game's folder
+
+t("Waiting for {name}…", { name })                    // placeholders
+t("{n} {n|trick|tricks}", { n })                      // plurals: one form per category of the language
+t("Draw##cards")                                      // ## tells apart two uses of the same English; not shown
+g.log.push(msg("{name} drew {n}", { name, n }));      // kept in the state: plain JSON…
+el("div", "log", tr(g.log[0]));                       // …that each device shows in its own language
+who(player.name)                                      // a name on its own ("Player 2" is translated, "Ana" never)
+```
+
+- Table data stays plain English and the hub translates it: `tagline`, `rules`, each setting's `label`, `hint` and `group`, and the names of `ai` levels and nets. (`rules` with numbers in them can be template strings.) Text a game computes, it returns translated: `status`, `score`, `note`, `result`, a setting's `options` and `summary`, `ai.describe`, and everything the view draws.
+- The state and the messages between devices never hold translated text, and no rule, seed or computer player may depend on it. `tr` shows a plain string as it is, so games saved before a sentence became a `msg` still read.
+- Call `t` when drawing, not when a module loads, and give it whole sentences as literals: `mine ? t("Your turn") : t("{name}'s turn", { name })`, never `t(mine ? … : …)` or pieces glued together, which other languages can't reorder and the checks can't find.
+- When the language changes, the hub mounts the view again and renders the game. A view that can't start over mid-game sets `keep: true` and is only rendered.
+- Two games in one folder share its `lang/`; a game whose id isn't its folder's name says so with `lang: "<folder>"`.
+
 ## Run locally
 
 There's no build step. The code is plain ES modules, and browsers don't load modules from `file://`, so serve the folder:

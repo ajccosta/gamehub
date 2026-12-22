@@ -7,6 +7,9 @@
 import { DICE, MAX_ROLLS, UPPER_GOAL, boxesOf, choices, upperSum, upperBonus, total } from "./rules.js";
 import { die, pic, SHAPES, boxPic } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t, tr: show } = scope("cinfaes");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -91,13 +94,13 @@ function drawDice(g, live, rolling) {
     b.classList.toggle("rolling", !!rolling && !kept);
     b.style.setProperty("--k", i);
     b.setAttribute("aria-pressed", kept);
-    b.setAttribute("aria-label", v ? `Die ${i + 1}: ${v}${kept ? ", kept" : ""}` : `Die ${i + 1}, not rolled`);
+    b.setAttribute("aria-label", !v ? t("Die {n}, not rolled", { n: i + 1 }) : kept ? t("Die {n}: {v}, kept", { n: i + 1, v }) : t("Die {n}: {v}", { n: i + 1, v }));
   });
   const all = g.kept.every(k => k);
   roll.disabled = !live || !left || all;
-  roll.textContent = !g.dice ? "Roll" : left ? `Roll again · ${left} left` : "No rolls left";
+  roll.textContent = !g.dice ? t("Roll") : left ? t("Roll again · {n} left", { n: left }) : t("No rolls left");
   roll.classList.toggle("waiting", !live && !rolling);
-  hint.textContent = !live ? "" : !g.dice ? "Roll all five dice" : all ? "Unlock a die to roll, or pick a box" : left ? "Tap dice to keep them, or pick a box" : "Pick a box";
+  hint.textContent = !live ? "" : !g.dice ? t("Roll all five dice") : all ? t("Unlock a die to roll, or pick a box") : left ? t("Tap dice to keep them, or pick a box") : t("Pick a box");
 }
 
 // The sheet's rows: a heading, the boxes, and the sums between them.
@@ -106,8 +109,8 @@ function makeSheet(g) {
   rows = [];
   head.append(el("th", "cf-corner"));
   heads = g.players.map(p => {
-    const th = el("th", "cf-name", p.name);
-    th.scope = "col"; th.title = p.name;
+    const th = el("th", "cf-name", who(p.name));
+    th.scope = "col"; th.title = who(p.name);
     th.style.setProperty("--cc", p.color);
     return th;
   });
@@ -128,7 +131,7 @@ function makeSheet(g) {
     rows.push({ draw: g => cells.forEach((c, seat) => { c.textContent = text(g, seat); }) });
   };
   const box = b => {
-    const cells = line("", boxPic(b), b.name, () => {
+    const cells = line("", boxPic(b), show(b.name), () => {
       const c = el("button", "cf-cell");
       c.addEventListener("click", () => ctx.act({ type: "score", box: b.id }));
       return c;
@@ -141,14 +144,16 @@ function makeSheet(g) {
       c.classList.toggle("offer", !!offer);
       c.classList.toggle("zero", value === 0);
       c.classList.toggle("new", !!fresh && fresh.seat === seat && fresh.box === b.id);
-      c.setAttribute("aria-label", `${b.name}, ${g.players[seat].name}: ${pts ?? (offer ? `score ${value}` : "open")}`);
+      c.setAttribute("aria-label", pts !== undefined ? t("{box}, {name}: {n}", { box: b.name, name: g.players[seat].name, n: pts })
+        : offer ? t("{box}, {name}: score {n}", { box: b.name, name: g.players[seat].name, n: value })
+        : t("{box}, {name}: open", { box: b.name, name: g.players[seat].name }));
     }) });
   };
   boxes.filter(b => b.face).forEach(box);
-  if (hasUpper) sums("cf-sum", `Bonus at ${UPPER_GOAL}`, (g, s) => upperBonus(g, s) ? `+${upperBonus(g, s)}` : `${upperSum(g, s)}/${UPPER_GOAL}`);
+  if (hasUpper) sums("cf-sum", t("Bonus at {n}", { n: UPPER_GOAL }), (g, s) => upperBonus(g, s) ? `+${upperBonus(g, s)}` : `${upperSum(g, s)}/${UPPER_GOAL}`);
   boxes.filter(b => !b.face).forEach(box);
-  if (g.joker) sums("cf-sum", "Jokers", (g, s) => g.extra[s] ? `+${g.extra[s]}` : "");
-  sums("cf-total", "Total", (g, s) => total(g, s));
+  if (g.joker) sums("cf-sum", t("Jokers"), (g, s) => g.extra[s] ? `+${g.extra[s]}` : "");
+  sums("cf-total", t("Total"), (g, s) => total(g, s));
   sheet.style.setProperty("--rows", rows.length + 1);
   sheet.style.setProperty("--n", g.players.length);
   sheet.replaceChildren(table);

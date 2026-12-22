@@ -40,10 +40,10 @@
 /* A phone: tighter rows, so the longest label and value still fit. */
 @container (max-width: 340px) {
   .hws { padding-left: 8px; padding-right: 8px; }
-  .hws-row { gap: 6px; padding: 4px 6px; font-size: .82rem; }
+  .hws-row { gap: 4px; padding: 4px 6px; font-size: .82rem; }
   .hws-rows { grid-template-columns: minmax(0, 1fr); }
   .hws-value { min-width: 5.4em; }
-  .hws .hws-step { width: 40px; }
+  .hws .hws-step { width: 36px; flex: none; }
 }
 /* Wide enough: the car and the track side by side, the rows under them. */
 @container (min-width: 620px) {

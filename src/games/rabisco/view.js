@@ -6,6 +6,9 @@ import { hint, hasGot, GUESS_MAX } from "./rules.js";
 import { W, H, BW, BH, PALETTE, PAPER, RADII, OP_CHARS, THIN, makeBoard, carriesOn, validOp, validOps, penOp, fillOp, point, pointAt } from "./ink.js";
 import { TOOLS, tool, dot } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, language, who as shown } from "../../i18n.js";
+
+const { t, tr } = scope("rabisco");
 
 const LIVE_MS = 50, KEEP_MS = 2500;   // how often what's new goes out live, and into the game
 const LIVE_CHARS = 240;               // letters in one live message, which the hub caps at 300 in all
@@ -23,12 +26,13 @@ const drawing = () => !!G && !G.done && G.phase === "draw" && me() === G.drawer;
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 export const view = {
+  keep: true,   // the drawer's stroke and the guess being typed outlive a change of language: render changes the texts
   mount(stage, c) {
     ctx = c; G = null; ink = null; drawnFor = {};
     pen = { tool: "pen", color: 1, width: 1, id: null };
     board = makeBoard();
     root = el("div", "rb");
-    ui = { top: el("div", "rb-top ui-scale"), time: el("b", "rb-time"), word: el("div", "rb-word"), round: el("span", "rb-round") };
+    ui = { top: el("div", "rb-top ui-scale"), time: el("b", "rb-time"), word: el("div", "rb-word"), round: el("span", "rb-round"), texts: [] };
     ui.top.append(ui.time, ui.word, ui.round);
     buildForm();
     const paper = el("div", "rb-paper"), sheet = el("div", "rb-sheet");
@@ -57,6 +61,10 @@ export const view = {
 
   render(g, c) {
     ctx = c; G = g;
+    if (drawnFor.lang !== language()) {
+      drawnFor = { focus: drawnFor.focus, word: drawnFor.word, lang: language() };
+      for (const say of ui.texts) say();
+    }
     // The drawer's own drawing is ahead of the game's; others' may be, by what came live.
     if (!ink || ink.turn !== g.turn || g.rev > ink.rev || (!drawing() && (g.rev !== ink.rev || !carriesOn(ink.ops, g.ops)))) {
       const same = ink && ink.turn === g.turn;
@@ -74,7 +82,7 @@ export const view = {
     drawNote();
     drawLog();
     const last = guesser && g.log.filter(l => l.s === seat).pop();
-    setText(ui.said, last && last.k === "right" ? "Got it!" : last && last.k === "close" ? "Close!" : "");
+    setText(ui.said, last && last.k === "right" ? t("Got it!") : last && last.k === "close" ? t("Close!") : "");
     const key = `${g.turn} ${g.phase}`;
     // A new drawing puts a computer's keyboard in the field, unless it's in use (the chat, say).
     const idle = !document.activeElement || document.activeElement === document.body;
@@ -208,7 +216,7 @@ function drawTop() {
   const left = G.done ? 0 : Math.max(0, Math.ceil((G.ends - ctx.now()) / 1000)), seat = me();
   setText(ui.time, G.done ? "" : String(left));
   ui.time.classList.toggle("low", G.phase === "draw" && left <= 10);
-  setText(ui.round, `Round ${G.round}/${G.set.rounds}`);
+  setText(ui.round, t("Round {n}/{total}", { n: G.round, total: G.set.rounds }));
   const knows = G.phase === "reveal" || seat === G.drawer || hasGot(G, seat);
   const letters = G.phase === "pick" ? [] : knows ? [...G.word] : hint(G, ctx.now());
   const key = JSON.stringify(letters);
@@ -230,20 +238,20 @@ function drawNote() {
   ui.note.replaceChildren();
   ui.note.className = `rb-note ui-scale ${G.phase}`;
   ui.note.hidden = G.phase === "draw" || G.done;
-  const { turn } = G, name = i => ctx.you(i) ? "You" : G.players[i].name;
+  const { turn } = G, name = i => ctx.you(i) ? t("You") : shown(G.players[i].name);
   if (G.phase === "pick" && mine) {
-    ui.note.append(el("b", null, "Pick a word to draw"), ...G.choices.map((w, i) => {
+    ui.note.append(el("b", null, t("Pick a word to draw")), ...G.choices.map((w, i) => {
       const b = el("button", null, w);
       b.type = "button";
       b.onclick = () => ctx.act({ t: "pick", i, turn }, me());
       return b;
     }));
-  } else if (G.phase === "pick") ui.note.append(el("b", null, `${name(G.drawer)} is picking a word…`));
+  } else if (G.phase === "pick") ui.note.append(el("b", null, t("{name} is picking a word…", { name: name(G.drawer) })));
   else if (G.phase === "reveal") {
     const gains = [...G.got.map(x => [x.s, x.pts]), ...(G.drew ? [[G.drawer, G.drew]] : [])];
-    ui.note.append(el("b", null, G.word), el("span", null, gains.length ? gains.map(([s, pts]) => `${name(s)} +${pts}`).join(" · ") : "Nobody got it"));
+    ui.note.append(el("b", null, G.word), el("span", null, gains.length ? gains.map(([s, pts]) => `${name(s)} +${pts}`).join(" · ") : t("Nobody got it")));
     if (mine) {
-      const b = el("button", "small", "Next turn");
+      const b = el("button", "small", t("Next turn"));
       b.type = "button";
       b.onclick = () => ctx.act({ t: "next", turn }, me());
       ui.note.append(b);
@@ -258,10 +266,10 @@ function drawLog() {
   drawnFor.log = key;
   ui.log.replaceChildren(...G.log.slice().reverse().map(l => {
     const mine = ctx.mine.includes(l.s), close = mine && l.k === "close";
-    const li = el("li", l.k === "right" ? "right" : close ? "close" : null), who = el("b", null, G.players[l.s].name);
+    const li = el("li", l.k === "right" ? "right" : close ? "close" : null), who = el("b", null, shown(G.players[l.s].name));
     who.style.color = G.players[l.s].color;
-    li.append(who, l.k === "right" ? " got it!" : ` ${l.x}`);
-    if (close) li.append(el("em", null, " close!"));
+    li.append(who, l.k === "right" ? t(" got it!") : ` ${l.x}`);
+    if (close) li.append(el("em", null, t(" close!")));
     return li;
   }));
 }
@@ -269,11 +277,12 @@ function drawLog() {
 function buildForm() {
   ui.form = el("form", "rb-form ui-scale");
   ui.input = el("input");
-  Object.assign(ui.input, { type: "text", maxLength: GUESS_MAX, placeholder: "Type your guess", autocomplete: "off", spellcheck: false, enterKeyHint: "send" });
-  for (const [k, v] of [["autocorrect", "off"], ["autocapitalize", "off"], ["aria-label", "Your guess"]]) ui.input.setAttribute(k, v);
+  Object.assign(ui.input, { type: "text", maxLength: GUESS_MAX, autocomplete: "off", spellcheck: false, enterKeyHint: "send" });
+  for (const [k, v] of [["autocorrect", "off"], ["autocapitalize", "off"]]) ui.input.setAttribute(k, v);
   ui.said = el("span", "rb-said");
   ui.said.setAttribute("aria-live", "polite");
-  const send = el("button", null, "Guess");
+  const send = el("button");
+  ui.texts.push(() => { ui.input.placeholder = t("Type your guess"); ui.input.setAttribute("aria-label", t("Your guess")); send.textContent = t("Guess"); });
   send.addEventListener("mousedown", e => e.preventDefault());   // the field keeps the keyboard
   ui.form.append(ui.input, ui.said, send);
   ui.form.addEventListener("submit", e => {
@@ -291,25 +300,27 @@ function buildTools() {
   ui.buttons = [];
   const button = (cls, label, html, on, tap) => {
     const b = el("button", cls);
-    b.type = "button"; b.title = label; b.setAttribute("aria-label", label);
+    b.type = "button";
+    ui.texts.push(() => { b.title = label(); b.setAttribute("aria-label", label()); });
     if (html) b.innerHTML = html;
     b.onclick = () => { tap(); drawTools(); };
     if (on) ui.buttons.push([b, on]);
     return b;
   };
   const row = (cls, list) => { const r = el("div", cls); r.append(...list); return r; };
-  const pick = id => button("rb-tool", TOOLS[id].name, tool(id), () => pen.tool === id, () => { pen.tool = id; });
+  const pick = id => button("rb-tool", () => tr(TOOLS[id].name), tool(id), () => pen.tool === id, () => { pen.tool = id; });
   const colors = PALETTE.map((c, i) => {
-    const b = button("rb-color", `Colour ${i + 1}`, "", () => pen.color === i && pen.tool !== "eraser", () => { pen.color = i; if (pen.tool === "eraser") pen.tool = "pen"; });
+    const b = button("rb-color", () => t("Colour {n}", { n: i + 1 }), "", () => pen.color === i && pen.tool !== "eraser", () => { pen.color = i; if (pen.tool === "eraser") pen.tool = "pen"; });
     b.style.background = c;
     return b;
   });
-  const widths = RADII.map((r, i) => button("rb-tool", `Width ${i + 1}`, dot(r), () => pen.width === i && pen.tool !== "fill", () => { pen.width = i; if (pen.tool === "fill") pen.tool = "pen"; }));
-  ui.full = el("p", "note", "The paper is full: undo or clear to draw more.");
+  const widths = RADII.map((r, i) => button("rb-tool", () => t("Width {n}", { n: i + 1 }), dot(r), () => pen.width === i && pen.tool !== "fill", () => { pen.width = i; if (pen.tool === "fill") pen.tool = "pen"; }));
+  ui.full = el("p", "note");
+  ui.texts.push(() => { ui.full.textContent = t("The paper is full: undo or clear to draw more."); });
   ui.full.hidden = true;
   ui.tools.append(row("rb-colors", colors), row("rb-row", [pick("pen"), pick("fill"), pick("eraser"), ...widths,
-    button("rb-tool", TOOLS.undo.name, tool("undo"), null, () => cut(ink.ops.length - 1)),
-    button("rb-tool", TOOLS.clear.name, tool("clear"), null, () => cut(0))]), ui.full);
+    button("rb-tool", () => tr(TOOLS.undo.name), tool("undo"), null, () => cut(ink.ops.length - 1)),
+    button("rb-tool", () => tr(TOOLS.clear.name), tool("clear"), null, () => cut(0))]), ui.full);
 }
 function drawTools() {
   for (const [b, on] of ui.buttons) { b.classList.toggle("on", on()); b.setAttribute("aria-pressed", on()); }

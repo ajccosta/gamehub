@@ -1,17 +1,21 @@
 // Ticket to Ribatejo's pictures: flat shapes shared by the card icon, the map, the hand and the
 // market. CARD holds each train card's look, so a new colour is one entry here.
 
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("ribatejo");
+
 // Each card colour: its fill, the ink drawn on it, and its name.
 export const CARD = {
-  red: { fill: "#d8433b", ink: "#fff", name: "Red" },
-  orange: { fill: "#ef8a2c", ink: "#fff", name: "Orange" },
-  yellow: { fill: "#f2c836", ink: "#4a3b00", name: "Yellow" },
-  green: { fill: "#45a04a", ink: "#fff", name: "Green" },
-  blue: { fill: "#3b7dd8", ink: "#fff", name: "Blue" },
-  purple: { fill: "#8e5bc4", ink: "#fff", name: "Purple" },
-  black: { fill: "#2e2e33", ink: "#fff", name: "Black" },
-  white: { fill: "#f4f1e8", ink: "#555", name: "White" },
-  loco: { fill: "#5d6270", ink: "#fff", name: "Locomotive", bands: ["#d8433b", "#f2c836", "#45a04a", "#3b7dd8"] },
+  red: { fill: "#d8433b", ink: "#fff", name: msg("Red") },
+  orange: { fill: "#ef8a2c", ink: "#fff", name: msg("Orange") },
+  yellow: { fill: "#f2c836", ink: "#4a3b00", name: msg("Yellow") },
+  green: { fill: "#45a04a", ink: "#fff", name: msg("Green") },
+  blue: { fill: "#3b7dd8", ink: "#fff", name: msg("Blue") },
+  purple: { fill: "#8e5bc4", ink: "#fff", name: msg("Purple") },
+  black: { fill: "#2e2e33", ink: "#fff", name: msg("Black") },
+  white: { fill: "#f4f1e8", ink: "#555", name: msg("White") },
+  loco: { fill: "#5d6270", ink: "#fff", name: msg("Locomotive"), bands: ["#d8433b", "#f2c836", "#45a04a", "#3b7dd8"] },
 };
 export const GREY = "#a7a7a7";   // routes any one colour can pay
 export const SEA = "#9fc6e6", LAND = "#e9dfc4", SPAIN = "#e2d6b6", BORDER = "#b39c6e";
