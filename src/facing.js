@@ -9,10 +9,10 @@ import { store } from "./utils.js";
 
 // `deg` turns the screen so its bottom edge is the player's edge. A new side is one more entry.
 export const SIDES = [
-  { id: "bottom", icon: "⬇", label: "Bottom", deg: 0 },
-  { id: "left", icon: "⬅", label: "Left", deg: 90 },
-  { id: "top", icon: "⬆", label: "Top", deg: 180 },
-  { id: "right", icon: "➡", label: "Right", deg: -90 },
+  { id: "bottom", icon: "⬇", label: "Bottom edge", sits: "{name}, sits at the bottom", deg: 0 },
+  { id: "left", icon: "⬅", label: "Left edge", sits: "{name}, sits at the left", deg: 90 },
+  { id: "top", icon: "⬆", label: "Top edge", sits: "{name}, sits at the top", deg: 180 },
+  { id: "right", icon: "➡", label: "Right edge", sits: "{name}, sits at the right", deg: -90 },
 ];
 const KEY = "gh-facing";
 

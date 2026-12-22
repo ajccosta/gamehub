@@ -57,6 +57,7 @@ export default {
 
 export const buttonSoccer = {
   id: "buttonsoccer",
+  lang: "soccer",   // both games' words are in this folder's lang/
   name: "Button Soccer",
   category: "action",
   emoji: "🔘",

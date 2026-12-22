@@ -6,6 +6,10 @@
 // dealer's last card is the trump, shown to all. Ten tricks, then the next dealer deals at once: the
 // hand just played stays in `lastHand` for the view to show.
 
+import { scope } from "../../i18n.js";
+
+const { t } = scope("sueca");
+
 export const SUITS = ["clubs", "diamonds", "hearts", "spades"];
 export const RANKS = [
   { id: "2", points: 0 }, { id: "3", points: 0 }, { id: "4", points: 0 }, { id: "5", points: 0 },
@@ -18,7 +22,7 @@ export const TARGETS = [1, 2, 4, 6];
 export const HAND_GAMES = [{ min: 120, games: 4 }, { min: 91, games: 2 }, { min: 61, games: 1 }];
 
 export const SETTINGS = [
-  { key: "target", label: "Games to win", def: 4, options: () => TARGETS.map(v => [v, String(v)]), summary: v => `first to ${v} games` },
+  { key: "target", label: "Games to win", def: 4, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("first to {v} {v|game|games}", { v }) },
 ];
 
 export const suitOf = c => Math.floor(c / 10);

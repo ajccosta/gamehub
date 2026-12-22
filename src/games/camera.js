@@ -2,6 +2,7 @@
 // zooms, and −, + and Fit buttons go in `buttons`. Until the player moves it, the camera keeps the
 // whole map in view. Games share it: Lissabonne's tiles and Cascanoite's landscapes.
 import { el } from "../utils.js";
+import { t } from "../i18n.js";
 
 // map: the <svg>. show(bounds) after each render, with bounds {x0, y0, x1, y1} in map units.
 export function camera(map, buttons, { min = 0.16, max = 2.2, fitMax = 1.3 } = {}) {
@@ -28,9 +29,9 @@ export function camera(map, buttons, { min = 0.16, max = 2.2, fitMax = 1.3 } = {
   };
   const zoomBy = f => { if (!cam) return; const b = map.getBoundingClientRect(); zoomAt(b.left + b.width / 2, b.top + b.height / 2, f); manual(); };
   const zb = (label, title, fn) => { const b = el("button", "ghost small", label); b.type = "button"; b.title = title; b.addEventListener("click", fn); buttons.append(b); return b; };
-  zb("−", "Zoom out", () => zoomBy(1 / 1.3));
-  zb("+", "Zoom in", () => zoomBy(1.3));
-  const fitBtn = zb("Fit", "Show the whole map", () => { auto = true; if (bounds) fit(); apply(); });
+  zb("−", t("Zoom out"), () => zoomBy(1 / 1.3));
+  zb("+", t("Zoom in"), () => zoomBy(1.3));
+  const fitBtn = zb(t("Fit"), t("Show the whole map"), () => { auto = true; if (bounds) fit(); apply(); });
 
   // A tap that turned into a drag isn't a tap.
   const pts = new Map();

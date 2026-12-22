@@ -4,7 +4,9 @@
 // device louder; the call volume multiplies them all. Muting someone plays them at 0 without forgetting
 // their volume.
 
-export const RANGE = { min: 0, max: 2, step: 0.05, text: v => Math.round(v * 100) + "%" };
+import { t } from "./i18n.js";
+
+export const RANGE = { min: 0, max: 2, step: 0.05, text: v => t("{n}%", { n: Math.round(v * 100) }) };
 const KEEP = 60;   // people remembered; the oldest go first
 
 export const volumeKey = name => String(name || "").trim().toLowerCase();

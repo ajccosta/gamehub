@@ -6,7 +6,7 @@ import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenH
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { toggleFullscreen } from "./screen.js";
-import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
+import { renderHome, homeError, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
@@ -17,8 +17,9 @@ import { openReview } from "./review.js";
 import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
+import { t, msg } from "./i18n.js";
 
-applyPrefs();
+await applyPrefs();
 
 $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
@@ -38,9 +39,8 @@ async function openShared() {
   const code = codeInHash();
   if (!code) return;
   const data = await decodeGame(code);
-  if (data) openReview(data); else homeErrorNote("That game link is damaged or from a newer version.");
+  if (data) openReview(data); else homeError(msg("That game link is damaged or from a newer version."));
 }
-const homeErrorNote = text => { $("home-error").textContent = text; $("home-error").hidden = false; };
 addEventListener("hashchange", openShared);
 openShared();
 if (!state.role) watchRooms();
@@ -78,13 +78,13 @@ for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", 
   if (state.role !== "host" || !state.room || state.room.seats.length < 2) { leave(); return; }
   // Someone else connected takes over as host; with nobody to take it, leaving closes the room.
   const heir = state.room.seats.some(canHost);
-  confirmTap($(id), heir ? "Someone else becomes host. Tap again" : "Leaving ends it for everyone. Tap again", hostLeave);
+  confirmTap($(id), heir ? t("Someone else becomes host. Tap again") : t("Leaving ends it for everyone. Tap again"), hostLeave);
 });
 $("copy-link").addEventListener("click", async () => {
   const url = location.href.split("#")[0] + "#" + state.room.code;
-  try { await navigator.clipboard.writeText(url); $("copy-link").textContent = "Link copied"; }
+  try { await navigator.clipboard.writeText(url); $("copy-link").textContent = t("Link copied"); }
   catch { $("copy-link").textContent = url; }
-  setTimeout(() => $("copy-link").textContent = "Copy invite link", 2500);
+  setTimeout(() => $("copy-link").textContent = t("Copy invite link"), 2500);
 });
 $("chat-form").addEventListener("submit", e => {
   e.preventDefault();

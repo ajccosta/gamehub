@@ -18,17 +18,17 @@
     <h1 class="logo"><span>Game</span><span>Hub</span></h1>
     <span class="hdr-right">
       <span class="code-pill" id="hdr-code"></span>
-      <button class="ghost small icon" id="chat-btn" type="button" data-sheet="chat" aria-controls="chat" aria-expanded="false" aria-label="Chat" title="Chat" hidden>
+      <button class="ghost small icon" id="chat-btn" type="button" data-sheet="chat" aria-controls="chat" aria-expanded="false" aria-label="Chat" title="Chat" hidden data-t="attrs">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>
         <span class="badge" id="chat-count"></span>
       </button>
       <button class="ghost small icon" id="call-btn" type="button" hidden></button>
       <button class="ghost small icon" id="mic-btn" type="button" aria-pressed="false" hidden></button>
       <button class="ghost small" id="account-btn" type="button" data-sheet="account" aria-controls="account" aria-expanded="false" hidden></button>
-      <button class="ghost small icon" id="prefs-btn" type="button" data-sheet="prefs" aria-controls="prefs" aria-expanded="false" aria-label="Settings" title="Settings">
+      <button class="ghost small icon" id="prefs-btn" type="button" data-sheet="prefs" aria-controls="prefs" aria-expanded="false" aria-label="Settings" title="Settings" data-t="attrs">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
-      <button class="ghost small icon" id="fullscreen" type="button" aria-label="Full screen" title="Full screen">
+      <button class="ghost small icon" id="fullscreen" type="button" aria-label="Full screen" title="Full screen" data-t="attrs">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
       </button>
     </span>
@@ -38,63 +38,63 @@
     <span class="ring-icon" id="ring-icon"></span>
     <span id="ring-text"></span>
     <span class="ring-do">
-      <button class="small" id="ring-pick" type="button">Pick up</button>
-      <button class="ghost small" id="ring-decline" type="button">Decline</button>
+      <button class="small" id="ring-pick" type="button" data-t>Pick up</button>
+      <button class="ghost small" id="ring-decline" type="button" data-t>Decline</button>
     </span>
   </div>
 
   <div class="banner" id="lost" role="status" hidden>
-    <span id="lost-text">Lost connection to the host. Reconnecting…</span>
-    <button class="small" id="reconnect" type="button">Retry now</button>
+    <span id="lost-text" data-t>Lost connection to the host. Reconnecting…</span>
+    <button class="small" id="reconnect" type="button" data-t>Retry now</button>
   </div>
 
   <!-- Home -->
   <section id="home" class="panel">
   <div class="side">
     <div class="field">
-      <label for="name">Your name</label>
-      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
+      <label for="name" data-t>Your name</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player" data-t="attrs">
     </div>
-    <button id="create">Create room</button>
-    <button id="vs-ai" class="ghost" hidden>Play the computer</button>
-    <div class="divider">or join a friend's room</div>
+    <button id="create" data-t>Create room</button>
+    <button id="vs-ai" class="ghost" hidden data-t>Play the computer</button>
+    <div class="divider" data-t>or join a friend's room</div>
     <div class="row">
-      <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Room code">
-      <button id="join" class="ghost">Join</button>
+      <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Room code" data-t="attrs">
+      <button id="join" class="ghost" data-t>Join</button>
     </div>
     <p class="error" id="home-error" hidden></p>
     <div class="field" id="open-rooms-box">
-      <label>Open rooms</label>
+      <label data-t>Open rooms</label>
       <ul class="open-rooms" id="open-rooms"></ul>
-      <p class="note" id="open-rooms-note">Looking for rooms…</p>
+      <p class="note" id="open-rooms-note" data-t>Looking for rooms…</p>
     </div>
     <div id="club" hidden>
       <div class="field">
-        <label>Tournaments</label>
+        <label data-t>Tournaments</label>
         <ul class="open-rooms" id="tournaments"></ul>
-        <p class="note" id="tournaments-note">No tournaments right now. Pick a game below and start one.</p>
+        <p class="note" id="tournaments-note" data-t>No tournaments right now. Pick a game below and start one.</p>
         <div class="row">
-          <select id="t-format" aria-label="Format"></select>
-          <select id="t-mix" aria-label="Games"><option value="one" id="t-mix-one">One game</option><option value="mix">Mixed games</option></select>
-          <button class="ghost small" id="t-new">New tournament</button>
+          <select id="t-format" aria-label="Format" data-t="attrs"></select>
+          <select id="t-mix" aria-label="Games" data-t="attrs"><option value="one" id="t-mix-one" data-t>One game</option><option value="mix" data-t>Mixed games</option></select>
+          <button class="ghost small" id="t-new" data-t>New tournament</button>
         </div>
         <p class="note" id="t-new-note" hidden></p>
       </div>
       <details class="rules-box">
-        <summary id="ratings-title">Leaderboard</summary>
-        <div class="seg" id="ratings-pool"><button class="ghost small" type="button" data-pool="game" id="ratings-game">This game</button><button class="ghost small" type="button" data-pool="all">All games</button></div>
+        <summary id="ratings-title" data-t>Leaderboard</summary>
+        <div class="seg" id="ratings-pool"><button class="ghost small" type="button" data-pool="game" id="ratings-game" data-t>This game</button><button class="ghost small" type="button" data-pool="all" data-t>All games</button></div>
         <ol class="ratings" id="ratings"></ol>
-        <p class="note" id="ratings-note">Nobody is rated at this game yet. Games between players on different devices count.</p>
-        <button class="ghost small" type="button" id="my-profile">Your ratings and games</button>
+        <p class="note" id="ratings-note" data-t>Nobody is rated at this game yet. Games between players on different devices count.</p>
+        <button class="ghost small" type="button" id="my-profile" data-t>Your ratings and games</button>
       </details>
     </div>
     <details class="rules-box">
-      <summary id="home-rules-title">How to play</summary>
+      <summary id="home-rules-title" data-t>How to play</summary>
       <ol class="rules" id="home-rules"></ol>
     </details>
   </div>
     <div class="field picker">
-      <label>Pick a game</label>
+      <label data-t>Pick a game</label>
       <div class="game-cards" id="home-games"></div>
     </div>
   </section>
@@ -104,47 +104,47 @@
   <div class="side">
     <div class="share" id="share">
       <div>
-        <label>Room code</label>
+        <label data-t>Room code</label>
         <div class="big-code" id="lobby-code">-----</div>
       </div>
-      <button class="ghost small" id="copy-link">Copy invite link</button>
+      <button class="ghost small" id="copy-link" data-t>Copy invite link</button>
     </div>
     <p class="note" id="net-note"></p>
-    <h2 id="seat-count">Players</h2>
+    <h2 id="seat-count" data-t>Players</h2>
     <ul class="seats" id="seats"></ul>
-    <label class="check" id="facing-row" hidden><input type="checkbox" id="facing-on"> Turn the screen toward whoever's turn it is</label>
+    <label class="check" id="facing-row" hidden><input type="checkbox" id="facing-on"> <span data-t>Turn the screen toward whoever's turn it is</span></label>
     <div id="seating" hidden></div>
     <div id="host-controls" class="field">
-      <label class="check"><input type="checkbox" id="public-on"> Public: list this room under Open rooms, so anyone can join</label>
+      <label class="check"><input type="checkbox" id="public-on"> <span data-t>Public: list this room under Open rooms, so anyone can join</span></label>
       <div class="field" id="add-local-row">
-        <label for="local-name">Add a player on this device</label>
+        <label for="local-name" data-t>Add a player on this device</label>
         <div class="row">
-          <input id="local-name" maxlength="16" placeholder="Name">
-          <button class="ghost small" id="add-local">Add</button>
+          <input id="local-name" maxlength="16" placeholder="Name" data-t="attrs">
+          <button class="ghost small" id="add-local" data-t>Add</button>
         </div>
       </div>
       <div class="field" id="add-ai-row" hidden>
-        <label for="ai-level">Add a computer player</label>
+        <label for="ai-level" data-t>Add a computer player</label>
         <div class="row">
-          <select id="ai-level" aria-label="How strong"></select>
-          <select id="ai-brain" aria-label="What it scores positions with" hidden></select>
-          <button class="ghost small" id="add-ai">Add</button>
+          <select id="ai-level" aria-label="How strong" data-t="attrs"></select>
+          <select id="ai-brain" aria-label="What it scores positions with" hidden data-t="attrs"></select>
+          <button class="ghost small" id="add-ai" data-t>Add</button>
         </div>
       </div>
       <div class="settings" id="settings"></div>
-      <button id="start">Start game</button>
+      <button id="start" data-t>Start game</button>
     </div>
-    <p class="note" id="wait-note" hidden>Waiting for the host to start the game.</p>
+    <p class="note" id="wait-note" hidden data-t>Waiting for the host to start the game.</p>
     <p class="info" id="lobby-info"></p>
     <details class="rules-box">
-      <summary id="lobby-rules-title">How to play</summary>
+      <summary id="lobby-rules-title" data-t>How to play</summary>
       <ol class="rules" id="lobby-rules"></ol>
     </details>
-    <div class="row end"><button class="ghost small" id="review-last" hidden>Review the last game</button></div>
-    <div class="row end"><button class="ghost small danger" id="leave-lobby">Leave</button></div>
+    <div class="row end"><button class="ghost small" id="review-last" hidden data-t>Review the last game</button></div>
+    <div class="row end"><button class="ghost small danger" id="leave-lobby" data-t>Leave</button></div>
   </div>
     <div class="field picker">
-      <label>Pick a game</label>
+      <label data-t>Pick a game</label>
       <div class="game-cards" id="lobby-games"></div>
     </div>
   </section>
@@ -162,14 +162,14 @@
       <div class="status" id="status"></div>
       <div id="stage">
         <div id="turner"></div>
-        <button class="ghost small icon" id="exit-stage" type="button" aria-label="Exit full screen" title="Exit full screen">
+        <button class="ghost small icon" id="exit-stage" type="button" aria-label="Exit full screen" title="Exit full screen" data-t="attrs">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
         </button>
       </div>
       <div class="game-foot">
-        <button class="ghost small danger" id="leave-game">Leave</button>
-        <button class="ghost small danger" id="remove-turn" hidden>Remove player</button>
-        <button class="ghost small" id="facing-toggle" hidden aria-pressed="false">Face player</button>
+        <button class="ghost small danger" id="leave-game" data-t>Leave</button>
+        <button class="ghost small danger" id="remove-turn" hidden data-t>Remove player</button>
+        <button class="ghost small" id="facing-toggle" hidden aria-pressed="false" data-t>Face player</button>
       </div>
     </div>
   </section>
@@ -179,41 +179,41 @@
       <div class="win-row" id="result-swatches"></div>
       <p class="win-title" id="result-title"></p>
       <ol class="result-lines" id="result-lines"></ol>
-      <button id="again" hidden>Back to lobby</button>
-      <p class="note" id="again-note" hidden>The room goes back to the lobby when a player is ready.</p>
-      <button class="ghost small" id="review-game" hidden>Review the game</button>
-      <button class="ghost small" id="close-result">View board</button>
+      <button id="again" hidden data-t>Back to lobby</button>
+      <p class="note" id="again-note" hidden data-t>The room goes back to the lobby when a player is ready.</p>
+      <button class="ghost small" id="review-game" hidden data-t>Review the game</button>
+      <button class="ghost small" id="close-result" data-t>View board</button>
     </div>
   </div>
 </div>
 
 <!-- Reviewing a finished game move by move (review.js) -->
-<section class="review" id="review" role="dialog" aria-label="Game review" hidden>
+<section class="review" id="review" role="dialog" aria-label="Game review" hidden data-t="attrs">
   <div class="rv-in">
     <div class="rv-head">
-      <h2 id="rv-title">Game review</h2>
+      <h2 id="rv-title" data-t>Game review</h2>
       <span class="note" id="rv-progress"></span>
-      <button class="ghost small" id="rv-share" type="button" title="A link to this game and its analysis">Share</button>
-      <button class="ghost small icon" id="rv-close" type="button" aria-label="Close">✕</button>
+      <button class="ghost small" id="rv-share" type="button" title="A link to this game and its analysis" data-t>Share</button>
+      <button class="ghost small icon" id="rv-close" type="button" aria-label="Close" data-t="attrs">✕</button>
     </div>
     <div class="rv-body">
       <div class="rv-board">
         <div class="rv-stage" id="rv-stage"></div>
         <div class="rv-nav">
-          <button class="ghost small" id="rv-first" aria-label="Start">⏮</button>
-          <button class="ghost small" id="rv-prev" aria-label="Previous move">◀</button>
+          <button class="ghost small" id="rv-first" aria-label="Start" data-t="attrs##of the game">⏮</button>
+          <button class="ghost small" id="rv-prev" aria-label="Previous move" data-t="attrs">◀</button>
           <span id="rv-at"></span>
-          <button class="ghost small" id="rv-next" aria-label="Next move">▶</button>
-          <button class="ghost small" id="rv-last" aria-label="End">⏭</button>
+          <button class="ghost small" id="rv-next" aria-label="Next move" data-t="attrs">▶</button>
+          <button class="ghost small" id="rv-last" aria-label="End" data-t="attrs##of the game">⏭</button>
         </div>
         <div class="rv-move" id="rv-move"></div>
         <div class="rv-explore" id="rv-explore"></div>
       </div>
       <div class="rv-side">
         <figure class="rv-chart">
-          <figcaption>Each player's chance of winning, after each of their moves</figcaption>
+          <figcaption data-t>Each player's chance of winning, after each of their moves</figcaption>
           <div class="rv-plot">
-            <svg class="rv-graph" id="rv-graph" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Each player's winning chances over the game"></svg>
+            <svg class="rv-graph" id="rv-graph" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Each player's winning chances over the game" data-t="attrs"></svg>
             <span class="rv-y" style="top: 0">100%</span><span class="rv-y" style="top: 50%">50%</span><span class="rv-y" style="top: 100%">0%</span>
           </div>
         </figure>
@@ -225,48 +225,48 @@
 </section>
 
 <!-- Sheets: small panels that drop down from the header (sheets.js). -->
-<section class="sheet" id="chat" role="dialog" aria-label="Chat" hidden>
+<section class="sheet" id="chat" role="dialog" aria-label="Chat" hidden data-t="attrs">
   <div class="sheet-in">
-    <div class="sheet-head"><h2>Chat</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
-    <ul class="chat-log" id="chat-log"></ul>
+    <div class="sheet-head"><h2 data-t>Chat</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
+    <ul class="chat-log" id="chat-log" data-empty="No messages yet." data-t="attrs"></ul>
     <form class="chat-form" id="chat-form" autocomplete="off">
-      <input id="chat-input" maxlength="200" placeholder="Say something" aria-label="Chat message" enterkeyhint="send">
-      <button class="small">Send</button>
+      <input id="chat-input" maxlength="200" placeholder="Say something" aria-label="Chat message" enterkeyhint="send" data-t="attrs">
+      <button class="small" data-t>Send</button>
     </form>
   </div>
 </section>
-<section class="sheet" id="call" role="dialog" aria-label="Voice call" hidden>
+<section class="sheet" id="call" role="dialog" aria-label="Voice call" hidden data-t="attrs">
   <div class="sheet-in">
-    <div class="sheet-head"><h2>Voice call</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="sheet-head"><h2 data-t>Voice call</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <ul class="call-list" id="call-list"></ul>
-    <div class="pref"><label>Everyone</label><div id="call-hear"></div></div>
-    <div class="pref"><label>Your microphone</label><div id="call-talk"></div></div>
-    <button class="hang-up" id="hang-up" type="button">Hang up</button>
-    <p class="note">Tap someone's mic to mute them. Volumes are saved on this device.</p>
+    <div class="pref"><label data-t>Everyone</label><div id="call-hear"></div></div>
+    <div class="pref"><label data-t>Your microphone</label><div id="call-talk"></div></div>
+    <button class="hang-up" id="hang-up" type="button" data-t>Hang up</button>
+    <p class="note" data-t>Tap someone's mic to mute them. Volumes are saved on this device.</p>
   </div>
 </section>
-<section class="sheet" id="account" role="dialog" aria-label="Account" hidden>
+<section class="sheet" id="account" role="dialog" aria-label="Account" hidden data-t="attrs">
   <div class="sheet-in">
-    <div class="sheet-head"><h2>Account</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="sheet-head"><h2 data-t>Account</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <div class="pref" id="account-box"></div>
   </div>
 </section>
-<section class="sheet" id="prefs" role="dialog" aria-label="Settings" hidden>
+<section class="sheet" id="prefs" role="dialog" aria-label="Settings" hidden data-t="attrs">
   <div class="sheet-in">
-    <div class="sheet-head"><h2>Settings</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="sheet-head"><h2 data-t>Settings</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <div class="prefs-list" id="prefs-list"></div>
-    <p class="note">Saved on this device.</p>
+    <p class="note" data-t>Saved on this device.</p>
   </div>
 </section>
-<section class="sheet" id="player" role="dialog" aria-label="Player" hidden>
+<section class="sheet" id="player" role="dialog" aria-label="Player" hidden data-t="attrs">
   <div class="sheet-in">
-    <div class="sheet-head"><h2 id="pl-title">Player</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="sheet-head"><h2 id="pl-title" data-t>Player</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <div class="t-body" id="pl-body"></div>
   </div>
 </section>
-<section class="sheet" id="tournament" role="dialog" aria-label="Tournament" hidden>
+<section class="sheet" id="tournament" role="dialog" aria-label="Tournament" hidden data-t="attrs">
   <div class="sheet-in">
-    <div class="sheet-head"><h2 id="t-title">Tournament</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close">✕</button></div>
+    <div class="sheet-head"><h2 id="t-title" data-t>Tournament</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <div class="t-body" id="t-body"></div>
   </div>
 </section>

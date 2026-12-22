@@ -3,7 +3,7 @@
 //   key, label, hint (optional), def: the default value, and either
 //     choices: [[value, text]]                  buttons to pick one, or
 //     range: {min, max, step, text(v)}          a slider, its value shown by text(v)
-//   apply(value): makes it take effect; runs at start and on every change
+//   apply(value): makes it take effect; runs at start and on every change (may return a promise)
 //   get/set (optional): for a preference that's kept somewhere else
 //   valid(v) (optional, no label): a value kept for the app with no control in the sheet
 import { $, el, store } from "./utils.js";
@@ -11,11 +11,14 @@ import { facingOn } from "./facing.js";
 import { toggleFacing } from "./ui.js";
 import { sync as syncVoice, setVolumes } from "./voice.js";
 import { RANGE as VOLUME } from "./voice-volume.js";
+import { t, tr, LANGUAGES, setLanguage, onLanguage } from "./i18n.js";
 
 const root = document.documentElement;
 export const PREFS = [
+  { key: "language", label: "Language", def: "auto", apply: setLanguage,
+    choices: [["auto", "Automatic"], ...LANGUAGES.map(l => [l.id, l.name])] },
   { key: "ui", label: "Text and buttons", hint: "Everything around the board. Bigger is handy on a tablet.",
-    range: { min: 0.8, max: 1.6, step: 0.05, text: v => Math.round(v * 100) + "%" }, def: 1,
+    range: { min: 0.8, max: 1.6, step: 0.05, text: v => t("{n}%", { n: Math.round(v * 100) }) }, def: 1,
     apply: v => root.style.setProperty("--ui", v) },
   { key: "theme", label: "Colours", choices: [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], def: "auto",
     apply: v => { if (v === "auto") delete root.dataset.theme; else root.dataset.theme = v; } },
@@ -49,13 +52,14 @@ export function setPref(key, v) {
   if (p.apply) p.apply(v);
   renderPrefs();
 }
-export function applyPrefs() { for (const p of PREFS) if (p.apply) p.apply(pref(p.key)); }
+export const applyPrefs = () => Promise.all(PREFS.filter(p => p.apply).map(p => p.apply(pref(p.key))));
+onLanguage(renderPrefs);
 
 export function renderPrefs() {
   $("prefs-list").replaceChildren(...PREFS.filter(p => p.label).map(p => {
     const box = el("div", "pref");
-    box.append(el("label", null, p.label), prefControl(p.key));
-    if (p.hint) box.append(el("p", "note", p.hint));
+    box.append(el("label", null, t(p.label)), prefControl(p.key));
+    if (p.hint) box.append(el("p", "note", t(p.hint)));
     return box;
   }));
 }
@@ -63,15 +67,15 @@ export function renderPrefs() {
 // A preference's control on its own, for showing it somewhere else too (the call sheet).
 export function prefControl(key) {
   const p = byKey(key), now = pref(key);
-  return p.range ? rangeInput(p.range, now, p.label, v => p.apply && p.apply(v), v => setPref(p.key, v)) : choiceButtons(p, now);
+  return p.range ? rangeInput(p.range, now, t(p.label), v => p.apply && p.apply(v), v => setPref(p.key, v)) : choiceButtons(p, now);
 }
 
 function choiceButtons(p, now) {
   const seg = el("div", "seg");
   seg.setAttribute("role", "group");
-  seg.setAttribute("aria-label", p.label);
+  seg.setAttribute("aria-label", t(p.label));
   for (const [v, text] of p.choices) {
-    const b = el("button", "ghost small" + (v === now ? " on" : ""), text);
+    const b = el("button", "ghost small" + (v === now ? " on" : ""), tr(text));
     b.type = "button";
     b.setAttribute("aria-pressed", v === now);
     b.addEventListener("click", () => {

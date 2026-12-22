@@ -4,6 +4,9 @@ import { ai, choose } from "./ai.js";
 import { icon } from "./art.js";
 import { view, teamName, handLine } from "./view.js";
 import { demo } from "./demo.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("sueca");
 
 export default {
   id: "sueca",
@@ -32,19 +35,19 @@ export default {
   tick: g => !g.done && g.players[g.turn].out ? act(g, g.turn, { type: "play", card: choose(g) }) : null,
   removePlayer,
   turnOf: g => g.done ? -1 : g.turn,
-  score: (g, i) => `${g.games[teamOf(i)]} game${g.games[teamOf(i)] === 1 ? "" : "s"} · ${g.taken[teamOf(i)]} pts`,
+  score: (g, i) => t("{n} {n|game|games} · {pts} pts", { n: g.games[teamOf(i)], pts: g.taken[teamOf(i)] }),
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     const fresh = g.plays.length === 0 && g.lastHand ? handLine(g) + ". " : "";
-    if (ctx.mine.includes(g.turn)) return `${fresh}Your turn: play a card${g.trick.length ? "" : " to lead"}`;
-    return `${fresh}Waiting for ${g.players[g.turn].name}…`;
+    if (ctx.mine.includes(g.turn)) return fresh + (g.trick.length ? t("Your turn: play a card") : t("Your turn: play a card to lead"));
+    return fresh + t("Waiting for {name}…", { name: g.players[g.turn].name });
   },
   result(g) {
     if (!g.done) return null;
     return {
       winners: [g.winner, g.winner + 2],
-      title: `${teamName(g, g.winner)} win`,
-      lines: [0, 1].map(t => `${teamName(g, t)}: ${g.games[t]} game${g.games[t] === 1 ? "" : "s"}`)
+      title: t("{team} win", { team: teamName(g, g.winner) }),
+      lines: [0, 1].map(k => t("{team}: {n} {n|game|games}", { team: teamName(g, k), n: g.games[k] }))
         .concat(g.lastHand ? [handLine(g)] : []),
     };
   },

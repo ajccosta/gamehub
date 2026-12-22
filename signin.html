@@ -7,6 +7,12 @@
 <style>body { font: 16px system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; color: #555; }</style>
 <p>Signing in…</p>
 <script>
+// This page loads nothing, so its one line is translated here: the hub's language setting, else the browser's.
+const TEXT = { pt: "A iniciar sessão…" };
+let chosen = "auto";
+try { chosen = JSON.parse(localStorage.getItem("gh-prefs")).language || "auto"; } catch {}
+const tag = chosen === "auto" ? navigator.language || "en" : chosen, text = TEXT[tag.split("-")[0]];
+if (text) { document.documentElement.lang = tag; document.title = document.querySelector("p").textContent = text; }
 // Where the sign-in provider sends the browser back (src/accounts.js). Hands its answer to the hub's
 // page through localStorage, which picks it up (src/profile.js), then closes this pop-up, or, when
 // the sign-in ran in the page itself because pop-ups were blocked, goes back to the hub.
