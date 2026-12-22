@@ -8,7 +8,9 @@ import { gzipSync } from "node:zlib";
 import { checksum, isToken, keyFor, lock, newPassword, tokenFrom } from "../src/private/crypt.js";
 import { cacheName, unpack } from "../src/private/package.js";
 import { PRIVATE, privateById } from "../src/private/games.js";
-import { GAMES, CATEGORIES } from "../src/games/index.js";
+import { joiner, pieces } from "../src/private/pieces.js";
+import { loadGame } from "../src/private/frame.js";
+import { GAMES, CATEGORIES, gameById } from "../src/games/index.js";
 import { pack } from "../tools/private/pack.mjs";
 
 // Made up, in the shape of GitHub's: 22 characters, then 53 and a checksum of them.
@@ -81,6 +83,30 @@ test("a private game has a card like the others and an id of its own", () => {
   assert.equal(privateById("charlatan"), null);
 });
 
+test("a private game plays in the hub's rooms", () => {
+  for (const { id } of PRIVATE) {
+    const game = gameById(id), g = game.newGame([{ name: "A", color: "red" }, { name: "B", color: "blue" }], {}, 0);
+    assert.equal(game.id, id);
+    assert.equal(game.onePerDevice, true, "each player has a page of their own");
+    assert.equal(game.turnOf(g), -1); assert.equal(game.result(g), null); assert.equal(game.act(g, 0, {}, 0), null);
+    const after = game.removePlayer(g, 1, 0);
+    assert.deepEqual(after.players.map(p => !!p.out), [false, true]);
+    assert.ok(!g.players[1].out, "the state before is left alone");
+  }
+});
+
+test("the pages' messages cross in pieces the room passes on", () => {
+  const LIVE_MAX = Number(readFileSync(new URL("../src/host.js", import.meta.url), "utf8").match(/LIVE_MAX = (\d+)/)[1]);
+  const send = (data, join = joiner()) => pieces(data).map(p => { assert.ok(JSON.stringify(p).length <= LIVE_MAX); return join(p); }).at(-1);
+  for (const data of [{ t: "pad", n: 1 }, { text: '"\\'.repeat(400) }, { text: "ação 🏁".repeat(150) }, [], null, 0])
+    assert.deepEqual(send(data), { data });
+  assert.deepEqual(pieces("x".repeat(20000)), [], "far too long: not sent at all");
+  const join = joiner(), long = pieces({ text: "x".repeat(300) });
+  join(long[0]); assert.equal(join(long[2]), null, "a piece missing loses the message");
+  join(long[0]); assert.deepEqual(send({ next: 1 }, join), { data: { next: 1 } }, "and the next one is fine");
+  for (const odd of [null, 7, {}, { k: 0, p: 3 }, { k: 0, p: "{", end: 1 }, { k: 5, p: "1", end: 1 }]) assert.equal(join(odd), null);
+});
+
 test("a package holds what the page loads and nothing else", async () => {
   const root = mkdtempSync(join(tmpdir(), "pack-"));
   try {
@@ -102,6 +128,30 @@ test("a package holds what the page loads and nothing else", async () => {
     assert.match(text("game.html"), /href="\.\.\/\.\.\/"/);
     assert.throws(() => pack(root, "none.html", "None"), /no none\.html/);
   } finally { rmSync(root, { recursive: true }); }
+});
+
+test("a frame that got another page asks for the game again, and gives up in the end", async () => {
+  // A frame that gets `pages` one after the other: the game, the site's "not found", or one it can't look into.
+  const frameOf = pages => {
+    const frame = new EventTarget(), classes = new Set(), asked = [];
+    let page;
+    const go = address => { asked.push(address); page = pages.shift(); queueMicrotask(() => frame.dispatchEvent(new Event("load"))); };
+    Object.defineProperties(frame, {
+      src: { set: go },
+      contentDocument: { get() { if (page === "closed") throw new Error("SecurityError"); return { querySelector: () => page === "game" ? {} : null }; } },
+    });
+    frame.contentWindow = { location: { replace: go } };
+    frame.classList = { add: c => classes.add(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c) };
+    return { frame, asked, classes };
+  };
+  for (const [pages, ok, times] of [[["game"], true, 1], [["404", "game"], true, 2], [["closed", "404", "game"], true, 3], [["404", "404", "404", "game"], false, 3]]) {
+    const { frame, asked, classes } = frameOf([...pages]);
+    assert.equal(await loadGame(frame, "g.html?room=solo"), ok, pages.join());
+    assert.deepEqual(asked, Array(times).fill("g.html?room=solo"));
+    assert.equal(classes.has("loading"), !ok);
+    frame.dispatchEvent(new Event("load"));   // the game moving on by itself is its own business
+    assert.equal(asked.length, times);
+  }
 });
 
 test("the service worker reads the cache the package is put in", () => {

@@ -19,7 +19,6 @@ import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
 import { t, msg } from "./i18n.js";
-import { openInvitation } from "./private/home.js";
 
 await applyPrefs();
 
@@ -52,7 +51,7 @@ async function openShared() {
 }
 addEventListener("hashchange", () => { openInvite(); openShared(); });
 openShared();
-if (!state.role) { watchRooms(); openInvitation(pickHome); }
+if (!state.role) watchRooms();
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
 // A room with one computer opponent already seated, playing the game's newest network if it has one.

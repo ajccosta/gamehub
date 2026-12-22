@@ -1,8 +1,9 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
 import { GAMES, CATEGORIES, gameById } from "./games/index.js";
-import { PRIVATE, privateById } from "./private/games.js";
-import { showPrivate } from "./private/home.js";
+import { PRIVATE } from "./private/games.js";
+import { lockBox } from "./private/box.js";
+import { ready } from "./private/device.js";
 import { describeSettings } from "./settings.js";
 import { state } from "./state.js";
 import { LiveInbox } from "./live.js";
@@ -118,11 +119,12 @@ onLanguage(() => {
 
 export function pickHome(id) { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }
 export function renderHome() {
-  const id = state.pickedGame || store.get("gh-game"), locked = privateById(id), picked = locked || gameById(id);
+  const id = state.pickedGame || store.get("gh-game"), picked = gameById(id);
   state.pickedGame = picked.id;
   gameCards($("home-games"), picked.id, pickHome, true, true);
-  showPrivate(locked);
-  $("create").hidden = !!locked;
+  // A private game makes rooms once it's open on this device.
+  $("create").hidden = !!picked.lock;
+  lockBox($("private"), picked.lock ? picked : null, () => { $("create").hidden = !ready(picked); });
   $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai;
   $("home-rules-title").textContent = t("How to play {game}", { game: picked.name });
@@ -179,11 +181,6 @@ function renderOpenRooms(list) {
   }));
 }
 
-// A private game has no rooms here (private/home.js): picking one leaves this room for its place on the home screen.
-function pickInLobby(id, card) {
-  if (!privateById(id)) return pickGame(id);
-  askHostLeave(card.querySelector(".gc-tag"), () => { hostLeave(); pickHome(id); });
-}
 function renderLobby() {
   const room = state.room, mine = state.mine, game = gameById(room.gameId);
   const host = state.role === "host";
@@ -193,7 +190,7 @@ function renderLobby() {
   $("host-controls").hidden = !host;
   $("public-on").checked = roomsPublic();
   $("wait-note").hidden = host;
-  gameCards($("lobby-games"), game.id, pickInLobby, host);
+  gameCards($("lobby-games"), game.id, pickGame, host);
   $("lobby-rules-title").textContent = t("How to play {game}", { game: game.name });
   rulesList($("lobby-rules"), game);
   $("seat-count").textContent = t("Players ({n}/{max})", { n: room.seats.length, max: game.maxPlayers });
@@ -497,12 +494,12 @@ export function confirmTap(btn, prompt, action) {
   action();
 }
 
-// The host leaving a room, by `go`: `btn` asks first when there are others in it. Someone else connected
+// The host leaving a room: `btn` asks first when there are others in it. Someone else connected
 // takes over as host; with nobody to take it, leaving closes the room.
-export function askHostLeave(btn, go = hostLeave) {
+export function askHostLeave(btn) {
   const seats = state.room.seats;
-  if (seats.length < 2) return go();
-  confirmTap(btn, seats.some(canHost) ? t("Someone else becomes host. Tap again") : t("Leaving ends it for everyone. Tap again"), go);
+  if (seats.length < 2) return hostLeave();
+  confirmTap(btn, seats.some(canHost) ? t("Someone else becomes host. Tap again") : t("Leaving ends it for everyone. Tap again"), hostLeave);
 }
 
 // Chat lives in a sheet off the header. While it's closed, the button counts what you haven't read and

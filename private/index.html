@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <title>Game Hub</title>
-<!-- Private games are cards on the hub's home screen (src/private). This address is the one their invitations
-     use and where sw.js sends a device that hasn't got the game: on to the hub, with the invitation's code. -->
+<!-- Private games are cards on the hub's home screen (src/private). sw.js serves a downloaded
+     game's files under this address; anyone landing here without one goes on to the hub. -->
 <script>location.replace("../" + location.search);</script>
 </head>
 <body><a href="../">Game Hub</a></body>

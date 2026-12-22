@@ -376,12 +376,14 @@ export default {
   // private games (src/private)
   "Password": "Palavra-passe",
   "Open": "Abrir",
-  "Play": "Jogar",
+  "Playing": "A jogar",
+  "{game} is ready on this device.": "{game} está pronto neste dispositivo.",
+  "{names} {n|is|are} playing.": "{names} {n|está|estão} a jogar.",
   "Forget on this device": "Esquecer neste dispositivo",
   "Look over the cars and race a friend online.": "Vê os carros e corre contra um amigo online.",
   "This game needs a password: ask whoever told you about it. You type it once on each device.": "Este jogo precisa de uma palavra-passe: pede-a a quem te falou dele. Só a escreves uma vez em cada dispositivo.",
   "It also needs a file of your own, which it asks for when it opens. The file stays on your device.": "Também precisa de um ficheiro teu, que pede quando abre. O ficheiro não sai do teu dispositivo.",
-  "To race someone, one of you makes a race in the game and sends the other its code.": "Para correrem um contra o outro, um de vocês cria uma corrida no jogo e envia o código ao outro.",
+  "On your own you can look around and race. With a friend in the room, the first player sets up the race.": "Sozinho podes explorar e correr. Com um amigo na sala, o primeiro jogador prepara a corrida.",
   "Checking the password…": "A verificar a palavra-passe…",
   "That's not the password.": "Essa não é a palavra-passe.",
   "Getting the game…": "A obter o jogo…",
@@ -389,5 +391,6 @@ export default {
   "Too many tries. Wait a few minutes, then try again.": "Demasiadas tentativas. Espera alguns minutos e tenta outra vez.",
   "This game's password was changed. Ask for the new one.": "A palavra-passe deste jogo foi alterada. Pede a nova.",
   "The game couldn't be downloaded. Check your connection and try again.": "Não foi possível descarregar o jogo. Verifica a ligação e tenta outra vez.",
+  "The game didn't start. Reload the page to try again.": "O jogo não arrancou. Recarrega a página para tentar outra vez.",
   "This browser can't open private games. Try a normal window, not a private one, or a newer browser.": "Este navegador não consegue abrir jogos privados. Experimenta uma janela normal, não privada, ou um navegador mais recente.",
 };

@@ -1,0 +1,6 @@
+/* A private game on the stage (view.js): its page fills it; before that, its password box. */
+.private-stage { position: absolute; inset: 0; display: grid; place-items: center; }
+.private-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.private-frame.loading { opacity: 0; }   /* nothing shows until it's the game (frame.js) */
+.private-box { width: min(22rem, calc(100% - 2rem)); }
+.private-box.note { text-align: center; }
