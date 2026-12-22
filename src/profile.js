@@ -6,6 +6,7 @@ import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
 import { SIGN_INS } from "./accounts.js";
 import { rand, store } from "./utils.js";
+import { openOutside, signInMark } from "./app.js";
 
 const KEY = "player";
 let me = null;   // {id, secret, via?}: via is the account it's signed in with, if any
@@ -37,14 +38,16 @@ export async function signIn(name) {
 // Signing in with an account (src/accounts.js), only ever on the player's tap. The provider's page
 // opens in a pop-up, or in this page if pop-ups are blocked; either way it comes back to signin.html,
 // which leaves the answer in localStorage for finishSignIn. state and nonce tie that answer to this
-// request: the server checks the nonce is the one inside the provider's signed token.
+// request: the server checks the nonce is the one inside the provider's signed token. The Android app
+// signs in through the phone's browser and gets the answer back in a link (src/app.js, answerSignIn).
 const PENDING = "gh-signin", RESULT = "gh-signin-result";
 export function startSignIn(via) {
-  const a = SIGN_INS[via], pending = { via, state: rand(12), nonce: rand(12), popup: true };
+  const a = SIGN_INS[via], pending = { via, state: signInMark + rand(12), nonce: rand(12), popup: true };
   const url = a.auth + "?" + new URLSearchParams({ client_id: a.clientId, redirect_uri: new URL("signin.html", location.href).href,
     response_type: "id_token", scope: "openid", state: pending.state, nonce: pending.nonce, prompt: "select_account" });
   store.set(PENDING, JSON.stringify(pending));
   store.set(RESULT, "");
+  if (openOutside(url)) return;
   if (!window.open(url, "gh-signin", "popup,width=480,height=640")) {
     store.set(PENDING, JSON.stringify({ ...pending, popup: false }));
     location.assign(url);
@@ -65,6 +68,8 @@ export async function finishSignIn(name) {
     return { ok: true, name: r.name };
   } catch { return { ok: false }; }
 }
+// The answer {token, state, error}, when it comes in a link rather than from signin.html.
+export const answerSignIn = got => store.set(RESULT, JSON.stringify(got));
 // Calls back when signin.html answers a pop-up (localStorage tells other tabs of the same site).
 export function onSignInAnswer(fn) { addEventListener("storage", e => { if (e.key === RESULT && e.newValue) fn(); }); }
 // This browser stops being that player and gets a new, unrated one; the account keeps the old one.

@@ -5,13 +5,14 @@ import { $, store } from "./utils.js";
 import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat, hostLeave, canHost } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
-import { toggleFullscreen } from "./screen.js";
+import { isFullscreen, toggleFullscreen } from "./screen.js";
 import { renderHome, renderClocks, confirmTap, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
-import { loadPlayer, signIn, onSignInAnswer } from "./profile.js";
+import { loadPlayer, signIn, onSignInAnswer, answerSignIn } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
 import "./tournaments.js";
-import { onSheet, openSheet } from "./sheets.js";
+import { onSheet, openSheet, closeSheet, sheetOpen } from "./sheets.js";
+import { startApp, offerApp } from "./app.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
 import { openReview } from "./review.js";
 import { decodeGame, codeInHash } from "./share.js";
@@ -24,8 +25,15 @@ $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
 $("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
 $("name").addEventListener("change", () => signIn(myName()));
-const hashCode = location.hash.slice(1).toUpperCase();
-if (/^[A-Z0-9]{5}$/.test(hashCode)) { $("join-code").value = hashCode; $("name").focus(); }
+// An invite link (…/#CODE) fills in the room's code.
+function openInvite() {
+  const code = location.hash.slice(1).toUpperCase();
+  if (!/^[A-Z0-9]{5}$/.test(code)) return null;
+  $("join-code").value = code;
+  $("name").focus();
+  return code;
+}
+const invited = openInvite();
 renderHome();
 await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 // This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
@@ -41,7 +49,7 @@ async function openShared() {
   if (data) openReview(data); else homeErrorNote("That game link is damaged or from a newer version.");
 }
 const homeErrorNote = text => { $("home-error").textContent = text; $("home-error").hidden = false; };
-addEventListener("hashchange", openShared);
+addEventListener("hashchange", () => { openInvite(); openShared(); });
 openShared();
 if (!state.role) watchRooms();
 
@@ -74,12 +82,17 @@ $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHos
 for (const id of ["fullscreen", "exit-stage"]) $(id).addEventListener("click", () => toggleFullscreen(stageOption()));
 $("facing-on").addEventListener("change", e => toggleFacing(e.target.checked));
 $("facing-toggle").addEventListener("click", () => toggleFacing());
-for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => {
-  if (state.role !== "host" || !state.room || state.room.seats.length < 2) { leave(); return; }
+// Leaving asks first when others would notice, and always when it's the back button (`ask`), which is easy to hit.
+function askLeave(id, ask) {
+  if (state.role !== "host" || !state.room || state.room.seats.length < 2) {
+    if (ask) confirmTap($(id), "Leave? Go back again", leave); else leave();
+    return;
+  }
   // Someone else connected takes over as host; with nobody to take it, leaving closes the room.
   const heir = state.room.seats.some(canHost);
   confirmTap($(id), heir ? "Someone else becomes host. Tap again" : "Leaving ends it for everyone. Tap again", hostLeave);
-});
+}
+for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => askLeave(id));
 $("copy-link").addEventListener("click", async () => {
   const url = location.href.split("#")[0] + "#" + state.room.code;
   try { await navigator.clipboard.writeText(url); $("copy-link").textContent = "Link copied"; }
@@ -118,3 +131,20 @@ document.addEventListener("visibilitychange", () => {
   clientWake();
 });
 addEventListener("online", () => { if (state.role) { if (peerNeedsHealing()) healPeer(state.role === "host" ? reopenHost : rebuildClientPeer); clientWake(); } });
+
+// The Android app (app.js): what its back button undoes, nearest first, and the links it's opened with.
+const shown = id => () => !$(id).hidden, tap = id => () => $(id).click();
+const leaving = id => () => { $(id).scrollIntoView({ block: "nearest" }); askLeave(id, true); };
+startApp({
+  back: [
+    [() => sheetOpen(), closeSheet],
+    [isFullscreen, () => toggleFullscreen()],
+    [shown("review"), tap("rv-close")],
+    [shown("result"), tap("close-result")],
+    [shown("game"), leaving("leave-game")],
+    [shown("lobby"), leaving("leave-lobby")],
+  ],
+  signIn(got) { answerSignIn(got); finishAccount(); },
+  open(hash) { if (location.hash.slice(1) === hash) { openInvite(); openShared(); } else location.hash = hash; },
+});
+offerApp($("app-card"), invited);

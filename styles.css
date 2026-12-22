@@ -108,6 +108,11 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 
 .rules-box summary { cursor: pointer; font-weight: 700; color: var(--muted); }
 .rules-box[open] summary { margin-bottom: 8px; }
+/* The Android app, or its update (app.js) */
+.app-card { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--cell); }
+.app-card img { width: 44px; height: 44px; }
+.app-card .note { line-height: 1.35; }
+.app-card .ghost { grid-column: 1 / -1; }
 
 /* Lobby */
 .share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }

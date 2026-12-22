@@ -11,10 +11,19 @@
 // page through localStorage, which picks it up (src/profile.js), then closes this pop-up, or, when
 // the sign-in ran in the page itself because pop-ups were blocked, goes back to the hub.
 const got = Object.fromEntries(new URLSearchParams(location.hash.slice(1) || location.search.slice(1)));
+// A sign-in the Android app began in this browser: its answer goes back to the app (src/app.js).
+const toApp = String(got.state).startsWith("app.");
 let pending = null;
 try { pending = JSON.parse(localStorage.getItem("gh-signin")); } catch {}
-try { localStorage.setItem("gh-signin-result", JSON.stringify({ token: got.id_token || null, state: got.state || null, error: got.error || null })); } catch {}
+if (!toApp) try { localStorage.setItem("gh-signin-result", JSON.stringify({ token: got.id_token || null, state: got.state || null, error: got.error || null })); } catch {}
 history.replaceState(null, "", location.pathname);
-if (pending && pending.popup) { window.close(); setTimeout(() => location.replace("./"), 500); }
+if (toApp) {
+  const p = document.querySelector("p"), a = document.createElement("a");
+  const { id_token = "", state, error = "" } = got;
+  a.href = `intent://signin?${new URLSearchParams({ state, ...(id_token && { id_token }), ...(error && { error }) })}#Intent;scheme=gamehub;package=com.ajccosta.gamehub;end`;
+  a.textContent = "Back to Game Hub";
+  p.replaceChildren(a);
+  location.href = a.href;   // some browsers wait for a tap on the link instead
+} else if (pending && pending.popup) { window.close(); setTimeout(() => location.replace("./"), 500); }
 else location.replace("./");
 </script>

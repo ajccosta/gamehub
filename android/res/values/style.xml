@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Light or dark with the phone: the page follows it (prefers-color-scheme). -->
+  <style name="Hub" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/page</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+  <!-- --bg in styles.css, until the page paints its own -->
+  <color name="page">#e9edf5</color>
+</resources>

@@ -9,7 +9,7 @@ let openId = null;
 
 // What a sheet does when it opens or closes (e.g. chat marks its messages read).
 export function onSheet(id, h) { hooks[id] = h; }
-export const sheetOpen = id => openId === id;
+export const sheetOpen = id => id ? openId === id : !!openId;   // without an id: any
 
 export function openSheet(id) {
   if (openId === id) return;

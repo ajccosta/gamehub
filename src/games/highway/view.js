@@ -17,7 +17,8 @@ async function askRoom(g) {
     const { room, a } = await r.json();
     ctx.act({ t: "room", room, a }, 0);
   } catch (e) {
-    ctx.act({ t: "failed", why: e.name === "TimeoutError" ? "The race server didn't answer." : e.message }, 0);
+    ctx.act({ t: "failed", why: e.name === "TimeoutError" ? "The race server didn't answer."
+      : e instanceof TypeError ? "Couldn't reach the race server. The High Way needs the internet." : e.message }, 0);
   }
 }
 
