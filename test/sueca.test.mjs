@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newGame, act, legal, removePlayer, pointsOf, gamesFor, winning, nameOf, RANKS, SEATS, TOTAL } from "../src/games/sueca/rules.js";
+import { newGame, act, legal, removePlayer, pointsOf, handPoints, MIN_POINTS, gamesFor, winning, nameOf, RANKS, SEATS, TOTAL } from "../src/games/sueca/rules.js";
 import { ai, choose } from "../src/games/sueca/ai.js";
 import { search } from "../src/ai/search.js";
 import sueca from "../src/games/sueca/index.js";
@@ -29,6 +29,33 @@ test("the deck: forty cards worth 120, ten each, the trump the dealer's", () => 
   assert.deepEqual(newGame(players(4), {}, 42).hands, g.hands, "the same seed deals the same cards");
   assert.notDeepEqual(newGame(players(4), {}, 43).hands, g.hands);
   assert.equal(nameOf(C("A♥")), "A♥");
+});
+
+test("a deal that gives anyone fewer than 12 points is dealt again", () => {
+  const games = Array.from({ length: 500 }, (_, i) => newGame(players(4), {}, i));
+  assert.ok(games.every(g => g.hands.every(h => handPoints(h) >= MIN_POINTS)));
+  const again = games.filter(g => g.redeals.length);
+  assert.ok(again.length > 0 && again.length < games.length);
+  for (const g of again) {
+    assert.ok(g.redeals.every(r => r.points < MIN_POINTS));
+    assert.equal(g.dealer, 0, "the same dealer deals");
+    assert.equal(g.handNo, 1);
+    assert.ok(g.hands[g.dealer].includes(g.trump));
+    assert.match(sueca.status(g, { mine: [] }), /Dealt again/);
+  }
+  const g = again[0], after = act(g, g.turn, { type: "play", card: legal(g)[0] });
+  assert.doesNotMatch(sueca.status(after, { mine: [] }), /Dealt again/);
+  // Later rounds too.
+  let h = games[0], rounds = 0, redealt = 0;
+  for (let i = 0; rounds < 60; i++) {
+    if (h.done) h = newGame(players(4), { target: 6 }, i);
+    h = act(h, h.turn, { type: "play", card: legal(h)[0] });
+    if (h.last.handOver && !h.done) {
+      rounds++; redealt += h.redeals.length;
+      assert.ok(h.hands.every(x => handPoints(x) >= MIN_POINTS));
+    }
+  }
+  assert.ok(redealt > 0);
 });
 
 test("following suit", () => {
