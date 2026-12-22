@@ -130,13 +130,14 @@ import highway from "./highway/index.js";
 import mortagua from "./mortagua/index.js";
 import bombarral from "./bombarral/index.js";
 import minhocas from "./minhocas/index.js";
+import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
 export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, rabisco, highway];
 for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
-for (const g of GAMES) if (g.css && typeof document !== "undefined") {
+if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");
-  link.rel = "stylesheet"; link.href = g.css;
+  link.rel = "stylesheet"; link.href = css;
   document.head.append(link);
 }
 // The headings the game cards are grouped under, in this order. A new category is one entry here.
@@ -147,4 +148,4 @@ export const CATEGORIES = [
   { id: "action", name: "Action" },
   { id: "together", name: "Together and hidden roles" },
 ];
-export const gameById = id => GAMES.find(g => g.id === id) || GAMES[0];
+export const gameById = id => GAMES.find(g => g.id === id) || privateById(id) || GAMES[0];

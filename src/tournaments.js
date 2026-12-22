@@ -34,7 +34,7 @@ export async function refreshClub() {
   let list = null, board = null;
   const game = gameById(state.pickedGame);
   try { [list, board] = await Promise.all([api("/tournaments"), api(`/ratings?game=${boardPool(game)}`)]); } catch {}
-  // A private game has no rooms here, so no tournaments or ratings either.
+  // The hub doesn't hear who wins a private game, so it has no tournaments or ratings.
   $("club").hidden = !list || !!privateById(state.pickedGame);
   if ($("club").hidden) return;
   renderList(list);

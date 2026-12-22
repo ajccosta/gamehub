@@ -113,11 +113,12 @@ who(player.name)                                      // a name on its own ("Pla
 
 ## Private games
 
-A game can be played from the hub without its code being in this repository. It has a card like any other, and picking
-it asks for a password (from a lobby, it leaves the room first). Its package sits in a private repository;
+A game can be played in the hub's rooms without its code being in this repository. It has a card like any other, and
+asks for a password once on each device, on the home screen or in the lobby. Its package sits in a private repository;
 `src/private/games.js` holds the card, the package's address and a read-only token for it, scrambled with the
-password. Once the password is right, the browser downloads the game and keeps it. It's a page of its own, without the
-hub's rooms.
+password. Once the password is right, the browser downloads the game and keeps it. It's a page of its own, which
+the hub shows in a frame on each player's device. The pages play each other through the room, by the messages at the top of
+`src/private/view.js`; the hub only passes them on, and doesn't hear who won.
 
 1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
 2. Put `package.bin` in a private repository that holds nothing else. Its name is public.
