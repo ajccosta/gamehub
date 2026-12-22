@@ -1,22 +1,24 @@
 // This device's own preferences (the ⚙ sheet), kept in this browser. One table: the sheet, saving and
 // applying all read it, so a new preference is one more entry.
 //   key, label, hint (optional), def: the default value, and either
-//     choices: [[value, text]]                  buttons to pick one, or
+//     choices: [[value, text, icon]]            buttons to pick one (icon: optional svg), or
 //     range: {min, max, step, text(v)}          a slider, its value shown by text(v)
 //   apply(value): makes it take effect; runs at start and on every change (may return a promise)
 //   get/set (optional): for a preference that's kept somewhere else
+//   box (optional): the id of the element that shows it, instead of the sheet's list
 //   valid(v) (optional, no label): a value kept for the app with no control in the sheet
 import { $, el, store } from "./utils.js";
 import { facingOn } from "./facing.js";
 import { toggleFacing } from "./ui.js";
 import { sync as syncVoice, setVolumes } from "./voice.js";
 import { RANGE as VOLUME } from "./voice-volume.js";
-import { t, tr, LANGUAGES, setLanguage, onLanguage } from "./i18n.js";
+import { closeSheet } from "./sheets.js";
+import { t, tr, language, LANGUAGES, flagSvg, setLanguage, onLanguage } from "./i18n.js";
 
 const root = document.documentElement;
 export const PREFS = [
-  { key: "language", label: "Language", def: "auto", apply: setLanguage,
-    choices: [["auto", "Automatic"], ...LANGUAGES.map(l => [l.id, l.name])] },
+  { key: "language", label: "Language", def: "auto", apply: setLanguage, box: "language-box",
+    choices: [...LANGUAGES.map(l => [l.id, l.name, flagSvg(l.id)]), ["auto", "Automatic"]] },
   { key: "ui", label: "Text and buttons", hint: "Everything around the board. Bigger is handy on a tablet.",
     range: { min: 0.8, max: 1.6, step: 0.05, text: v => t("{n}%", { n: Math.round(v * 100) }) }, def: 1,
     apply: v => root.style.setProperty("--ui", v) },
@@ -52,17 +54,22 @@ export function setPref(key, v) {
   if (p.apply) p.apply(v);
   renderPrefs();
 }
-export const applyPrefs = () => Promise.all(PREFS.filter(p => p.apply).map(p => p.apply(pref(p.key))));
+export const applyPrefs = () => Promise.all(PREFS.filter(p => p.apply).map(p => p.apply(pref(p.key)))).then(renderPrefs);
 onLanguage(renderPrefs);
 
 export function renderPrefs() {
-  $("prefs-list").replaceChildren(...PREFS.filter(p => p.label).map(p => {
+  $("language-btn").innerHTML = flagSvg(language());
+  for (const p of PREFS) if (p.box) $(p.box).replaceChildren(prefControl(p.key));
+  $("prefs-list").replaceChildren(...PREFS.filter(p => p.label && !p.box).map(p => {
     const box = el("div", "pref");
     box.append(el("label", null, t(p.label)), prefControl(p.key));
     if (p.hint) box.append(el("p", "note", t(p.hint)));
     return box;
   }));
 }
+
+// The header's flag opens a menu: picking from it closes it.
+$("language-box").addEventListener("click", e => { if (e.target.closest("button")) closeSheet(); });
 
 // A preference's control on its own, for showing it somewhere else too (the call sheet).
 export function prefControl(key) {
@@ -74,8 +81,9 @@ function choiceButtons(p, now) {
   const seg = el("div", "seg");
   seg.setAttribute("role", "group");
   seg.setAttribute("aria-label", t(p.label));
-  for (const [v, text] of p.choices) {
+  for (const [v, text, icon] of p.choices) {
     const b = el("button", "ghost small" + (v === now ? " on" : ""), tr(text));
+    if (icon) b.insertAdjacentHTML("afterbegin", icon);
     b.type = "button";
     b.setAttribute("aria-pressed", v === now);
     b.addEventListener("click", () => {

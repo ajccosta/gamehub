@@ -81,7 +81,7 @@ Each game lives in its own folder under `src/games/` and is listed in `src/games
 
 ## Languages
 
-The hub is in English and European Portuguese. It follows the browser's language, or the one picked in the ⚙ sheet, and players in one room can each read their own. `src/i18n.js` has the details; in short, the English text in the code is the key, and each language has catalogues that map it to a translation:
+The hub is in English and European Portuguese. It follows the browser's language, or the one picked with the flag in the header, and players in one room can each read their own. `src/i18n.js` has the details; in short, the English text in the code is the key, and each language has catalogues that map it to a translation:
 
 ```
 src/lang/<id>.js                 the hub's text, and words several games share
@@ -89,7 +89,7 @@ src/games/<folder>/lang/<id>.js  one game's text
 src/lang/<id>.md                 the glossary: which word stands for what, everywhere
 ```
 
-**Adding a language** is one entry in `LANGUAGES` (`src/i18n.js`) plus those files, and its lines in the small table in `signin.html`. What isn't translated yet shows in English. `node tools/i18n.mjs` counts what is missing, `node tools/i18n.mjs hub fr` or `node tools/i18n.mjs sueca fr` prints the missing lines ready to fill in, and the tests (`test/i18n.test.mjs`, `test/i18n-games.test.mjs`) fail until every key, placeholder and plural is there.
+**Adding a language** is one entry in `LANGUAGES` (`src/i18n.js`: its name, plurals and a small flag) plus those files, and its lines in the small table in `signin.html`. What isn't translated yet shows in English. `node tools/i18n.mjs` counts what is missing, `node tools/i18n.mjs hub fr` or `node tools/i18n.mjs sueca fr` prints the missing lines ready to fill in, and the tests (`test/i18n.test.mjs`, `test/i18n-games.test.mjs`) fail until every key, placeholder and plural is there.
 
 **A game's text**:
 

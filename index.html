@@ -25,6 +25,7 @@
       <button class="ghost small icon" id="call-btn" type="button" hidden></button>
       <button class="ghost small icon" id="mic-btn" type="button" aria-pressed="false" hidden></button>
       <button class="ghost small" id="account-btn" type="button" data-sheet="account" aria-controls="account" aria-expanded="false" hidden></button>
+      <button class="ghost small icon" id="language-btn" type="button" data-sheet="language" aria-controls="language" aria-expanded="false" aria-label="Language" title="Language" data-t="attrs"></button>
       <button class="ghost small icon" id="prefs-btn" type="button" data-sheet="prefs" aria-controls="prefs" aria-expanded="false" aria-label="Settings" title="Settings" data-t="attrs">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -251,6 +252,9 @@
     <div class="sheet-head"><h2 data-t>Account</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <div class="pref" id="account-box"></div>
   </div>
+</section>
+<section class="sheet" id="language" role="dialog" aria-label="Language" hidden data-t="attrs">
+  <div class="sheet-in" id="language-box"></div>
 </section>
 <section class="sheet" id="prefs" role="dialog" aria-label="Settings" hidden data-t="attrs">
   <div class="sheet-in">

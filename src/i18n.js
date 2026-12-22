@@ -26,10 +26,14 @@
 // English until setLanguage is called).
 
 // `plurals`: the Intl.PluralRules categories the catalogue gives a form for; any other takes the last.
+// `flag`: the shapes of a small flag, on a 30×20 grid, for the header's language button (flagSvg).
 export const LANGUAGES = [
-  { id: "en", name: "English", plurals: ["one", "other"] },
-  { id: "pt-PT", name: "Português", plurals: ["one", "other"] },
+  { id: "en", name: "English", plurals: ["one", "other"],
+    flag: '<path fill="#1f3a7a" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#d0283c" stroke-width="1.5" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#d0283c" stroke-width="4" d="M15 0v20M0 10h30"/>' },
+  { id: "pt-PT", name: "Português", plurals: ["one", "other"],
+    flag: '<path fill="#1e7a3c" d="M0 0h12v20H0z"/><path fill="#d8283a" d="M12 0h18v20H12z"/><circle cx="12" cy="10" r="5" fill="#f6cf3c"/><path fill="#d8283a" d="M9 7h6v3.5a3 3 0 0 1-6 0z"/><path fill="#fff" d="M10.5 8.3h3v2.4a1.5 1.5 0 0 1-3 0z"/>' },
 ];
+export const flagSvg = id => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${byId(id).flag}</svg>`;
 const byId = id => LANGUAGES.find(l => l.id === id);
 const primary = tag => tag.toLowerCase().split("-")[0];
 

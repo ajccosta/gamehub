@@ -17,7 +17,8 @@ export function renderAccount() {
   btn.classList.toggle("icon", !!on);
   btn.title = on ? t("Signed in with {name}", { name: on.name }) : t("Sign in (optional)");
   btn.setAttribute("aria-label", btn.title);
-  if (on) btn.innerHTML = PERSON; else btn.textContent = t("Sign in");
+  btn.innerHTML = PERSON;
+  if (!on) btn.append(el("span", null, t("Sign in")));   // a phone shows only the person
   box.replaceChildren(el("label", null, on ? t("Signed in with {name}", { name: on.name }) : t("Account (optional)")),
     el("p", "note", on ? t("Your ratings, recent games and tournaments come with you wherever you sign in.")
       : t("Everything works without signing in. Signing in only keeps your ratings, recent games and tournaments when you play on another device.")));

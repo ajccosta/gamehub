@@ -248,6 +248,7 @@ button.link:hover { filter: none; color: var(--accent); }
 .prefs-list { display: flex; flex-direction: column; gap: 16px; }
 .pref { display: flex; flex-direction: column; gap: 6px; }
 #account-btn:not(.icon) { padding-inline: 12px; }
+#account-btn:not(.icon) svg { display: none; }
 /* Not during a game: the strip stays small, and signing in may take the page away to the provider. */
 body.in-game #account-btn { display: none; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -282,8 +283,8 @@ body:not(.in-game) #app > *, body.in-game :is(header, .banner, .chips, #info, .s
 .hdr-right { display: flex; align-items: center; gap: 10px; }
 button.icon { padding: 6px; width: 36px; height: 36px; display: grid; place-items: center; }
 button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* A phone's header holds up to six buttons (with a voice call on): a smaller logo, no room code (the
-   lobby shows it), and the buttons a little closer. */
+/* A phone's header holds up to seven buttons (with a voice call on): a smaller logo, no room code (the
+   lobby shows it), an icon for signing in, and the buttons a little closer. */
 @media (max-width: 480px) {
   header { gap: 8px; }
   header .logo { font-size: 22px; }
@@ -291,9 +292,19 @@ button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; s
   .hdr-right { gap: 6px; }
   .hdr-right button.icon { width: 32px; height: 32px; padding: 5px; }
   .hdr-right button.icon svg { width: 18px; height: 18px; }
-  #account-btn:not(.icon) { padding: 6px 9px; white-space: nowrap; }
+  #account-btn:not(.icon) { width: 32px; height: 32px; padding: 5px; display: grid; place-items: center; }
+  #account-btn:not(.icon) svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #account-btn:not(.icon) span { display: none; }
 }
 @media (max-width: 380px) { .hdr-right { gap: 4px; } header .logo { font-size: 20px; } }
+@media (max-width: 350px) { .hdr-right { gap: 2px; } .hdr-right button.icon, #account-btn:not(.icon) { width: 28px; height: 28px; padding: 3px; } }
+/* The language button's flag, and its menu. */
+.flag, button.icon svg.flag, .hdr-right button.icon svg.flag { width: 24px; height: 16px; flex: none; border-radius: 3px; stroke: none; }
+.hdr-right button.icon:has(.flag) { padding: 0; }
+#language { width: auto; }
+#language .seg { flex-direction: column; }
+#language .seg button { display: flex; align-items: center; gap: 10px; }
+#language .seg button:not(:has(.flag)) { padding-left: 46px; }
 .fs-off, .fullscreen .fs-on { display: none; }
 .fullscreen .fs-off { display: inline; }
 .tag.off { color: var(--danger); }
