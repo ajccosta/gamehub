@@ -84,7 +84,9 @@ for (const lang of TRANSLATED) for (const dir of PARTS)
     assert.deepEqual(c.unused, [], "translated but no longer in the code");
     for (const [en, text] of Object.entries(c.own)) {
       assert.ok(typeof text === "string" && text.trim() || !en.trim(), `empty: ${en}`);
-      assert.equal(holes(text), holes(en), `placeholders of: ${en}`);
+      // A translation may count what English needn't ("the column", "the columns"), if the game passes the number as n.
+      const counted = /\{n\b/.test(en) ? text : text.replace(/\{n\|[^{}]*\}/g, "");
+      assert.equal(holes(counted), holes(en), `placeholders of: ${en}`);
       assert.equal(tags(text), tags(en), `markup of: ${en}`);
       for (const n of forms(text)) assert.equal(n, plurals, `plural forms of: ${en}`);
     }
