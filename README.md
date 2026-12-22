@@ -103,6 +103,15 @@ The `android/` folder wraps the whole hub in an Android app (Android 8 or newer)
 
 You need a JDK (17 or newer), `python3`, `zip`, and an Android SDK with a platform (36 or newer) and build tools. There's no Gradle and there are no libraries. Set `ANDROID_HOME` if the SDK isn't in the usual place.
 
+Two downloads from Google (about 140 MB; using them accepts the [SDK licence](https://developer.android.com/studio/terms)) make an SDK that's enough, in any folder you like. On a Mac (on Linux, `linux` instead of `macosx`):
+
+```sh
+export ANDROID_HOME=~/android-sdk
+mkdir -p $ANDROID_HOME/build-tools $ANDROID_HOME/platforms && cd $ANDROID_HOME
+curl -O https://dl.google.com/android/repository/build-tools_r36_macosx.zip && unzip -q build-tools_r36_macosx.zip -d build-tools
+curl -O https://dl.google.com/android/repository/platform-37.0_r02.zip && unzip -q platform-37.0_r02.zip -d platforms
+```
+
 ```sh
 android/build.sh            # android/out/gamehub-debug.apk, to try on a phone: adb install -r <apk>
 ```
