@@ -8,6 +8,9 @@ import { reviewMove } from "../src/ai/review.js";
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// A search budget that doesn't depend on the machine: positions searched instead of time, and the
+// levels' random pick drawn from the seed. Every run plays the same games.
+const budget = nodes => ({ ms: Infinity, nodes, rand });
 // What a move changes that both copies of the rules must agree on (the deck's order is hidden).
 const key = g => JSON.stringify([g.towns, g.roads, g.robber, g.phase, g.turn, g.winner, g.free, g.discard, g.army, g.longest,
   g.players.map(p => [p.hand, p.knights, p.dev.map(d => d.k).sort()]), g.deck.length]);
@@ -41,7 +44,7 @@ test("seeded rules: the same clock gives the same game, so review can replay it"
 
 test("first settlements go on rich corners, not one-hex coast", () => {
   const g = newGame(players(2), { target: 10 }, 99), p = ai.encode(g);
-  const r = search(ai, p, { maxDepth: 2 }), v = ai.action(r.move, p).v;
+  const r = search(ai, p, { ...budget(Infinity), maxDepth: 2 }), v = ai.action(r.move, p).v;
   assert.ok(VERTS[v].hexes.length >= 2, `settled on ${v}`);
   assert.ok(canSettle(g, g.turn, v));
 });
@@ -75,7 +78,7 @@ test("searching plays legal moves and beats random play", { timeout: 120000 }, (
       if (outs) { let r = rand(), k = 0; while (k < outs.length - 1 && (r -= outs[k][0]) > 0) k++; p = outs[k][1]; continue; }
       // Each seat sees the position as itself: its own development cards, not the others'.
       const s = ai.turn(p), q = ai.viewAs(p, s), ms = ai.moves(q);
-      const m = s === game % 2 ? search(ai, q, { nodes: 300 }).move : ms[Math.floor(rand() * ms.length)];
+      const m = s === game % 2 ? search(ai, q, budget(300)).move : ms[Math.floor(rand() * ms.length)];
       assert.ok(ms.includes(m));
       p = ai.play(q, m);
     }
@@ -97,7 +100,7 @@ test("review replays a recorded game from its actions and rates the moves", () =
   const history = { start, steps };
   let rated = 0;
   for (let k = 0; k < steps.length; k += 10) {
-    const e = reviewMove(ai, history, k, { ms: 30 });
+    const e = reviewMove(ai, history, k, budget(1000));
     if (!e) continue;
     rated++;
     assert.ok(e.loss >= 0 && e.playedName && e.bestName);

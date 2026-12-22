@@ -370,7 +370,7 @@ export const ai = {
       if (rand() < 0.2) st.popAt = 3 + Math.floor(rand() * 3);
       if (rand() < 0.15) st.randomStart = 1;
       for (const m of MODS) if (rand() < 0.08) st[m.key] = 1;
-      return newGame(Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "" })), st);
+      return newGame(Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "" })), st, k => Math.floor(rand() * k));
     },
   },
 };
