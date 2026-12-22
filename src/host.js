@@ -16,6 +16,7 @@ import { advertise, relist, unlist } from "./lobbies.js";
 import { myPid, reportResult } from "./profile.js";
 import { driveAI } from "./ai/driver.js";
 import { AI_NAMES, reviewable } from "./ai/levels.js";
+import { canEndGame } from "./stop.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
@@ -160,9 +161,8 @@ function onHostData(conn, msg) {
   } else if (msg.t === "voice" && conn.token) {
     hostVoice(conn.token, msg.on && typeof msg.peer === "string" ? { peer: msg.peer.slice(0, 64), mic: !!msg.mic, since: Number(msg.since) || 0 } : null);
   } else if (msg.t === "lobby" && conn.token && room.phase === "game") {
-    // Any seated player can take the room back once the game is over, so nobody waits on the host.
-    const game = gameById(room.gameId);
-    if (room.seats.some(s => s.ctrl === conn.token) && game.result(room.game)) backToLobby();
+    const seated = room.seats.some(s => s.ctrl === conn.token);
+    if (canEndGame({ host: false, seated, over: !!gameById(room.gameId).result(room.game) })) backToLobby();
   } else if (msg.t === "leave" && conn.token) {
     state.conns.delete(conn.token);
     dropSeat(conn.token);
@@ -295,7 +295,7 @@ export function startGame() {
   broadcast();
 }
 
-// Once a game is over, everyone goes back to the lobby together, in their seats. Anyone offline at that
+// Once a game is over, or the host stops it (stop.js), everyone goes back to the lobby together, in their seats. Anyone offline at that
 // moment (a phone that locked) keeps their seat for the usual lobby grace period.
 export function backToLobby() {
   const room = state.room;

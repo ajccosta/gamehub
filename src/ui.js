@@ -7,7 +7,8 @@ import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver, sharesDevice } from "./host.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
-import { sendAction, sendLive, joinGame, sendName } from "./client.js";
+import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
+import { endButton } from "./stop.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -27,7 +28,11 @@ export function show(screen) {
   const noChat = screen === "home" || allHere();
   $("chat-btn").hidden = noChat;
   if (noChat && sheetOpen("chat")) closeSheet();
-  if (screen !== "game") holdStage(null);
+  if (screen !== "game") {
+    holdStage(null);
+    // Take the board away, so a game stopped halfway doesn't play on (or make noise) out of sight.
+    if (mounted) { mounted = null; $("turner").replaceChildren(); }
+  }
 }
 // The game that may have the screen to itself now (its `stageFullscreen`), or null when there's no
 // game, or a result or review over it.
@@ -68,7 +73,7 @@ export function render() {
   $("hdr-code").textContent = state.role === "host" && !state.peer ? "" : room.code;
   renderChat();
   document.body.classList.toggle("in-game", room.phase === "game");
-  if (room.phase === "lobby") { mounted = null; renderLobby(); show("lobby"); $("result").hidden = true; }
+  if (room.phase === "lobby") { renderLobby(); show("lobby"); $("result").hidden = true; }
   else { show("game"); renderGame(); holdStage(stageOption()); }
 }
 
@@ -370,8 +375,20 @@ function renderGame() {
   rt.hidden = !(state.role === "host" && offline);
   rt.textContent = offline ? `Remove ${room.seats[turn].name}` : "Remove player";
   rt.onclick = () => confirmTap(rt, "Tap again to remove", () => knockOut(turn));
+  renderEnd(!!res);
   // Let the board finish animating the last move before covering it with the result.
   renderResult(game, g, res && !(game.view.busy && game.view.busy()) ? res : null);
+}
+
+// Back to the lobby without leaving the room: "Stop game" for the host, or for anyone once it's over.
+function renderEnd(over) {
+  const b = $("end-game"), end = endButton({ host: state.role === "host", seated: state.mine.length > 0, over });
+  b.hidden = !end;
+  if (!end) return;
+  // Keep the question up while it waits for the second tap: moves redraw this all the time.
+  if (over) b.dataset.confirm = "";
+  if (b.dataset.confirm !== "1") b.textContent = end.label;
+  b.onclick = () => end.confirm ? confirmTap(b, end.confirm, sendLobby) : sendLobby();
 }
 
 // Games that draw one board per player show the one picked in the strip, else whoever's turn it is.
