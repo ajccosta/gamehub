@@ -1,0 +1,28 @@
+/* Bombarral. Scoped under .bb: a line with everyone's rounds, your power-ups and the clock over the
+   board, which fills the rest of the stage; on touch screens a stick and a bomb button below. */
+.bb { position: relative; height: 100%; display: flex; flex-direction: column; outline: none; user-select: none; -webkit-user-select: none; }
+.bb-wrap { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.bb-board { width: 100%; height: 100%; touch-action: none; }
+.bb-hud { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 6px; font: 600 14px/1 var(--display); }
+.bb-ico { width: 20px; height: 20px; display: block; }
+.bb-inline { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -.3em; }
+.bb-who, .bb-pow { display: flex; align-items: center; gap: 3px; }
+.bb-who.me { border-bottom: 2px solid currentColor; }
+.bb-who.out { opacity: .35; }
+.bb-pows { display: flex; gap: 8px; font-size: 12px; }
+.bb-pow.none { opacity: .35; }
+.bb-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.bb-time.late { color: #c8442f; }
+.bb-msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  font: 800 clamp(24px, 9cqmin, 56px) var(--display); color: var(--ink);
+  text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg);
+}
+.bb-msg:empty { display: none; }
+.bb-touch { display: none; justify-content: space-between; align-items: center; padding: 6px 14px; touch-action: none; }
+@media (pointer: coarse) { .bb-touch:not([hidden]) { display: flex; } }
+.bb-stick { position: relative; width: 116px; height: 116px; border-radius: 50%; background: var(--line, #0002); touch-action: none; }
+.bb-stick i { position: absolute; left: 38px; top: 38px; width: 40px; height: 40px; border-radius: 50%; background: var(--ink, #333); opacity: .6; }
+.bb-lay { width: 88px; height: 88px; border: none; border-radius: 50%; background: #f0b63c; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.bb-lay:active { filter: brightness(.88); }
+.bb-lay .bb-ico { width: 56px; height: 56px; pointer-events: none; }
