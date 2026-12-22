@@ -1,0 +1,75 @@
+/* Cinfães. Scoped under .cf. The sheet's rows are --row tall, as many (--rows) as fit the stage; on a
+   stage too short to read them, the sheet scrolls. The dice panel goes under the sheet on a tall stage
+   and beside it on a wide one. */
+.cf {
+  --panel-h: calc(136px * var(--ui, 1)); --panel-w: 0px;
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+}
+.cf-sheet {
+  --row: clamp(22px, calc((100cqh - var(--panel-h) - 12px) / var(--rows)), 36px);
+  --label: clamp(104px, 26cqw, 170px);
+  box-sizing: border-box; min-height: 0; overflow-y: auto; border-radius: 14px; background: var(--panel);
+  width: min(calc(100cqw - var(--panel-w)), calc(var(--label) + var(--n) * 84px)); min-width: min(100cqw, 230px); flex: 0 1 auto;
+}
+.cf-panel {
+  box-sizing: border-box; flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
+  width: calc(min(100cqw, 420px * var(--ui, 1)) / var(--ui, 1)); padding: 10px 12px 12px; border-radius: 18px;
+  background: var(--panel); box-shadow: inset 0 -4px 0 var(--pc);
+}
+@container (min-aspect-ratio: 5/4) {
+  .cf { --panel-h: 0px; --panel-w: calc(312px * var(--ui, 1)); flex-direction: row; gap: 12px; }
+  .cf-sheet { --label: clamp(104px, 18cqw, 170px); max-height: 100%; }
+  .cf-panel { width: 300px; }
+}
+
+.cf-sheet table { width: 100%; table-layout: fixed; border-collapse: collapse; font: 700 clamp(12px, calc(var(--row) * .5), 17px)/1 var(--display); }
+.cf-sheet tr { height: var(--row); }
+.cf-sheet tr + tr > * { border-top: 1px solid var(--line); }
+.cf-sheet th, .cf-sheet td { padding: 0; box-sizing: border-box; height: var(--row); text-align: center; }
+.cf-sheet td { border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.cf-corner { width: var(--label); }
+.cf-name { padding: 0 3px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cc); font-size: .85em; }
+.cf-name.turn { background: var(--cc); color: #fff; }
+.cf-name.out { opacity: .5; text-decoration: line-through; }
+.cf-box { font: 600 clamp(11px, calc(var(--row) * .42), 15px)/1 var(--body); white-space: nowrap; overflow: hidden; }
+.cf-sheet .cf-box { text-align: left; padding-left: 6px; }
+.cf-box .cf-ico { width: calc(var(--row) * .66); height: calc(var(--row) * .66); margin-right: 5px; vertical-align: middle; }
+.cf-box span { vertical-align: middle; }
+.cf-sum > * { background: var(--bg); color: var(--muted); font-size: .85em; }
+.cf-total > * { background: var(--bg); font-weight: 800; }
+
+/* A box: the score written in it, or (.offer) what the dice on the table would score. */
+.cf-cell {
+  display: block; width: 100%; height: calc(var(--row) - 1px); padding: 0; border-radius: 0; background: none; color: var(--ink);
+  font: inherit; font-variant-numeric: tabular-nums;
+}
+.cf-cell:disabled { opacity: 1; }
+.cf-cell.zero { color: var(--muted); }
+.cf-cell.offer { color: color-mix(in srgb, var(--cc) 75%, var(--ink)); background: color-mix(in srgb, var(--cc) 14%, transparent); }
+.cf-cell.offer.zero { color: var(--muted); background: none; }
+.cf-cell.offer:disabled { opacity: .6; }
+.cf-cell.offer:not(:disabled):hover { background: color-mix(in srgb, var(--cc) 32%, transparent); }
+.cf-cell:focus-visible { outline: 3px solid var(--cc); outline-offset: -3px; }
+.cf-cell.new { animation: cf-write .9s ease-out; }
+@keyframes cf-write { 0% { background: var(--cc); color: #fff; transform: scale(1.25); } 40% { background: var(--cc); color: #fff; transform: none; } }
+
+/* The dice: a kept one lifts, ringed in the player's colour with a padlock. */
+.cf-dice { display: grid; grid-template-columns: repeat(5, minmax(0, 56px)); gap: 8px; justify-content: center; width: 100%; }
+.cf-die { position: relative; padding: 0; background: none; aspect-ratio: 1; border-radius: 20%; transition: transform .12s; }
+.cf-die:disabled { opacity: 1; }
+.cf-die > .cf-ico { width: 100%; height: 100%; display: block; }
+.cf-die.kept { transform: translateY(-4px); }
+.cf-die.spent { opacity: .45; }
+.cf-die:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cf-lock { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; }
+.cf-lock .cf-ico { width: 14px; height: 14px; }
+.cf-die.rolling { animation: cf-tumble .55s calc(var(--k, 0) * 25ms) ease-out both; }
+@keyframes cf-tumble { 0% { transform: translateY(-14px) rotate(-260deg) scale(.6); } 70% { transform: rotate(16deg) scale(1.08); } 100% { transform: none; } }
+.cf-roll { min-width: 170px; }
+.cf-roll.waiting { visibility: hidden; }
+.cf-hint { width: 100%; text-align: center; font-size: 13px; line-height: 1.2; min-height: 1.2em; }
+
+.cf-inline { display: inline-flex; gap: 2px; vertical-align: -3px; }
+.cf-inline svg { width: 1.2em; height: 1.2em; }
+
+@media (prefers-reduced-motion: reduce) { .cf-die.rolling, .cf-cell.new { animation: none; } }

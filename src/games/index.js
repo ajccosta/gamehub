@@ -97,6 +97,7 @@ import pool from "./pool/index.js";
 import soccer, { buttonSoccer } from "./soccer/index.js";
 import azulem from "./azulem/index.js";
 import cantanhede from "./cantanhede/index.js";
+import cinfaes from "./cinfaes/index.js";
 import setubal from "./setubal/index.js";
 import pandemonio from "./pandemonio/index.js";
 import ribatejo from "./ribatejo/index.js";
@@ -107,7 +108,7 @@ import avelar from "./avelar/index.js";
 import highway from "./highway/index.js";
 import mortagua from "./mortagua/index.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, azulem, cantanhede, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, highway];
 for (const g of GAMES) if (g.css && typeof document !== "undefined") {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = g.css;
