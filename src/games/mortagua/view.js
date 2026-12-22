@@ -2,21 +2,27 @@
 // simulation the rules use), with this device's own control changes mixed in as soon as they're made,
 // so running and shooting answer at once instead of waiting for the host. When the host's state or
 // this device's controls change it runs again from the host's state; otherwise it carries on from the
-// last frame. The whole arena fits the stage, with a bar per local player above it.
+// last frame. The other players' changes come straight from their devices too (ctx.live, src/live.js),
+// usually before the host's state has them. They are still news of a moment ago, so running again puts
+// bodies somewhere else: they are drawn gliding there (src/smooth.js) instead of jumping. The whole arena fits the stage, with a bar per local player above it.
 //
 // Controls: one player on a device gets arrows or WASD to run, space or F to shoot and Q / E to change
 // weapon; two share the keyboard (WASD, F, Q / E and arrows, Enter or /, , / .). On a touch screen a
 // stick on the left runs and buttons on the right shoot and change weapon. The weapon bar's buttons
 // pick a weapon too.
 import { TILE, mapOf } from "./maps.js";
-import { PR, FR, DIRS, WEAPON_KEYS, WEAPONS, RANKS, UPGRADES, snap, gridOf, stepTo, advance } from "./rules.js";
+import { PR, FR, DIRS, WEAPON_KEYS, WEAPONS, RANKS, UPGRADES, snap, gridOf, stepTo, advance, lacks } from "./rules.js";
 import { COLORS, ITEMS, SHOTS, itemSvg, wallTile, standing } from "./art.js";
 import { el } from "../../utils.js";
+import { Fade } from "../../smooth.js";
 import { scope } from "../../i18n.js";
 
 const { t: tx, tr } = scope("mortagua");
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
+const GLIDE = 200, FAR = TILE * 5;   // ms a body takes to glide to its corrected place; further than FAR it just goes
+const RECENT = 3;                    // control changes in a live message, should an earlier one be lost
+const RESEND = 1000;                 // ms between asking again for changes the host has gone past without
 // Key sets: one player alone takes every key; two on one keyboard split them.
 const PAD = {
   wasd: { move: { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] }, fire: [" ", "f"], prev: ["q"], next: ["e"] },
@@ -25,13 +31,28 @@ const PAD = {
 const ALL = Object.fromEntries(["move", "fire", "prev", "next"].map(k => [k, k === "move" ? { ...PAD.wasd.move, ...PAD.arrows.move } : [...PAD.wasd[k], ...PAD.arrows[k]]]));
 
 let root, svg, floorEl, layer, hud, msgEl, touch, ctx, G, raf = 0, mapId = null;
-let sim = null, pending = [], ctl = new Map(), lastId = 0, banner = { text: "", until: 0 };
+// sim: the arena as last run, to run again from G when `stale`; pending: control changes G lacks, this
+// device's and others'; glides: body key -> Fade.
+let sim = null, stale = false, pending = [], glides = new Map(), asked = 0, ctl = new Map(), lastId = 0, banner = { text: "", until: 0 };
 
 const mySeats = () => G ? ctx.mine.filter(i => G.p[i] && !G.robot[i] && !G.players[i].out) : [];
 
 export const view = {
+  latest: true,
+  // Another player's latest control changes, [at, id, d, f, w] each, straight from their device.
+  live(seat, data) {
+    if (!G || !G.last || !G.p[seat] || G.robot[seat] || !Array.isArray(data)) return;
+    for (const c of data.slice(-RECENT)) {
+      if (!Array.isArray(c)) continue;
+      const [at, id, d, f, w] = c, a = { s: seat, id, at, d, f: !!f, w: WEAPONS[w] ? w : null };
+      if (!Number.isInteger(id) || !Number.isFinite(at) || Math.abs(at - ctx.now()) > MAX_RUN || !(d === -1 || DIRS[d])) continue;
+      if (!lacks(G, a) || pending.some(b => b.s === seat && b.id === id)) continue;
+      pending.push(a);
+      stale = true;
+    }
+  },
   mount(stage, c) {
-    ctx = c; G = null; sim = null; pending = []; ctl = new Map(); mapId = null;
+    ctx = c; G = null; sim = null; pending = []; glides = new Map(); ctl = new Map(); mapId = null;
     root = el("div", "mt");
     root.tabIndex = 0;
     hud = el("div", "mt-hud");
@@ -56,12 +77,16 @@ export const view = {
   },
   render(g, c) {
     ctx = c;
+    if (G && g.seed !== G.seed) { sim = null; pending = []; glides.clear(); }   // another game
     G = g;
     if (g.map !== mapId) { mapId = g.map; drawFloor(); }
-    // Control changes the host has now (or that are too old to matter) are no longer this device's to add.
-    const have = new Set(g.inputs.map(a => a.s + ":" + a.id));
-    pending = pending.filter(a => a.at >= g.t && !have.has(a.s + ":" + a.id));
-    sim = null;
+    // Control changes the host has now are no longer this device's to add. Another player's that the host
+    // went past without are theirs to send again, as this device does with its own.
+    const mine = mySeats();
+    pending = pending.filter(a => lacks(g, a) && (a.at >= g.t || mine.includes(a.s)));
+    const missed = pending.filter(a => a.at < g.t), now = ctx.now();
+    if (missed.length && Math.abs(now - asked) > RESEND) { asked = now; for (const { s, ...a } of missed) ctx.act({ t: "in", ...a }, s); }
+    stale = true;
     touch.hidden = !mySeats().length;
     if (mySeats().length && document.activeElement !== root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
     if (!raf) raf = requestAnimationFrame(frame);
@@ -122,11 +147,13 @@ function change(seat, part) {
   const was = c.sent;
   if (was && was.d === d && was.f === f && was.w === w) return;
   const now = ctx.now();
-  lastId = Math.max(lastId + 1, Math.floor(now));
+  lastId = Math.max(lastId + 1, Math.floor(now), G.last ? G.last[seat] + 1 : 0);
   const a = { t: "in", at: snap(now), id: lastId, d, f, w };
   c.sent = { d, f, w };
   pending.push({ ...a, s: seat });
-  sim = null;
+  stale = true;
+  c.recent = [...(c.recent || []), [a.at, a.id, d, f ? 1 : 0, w]].slice(-RECENT);
+  if (ctx.live) ctx.live(c.recent, seat);
   ctx.act(a, seat);
 }
 // Eight ways from a stick or keys, without trigonometry (as rules.js dirOf).
@@ -179,37 +206,60 @@ const f1 = v => Math.round(v * 10) / 10;
 function frame() {
   raf = 0;
   if (!root.isConnected || !G) return;
-  const to = snap(ctx.now());
-  if (!sim || to < sim.s.t) sim = { s: advance(G, Math.max(G.t, Math.min(to, G.t + MAX_RUN)), pending) };
-  else stepTo(sim.s, Math.min(to, G.t + MAX_RUN));
-  draw(sim.s);
+  const now = ctx.now(), to = Math.max(G.t, Math.min(snap(now), G.t + MAX_RUN));
+  if (sim) stepTo(sim.s, to);
+  if (!sim || stale || to < sim.s.t) {
+    const was = sim && bodies(sim.s);
+    sim = { s: advance(G, to, pending) };
+    stale = false;
+    if (was) glide(was, bodies(sim.s), now);
+  }
+  draw(sim.s, now);
   raf = requestAnimationFrame(frame);
 }
 
-function draw(s) {
-  const t = s.t, parts = [];
+// Everyone on their feet, by a key that stays theirs from one run of the arena to the next.
+const bodies = s => new Map([...s.p.map((p, i) => ["p" + i, p]).filter(([, p]) => p.alive), ...s.foes.map(f => ["f" + f.id, f])]);
+// The arena ran again: whoever turned out to be elsewhere glides there from where they were drawn.
+function glide(was, is, now) {
+  for (const k of glides.keys()) if (!is.has(k)) glides.delete(k);
+  for (const [k, b] of is) {
+    const a = was.get(k), dx = a ? a.x - b.x : 0, dy = a ? a.y - b.y : 0;
+    if (!dx && !dy) continue;
+    if (Math.hypot(dx, dy) > FAR) { glides.delete(k); continue; }
+    if (!glides.has(k)) glides.set(k, new Fade(GLIDE));
+    glides.get(k).jump(dx, dy, now);
+  }
+}
+const STILL = { x: 0, y: 0 };
+const offset = (k, now) => glides.has(k) ? glides.get(k).at(now) : STILL;
+
+function draw(s, now) {
+  const t = s.t, parts = [], foes = s.foes.map(f => ({ f, o: offset("f" + f.id, now) })), off = s.p.map((_, i) => offset("p" + i, now));
   // Blood where the dead fell, under everything.
   for (const e of s.fx) if (e.k === "die") parts.push([-1, `<circle cx="${f1(e.x)}" cy="${f1(e.y + 3)}" r="5" fill="${COLORS.blood}" opacity="${f1(1 - (t - e.at) / 600)}"/>`]);
   for (const q of s.props) parts.push([q.ty * TILE + TILE, tile(q.k, q.tx * TILE, q.ty * TILE, TILE)]);
   for (const d of s.drops) if (d.until - t > 3000 || (t >> 7) % 2) parts.push([d.y, tile(d.k, d.x - 5, d.y - 5, 10)]);
-  for (const f of s.foes) parts.push([f.y, standing(f.k, f1(f.x), f1(f.y + FR), { left: f.left })]);
+  for (const { f, o } of foes) parts.push([f.y + o.y, standing(f.k, f1(f.x + o.x), f1(f.y + o.y + FR), { left: f.left })]);
   s.p.forEach((p, i) => {
     if (!p.alive) return;
     const blink = t < p.inv && (t >> 6) % 2 ? ` opacity=".45"` : "", left = DIRS[p.dir][0] < 0;
     const gun = WEAPONS[p.w].kind === "place" ? null : p.w;
-    parts.push([p.y, `<g${blink}>${standing("person", f1(p.x), f1(p.y + PR), { color: G.players[i].color || "#2f7de1", left, gun })}</g>`]);
+    const x = p.x + off[i].x, y = p.y + off[i].y;
+    parts.push([y, `<g${blink}>${standing("person", f1(x), f1(y + PR), { color: G.players[i].color || "#2f7de1", left, gun })}</g>`]);
   });
   parts.sort((a, b) => a[0] - b[0]);
   let out = parts.map(p => p[1]).join("");
   for (const b of s.shots) out += `<g transform="translate(${f1(b.x)} ${f1(b.y)})">${SHOTS[b.k]}</g>`;
   for (const e of s.fx) {
     const age = (t - e.at) / 600;
-    if (e.k === "shot" && t - e.at < 80) out += `<line x1="${f1(e.x)}" y1="${f1(e.y - 6)}" x2="${f1(e.x2)}" y2="${f1(e.y2 - 6)}" class="mt-tracer${WEAPONS[e.w]?.pierce ? " mt-rail" : ""}"/>`;
+    const o = off[e.seat] || STILL;   // a shot leaves the gun where it's drawn
+    if (e.k === "shot" && t - e.at < 80) out += `<line x1="${f1(e.x + o.x)}" y1="${f1(e.y + o.y - 6)}" x2="${f1(e.x2)}" y2="${f1(e.y2 - 6)}" class="mt-tracer${WEAPONS[e.w]?.pierce ? " mt-rail" : ""}"/>`;
     else if (e.k === "boom") out += `<circle cx="${f1(e.x)}" cy="${f1(e.y)}" r="${f1(e.r * (.4 + age))}" fill="${COLORS.fire}" opacity="${f1(1 - age)}"/><circle cx="${f1(e.x)}" cy="${f1(e.y)}" r="${f1(e.r * .5 * (.4 + age))}" fill="${COLORS.flame}" opacity="${f1(1 - age)}"/>`;
     else if (e.k === "hurt") out += `<circle cx="${f1(e.x)}" cy="${f1(e.y - 6)}" r="7" fill="${COLORS.blood}" opacity="${f1(.4 * (1 - age))}"/>`;
   }
   layer.innerHTML = out;
-  camera(s);
+  camera(s, off);
   drawHud(s);
 }
 
@@ -218,14 +268,14 @@ function draw(s) {
 const MIN_TILE = 22;
 // What the upgrade at rank n does, in words.
 const upgradeWords = n => Object.keys(RANKS[n - 1]).filter(k => k !== "up").map(k => UPGRADES[k]).filter((w, i, a) => a.indexOf(w) === i).map(tr).join(", ");
-function camera(s) {
+function camera(s, off) {
   const grid = gridOf(mapId), w = svg.clientWidth, h = svg.clientHeight;
-  const fit = Math.min(w / grid.W, h / grid.H) * TILE, me = s.p[mySeats().find(i => s.p[i].alive)];
+  const fit = Math.min(w / grid.W, h / grid.H) * TILE, seat = mySeats().find(i => s.p[i].alive), me = s.p[seat];
   let box = `0 0 ${grid.W} ${grid.H}`;
   if (fit && fit < MIN_TILE && me) {
     const vw = Math.min(grid.W, w / MIN_TILE * TILE), vh = Math.min(grid.H, h / MIN_TILE * TILE);
     const at = (c, v, all) => f1(Math.max(0, Math.min(all - v, c - v / 2)));
-    box = `${at(me.x, vw, grid.W)} ${at(me.y, vh, grid.H)} ${f1(vw)} ${f1(vh)}`;
+    box = `${at(me.x + off[seat].x, vw, grid.W)} ${at(me.y + off[seat].y, vh, grid.H)} ${f1(vw)} ${f1(vh)}`;
   } else if (fit < MIN_TILE && !me) box = svg.getAttribute("viewBox");   // hold still while they're down
   if (svg.getAttribute("viewBox") !== box) svg.setAttribute("viewBox", box);
 }
