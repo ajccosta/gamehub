@@ -17,6 +17,8 @@ final class Bridge {
   @JavascriptInterface public void ready() { app.runOnUiThread(app::pageReady); }
   @JavascriptInterface public void open(String url) { app.runOnUiThread(() -> app.openOutside(url)); }
   @JavascriptInterface public void awake(boolean on) { app.runOnUiThread(() -> app.keepAwake(on)); }
+  /** Whether the player is in a room, which then stays connected with the app off the screen. */
+  @JavascriptInterface public void room(boolean on) { app.runOnUiThread(() -> app.inRoom(on)); }
   /** The page's background, as CSS writes a computed colour: "rgb(20, 23, 34)". */
   @JavascriptInterface public void paint(String rgb) { app.runOnUiThread(() -> app.paint(rgb)); }
 }

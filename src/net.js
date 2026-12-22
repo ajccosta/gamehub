@@ -7,6 +7,7 @@
 // - a data connection (closed, or silent). The client notices through heartbeats and reconnects with
 //   backoff; the host marks the seat offline and keeps it for the player to come back to.
 import { state } from "./state.js";
+import { inRoom } from "./app.js";
 import { STUN, TURN, TURN_URL, MATCHMAKER } from "./ice.js";
 
 export const PING_EVERY = 3000;   // client -> host
@@ -54,9 +55,11 @@ export function peerHealthy() { healTries = 0; }
 export function stopHealing() { clearTimeout(healTimer); healTimer = null; healTries = 0; }
 export function peerNeedsHealing() { const p = state.peer; return !!state.role && (!p || p.destroyed || p.disconnected); }
 
-// Keep the screen on while in a room: phones that go to sleep drop their connections.
+// While in a room, keep the screen on: phones that go to sleep drop their connections. The app also stays
+// connected off the screen.
 let wakeLock = null;
 export async function keepAwake(on) {
+  inRoom(on);
   try {
     if (on && !wakeLock && "wakeLock" in navigator && document.visibilityState === "visible") {
       wakeLock = await navigator.wakeLock.request("screen");

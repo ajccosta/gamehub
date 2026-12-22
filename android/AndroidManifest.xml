@@ -6,6 +6,11 @@
   <!-- Voice calls. The microphone is asked for when a call starts. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <!-- Staying in a room while the app is off the screen (RoomService). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
 
@@ -34,5 +39,9 @@
         <data android:scheme="gamehub"/>
       </intent-filter>
     </activity>
+    <service android:name=".RoomService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Keeps a multiplayer game room connected to the other players while the app is in the background"/>
+    </service>
   </application>
 </manifest>

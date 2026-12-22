@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import vm from "node:vm";
-import { APP, appLink, inApp, offerFor, openOutside, readLink, readRelease, signInMark, stepBack } from "../src/app.js";
+import { APP, appLink, inApp, inRoom, offerFor, openOutside, readLink, readRelease, signInMark, stepBack } from "../src/app.js";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const site = "https://ajccosta.github.io/gamehub/";
@@ -68,6 +68,7 @@ test("outside the app nothing changes", () => {
   assert.equal(inApp, false);
   assert.equal(signInMark, "");
   assert.equal(openOutside(site), false);
+  inRoom(true); inRoom(false);
 });
 
 test("the page needs nothing from elsewhere, and the app has every file it needs", () => {
@@ -91,6 +92,9 @@ test("the app and the page agree on names", () => {
   const offers = [...java("Bridge").matchAll(/@JavascriptInterface public \w+ (\w+)\(/g)].map(m => m[1]);
   const asks = new Set([...read("src/app.js").matchAll(/native\.(\w+)\(/g)].map(m => m[1]));
   assert.deepEqual([...asks].sort(), offers.sort());
+  const service = /<service[^>]*android:name="\.(\w+)"[^>]*foregroundServiceType="specialUse"/.exec(manifest)[1];
+  assert.ok(java("MainActivity").includes(service + ".class") && java(service).includes("startForeground("));
+  assert.ok(read("icon.svg").includes(/pathData="([^"]+)"/.exec(read("android/res/drawable/room.xml"))[1]));
 });
 
 test("the app's icon is drawn from icon.svg", () => {

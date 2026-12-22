@@ -33,13 +33,14 @@ import org.json.JSONObject;
 
 /** Game Hub in one WebView. Games, rooms and everything on screen are the web hub's own (../src). */
 public class MainActivity extends Activity {
-  private static final int ASK_MIC = 1;
+  private static final int ASK_MIC = 1, ASK_NOTES = 2;
   private static final Pattern RGB = Pattern.compile("rgb\\((\\d+), (\\d+), (\\d+)\\)");
 
   private FrameLayout root;
-  private WebView web;
+  private Page web;
   private View full;                 // what the page put on the full screen, if anything
   private boolean ready;             // the page can take links
+  private boolean room;              // the player is in one
   private String link;               // one it hasn't taken yet
   private PermissionRequest micFor;  // the page's request waiting for the player's answer
 
@@ -60,8 +61,19 @@ public class MainActivity extends Activity {
     }
   }
 
-  private WebView makeWeb() {
-    WebView w = new WebView(this);
+  /**
+   * The page. A few minutes after a page goes out of sight the WebView freezes it, timers and all, and a
+   * room lives on its timers (heartbeats, clocks, computer players). So while running it stays "in sight".
+   */
+  private static class Page extends WebView {
+    private boolean running;
+    Page(Activity a) { super(a); }
+    void keepRunning(boolean on) { running = on; onWindowVisibilityChanged(getWindowVisibility()); }
+    @Override protected void onWindowVisibilityChanged(int now) { super.onWindowVisibilityChanged(running ? VISIBLE : now); }
+  }
+
+  private Page makeWeb() {
+    Page w = new Page(this);
     w.setBackgroundColor(Color.TRANSPARENT);
     WebSettings s = w.getSettings();
     s.setJavaScriptEnabled(true);
@@ -170,12 +182,37 @@ public class MainActivity extends Activity {
     if (on) getWindow().addFlags(flag); else getWindow().clearFlags(flag);
   }
 
+  // A room (RoomService). Android lets the service start only while the app is on the screen, so it starts
+  // with the room. Coming and going start it again: once it runs that only renews it.
+
+  void inRoom(boolean on) {
+    room = on;
+    web.keepRunning(on);
+    keepRoom();
+    if (!on || Build.VERSION.SDK_INT < 33) return;
+    // Asked until answered. The room stays connected either way; only its notification needs this.
+    String notes = Manifest.permission.POST_NOTIFICATIONS;
+    if (checkSelfPermission(notes) != PackageManager.PERMISSION_GRANTED && !shouldShowRequestPermissionRationale(notes)) {
+      requestPermissions(new String[] {notes}, ASK_NOTES);
+    }
+  }
+  private void keepRoom() {
+    Intent service = new Intent(this, RoomService.class);
+    if (!room) { stopService(service); return; }
+    try { startService(service); }
+    catch (IllegalStateException e) { /* off the screen already: onStart tries again */ }
+  }
+  @Override protected void onStart() { super.onStart(); if (room) keepRoom(); }
+  @Override protected void onStop() { if (room) keepRoom(); super.onStop(); }
+
   @Override public void onConfigurationChanged(Configuration c) {
     setTheme(R.style.Hub);  // light or dark may have changed, and the page asks the theme
     super.onConfigurationChanged(c);
   }
 
   @Override protected void onDestroy() {
+    room = false;
+    keepRoom();
     root.removeAllViews();
     web.destroy();
     super.onDestroy();

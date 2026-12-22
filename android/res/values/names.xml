@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Game Hub</string>
+  <string name="room_channel">While in a room</string>
+  <string name="room_title">You\'re in a room</string>
+  <string name="room_text">It stays connected while you\'re away. Tap to go back.</string>
   <color name="icon_back">#151a26</color>
 </resources>

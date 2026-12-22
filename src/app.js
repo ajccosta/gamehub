@@ -68,6 +68,13 @@ if (native && !("wakeLock" in navigator)) Object.defineProperty(navigator, "wake
   },
 } });
 
+// Whether the player is in a room (keepAwake in net.js). The app keeps it connected while it's off the screen.
+let room = false;
+export function inRoom(on) {
+  room = on;
+  if (native) native.room(on);
+}
+
 // The first step of `steps` ([is it open?, close it]) that applies runs. False when there's none left.
 export function stepBack(steps) {
   const step = steps.find(([open]) => open());
@@ -92,6 +99,7 @@ export function startApp({ back, signIn, open }) {
   new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paint);
   paint();
+  if (!room) native.room(false);  // after a restart of the page
   native.ready();
 }
 

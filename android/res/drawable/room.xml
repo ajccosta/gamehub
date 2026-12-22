@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The meeple of icon.svg, on the notification shown while in a room. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+  <group android:scaleX=".21" android:scaleY=".21" android:translateX="-45" android:translateY="-43.3">
+    <path android:fillColor="#fff" android:pathData="M278.9 218.4L282.2 221.3L284.6 224.9L285.8 228.6L286.9 236.1L288 238.4L290.4 240.2L300.8 245.3L306 248.4L310.1 252.1L312.3 255.8L312.6 257.6L312.5 259.5L311.8 261.2L310.6 262.6L307.1 264.3L297.2 267L295.3 268.5L294.7 270.5L294.9 272.7L296 276.1L305.9 299.3L307.1 303.9L307.2 308.1L306.4 309.6L304.4 310.4L285 310.3L283 309.6L281.7 308.5L275.4 298.4L272.8 295.8L271.2 295.6L269.6 296.2L268 297.7L266 300.6L261.1 308.8L259.8 310L258.2 310.7L254.4 311L241.2 310.8L237.8 310.2L235.7 308.8L234.8 306.2L235.5 302.1L247 275.6L248.1 272.3L248.3 270.1L247.5 268.2L245.8 266.9L236.6 264.8L233 263.2L231.6 261.9L230.7 260.3L230.4 256.5L232.1 252.6L235.4 249.3L240.9 246L252.4 240.3L254.8 238.5L256.2 235.5L256.8 228.8L257.6 225.7L259.3 222.7L262.4 219.6L266.5 217.2L270.7 216.3L274.6 216.6L278.6 218.2Z"/>
+  </group>
+</vector>
