@@ -21,32 +21,70 @@ const MAX_INPUTS = 400;
 const START_MS = 2500, WAVE_GAP = 4000, RESPAWN_MS = 5000, FX_MS = 600, DROP_MS = 15000, COMBO_MS = 3000;
 export const PR = 4.5, FR = 4.5;               // player and foe radius
 const RUN_V = 0.075, HP = 100, REGEN = HP / 30000;   // a player heals fully in half a minute
+const STUN_MS = 250;                           // how long a hit player stands stunned
+// What the dead leave behind: the share of drops that are ammo (the rest heal), and how often a kill
+// drops ammo when the killer's earned guns have all run dry, so one of them can always be fed again.
+const AMMO_SHARE = 0.7, DRY_DROP = 0.4;
 const S = Math.SQRT1_2;
 // The eight ways to face, clockwise from east (y grows downwards).
 export const DIRS = [[1, 0], [S, S], [0, 1], [-S, S], [-1, 0], [-S, -S], [0, -1], [S, -S]];
 
 // The dead, by kind: hit points, speed, how hard and how often they hit up close, points for a kill,
-// and for devils the fireballs they throw (speed, damage, how often, how far they see to throw).
+// how long a hit stuns them, how often a kill leaves a drop, and for devils the fireballs they throw:
+// speed, damage, how far they see to throw, and a burst of `burst` thrown `gap` ms apart while
+// standing still, every `every` ms.
 export const FOES = {
-  zombie: { hp: 60, v: 0.034, dmg: 10, every: 800, pts: 10 },
-  devil: { hp: 200, v: 0.04, dmg: 18, every: 900, pts: 50, fire: { v: 0.16, dmg: 15, every: 2200, range: 180 } },
+  zombie: { hp: 60, v: 0.034, dmg: 10, every: 800, pts: 10, stun: 220, drop: 0.12 },
+  devil: { hp: 200, v: 0.04, dmg: 18, every: 900, pts: 50, stun: 140, drop: 0.5, fire: { v: 0.16, dmg: 15, range: 180, burst: 3, gap: 220, every: 2600 } },
 };
 
 // Weapons, in the order they are earned. `kind` says what firing does:
-//   hit    bullets that land at once along the way the player faces, `pellets` of them fanned out
-//   shell  a projectile that bursts where it lands, hurting everything within `blast`
-//   place  puts a crate or barrel on the tile in front (a barrel bursts when shot)
-// every: ms between shots; ammo: given when earned and by an ammo box (Infinity for the pistol);
-// unlock: the kill combo that earns it (the pistol and crates are there from the start).
+//   hit    bullets that land at once along the way the player faces, `pellets` of them fanned out;
+//          a `pierce` one goes on through everyone in its way, stopped only by walls and crates
+//   shell  a projectile that bursts where it lands, hurting everything within `blast`; one with a
+//          `fuse` flies over the dead and bursts when its `life` runs out (or at a wall)
+//   place  puts something on the tile in front: crates block the way, barrels burst when shot; `flat`
+//          ones are walked over and burst when one of the dead steps on them (`step`) or after `fuse` ms
+// every: ms between shots; range: how far it reaches (what the computer goes by); ammo: given when
+// earned and by an ammo box (Infinity for the pistol). Friendly fire: bullets and blasts hurt everyone.
 export const WEAPONS = {
-  pistol: { kind: "hit", dmg: 22, every: 330, range: 200, ammo: Infinity, unlock: 0 },
-  crate: { kind: "place", hp: 120, every: 400, ammo: 6, unlock: 0 },
-  uzi: { kind: "hit", dmg: 14, every: 90, range: 210, ammo: 150, unlock: 5 },
-  shotgun: { kind: "hit", dmg: 18, every: 650, range: 120, pellets: 5, ammo: 40, unlock: 10 },
-  barrel: { kind: "place", hp: 30, every: 400, ammo: 5, blast: 34, blastDmg: 140, unlock: 15 },
-  rocket: { kind: "shell", dmg: 60, every: 900, v: 0.22, blast: 30, blastDmg: 110, ammo: 12, unlock: 25 },
+  pistol: { name: "Pistol", kind: "hit", dmg: 22, every: 330, range: 200, ammo: Infinity },
+  crate: { name: "Crates", kind: "place", hp: 120, every: 400, ammo: 6 },
+  uzi: { name: "Uzi", kind: "hit", dmg: 14, every: 90, range: 210, ammo: 150 },
+  shotgun: { name: "Shotgun", kind: "hit", dmg: 18, every: 650, range: 120, pellets: 5, ammo: 40 },
+  barrel: { name: "Barrels", kind: "place", hp: 30, every: 400, ammo: 5, blast: 34, blastDmg: 140 },
+  grenade: { name: "Grenades", kind: "shell", every: 700, v: 0.14, life: 700, fuse: true, range: 100, blast: 34, blastDmg: 130, ammo: 10 },
+  rocket: { name: "Rockets", kind: "shell", dmg: 60, every: 900, v: 0.22, life: 1600, range: 300, blast: 30, blastDmg: 110, ammo: 12 },
+  mine: { name: "Mines", kind: "place", hp: 1, every: 400, flat: true, step: true, blast: 30, blastDmg: 150, ammo: 6 },
+  railgun: { name: "Railgun", kind: "hit", dmg: 120, every: 1100, range: 320, pierce: true, ammo: 10 },
+  charge: { name: "Charge packs", kind: "place", hp: 1, every: 600, flat: true, fuse: 2000, blast: 56, blastDmg: 260, ammo: 3 },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS);
+
+// Runs of kills rank a player up: rank n takes a run of RANK_RUN + n kills (a long run climbs several
+// at once). Each rank brings the next step: every other one a new weapon, the ones between an upgrade
+// to a weapon already in hand, multiplying its stats. The weapons in no step are there from the start.
+const RANK_RUN = 4;
+export const RANKS = [
+  { up: "pistol", every: 0.7 }, { weapon: "uzi" },
+  { up: "crate", hp: 2, ammo: 2 }, { weapon: "shotgun" },
+  { up: "uzi", dmg: 1.4 }, { weapon: "barrel" },
+  { up: "shotgun", dmg: 1.4, range: 1.3 }, { weapon: "grenade" },
+  { up: "barrel", blast: 1.4, ammo: 2 }, { weapon: "rocket" },
+  { up: "grenade", ammo: 2, blast: 1.3 }, { weapon: "mine" },
+  { up: "rocket", every: 0.6 }, { weapon: "railgun" },
+  { up: "mine", blastDmg: 1.5, ammo: 2 }, { weapon: "charge" },
+  { up: "railgun", every: 0.6, ammo: 2 },
+];
+export const START = WEAPON_KEYS.filter(k => !RANKS.some(r => r.weapon === k));
+// How each upgraded stat reads on screen.
+export const UPGRADES = { every: "faster", dmg: "harder hitting", range: "longer reach", hp: "sturdier", ammo: "more ammo", blast: "bigger blast", blastDmg: "stronger blast" };
+// Weapon k as player p has it, upgrades and all.
+export function gun(p, k) {
+  const w = { ...WEAPONS[k] };
+  for (const r of RANKS.slice(0, p ? p.rank : 0)) if (r.up === k) for (const stat in r) if (stat !== "up") w[stat] *= r[stat];
+  return w;
+}
 // The shotgun's fan: cos and sin of -12, -6, 0, 6 and 12 degrees, written out so every device agrees.
 const FAN = [[0.9781476007338057, -0.20791169081775934], [0.9945218953682733, -0.10452846326765347], [1, 0], [0.9945218953682733, 0.10452846326765347], [0.9781476007338057, 0.20791169081775934]];
 
@@ -103,7 +141,7 @@ const tileAt = v => Math.floor(v / TILE);
 // Whether tile (tx, ty) blocks: an arena wall, a placed crate or barrel, or off the map.
 function blocked(s, grid, tx, ty) {
   if (tx < 0 || ty < 0 || tx >= grid.w || ty >= grid.h) return true;
-  return grid.wall[ty * grid.w + tx] === 1 || s.props.some(p => p.tx === tx && p.ty === ty);
+  return grid.wall[ty * grid.w + tx] === 1 || s.props.some(p => p.tx === tx && p.ty === ty && !WEAPONS[p.k].flat);
 }
 // Whether a body of radius r at (x, y) overlaps anything that blocks.
 function hits(s, grid, x, y, r) {
@@ -176,9 +214,9 @@ export function newGame(players, settings, now) {
 function spawnPlayer(grid, i, t) {
   const at = grid.starts[i % grid.starts.length];
   const ammo = {};
-  for (const k of WEAPON_KEYS) if (!WEAPONS[k].unlock) ammo[k] = WEAPONS[k].ammo === Infinity ? -1 : WEAPONS[k].ammo;
+  for (const k of START) ammo[k] = WEAPONS[k].ammo === Infinity ? -1 : WEAPONS[k].ammo;
   return { x: at.x + Math.floor(i / grid.starts.length) * 6, y: at.y, dir: i % 2 ? 4 : 0, hp: HP, alive: true, backAt: 0,
-    w: "pistol", ammo, cool: t, d: -1, f: false, combo: 0, comboAt: 0, kills: 0, frags: 0, score: 0, deaths: 0, inv: t + 1500 };
+    w: "pistol", ammo, cool: t, d: -1, f: false, combo: 0, comboAt: 0, rank: 0, kills: 0, frags: 0, score: 0, deaths: 0, inv: t + 1500 };
 }
 
 // ---- One step -----------------------------------------------------------------------------------
@@ -192,10 +230,11 @@ function step(s) {
   for (const f of s.foes) moveFoe(s, grid, f);
   separate(s, grid);
   moveShots(s, grid);
+  springProps(s, grid);
   spawnWave(s, grid);
   pickUp(s);
   s.p.forEach((p, i) => {
-    if (!p.alive && p.backAt && t >= p.backAt) Object.assign(p, { ...spawnPlayer(grid, i, t), ammo: p.ammo, kills: p.kills, frags: p.frags, score: p.score, deaths: p.deaths, w: p.w });
+    if (!p.alive && p.backAt && t >= p.backAt) Object.assign(p, { ...spawnPlayer(grid, i, t), ammo: p.ammo, rank: p.rank, kills: p.kills, frags: p.frags, score: p.score, deaths: p.deaths, w: p.w });
     if (p.combo && t - p.comboAt > COMBO_MS) p.combo = 0;
   });
   s.fx = s.fx.filter(e => t - e.at < FX_MS);
@@ -216,6 +255,7 @@ function applyInput(s, a) {
 function movePlayer(s, grid, p, i) {
   if (!p.alive) return;
   p.hp = Math.min(HP, p.hp + REGEN * DT);
+  if (s.t < (p.stunUntil || 0)) return;
   if (p.d >= 0) {
     if (!p.f) p.dir = p.d;
     const [ux, uy] = DIRS[p.d];
@@ -225,15 +265,16 @@ function movePlayer(s, grid, p, i) {
 }
 
 function fire(s, grid, p, i) {
-  const k = p.w, w = WEAPONS[k], left = p.ammo[k];
+  const k = p.w, w = gun(p, k), left = p.ammo[k];
   if (left === 0 || left === undefined) return;
   const [ux, uy] = DIRS[p.dir];
   if (w.kind === "place") {
     const tx = tileAt(p.x + ux * TILE), ty = tileAt(p.y + uy * TILE);
-    if (blocked(s, grid, tx, ty) || [...s.p, ...s.foes].some(b => (b.alive !== false) && tileAt(b.x) === tx && tileAt(b.y) === ty)) return;
-    s.props.push({ k, tx, ty, hp: w.hp, o: i });
+    if (blocked(s, grid, tx, ty) || s.props.some(q => q.tx === tx && q.ty === ty)) return;
+    if (!w.flat && [...s.p, ...s.foes].some(b => (b.alive !== false) && tileAt(b.x) === tx && tileAt(b.y) === ty)) return;
+    s.props.push({ k, tx, ty, hp: w.hp, o: i, ...(w.fuse ? { at: s.t + w.fuse } : {}) });
   } else if (w.kind === "shell") {
-    s.shots.push({ k, x: p.x, y: p.y - 4, vx: ux * w.v, vy: uy * w.v, o: i, life: 1600 });
+    s.shots.push({ k, x: p.x, y: p.y - 4, vx: ux * w.v, vy: uy * w.v, o: i, life: w.life });
   } else {
     for (const [c, sn] of w.pellets ? FAN : [FAN[2]]) bullet(s, grid, p, i, ux * c - uy * sn, uy * c + ux * sn, w);
   }
@@ -241,64 +282,78 @@ function fire(s, grid, p, i) {
   p.cool = s.t + w.every;
 }
 
-// A bullet from player p along (ux, uy): the first foe, player (when they fight each other), crate or
-// wall in its way within range takes it. Walked in small steps, which is plenty at these sizes.
+// A bullet from player p along (ux, uy): the first foe, player (friend or not), crate or wall in its
+// way within range takes it; a piercing one goes on through foes and players. Walked in small steps,
+// which is plenty at these sizes.
 function bullet(s, grid, p, i, ux, uy, w) {
-  let x = p.x, y = p.y, hit = null;
-  const versus = s.mode === "versus";
-  for (let d = 0; d < w.range && !hit; d += 3) {
+  let x = p.x, y = p.y;
+  const foes = new Set(), players = new Set();
+  for (let d = 0; d < w.range; d += 3) {
     x = p.x + ux * d; y = p.y + uy * d;
     const tx = tileAt(x), ty = tileAt(y);
     if (blocked(s, grid, tx, ty)) {
-      const prop = s.props.find(q => q.tx === tx && q.ty === ty);
-      hit = prop ? { prop } : { wall: true };
+      const prop = s.props.find(q => q.tx === tx && q.ty === ty && !WEAPONS[q.k].flat);
+      if (prop) hurtProp(s, grid, prop, w.dmg, i);
       break;
     }
-    const f = s.foes.find(f => f.hp > 0 && hypot(f.x - x, f.y - y) < FR + 1);
-    if (f) { hit = { foe: f }; break; }
-    if (versus) { const j = s.p.findIndex((q, k) => k !== i && q.alive && hypot(q.x - x, q.y - y) < PR + 1); if (j >= 0) hit = { player: j }; }
+    const f = s.foes.find(f => f.hp > 0 && !foes.has(f) && hypot(f.x - x, f.y - y) < FR + 1);
+    const j = s.p.findIndex((q, k) => k !== i && q.alive && !players.has(k) && hypot(q.x - x, q.y - y) < PR + 1);
+    if (f) foes.add(f); else if (j >= 0) players.add(j);
+    if ((f || j >= 0) && !w.pierce) break;
   }
-  s.fx.push({ k: "shot", at: s.t, x: p.x, y: p.y, x2: x, y2: y });
-  if (!hit) return;
-  if (hit.foe) hurtFoe(s, hit.foe, w.dmg, i);
-  else if (hit.prop) hurtProp(s, grid, hit.prop, w.dmg, i);
-  else if (hit.player !== undefined) hurtPlayer(s, hit.player, w.dmg, i);
+  s.fx.push({ k: "shot", at: s.t, x: p.x, y: p.y, x2: x, y2: y, w: p.w });
+  for (const f of foes) hurtFoe(s, f, w.dmg, i);
+  for (const j of players) hurtPlayer(s, j, w.dmg, i);
 }
 
 function hurtFoe(s, f, dmg, by) {
   if (f.hp <= 0) return;
   f.hp -= dmg;
-  if (f.hp > 0) return;
+  if (f.hp > 0) { f.stunUntil = s.t + FOES[f.k].stun; return; }
   s.kills++;
   s.fx.push({ k: "die", at: s.t, x: f.x, y: f.y, foe: f.k });
-  // A drop now and then, more often from devils.
-  if (draw(s.seed, s.t, f.id) < (f.k === "devil" ? 0.5 : 0.08)) s.drops.push({ k: draw(s.seed, s.t, f.id + 7) < 0.5 ? "health" : "ammo", x: f.x, y: f.y, until: s.t + DROP_MS });
-  const p = s.p[by];
+  // A drop now and then, more often from devils, mostly ammo; always ammo, and more often, when the
+  // killer has nothing left to fire but the pistol.
+  const p = s.p[by], dry = p && dryGuns(p), r = draw(s.seed, s.t, f.id);
+  if (r < FOES[f.k].drop || (dry && r < DRY_DROP))
+    s.drops.push({ k: dry || draw(s.seed, s.t, f.id + 7) < AMMO_SHARE ? "ammo" : "health", x: f.x, y: f.y, until: s.t + DROP_MS });
   if (!p) return;
   p.kills++;
+  scored(s, by, FOES[f.k].pts);
+}
+
+// Player `by` knocked someone out: the run goes on, points multiplied by it, and a long enough run
+// ranks them up.
+function scored(s, by, pts) {
+  const p = s.p[by];
   p.combo = s.t - p.comboAt <= COMBO_MS ? p.combo + 1 : 1;
   p.comboAt = s.t;
-  p.score += FOES[f.k].pts * Math.min(p.combo, 10);
-  // A long enough run of kills earns the next weapon.
-  for (const k of WEAPON_KEYS) {
-    const w = WEAPONS[k];
-    if (w.unlock && p.combo === w.unlock && !(k in p.ammo)) {
-      p.ammo[k] = w.ammo;
-      s.fx.push({ k: "earn", at: s.t, w: k, seat: by, x: p.x, y: p.y });
-    }
+  p.score += pts * Math.min(p.combo, 10);
+  while (p.rank < RANKS.length && p.combo >= RANK_RUN + p.rank + 1) {
+    const r = RANKS[p.rank++];
+    if (r.weapon) p.ammo[r.weapon] = gun(p, r.weapon).ammo;
+    s.fx.push({ k: "earn", at: s.t, rank: p.rank, w: r.weapon || r.up, up: !r.weapon, seat: by, x: p.x, y: p.y });
   }
+}
+
+// Whether player p has earned guns but none of them has a shot left.
+function dryGuns(p) {
+  const guns = WEAPON_KEYS.filter(k => !START.includes(k) && WEAPONS[k].kind !== "place" && k in p.ammo);
+  return guns.length > 0 && guns.every(k => p.ammo[k] === 0);
 }
 
 function hurtPlayer(s, i, dmg, by = -1) {
   const p = s.p[i];
   if (!p.alive || s.t < p.inv) return;
   p.hp -= dmg;
+  p.stunUntil = s.t + STUN_MS;
   s.fx.push({ k: "hurt", at: s.t, seat: i, x: p.x, y: p.y });
   if (p.hp > 0) return;
   p.alive = false; p.hp = 0; p.deaths++; p.f = false;
   // The fallen come back after a while: together, if anyone is still standing; fighting, sooner.
   p.backAt = s.t + (s.mode === "coop" ? RESPAWN_MS : RESPAWN_MS / 2);
-  if (by >= 0 && by !== i) { s.p[by].frags++; s.p[by].score += 100; }
+  // Knocking out a friend earns nothing.
+  if (by >= 0 && by !== i && s.mode === "versus") { s.p[by].frags++; scored(s, by, 100); }
   s.fx.push({ k: "fall", at: s.t, seat: i, x: p.x, y: p.y });
 }
 
@@ -306,8 +361,19 @@ function hurtProp(s, grid, q, dmg, by) {
   q.hp -= dmg;
   if (q.hp > 0) return;
   s.props.splice(s.props.indexOf(q), 1);
-  const w = WEAPONS[q.k];
+  const w = gun(s.p[q.o], q.k);
   if (w.blast) burst(s, grid, q.tx * TILE + TILE / 2, q.ty * TILE + TILE / 2, w, by);
+}
+
+// Mines go off when one of the dead (or, fighting, someone else) steps on them; charge packs when
+// their time is up.
+function springProps(s, grid) {
+  for (const q of [...s.props]) {
+    const w = WEAPONS[q.k], x = q.tx * TILE + TILE / 2, y = q.ty * TILE + TILE / 2;
+    const on = b => hypot(b.x - x, b.y - y) < TILE / 2 + FR;
+    const go = (w.fuse && s.t >= q.at) || (w.step && (s.foes.some(f => f.hp > 0 && on(f)) || (s.mode === "versus" && s.p.some((p, j) => j !== q.o && p.alive && on(p)))));
+    if (go && s.props.includes(q)) hurtProp(s, grid, q, q.hp, q.o);
+  }
 }
 
 // An explosion at (x, y): everything within `blast` takes blastDmg (less further out), and barrels go up too.
@@ -315,7 +381,7 @@ function burst(s, grid, x, y, w, by) {
   s.fx.push({ k: "boom", at: s.t, x, y, r: w.blast });
   const near = (bx, by2) => { const d = hypot(bx - x, by2 - y); return d < w.blast ? w.blastDmg * (1 - d / w.blast / 2) : 0; };
   for (const f of s.foes) { const dmg = near(f.x, f.y); if (dmg) hurtFoe(s, f, dmg, by); }
-  s.p.forEach((p, i) => { const dmg = near(p.x, p.y); if (dmg && (s.mode === "versus" || i === by)) hurtPlayer(s, i, dmg / 2, by); });
+  s.p.forEach((p, i) => { const dmg = near(p.x, p.y); if (dmg) hurtPlayer(s, i, dmg / 2, by); });
   for (const q of [...s.props]) { const dmg = near(q.tx * TILE + TILE / 2, q.ty * TILE + TILE / 2); if (dmg && s.props.includes(q)) hurtProp(s, grid, q, dmg, by); }
   s.foes = s.foes.filter(f => f.hp > 0);
 }
@@ -323,12 +389,22 @@ function burst(s, grid, x, y, w, by) {
 // The dead walk down the flow field towards the nearest player, straight at them once close, and hit
 // them up close; devils also throw fireballs at a player in their line of sight.
 function moveFoe(s, grid, f) {
-  if (f.hp <= 0) return;
-  const kind = FOES[f.k];
+  if (f.hp <= 0 || s.t < (f.stunUntil || 0)) return;
+  const kind = FOES[f.k], fb = kind.fire;
   let target = null, best = Infinity;
   for (const [i, p] of s.p.entries()) if (p.alive) { const d = hypot(p.x - f.x, p.y - f.y); if (d < best) { best = d; target = i; } }
   if (target === null) return;
   const p = s.p[target];
+  // Throwing, a devil stands still until the whole burst is out.
+  if (f.cast) {
+    if (s.t >= f.castAt) {
+      s.shots.push({ k: "fire", x: f.x, y: f.y - 6, vx: (p.x - f.x) / best * fb.v, vy: (p.y - f.y) / best * fb.v, o: -1, life: 2000 });
+      f.left = p.x < f.x;
+      f.cast--; f.castAt = s.t + fb.gap;
+      if (!f.cast) f.fireAt = s.t + fb.every;
+    }
+    return;
+  }
   let dx, dy;
   if (best < TILE * 1.5) { dx = p.x - f.x; dy = p.y - f.y; }
   else {
@@ -341,11 +417,7 @@ function moveFoe(s, grid, f) {
     f.left = dx < 0;
   }
   if (best < PR + FR + 3 && s.t >= f.cool) { hurtPlayer(s, target, kind.dmg); f.cool = s.t + kind.every; }
-  const fb = kind.fire;
-  if (fb && best < fb.range && s.t >= (f.fireAt || 0) && clear(s, grid, f, p)) {
-    s.shots.push({ k: "fire", x: f.x, y: f.y - 6, vx: (p.x - f.x) / best * fb.v, vy: (p.y - f.y) / best * fb.v, o: -1, life: 2000 });
-    f.fireAt = s.t + fb.every;
-  }
+  if (fb && best < fb.range && s.t >= (f.fireAt || 0) && clear(s, grid, f, p)) { f.cast = fb.burst; f.castAt = s.t + fb.gap; }
 }
 
 // Whether nothing blocks the straight line from a to b.
@@ -377,9 +449,10 @@ function moveShots(s, grid) {
       if (i >= 0) { hurtPlayer(s, i, FOES.devil.fire.dmg); gone = true; }
       else if (blocked(s, grid, tx, ty)) { const q = s.props.find(q => q.tx === tx && q.ty === ty); if (q) hurtProp(s, grid, q, FOES.devil.fire.dmg, -1); gone = true; }
     } else {
-      const w = WEAPONS[b.k], f = s.foes.find(f => f.hp > 0 && hypot(f.x - b.x, f.y - 5 - b.y) < FR + 2);
-      const foe = s.mode === "versus" ? s.p.findIndex((p, i) => i !== b.o && p.alive && hypot(p.x - b.x, p.y - 6 - b.y) < PR + 2) : -1;
-      if (f || foe >= 0 || blocked(s, grid, tx, ty) || gone) {
+      // A rocket bursts on the first body it meets, friend or not; a grenade flies on over them.
+      const w = gun(s.p[b.o], b.k), f = !w.fuse && s.foes.find(f => f.hp > 0 && hypot(f.x - b.x, f.y - 5 - b.y) < FR + 2);
+      const someone = !w.fuse && s.p.some((p, i) => i !== b.o && p.alive && hypot(p.x - b.x, p.y - 6 - b.y) < PR + 2);
+      if (f || someone || blocked(s, grid, tx, ty) || gone) {
         if (f) hurtFoe(s, f, w.dmg, b.o);
         burst(s, grid, b.x, b.y, w, b.o);
         gone = true;
@@ -417,7 +490,7 @@ function pickUp(s) {
   for (const p of s.p) if (p.alive) for (const d of [...s.drops]) {
     if (hypot(p.x - d.x, p.y - d.y) > PR + 6) continue;
     if (d.k === "health") { if (p.hp >= HP) continue; p.hp = Math.min(HP, p.hp + 40); }
-    else for (const k in p.ammo) if (p.ammo[k] >= 0) p.ammo[k] += Math.ceil(WEAPONS[k].ammo / 2);
+    else for (const k in p.ammo) if (p.ammo[k] >= 0) p.ammo[k] += Math.ceil(gun(p, k).ammo / 2);
     s.drops.splice(s.drops.indexOf(d), 1);
     s.fx.push({ k: "pick", at: s.t, x: d.x, y: d.y, item: d.k });
   }
@@ -456,8 +529,8 @@ function robot(s, grid, i) {
   // Fighting, the other players count as nearer than they are: they're the ones to beat.
   for (const f of targets) { const d = hypot(f.x - p.x, f.y - p.y) * ("alive" in f ? 0.5 : 1); if (d < best && clear(s, grid, p, f)) { best = d; near = f; } }
   if (near) best = hypot(near.x - p.x, near.y - p.y);
-  // The best gun it has ammo for, crates and barrels aside.
-  const guns = WEAPON_KEYS.filter(k => WEAPONS[k].kind !== "place" && p.ammo[k]);
+  // The best gun it has ammo for, crates and barrels aside, and nothing that bursts too close to it.
+  const guns = WEAPON_KEYS.filter(k => WEAPONS[k].kind !== "place" && p.ammo[k] && (!WEAPONS[k].blast || best > WEAPONS[k].blast * 1.5));
   p.w = guns[guns.length - 1] || "pistol";
   if (!near) {
     // Nobody in sight: fighting, it goes looking for the others round the walls; otherwise it fetches
@@ -473,7 +546,10 @@ function robot(s, grid, i) {
   // Facing them, it holds the trigger (so it keeps facing) and backs off from anything close, else
   // sidesteps to line them up, else closes in from afar.
   const side = dy * ux - dx * uy;            // how far off the line it fires along, and to which side
-  p.f = best < WEAPONS[p.w].range;
+  // It holds fire while a friend stands in the way.
+  const friendInWay = s.mode === "coop" && s.p.some((q, j) => j !== i && q.alive && (q.x - p.x) * ux + (q.y - p.y) * uy > 0
+    && (q.x - p.x) * ux + (q.y - p.y) * uy < best && Math.abs((q.y - p.y) * ux - (q.x - p.x) * uy) < PR + 3);
+  p.f = best < WEAPONS[p.w].range && !friendInWay;
   p.d = best < TILE * 3 ? (want + 4) % 8 : Math.abs(side) > lv.aim ? (want + (side > 0 ? 2 : 6)) % 8 : best > TILE * 8 ? want : -1;
 }
 

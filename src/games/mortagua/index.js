@@ -19,7 +19,8 @@ export default {
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     "Run with the <b>arrow keys</b> or <b>WASD</b> and shoot with <b>space</b> (or F) the way you face; hold the trigger to back off or sidestep still facing the same way. <b>Q</b> and <b>E</b> change weapon. On a phone, a stick runs and buttons shoot and change weapon.",
-    "The dead walk in through the gaps in the wall, more each wave, and devils throw fireballs. Kill them in a quick run for a <b>score multiplier</b>; long runs earn new weapons: " + legend + ". Crates block the way; barrels burst when shot.",
+    "The dead walk in through the gaps in the wall, more each wave, and devils stop to throw fireballs three at a time. Kill them in a quick run for a <b>score multiplier</b>; long runs level you up, every other level with a new weapon and an upgrade to one in hand on the levels between: " + legend + ". Crates block the way; barrels burst when shot, mines when stepped on, charge packs after a moment. The dead leave ammo and first aid behind.",
+    "Watch your aim: bullets and blasts hurt <b>friends too</b>, and a hit stuns anyone for a moment.",
     "<b>Together</b>, a fallen player comes back after a few seconds while anyone is standing, and the game ends when everyone is down at once. <b>Against each other</b>, the first to knock the others out enough times wins. Computer players join from the lobby.",
   ],
   settings: SETTINGS,

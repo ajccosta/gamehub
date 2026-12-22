@@ -9,12 +9,11 @@
 // stick on the left runs and buttons on the right shoot and change weapon. The weapon bar's buttons
 // pick a weapon too.
 import { TILE, mapOf } from "./maps.js";
-import { PR, FR, DIRS, WEAPON_KEYS, WEAPONS, snap, gridOf, stepTo, advance } from "./rules.js";
-import { COLORS, ITEMS, itemSvg, wallTile, fireball, shell, standing } from "./art.js";
+import { PR, FR, DIRS, WEAPON_KEYS, WEAPONS, RANKS, UPGRADES, snap, gridOf, stepTo, advance } from "./rules.js";
+import { COLORS, ITEMS, SHOTS, itemSvg, wallTile, standing } from "./art.js";
 import { el } from "../../utils.js";
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
-const NAMES = { pistol: "Pistol", crate: "Crates", uzi: "Uzi", shotgun: "Shotgun", barrel: "Barrels", rocket: "Rockets" };
 // Key sets: one player alone takes every key; two on one keyboard split them.
 const PAD = {
   wasd: { move: { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] }, fire: [" ", "f"], prev: ["q"], next: ["e"] },
@@ -199,10 +198,10 @@ function draw(s) {
   });
   parts.sort((a, b) => a[0] - b[0]);
   let out = parts.map(p => p[1]).join("");
-  for (const b of s.shots) out += `<g transform="translate(${f1(b.x)} ${f1(b.y)})">${b.k === "fire" ? fireball : shell}</g>`;
+  for (const b of s.shots) out += `<g transform="translate(${f1(b.x)} ${f1(b.y)})">${SHOTS[b.k]}</g>`;
   for (const e of s.fx) {
     const age = (t - e.at) / 600;
-    if (e.k === "shot" && t - e.at < 80) out += `<line x1="${f1(e.x)}" y1="${f1(e.y - 6)}" x2="${f1(e.x2)}" y2="${f1(e.y2 - 6)}" class="mt-tracer"/>`;
+    if (e.k === "shot" && t - e.at < 80) out += `<line x1="${f1(e.x)}" y1="${f1(e.y - 6)}" x2="${f1(e.x2)}" y2="${f1(e.y2 - 6)}" class="mt-tracer${WEAPONS[e.w]?.pierce ? " mt-rail" : ""}"/>`;
     else if (e.k === "boom") out += `<circle cx="${f1(e.x)}" cy="${f1(e.y)}" r="${f1(e.r * (.4 + age))}" fill="${COLORS.fire}" opacity="${f1(1 - age)}"/><circle cx="${f1(e.x)}" cy="${f1(e.y)}" r="${f1(e.r * .5 * (.4 + age))}" fill="${COLORS.flame}" opacity="${f1(1 - age)}"/>`;
     else if (e.k === "hurt") out += `<circle cx="${f1(e.x)}" cy="${f1(e.y - 6)}" r="7" fill="${COLORS.blood}" opacity="${f1(.4 * (1 - age))}"/>`;
   }
@@ -214,6 +213,8 @@ function draw(s) {
 // On a small screen the whole arena would leave tiles a few pixels wide, so the view closes in on
 // this device's player instead, keeping tiles at least MIN_TILE pixels and sliding along with them.
 const MIN_TILE = 22;
+// What the upgrade at rank n does, in words.
+const upgradeWords = n => Object.keys(RANKS[n - 1]).filter(k => k !== "up").map(k => UPGRADES[k]).filter((w, i, a) => a.indexOf(w) === i).join(", ");
 function camera(s) {
   const grid = gridOf(mapId), w = svg.clientWidth, h = svg.clientHeight;
   const fit = Math.min(w / grid.W, h / grid.H) * TILE, me = s.p[mySeats().find(i => s.p[i].alive)];
@@ -230,9 +231,9 @@ function drawHud(s) {
   const mine = mySeats(), t = s.t;
   const bars = (mine.length ? mine : []).map(i => {
     const p = s.p[i], c = G.players[i].color || "#2f7de1";
-    const guns = WEAPON_KEYS.filter(k => k in p.ammo).map(k => `<button class="mt-w${k === p.w ? " on" : ""}${p.ammo[k] === 0 ? " empty" : ""}" data-w="${k}" data-seat="${i}" title="${NAMES[k]}">${itemSvg(k)}<small>${p.ammo[k] < 0 ? "∞" : p.ammo[k]}</small></button>`).join("");
+    const guns = WEAPON_KEYS.filter(k => k in p.ammo).map(k => `<button class="mt-w${k === p.w ? " on" : ""}${p.ammo[k] === 0 ? " empty" : ""}" data-w="${k}" data-seat="${i}" title="${WEAPONS[k].name}">${itemSvg(k)}<small>${p.ammo[k] < 0 ? "∞" : p.ammo[k]}</small></button>`).join("");
     const life = p.alive ? `<span class="mt-hp"><i style="width:${Math.round(p.hp)}%;background:${c}"></i></span>` : `<span class="mt-down">back in ${Math.max(0, Math.ceil((p.backAt - t) / 1000))}</span>`;
-    return `<div class="mt-bar">${life}<span class="mt-guns">${guns}</span><b class="mt-pts">${p.score}${p.combo > 1 ? `<em>×${Math.min(p.combo, 10)}</em>` : ""}</b></div>`;
+    return `<div class="mt-bar">${life}<span class="mt-guns">${guns}</span><b class="mt-pts"><small>Lv ${p.rank}</small> ${p.score}${p.combo > 1 ? `<em>×${Math.min(p.combo, 10)}</em>` : ""}</b></div>`;
   }).join("");
   const others = s.mode === "versus"
     ? s.p.map((p, i) => `<b style="color:${G.players[i].color || "#888"}">${p.frags}</b>`).join(" · ") + ` <small>of ${s.frags}</small>`
@@ -242,7 +243,7 @@ function drawHud(s) {
   // A word across the middle: a new wave, a weapon earned, falling.
   for (const e of s.fx) {
     if (e.k === "wave" && t >= e.at && t - e.at < 300) banner = { text: s.mode === "versus" ? "" : `Wave ${e.n}`, until: e.at + 1500 };
-    if (e.k === "earn" && mine.includes(e.seat) && t - e.at < 300) banner = { text: `${NAMES[e.w]}!`, until: e.at + 1500 };
+    if (e.k === "earn" && mine.includes(e.seat) && t - e.at < 300) banner = { text: e.up ? `Level ${e.rank}: ${WEAPONS[e.w].name}, ${upgradeWords(e.rank)}` : `Level ${e.rank}: ${WEAPONS[e.w].name}!`, until: e.at + 1500 };
   }
   if (s.wave.n === 0 && s.mode !== "versus") banner = { text: "Get ready", until: s.wave.nextAt };
   const msg = s.done ? "" : t < banner.until ? banner.text : "";

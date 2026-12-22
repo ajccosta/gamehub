@@ -28,11 +28,16 @@ export const ITEMS = {
   pistol: `<path d="M2 3.6h6v1.8H4.4l-.6 2.8H2.4l.4-2.8H2z" fill="#3b3f46"/>`,
   uzi: `<path d="M1.4 3.4h7.4v1.6H6.2l-.4 3.4H4.6L4.8 5H3.4l-.6 1.6H1.6l.4-1.6h-.6z" fill="#2f3338"/><rect x="4.9" y="5" width="1" height="2.4" fill="#596068"/>`,
   shotgun: `<rect x="1" y="3.6" width="8.2" height="1.2" fill="#3b3f46"/><path d="M1 4.6h3.4l-.8 2.4H1z" fill="#8a5a2e"/><rect x="5" y="4.8" width="2.4" height=".9" fill="#8a5a2e"/>`,
+  grenade: `<ellipse cx="5" cy="5.8" rx="2.6" ry="2.9" fill="#4d5a3a"/><rect x="4.2" y="1.8" width="1.6" height="1.4" fill="#2f3338"/><rect x="5.8" y="2.2" width="2" height=".8" fill="#8a8f96"/><rect x="3.4" y="5" width="3.2" height=".6" fill="#3a4530"/>`,
   rocket: `<rect x="1" y="3.4" width="8" height="2.2" rx=".4" fill="#4d5a3a"/><path d="M9 3.2l.8 1.3-.8 1.3z" fill="#c8442f"/><rect x="3.4" y="5.6" width="1.2" height="1.8" fill="#2f3338"/>`,
+  railgun: `<rect x=".8" y="3.6" width="8.6" height="1.4" fill="#3b3f46"/>${[2.6, 4.6, 6.6].map(x => `<rect x="${x}" y="3.1" width="1" height="2.4" rx=".3" fill="#3aa0e0"/>`).join("")}<path d="M.8 4.8h2.6l-.6 2.6H.8z" fill="#2f3338"/>`,
   // A wall of crates and an explosive barrel: things a player puts down.
   crate: `<rect x="1.4" y="1.4" width="7.2" height="7.2" rx=".4" fill="#b98b4e"/><path d="M1.8 1.8 8.2 8.2M8.2 1.8 1.8 8.2" stroke="#8a6232" stroke-width=".8"/>
     <rect x="1.4" y="1.4" width="7.2" height="7.2" rx=".4" fill="none" stroke="#8a6232" stroke-width=".7"/>`,
   barrel: `<rect x="2.6" y="1.4" width="4.8" height="7.2" rx="1" fill="#c8442f"/><rect x="2.6" y="3.3" width="4.8" height=".7" fill="#7d2219"/><rect x="2.6" y="6" width="4.8" height=".7" fill="#7d2219"/>`,
+  // A mine and a charge pack: flat things put down and walked over until they go off.
+  mine: `<ellipse cx="5" cy="6" rx="3.6" ry="2" fill="#4a4f45"/><ellipse cx="5" cy="5.4" rx="2.4" ry="1.2" fill="#6b7062"/><circle cx="5" cy="5.2" r=".7" fill="#d23b2f"/>`,
+  charge: `<rect x="1.6" y="3" width="6.8" height="4.6" rx=".4" fill="#c9b27a"/><rect x="1.6" y="6.2" width="6.8" height=".7" fill="#7d2219"/><rect x="3.4" y="3.7" width="3.2" height="1.8" fill="#2f3338"/><rect x="3.9" y="4.2" width="2.2" height=".8" fill="#e04a3a"/>`,
   health: `<rect x="1.4" y="1.4" width="7.2" height="7.2" rx="1" fill="#fff"/><path d="M4.1 2.8h1.8v1.3h1.3v1.8H5.9v1.3H4.1V5.9H2.8V4.1h1.3z" fill="#d23b2f"/>`,
   ammo: `<rect x="1.4" y="2.4" width="7.2" height="5.6" rx=".6" fill="#6e7b3c"/>${[2.6, 4.4, 6.2].map(x => `<rect x="${x}" y="3.4" width="1.2" height="3" rx=".5" fill="#e0b83c"/>`).join("")}`,
 };
@@ -43,9 +48,13 @@ export const itemSvg = (k, cls = "mt-ico") => `<svg class="${cls}" viewBox="0 0 
 // The arena's walls, one tile `t` wide at (x, y): a block with a lighter top.
 export const wallTile = (x, y, t) => `<rect x="${x}" y="${y}" width="${t}" height="${t}" fill="${COLORS.wall}"/><rect x="${x}" y="${y}" width="${t}" height="${t * .7}" fill="${COLORS.wallTop}"/>`;
 
-// A devil's fireball and a rocket in flight, round (0, 0).
-export const fireball = `<circle r="3" fill="${COLORS.fire}"/><circle r="1.6" fill="${COLORS.flame}"/>`;
-export const shell = `<circle r="1.8" fill="#4d5a3a"/><circle r=".9" fill="${COLORS.flame}"/>`;
+// Things in flight, round (0, 0), keyed like the shots: a devil's fireball, a rocket, a grenade (its
+// own picture, smaller).
+export const SHOTS = {
+  fire: `<circle r="3" fill="${COLORS.fire}"/><circle r="1.6" fill="${COLORS.flame}"/>`,
+  rocket: `<circle r="1.8" fill="#4d5a3a"/><circle r=".9" fill="${COLORS.flame}"/>`,
+  grenade: `<g transform="translate(-2.5 -2.9) scale(.5)">${ITEMS.grenade}</g>`,
+};
 
 // A figure of `kind` standing at (x, y), facing left when `left`, holding item `gun` (persons only).
 export function standing(kind, x, y, { color = "#2f7de1", left = false, gun = null } = {}) {

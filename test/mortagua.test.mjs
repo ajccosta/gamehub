@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import game from "../src/games/mortagua/index.js";
 import { MAPS } from "../src/games/mortagua/maps.js";
 import { ITEMS } from "../src/games/mortagua/art.js";
-import { DT, FLOW_MS, DIRS, WEAPONS, WEAPON_KEYS, LEVELS, gridOf, advance, stepTo, dirOf } from "../src/games/mortagua/rules.js";
+import { DT, FLOW_MS, DIRS, WEAPONS, WEAPON_KEYS, RANKS, START, UPGRADES, gun, LEVELS, gridOf, advance, stepTo, dirOf } from "../src/games/mortagua/rules.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const input = (at, id, d, f = false, w = null) => ({ t: "in", at, id, d, f, w });
@@ -150,4 +150,127 @@ test("a player who leaves hands over to the computer, who plays on", () => {
 test("eight ways without trigonometry", () => {
   DIRS.forEach(([x, y], i) => assert.equal(dirOf(x, y), i));
   assert.equal(DT * 10, FLOW_MS);
+});
+
+// A quiet arena with one player, no waves coming, and `foes` placed relative to the player.
+function quiet(n = 1, settings = {}, now = 0) {
+  const g = game.newGame(players(n), settings, now);
+  g.wave.nextAt = 1e12;
+  g.p.forEach(p => { p.inv = 0; });
+  return g;
+}
+const zombie = (g, id, dx, dy = 0, hp = 1) => g.foes.push({ k: "zombie", id, x: g.p[0].x + dx, y: g.p[0].y + dy, hp, cool: 0 });
+
+test("friendly fire: together, a bullet hurts the friend in the way but earns nothing", () => {
+  const g = quiet(2);
+  Object.assign(g.p[1], { x: g.p[0].x + 30, y: g.p[0].y });
+  const s = advance(game.act(g, 0, input(g.t, 1, -1, true), g.t), g.t + 100);
+  assert.ok(s.p[1].hp < 100);
+  assert.equal(s.p[0].frags, 0);
+  assert.equal(s.p[0].score, 0);
+});
+
+test("a hit stuns: a shot zombie stops, and a burnt player stands still for a moment", () => {
+  const g = quiet();
+  zombie(g, 1, 100, 0, 1000);
+  const x = g.foes[0].x;
+  const shot = advance(game.act(g, 0, input(g.t, 1, -1, true), g.t), g.t + DT);
+  assert.ok(shot.foes[0].hp < 1000 && shot.foes[0].x === x, "stunned at once");
+  const walked = advance(g, g.t + 200);
+  assert.ok(walked.foes[0].x < x, "unshot, it walks");
+  const h = quiet(), p = h.p[0];
+  h.shots.push({ k: "fire", x: p.x + 12, y: p.y - 6, vx: -0.16, vy: 0, o: -1, life: 2000 });
+  let s = advance(game.act(h, 0, input(h.t, 1, 0), h.t), h.t + 100);
+  assert.ok(s.p[0].hp < 100, "burnt");
+  const at = s.p[0].x;
+  s = advance(game.act(h, 0, input(h.t, 1, 0), h.t), s.p[0].stunUntil - DT);
+  assert.equal(s.p[0].x, at, "stands still while stunned");
+  s = advance(game.act(h, 0, input(h.t, 1, 0), h.t), s.p[0].stunUntil + 200);
+  assert.ok(s.p[0].x > at, "then runs on");
+});
+
+test("a devil stops to throw a burst of three fireballs", () => {
+  const g = quiet();
+  g.p[0].inv = 1e12;
+  g.foes.push({ k: "devil", id: 1, x: g.p[0].x + 170, y: g.p[0].y, hp: 200, cool: 0 });
+  const first = advance(g, g.t + 2 * DT).foes[0].x;
+  const s = advance(g, g.t + 680);
+  assert.equal(s.shots.filter(b => b.k === "fire").length, 3);
+  assert.equal(s.foes[0].x, first, "it stood still while throwing");
+  assert.ok(advance(g, g.t + 1200).foes[0].x < first, "then walks on");
+});
+
+test("a killer whose earned guns are dry gets ammo back from the dead", () => {
+  let drops = 0, kills = 0;
+  for (let now = 0; now < 8; now++) {
+    const g = quiet(1, {}, now * 7919);
+    g.p[0].ammo.uzi = 0;
+    for (let k = 0; k < 6; k++) zombie(g, k + 1, 60 + k * 2);
+    const s = advance(game.act(g, 0, input(g.t, 1, -1, true), g.t), g.t + 2500);
+    kills += s.p[0].kills;
+    drops += s.drops.length + s.fx.filter(e => e.k === "pick").length;
+    assert.ok(s.drops.every(d => d.k === "ammo"));
+  }
+  assert.equal(kills, 48);
+  assert.ok(drops >= 10, `${drops} drops from ${kills} kills`);
+});
+
+test("grenades fly over the dead, mines wait for them, charge packs go off by themselves", () => {
+  const g = quiet();
+  g.p[0].ammo.grenade = 1;
+  zombie(g, 1, 20, 0, 1000);
+  let s = advance(game.act(g, 0, input(g.t, 1, -1, true, "grenade"), g.t), g.t + 400);
+  assert.equal(s.shots.length, 1, "still flying past the zombie");
+  s = advance(game.act(g, 0, input(g.t, 1, -1, true, "grenade"), g.t), g.t + 900);
+  assert.ok(s.fx.some(e => e.k === "boom") && s.shots.length === 0);
+  const m = quiet(), p = m.p[0];
+  m.p[0].ammo.mine = 1;
+  s = advance(game.act(m, 0, input(m.t, 1, -1, true, "mine"), m.t), m.t + 100);
+  assert.equal(s.props.length, 1);
+  const q = s.props[0];
+  s.foes.push({ k: "zombie", id: 1, x: q.tx * 16 + 8 + 40, y: q.ty * 16 + 8, hp: 100, cool: 0 });
+  Object.assign(s.p[0], { x: p.x - 60 });
+  s = stepTo(s, s.t + 3000);
+  assert.equal(s.props.length, 0, "stepped on");
+  assert.ok(s.foes.length === 0 || s.foes[0].hp < 100);
+  const c = quiet();
+  c.p[0].ammo.charge = 1;
+  s = advance(game.act(c, 0, input(c.t, 1, -1, true, "charge"), c.t), c.t + 100);
+  assert.equal(s.props.length, 1);
+  s = stepTo(s, s.t + WEAPONS.charge.fuse);
+  assert.equal(s.props.length, 0);
+  assert.ok(s.p[0].hp < 100, "too close: it hurt its owner");
+});
+
+test("the railgun goes through everyone in its way", () => {
+  const g = quiet();
+  g.p[0].ammo.railgun = 1;
+  zombie(g, 1, 40, 0, 100); zombie(g, 2, 80, 0, 100);
+  const s = advance(game.act(g, 0, input(g.t, 1, -1, true, "railgun"), g.t), g.t + DT);
+  assert.equal(s.foes.length, 0);
+  assert.equal(s.p[0].ammo.railgun, 0);
+});
+
+test("the ranks alternate upgrades and new weapons, each weapon earned once and upgraded once it is in hand", () => {
+  RANKS.forEach((r, n) => {
+    assert.ok(n % 2 ? r.weapon : r.up, `rank ${n + 1}`);
+    if (r.up) {
+      assert.ok(START.includes(r.up) || RANKS.slice(0, n).some(e => e.weapon === r.up), r.up);
+      for (const k in r) if (k !== "up") assert.ok(typeof WEAPONS[r.up][k] === "number" && UPGRADES[k], `${r.up}.${k}`);
+    }
+  });
+  for (const k of WEAPON_KEYS) assert.equal(RANKS.filter(r => r.weapon === k).length + START.includes(k), 1, k);
+  assert.equal(gun({ rank: 1 }, "pistol").every, WEAPONS.pistol.every * 0.7);
+  assert.equal(gun({ rank: 0 }, "pistol").every, WEAPONS.pistol.every);
+});
+
+test("a long run climbs the ranks, and the rank stays through a fall", () => {
+  const g = quiet();
+  for (let k = 0; k < 9; k++) zombie(g, k + 1, 60 + k * 2);
+  const s = advance(game.act(g, 0, input(g.t, 1, -1, true), g.t), g.t + 4000);
+  assert.equal(s.p[0].kills, 9);
+  assert.equal(s.p[0].rank, 5);
+  assert.ok("uzi" in s.p[0].ammo && "shotgun" in s.p[0].ammo && !("barrel" in s.p[0].ammo));
+  Object.assign(s.p[0], { alive: false, hp: 0, backAt: s.t + 100 });
+  assert.equal(stepTo(s, s.t + 200).p[0].rank, 5);
 });
