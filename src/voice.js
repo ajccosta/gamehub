@@ -7,7 +7,8 @@
 // Every call sends the same track: the output of a small audio graph, silent until the microphone is
 // plugged into it. Turning the mic on or off only opens or closes that gate, so no call is redone.
 // What comes in plays through Web Audio too: a gain per voice, then one for the whole call, so each can
-// go above 100% (voice-volume.js works out the numbers from the settings). The call sheet, opened from
+// go above 100% (voice-volume.js works out the numbers from the settings); a limiter each way keeps loud
+// sound from clipping, which crackles. The call sheet, opened from
 // the phone button while in a call, lists who's in it with their volumes, and hangs up.
 // Everything here runs off one timer that compares what should be with what is (who's announced, which
 // calls are up), so reconnects, new peers and a new host all sort themselves out.
@@ -15,7 +16,7 @@ import { state } from "./state.js";
 import { $, el, TOKEN } from "./utils.js";
 import { pref, setPref, prefControl, rangeInput } from "./prefs.js";
 import { links, deviceOf, inCall } from "./voice-mesh.js";
-import { RANGE, volumeOf, withVolume, gainOf } from "./voice-volume.js";
+import { RANGE, LIMIT, limitTrim, volumeOf, withVolume, gainOf } from "./voice-volume.js";
 import { onSheet, sheetOpen, closeSheet } from "./sheets.js";
 import { sendVoice } from "./client.js";
 import { notice } from "./ui.js";
@@ -26,6 +27,8 @@ export const MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3
 const RETRY_AFTER = 15000;   // a call that failed (no route, no answer) is tried again after this
 const RING_FOR = 20000;      // a call with no sound by now has failed
 const SPEAKING = 0.03;       // loudness (RMS, 0..1) that counts as talking
+const FADE = 0.01;           // seconds: how softly the mic's gate opens and shuts (a hard cut clicks)
+const SHUT_AFTER = 80;       // ms until the gate has faded shut and the mic can go
 const RING_SOUND = 30000;    // an incoming call chirps for this long, then only its banner stays
 const JOINED = "gh-voice-call";   // sessionStorage: the room whose call this tab is in, so a reload stays in
 
@@ -48,19 +51,30 @@ const holdToTalk = () => pref("talk") === "hold";
 
 function audio() {
   if (!ctx) {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // The default buffer is the shortest there is, which a busy phone can't always fill in time: gaps
+    // that crackle. "balanced" is a little longer, as browsers use for calls.
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "balanced" });
     out = ctx.createMediaStreamDestination();
     gate = ctx.createGain();
     gate.gain.value = 0;
     gate.connect(out);
     micGain = ctx.createGain();
-    micGain.connect(gate);
+    limiter(micGain).connect(gate);
     master = ctx.createGain();
-    master.connect(ctx.destination);
+    limiter(master).connect(ctx.destination);
     setVolumes();
   }
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
   return ctx;
+}
+
+// Turns down only what would go over full scale: voices turned up, or several at once.
+function limiter(from) {
+  const l = ctx.createDynamicsCompressor(), trim = ctx.createGain();
+  for (const k in LIMIT) l[k].value = LIMIT[k];
+  trim.gain.value = limitTrim(LIMIT);
+  from.connect(l).connect(trim);
+  return trim;
 }
 
 // ---- the microphone
@@ -91,9 +105,9 @@ function closeMic() {
 export async function setMic(on) {
   if (on && !(await openMic())) on = false;
   micOn = on;
-  if (gate) gate.gain.value = on ? 1 : 0;
+  if (gate) ease(gate.gain, on ? 1 : 0, FADE);
   // Holding to talk keeps the mic open between presses, so the first word isn't lost while it starts.
-  if (!on && !holdToTalk()) closeMic();
+  if (!on && !holdToTalk()) setTimeout(() => { if (!micOn && !holdToTalk()) closeMic(); }, SHUT_AFTER);
   sync();
 }
 const toggleMic = () => setMic(!micOn);
@@ -164,7 +178,7 @@ function hangUp(c) {
 // ---- how loud
 
 const personOf = token => volumeOf(pref("voices"), nameOf(token));
-const ease = (param, v) => param.setTargetAtTime(v, ctx.currentTime, 0.03);
+const ease = (param, v, over = 0.03) => param.setTargetAtTime(v, ctx.currentTime, over);
 // Sets every gain from the settings and who's muted (also while a slider is dragged: see setVolume).
 export function setVolumes(live) {
   if (!ctx) return;
@@ -192,7 +206,7 @@ const tokenOf = peer => (Object.entries(roster()).find(([, v]) => v && v.peer ==
 // Bring things in line with the room: announce ourselves, ring who we should, drop who's gone.
 export function sync() {
   const want = wanted();
-  if (!want && micOn) { micOn = false; if (gate) gate.gain.value = 0; }
+  if (!want && micOn) { micOn = false; if (gate) ease(gate.gain, 0, FADE); }
   if (!want) closeMic();
   if (online()) hook(state.peer);
 

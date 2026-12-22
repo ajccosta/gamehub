@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { links, deviceOf, inCall } from "../src/voice-mesh.js";
-import { RANGE, volumeKey, volumeOf, withVolume, gainOf } from "../src/voice-volume.js";
+import { RANGE, LIMIT, limitTrim, volumeKey, volumeOf, withVolume, gainOf } from "../src/voice-volume.js";
 
 test("seats map to the device they're played from", () => {
   assert.equal(deviceOf({ ctrl: "host" }), "host");
@@ -76,4 +76,13 @@ test("a voice plays at its own volume, and not at all when muted", () => {
   assert.equal(gainOf({ person: 1.5 }), 1.5);
   assert.equal(gainOf({ person: 1.5, muted: true }), 0);
   assert.equal(gainOf({ person: -1 }), 0);
+});
+
+test("the limiter keeps the loudest settings short of full scale and leaves ordinary sound alone", () => {
+  const db = x => 20 * Math.log10(x), { threshold, ratio } = LIMIT;
+  const makeup = -0.6 * (threshold - threshold / ratio);
+  assert.ok(Math.abs(makeup + db(limitTrim(LIMIT))) < 1e-9);
+  // A full-scale voice turned up all the way (the microphone at 3, the person and the call at 2 each).
+  const out = threshold + (db(3 * 2 * 2) - threshold) / ratio;
+  assert.ok(out < -1, `${out} dB`);
 });
