@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own words in Portuguese; the page's are in src/lang. -->
+<resources>
+  <string name="room_channel">Enquanto estás numa sala</string>
+  <string name="room_title">Estás numa sala</string>
+  <string name="room_text">Continua ligada enquanto estás fora. Toca para voltar.</string>
+</resources>

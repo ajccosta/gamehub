@@ -7,6 +7,9 @@
 import { ROLES, sideOf, allowed, knowledge, looksOf } from "./roles.js";
 import { act, pending } from "./rules.js";
 import { decide, worlds, evilOdds, clean, knownEvil, levelOf, merlinOdds, seats } from "./brain.js";
+import { scope, many } from "../../i18n.js";
+
+const { t: tx } = scope("avelar");
 
 function random(seed) {
   let s = seed | 0;
@@ -144,19 +147,31 @@ export function rate(history, k, o = {}) {
   means.forEach((m, j) => { if (m > means[best]) best = j; });
   const loss = Math.max(0, means[best] - means[played] - noise(best));
   if (!loss) best = played;
-  return { k, seat: me, played, best, legal: opts.length, value: 2 * means[best] - 1, playedValue: 2 * means[played] - 1, loss, depth: 0,
+  return { k, seat: me, played: codeOf(opts[played]), best: codeOf(opts[best]), legal: opts.length, value: 2 * means[best] - 1, playedValue: 2 * means[played] - 1, loss, depth: 0,
     playedName: describe(g, opts[played]), bestName: describe(g, opts[best]) };
 }
+
+// A move as one number, so a review (and a link to it) can name it again in the reader's language: its
+// kind's place here in the thousands of 1024, from one up, and below that the team as bits or the choice.
+const KINDS = [
+  { t: "team", code: a => a.team.reduce((m, i) => m | 1 << i, 0), read: c => ({ team: Array.from({ length: 10 }, (_, i) => i).filter(i => c >> i & 1) }) },
+  { t: "vote", code: a => +!!a.yes, read: c => ({ yes: !!c }) },
+  { t: "card", code: a => +!!a.fail, read: c => ({ fail: !!c }) },
+  { t: "lady", code: a => a.of, read: of => ({ of }) },
+  { t: "name", code: a => a.of, read: of => ({ of }) },
+];
+export const codeOf = a => { const k = KINDS.findIndex(x => x.t === a.t); return (k + 1) * 1024 + KINDS[k].code(a); };
+export const actionOf = m => { const k = KINDS[Math.floor(m / 1024) - 1]; return { t: k.t, ...k.read(m % 1024) }; };
 
 // A move in words, for the review.
 export function describe(g, a) {
   const name = i => g.players[i] ? g.players[i].name : "?";
   switch (a.t) {
-    case "team": { const t = [...a.team].sort((x, y) => x - y).map(name); return "a team of " + (t.length > 1 ? t.slice(0, -1).join(", ") + " and " + t[t.length - 1] : t[0]); }
-    case "vote": return a.yes ? "Approve" : "Reject";
-    case "card": return a.fail ? "Fail" : "Success";
-    case "lady": return `the Lady on ${name(a.of)}`;
-    case "name": return `${name(a.of)} as Merlin`;
+    case "team": return tx("a team of {names}", { names: many([...a.team].sort((x, y) => x - y).map(name), ", ", tx(" and ")) });
+    case "vote": return a.yes ? tx("Approve") : tx("Reject");
+    case "card": return a.fail ? tx("Fail") : tx("Success");
+    case "lady": return tx("the Lady on {name}", { name: name(a.of) });
+    case "name": return tx("{name} as Merlin", { name: name(a.of) });
   }
   return a.t;
 }

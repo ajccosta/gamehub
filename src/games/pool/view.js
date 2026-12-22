@@ -8,6 +8,9 @@ import { start, step, firstBall, toCushion } from "./physics.js";
 import { VARIANTS, tableOf, canPlace, onBalls } from "./rules.js";
 import { table, ball, stick } from "./art.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t, tr } = scope("pool");
 
 const NS = "http://www.w3.org/2000/svg";
 const SPEED = 2;              // simulation steps (ms) shown per real ms
@@ -33,7 +36,7 @@ export const view = {
     powerEl = el("div", "pl-power");
     powerEl.innerHTML = "<i></i>";
     spinEl = el("button", "pl-spin");
-    spinEl.title = "Spin: tap the top for follow, the bottom for draw";
+    spinEl.title = t("Spin: tap the top for follow, the bottom for draw");
     hud.append(msgEl, powerEl, spinEl);
     root.append(svg, hud);
     stage.append(root);
@@ -205,9 +208,10 @@ function aimLines(w, a) {
 }
 
 function message() {
-  const V = VARIANTS[G.variant], last = G.last && G.last.text;
+  const V = VARIANTS[G.variant], last = G.last && tr(G.last.text);
   if (G.done) return last || "";
-  const who = ctx.you(G.turn) ? "Your shot" : `${G.players[G.turn].name}'s shot`;
-  const hand = G.inHand ? ` · ball in hand${G.inHand === "table" ? "" : G.inHand === "D" ? " in the D" : " behind the line"}` : "";
-  return `${last ? last + " " : ""}${who}: ${V.target(G, G.turn)}${hand}.`;
+  const target = V.target(G, G.turn), name = G.players[G.turn].name;
+  const shot = ctx.you(G.turn) ? t("Your shot: {target}", { target }) : t("{name}'s shot: {target}", { name, target });
+  const hand = !G.inHand ? "" : " · " + (G.inHand === "table" ? t("ball in hand") : G.inHand === "D" ? t("ball in hand in the D") : t("ball in hand behind the line"));
+  return `${last ? last + " " : ""}${shot}${hand}.`;
 }

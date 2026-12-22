@@ -5,6 +5,7 @@
 // This is the Family game: no occupations or minor improvements. Every card a player owns (today the
 // major improvements) is an entry in CARDS and works through the same hooks, so those cards would be
 // new entries, not new code:
+//   the                    its name within a sentence (some languages want the article)
 //   cost {goods}           what building it costs        pts n            points at the end
 //   cook {good: food}      what one of each is worth     bake {per, max}  baking: food per grain, grain per bake
 //   craft {good: food}     one good → food, once a harvest
@@ -12,15 +13,19 @@
 //   built(g, s)            when it's built                onSpace(g, s, id) after its owner takes a space
 //   price(kind, cost, g, s) -> cost: changes what a room, stable, fence, renovation or card costs
 
+import { scope } from "../../i18n.js";
+
+const { msg, tr } = scope("agricouve");
+
 // ---- Goods --------------------------------------------------------------------------------------
 export const GOODS = {
-  wood: { icon: "🪵", label: "Wood" }, clay: { icon: "🧱", label: "Clay" }, reed: { icon: "🎋", label: "Reed" },
-  stone: { icon: "🪨", label: "Stone" }, grain: { icon: "🌾", label: "Grain" }, veg: { icon: "🥕", label: "Vegetable" },
-  food: { icon: "🍲", label: "Food" }, sheep: { icon: "🐑", label: "Sheep" }, boar: { icon: "🐗", label: "Wild boar" },
-  cattle: { icon: "🐄", label: "Cattle" },
+  wood: { icon: "🪵", label: msg("Wood") }, clay: { icon: "🧱", label: msg("Clay") }, reed: { icon: "🎋", label: msg("Reed") },
+  stone: { icon: "🪨", label: msg("Stone") }, grain: { icon: "🌾", label: msg("Grain") }, veg: { icon: "🥕", label: msg("Vegetable") },
+  food: { icon: "🍲", label: msg("Food") }, sheep: { icon: "🐑", label: msg("Sheep") }, boar: { icon: "🐗", label: msg("Wild boar") },
+  cattle: { icon: "🐄", label: msg("Cattle") },
 };
 export const ANIMALS = ["sheep", "boar", "cattle"];
-export const HOUSE = { wood: { next: "clay", label: "Wooden hut" }, clay: { next: "stone", label: "Clay hut" }, stone: { label: "Stone house" } };
+export const HOUSE = { wood: { next: "clay", label: msg("Wooden hut") }, clay: { next: "stone", label: msg("Clay hut"), became: name => msg("{name} renovated to a clay hut", { name }) }, stone: { label: msg("Stone house"), became: name => msg("{name} renovated to a stone house", { name }) } };
 export const MAX_PEOPLE = 5, MAX_FENCES = 15, MAX_STABLES = 4, ROUNDS = 14;
 export const HARVESTS = [4, 7, 9, 11, 13, 14];
 export const BEGGING = 3;
@@ -73,18 +78,18 @@ const inPasture = (p, i) => { const r = regions(p.fences); return r.list[r.of[i]
 // What's wrong with a set of fences, or "" if nothing is: every fence must close off a pasture, pastures
 // hold no rooms or fields and all touch each other.
 export function fenceProblem(p, fences) {
-  if (fences.length > MAX_FENCES) return `At most ${MAX_FENCES} fences`;
+  if (fences.length > MAX_FENCES) return msg("At most {n} fences", { n: MAX_FENCES });
   const { list, of, pastures } = regions(fences);
   for (const e of fences) {
     const [a, b] = EDGE_CELLS[e], ra = of[a], rb = b < 0 ? -1 : of[b];
-    if (ra === rb || !(list[ra].closed || (rb >= 0 && list[rb].closed))) return "Every fence must close off a pasture";
+    if (ra === rb || !(list[ra].closed || (rb >= 0 && list[rb].closed))) return msg("Every fence must close off a pasture");
   }
-  for (const r of pastures) if (r.cells.some(i => p.farm[i].t)) return "Pastures can't hold rooms or fields";
+  for (const r of pastures) if (r.cells.some(i => p.farm[i].t)) return msg("Pastures can't hold rooms or fields");
   const cells = pastures.flatMap(r => r.cells);
   if (cells.length) {
     const seen = new Set([cells[0]]), todo = [cells[0]];
     while (todo.length) for (const n of near(todo.pop())) if (cells.includes(n) && !seen.has(n)) { seen.add(n); todo.push(n); }
-    if (seen.size < cells.length) return "Pastures must touch each other";
+    if (seen.size < cells.length) return msg("Pastures must touch each other");
   }
   return "";
 }
@@ -124,16 +129,16 @@ export const fits = p => !!arrange(p);
 // ---- Cards: the major improvements, and later minor improvements and occupations ----------------
 const COOK_FIRE = { veg: 2, sheep: 2, boar: 2, cattle: 3 }, COOK_HEARTH = { veg: 3, sheep: 2, boar: 3, cattle: 4 };
 export const CARDS = {
-  fireplace2: { name: "Fireplace", icon: "🔥", kind: "fireplace", cost: { clay: 2 }, pts: 1, cook: COOK_FIRE, bake: { per: 2 } },
-  fireplace3: { name: "Fireplace", icon: "🔥", kind: "fireplace", cost: { clay: 3 }, pts: 1, cook: COOK_FIRE, bake: { per: 2 } },
-  hearth4: { name: "Cooking hearth", icon: "🍳", kind: "hearth", swap: "fireplace", cost: { clay: 4 }, pts: 1, cook: COOK_HEARTH, bake: { per: 3 } },
-  hearth5: { name: "Cooking hearth", icon: "🍳", kind: "hearth", swap: "fireplace", cost: { clay: 5 }, pts: 1, cook: COOK_HEARTH, bake: { per: 3 } },
-  clayOven: { name: "Clay oven", icon: "🫓", cost: { clay: 3, stone: 1 }, pts: 2, bake: { per: 5, max: 1 }, bakeNow: true },
-  stoneOven: { name: "Stone oven", icon: "🥖", cost: { clay: 1, stone: 3 }, pts: 3, bake: { per: 4, max: 2 }, bakeNow: true },
-  joinery: { name: "Joinery", icon: "🪚", cost: { wood: 2, stone: 2 }, pts: 2, craft: { wood: 2 }, bonus: { good: "wood", at: [3, 5, 7] } },
-  pottery: { name: "Pottery", icon: "🏺", cost: { clay: 2, stone: 2 }, pts: 2, craft: { clay: 2 }, bonus: { good: "clay", at: [3, 5, 7] } },
-  basket: { name: "Basketmaker's workshop", icon: "🧺", cost: { reed: 2, stone: 2 }, pts: 2, craft: { reed: 3 }, bonus: { good: "reed", at: [2, 4, 5] } },
-  well: { name: "Well", icon: "⛲", cost: { wood: 1, stone: 3 }, pts: 4,
+  fireplace2: { name: msg("Fireplace"), the: msg("the fireplace"), icon: "🔥", kind: "fireplace", cost: { clay: 2 }, pts: 1, cook: COOK_FIRE, bake: { per: 2 } },
+  fireplace3: { name: msg("Fireplace"), the: msg("the fireplace"), icon: "🔥", kind: "fireplace", cost: { clay: 3 }, pts: 1, cook: COOK_FIRE, bake: { per: 2 } },
+  hearth4: { name: msg("Cooking hearth"), the: msg("the cooking hearth"), icon: "🍳", kind: "hearth", swap: "fireplace", cost: { clay: 4 }, pts: 1, cook: COOK_HEARTH, bake: { per: 3 } },
+  hearth5: { name: msg("Cooking hearth"), the: msg("the cooking hearth"), icon: "🍳", kind: "hearth", swap: "fireplace", cost: { clay: 5 }, pts: 1, cook: COOK_HEARTH, bake: { per: 3 } },
+  clayOven: { name: msg("Clay oven"), the: msg("the clay oven"), icon: "🫓", cost: { clay: 3, stone: 1 }, pts: 2, bake: { per: 5, max: 1 }, bakeNow: true },
+  stoneOven: { name: msg("Stone oven"), the: msg("the stone oven"), icon: "🥖", cost: { clay: 1, stone: 3 }, pts: 3, bake: { per: 4, max: 2 }, bakeNow: true },
+  joinery: { name: msg("Joinery"), the: msg("the joinery"), icon: "🪚", cost: { wood: 2, stone: 2 }, pts: 2, craft: { wood: 2 }, bonus: { good: "wood", at: [3, 5, 7] } },
+  pottery: { name: msg("Pottery"), the: msg("the pottery"), icon: "🏺", cost: { clay: 2, stone: 2 }, pts: 2, craft: { clay: 2 }, bonus: { good: "clay", at: [3, 5, 7] } },
+  basket: { name: msg("Basketmaker's workshop"), the: msg("the basketmaker's workshop"), icon: "🧺", cost: { reed: 2, stone: 2 }, pts: 2, craft: { reed: 3 }, bonus: { good: "reed", at: [2, 4, 5] } },
+  well: { name: msg("Well"), the: msg("the well"), icon: "⛲", cost: { wood: 1, stone: 3 }, pts: 4,
     built(g, s) { const f = g.players[s].future; for (let r = g.round + 1; r <= Math.min(ROUNDS, g.round + 5); r++) f[r] = (f[r] || 0) + 1; } },
 };
 export const MAJORS = Object.keys(CARDS);
@@ -163,50 +168,51 @@ export function bakeFood(p, n) {
 // from (first: the one that must come first) · grow: family growth (room: only with a spare room) ·
 // stage: a round card from that stage (else always open) · players: only at these player counts.
 export const SPACES = {
-  build: { name: "Farm expansion", icon: "🏠", text: "Build rooms and/or stables", does: ["room", "stable"] },
-  meeting: { name: "Meeting place", icon: "🔔", text: "Become the starting player", start: true },
-  grain: { name: "Grain seeds", icon: "🌾", gain: { grain: 1 } },
-  farmland: { name: "Farmland", icon: "🚜", text: "Plow 1 field", does: ["plow"] },
-  labor: { name: "Day laborer", icon: "🧑‍🌾", gain: { food: 2 } },
-  forest: { name: "Forest", icon: "🌲", acc: { wood: 3 }, solo: { wood: 2 } },
-  clayPit: { name: "Clay pit", icon: "🟫", acc: { clay: 1 } },
-  reedBank: { name: "Reed bank", icon: "🎋", acc: { reed: 1 } },
-  fishing: { name: "Fishing", icon: "🎣", acc: { food: 1 } },
+  build: { name: msg("Farm expansion"), icon: "🏠", text: msg("Build rooms and/or stables"), does: ["room", "stable"] },
+  meeting: { name: msg("Meeting place"), icon: "🔔", text: msg("Become the starting player"), start: true },
+  grain: { name: msg("Grain seeds"), icon: "🌾", gain: { grain: 1 } },
+  farmland: { name: msg("Farmland"), icon: "🚜", text: msg("Plow 1 field"), does: ["plow"] },
+  labor: { name: msg("Day laborer"), icon: "🧑‍🌾", gain: { food: 2 } },
+  forest: { name: msg("Forest"), icon: "🌲", acc: { wood: 3 }, solo: { wood: 2 } },
+  clayPit: { name: msg("Clay pit"), icon: "🟫", acc: { clay: 1 } },
+  reedBank: { name: msg("Reed bank"), icon: "🎋", acc: { reed: 1 } },
+  fishing: { name: msg("Fishing"), icon: "🎣", acc: { food: 1 } },
   // Extra spaces for bigger tables.
-  market3: { name: "Resource market", icon: "⚖️", pick: [{ reed: 1 }, { stone: 1 }], players: [3] },
-  hollow3: { name: "Hollow", icon: "🕳️", acc: { clay: 2 }, players: [3] },
-  copse: { name: "Copse", icon: "🌳", acc: { wood: 1 }, players: [4] },
-  grove: { name: "Grove", icon: "🌲", acc: { wood: 2 }, players: [4] },
-  hollow4: { name: "Hollow", icon: "🕳️", acc: { clay: 2 }, players: [4] },
-  market4: { name: "Resource market", icon: "⚖️", gain: { reed: 1, stone: 1, food: 1 }, players: [4] },
-  players4: { name: "Traveling players", icon: "🎭", acc: { food: 1 }, players: [4] },
-  thicket: { name: "Thicket", icon: "🌲", acc: { wood: 4 }, players: [5] },
-  hollow5: { name: "Hollow", icon: "🕳️", acc: { clay: 3 }, players: [5] },
-  market5: { name: "Resource market", icon: "⚖️", gain: { reed: 1, stone: 1, wood: 1 }, players: [5] },
-  animals5: { name: "Animal market", icon: "🐮", pick: [{ sheep: 1, food: 1 }, { boar: 1 }, { cattle: 1, food: -1 }], players: [5] },
-  players5: { name: "Traveling players", icon: "🎭", acc: { food: 1 }, players: [5] },
-  seeds5: { name: "Vegetable seeds", icon: "🥕", gain: { veg: 1 }, players: [5] },
+  market3: { name: msg("Resource market"), icon: "⚖️", pick: [{ reed: 1 }, { stone: 1 }], players: [3] },
+  hollow3: { name: msg("Hollow"), icon: "🕳️", acc: { clay: 2 }, players: [3] },
+  copse: { name: msg("Copse"), icon: "🌳", acc: { wood: 1 }, players: [4] },
+  grove: { name: msg("Grove"), icon: "🌲", acc: { wood: 2 }, players: [4] },
+  hollow4: { name: msg("Hollow"), icon: "🕳️", acc: { clay: 2 }, players: [4] },
+  market4: { name: msg("Resource market"), icon: "⚖️", gain: { reed: 1, stone: 1, food: 1 }, players: [4] },
+  players4: { name: msg("Traveling players"), icon: "🎭", acc: { food: 1 }, players: [4] },
+  thicket: { name: msg("Thicket"), icon: "🌲", acc: { wood: 4 }, players: [5] },
+  hollow5: { name: msg("Hollow"), icon: "🕳️", acc: { clay: 3 }, players: [5] },
+  market5: { name: msg("Resource market"), icon: "⚖️", gain: { reed: 1, stone: 1, wood: 1 }, players: [5] },
+  animals5: { name: msg("Animal market"), icon: "🐮", pick: [{ sheep: 1, food: 1 }, { boar: 1 }, { cattle: 1, food: -1 }], players: [5] },
+  players5: { name: msg("Traveling players"), icon: "🎭", acc: { food: 1 }, players: [5] },
+  seeds5: { name: msg("Vegetable seeds"), icon: "🥕", gain: { veg: 1 }, players: [5] },
   // The round cards, turned up one a round in stage order, shuffled within each stage.
-  sheep: { name: "Sheep market", icon: "🐑", acc: { sheep: 1 }, stage: 1 },
-  fences: { name: "Fencing", icon: "🪵", text: "Build fences: 1 wood each", does: ["fence"], stage: 1 },
-  major: { name: "Major improvement", icon: "🔥", text: "Build a major improvement", does: ["major"], first: "major", stage: 1 },
-  sowBake: { name: "Grain utilization", icon: "🍞", text: "Sow and/or bake bread", does: ["sow", "bake"], stage: 1 },
-  family: { name: "Family growth", icon: "👶", text: "Have a child, if you have a spare room", grow: "room", stage: 2 },
-  quarryW: { name: "Western quarry", icon: "🪨", acc: { stone: 1 }, stage: 2 },
-  renovate: { name: "House redevelopment", icon: "🧱", text: "Renovate, then a major improvement", does: ["renovate", "major"], first: "renovate", stage: 2 },
-  vegSeeds: { name: "Vegetable seeds", icon: "🥕", gain: { veg: 1 }, stage: 3 },
-  pigs: { name: "Pig market", icon: "🐗", acc: { boar: 1 }, stage: 3 },
-  quarryE: { name: "Eastern quarry", icon: "🪨", acc: { stone: 1 }, stage: 4 },
-  cattle: { name: "Cattle market", icon: "🐄", acc: { cattle: 1 }, stage: 4 },
-  cultivate: { name: "Cultivation", icon: "🌱", text: "Plow 1 field and/or sow", does: ["plow", "sow"], stage: 5 },
-  urgent: { name: "Urgent wish for children", icon: "🍼", text: "Have a child, even without a room", grow: "any", stage: 5 },
-  redevelop: { name: "Farm redevelopment", icon: "🏡", text: "Renovate, then build fences", does: ["renovate", "fence"], first: "renovate", stage: 6 },
+  sheep: { name: msg("Sheep market"), icon: "🐑", acc: { sheep: 1 }, stage: 1 },
+  fences: { name: msg("Fencing"), icon: "🪵", text: msg("Build fences: 1 wood each"), does: ["fence"], stage: 1 },
+  major: { name: msg("Major improvement"), icon: "🔥", text: msg("Build a major improvement"), does: ["major"], first: "major", stage: 1 },
+  sowBake: { name: msg("Grain utilization"), icon: "🍞", text: msg("Sow and/or bake bread"), does: ["sow", "bake"], stage: 1 },
+  family: { name: msg("Family growth"), icon: "👶", text: msg("Have a child, if you have a spare room"), grow: "room", stage: 2 },
+  quarryW: { name: msg("Western quarry"), icon: "🪨", acc: { stone: 1 }, stage: 2 },
+  renovate: { name: msg("House redevelopment"), icon: "🧱", text: msg("Renovate, then a major improvement"), does: ["renovate", "major"], first: "renovate", stage: 2 },
+  vegSeeds: { name: msg("Vegetable seeds"), icon: "🥕", gain: { veg: 1 }, stage: 3 },
+  pigs: { name: msg("Pig market"), icon: "🐗", acc: { boar: 1 }, stage: 3 },
+  quarryE: { name: msg("Eastern quarry"), icon: "🪨", acc: { stone: 1 }, stage: 4 },
+  cattle: { name: msg("Cattle market"), icon: "🐄", acc: { cattle: 1 }, stage: 4 },
+  cultivate: { name: msg("Cultivation"), icon: "🌱", text: msg("Plow 1 field and/or sow"), does: ["plow", "sow"], stage: 5 },
+  urgent: { name: msg("Urgent wish for children"), icon: "🍼", text: msg("Have a child, even without a room"), grow: "any", stage: 5 },
+  redevelop: { name: msg("Farm redevelopment"), icon: "🏡", text: msg("Renovate, then build fences"), does: ["renovate", "fence"], first: "renovate", stage: 6 },
 };
 export const STAGES = [[1, 4], [5, 7], [8, 9], [10, 11], [12, 13], [14, 14]]; // first and last round of each
 export const stageOf = round => STAGES.findIndex(([a, b]) => round >= a && round <= b) + 1;
 const gainOf = (g, id) => (g.players.length === 1 && SPACES[id].solo) || SPACES[id].acc;
 
 // ---- Farm work: what the `does` of a space can be. Each is one entry -----------------------------
+// run gives the log line, if any · before: what to say when it must come first and hasn't yet
 // once: at most once a visit · cell: done on a farm space (a.at) · ok(g, s, a): allowed now · run(g, s, a)
 const has = (p, cost) => Object.entries(cost).every(([k, n]) => (p.goods[k] || 0) >= n);
 const pay = (p, cost) => { for (const [k, n] of Object.entries(cost)) p.goods[k] -= n; };
@@ -222,25 +228,25 @@ const swapFor = (p, id) => CARDS[id].swap && p.cards.find(c => CARDS[c].kind ===
 export const SOW = { grain: 3, veg: 2 };
 
 export const VERBS = {
-  room: { label: "Room", cell: true,
+  room: { label: msg("Room"), cell: true,
     ok: (g, s, a) => { const p = g.players[s]; return free(p, a.at) && !inPasture(p, a.at) && near(a.at).some(n => p.farm[n].t === "room") && has(p, roomCost(g, s)); },
     run(g, s, a) { const p = g.players[s]; pay(p, roomCost(g, s)); p.farm[a.at].t = "room"; } },
-  stable: { label: "Stable", cell: true,
+  stable: { label: msg("Stable"), cell: true,
     ok: (g, s, a) => { const p = g.players[s]; return !p.farm[a.at].t && !p.farm[a.at].stable && p.farm.filter(c => c.stable).length < MAX_STABLES && has(p, stableCost(g, s)); },
     run(g, s, a) { const p = g.players[s]; pay(p, stableCost(g, s)); p.farm[a.at].stable = 1; } },
-  plow: { label: "Plow", cell: true, once: true,
+  plow: { label: msg("Plow"), cell: true, once: true,
     ok: (g, s, a) => { const p = g.players[s], fields = p.farm.some(c => c.t === "field"); return free(p, a.at) && !inPasture(p, a.at) && (!fields || near(a.at).some(n => p.farm[n].t === "field")); },
     run(g, s, a) { g.players[s].farm[a.at].t = "field"; } },
-  sow: { label: "Sow", cell: true,
+  sow: { label: msg("Sow"), cell: true,
     ok: (g, s, a) => { const p = g.players[s], c = p.farm[a.at]; return c.t === "field" && !c.crop && SOW[a.crop] && p.goods[a.crop] > 0; },
     run(g, s, a) { const p = g.players[s]; p.goods[a.crop]--; p.farm[a.at].crop = { k: a.crop, n: SOW[a.crop] }; } },
-  bake: { label: "Bake", once: true,
+  bake: { label: msg("Bake"), once: true,
     ok: (g, s, a) => { const p = g.players[s]; return Number.isInteger(a.n) && a.n > 0 && a.n <= p.goods.grain && bakeFood(p, a.n) > 0; },
-    run(g, s, a) { const p = g.players[s], food = bakeFood(p, a.n); p.goods.grain -= a.n; p.goods.food += food; return `baked ${a.n} 🌾 into ${food} 🍲`; } },
-  renovate: { label: "Renovate", once: true,
+    run(g, s, a) { const p = g.players[s], food = bakeFood(p, a.n); p.goods.grain -= a.n; p.goods.food += food; return msg("{name} baked {n} 🌾 into {food} 🍲", { name: p.name, n: a.n, food }); } },
+  renovate: { label: msg("Renovate"), before: msg("Renovate first"), once: true,
     ok: (g, s) => { const p = g.players[s]; return !!HOUSE[p.house].next && has(p, renovateCost(g, s)); },
-    run(g, s) { const p = g.players[s]; pay(p, renovateCost(g, s)); p.house = HOUSE[p.house].next; return `renovated to a ${HOUSE[p.house].label.toLowerCase()}`; } },
-  major: { label: "Improvement", once: true,
+    run(g, s) { const p = g.players[s]; pay(p, renovateCost(g, s)); p.house = HOUSE[p.house].next; return HOUSE[p.house].became(p.name); } },
+  major: { label: msg("Improvement"), before: msg("Improvement first"), once: true,
     ok: (g, s, a) => { const p = g.players[s]; return g.majors.includes(a.id) && (a.swap ? !!swapFor(p, a.id) : has(p, cardCost(g, s, a.id))); },
     run(g, s, a) {
       const p = g.players[s], c = CARDS[a.id];
@@ -250,10 +256,10 @@ export const VERBS = {
       p.cards.push(a.id);
       if (c.built) c.built(g, s);
       if (c.bakeNow) g.doing.extra.push("bake");
-      return `built the ${c.name.toLowerCase()}`;
+      return msg("{name} built {card}", { name: p.name, card: c.the });
     } },
   // Fences are put down one by one (the `fence` move) and paid for and checked on `done`.
-  fence: { label: "Fences" },
+  fence: { label: msg("Fences") },
 };
 // Can this work be done anywhere right now? (For lighting up spaces and tools.)
 export function canVerb(g, s, v) {
@@ -271,20 +277,20 @@ export function canVerb(g, s, v) {
 const fieldsOf = p => p.farm.filter(c => c.t === "field");
 const onFields = (p, k) => fieldsOf(p).reduce((a, c) => a + (c.crop && c.crop.k === k ? c.crop.n : 0), 0);
 export const SCORING = [
-  { label: "Fields", icon: "🟫", count: p => fieldsOf(p).length, tiers: [2, 3, 4, 5] },
-  { label: "Pastures", icon: "🟩", count: p => regions(p.fences).pastures.length, tiers: [1, 2, 3, 4] },
-  { label: "Grain", icon: "🌾", count: p => p.goods.grain + onFields(p, "grain"), tiers: [1, 4, 6, 8] },
-  { label: "Vegetables", icon: "🥕", count: p => p.goods.veg + onFields(p, "veg"), tiers: [1, 2, 3, 4] },
-  { label: "Sheep", icon: "🐑", count: p => p.goods.sheep, tiers: [1, 4, 6, 8] },
-  { label: "Wild boar", icon: "🐗", count: p => p.goods.boar, tiers: [1, 3, 5, 7] },
-  { label: "Cattle", icon: "🐄", count: p => p.goods.cattle, tiers: [1, 2, 4, 6] },
-  { label: "Unused spaces", icon: "⬜", count: p => p.farm.filter((c, i) => free(p, i) && !inPasture(p, i)).length, per: () => -1 },
-  { label: "Fenced stables", icon: "🛖", count: p => p.farm.filter((c, i) => c.stable && inPasture(p, i)).length, per: () => 1 },
-  { label: "Rooms", icon: "🏠", count: roomCount, per: p => ({ wood: 0, clay: 1, stone: 2 })[p.house] },
-  { label: "Family", icon: "👤", count: p => p.people, per: () => 3 },
-  { label: "Begging cards", icon: "🥺", count: p => p.begging, per: () => -BEGGING },
-  { label: "Improvements", icon: "🔥", count: p => p.cards.length, points: p => cardsOf(p).reduce((a, c) => a + (c.pts || 0), 0) },
-  { label: "Bonus", icon: "⭐", count: p => cardsOf(p).filter(c => c.bonus).length,
+  { label: msg("Fields"), icon: "🟫", count: p => fieldsOf(p).length, tiers: [2, 3, 4, 5] },
+  { label: msg("Pastures"), icon: "🟩", count: p => regions(p.fences).pastures.length, tiers: [1, 2, 3, 4] },
+  { label: msg("Grain"), icon: "🌾", count: p => p.goods.grain + onFields(p, "grain"), tiers: [1, 4, 6, 8] },
+  { label: msg("Vegetables"), icon: "🥕", count: p => p.goods.veg + onFields(p, "veg"), tiers: [1, 2, 3, 4] },
+  { label: msg("Sheep"), icon: "🐑", count: p => p.goods.sheep, tiers: [1, 4, 6, 8] },
+  { label: msg("Wild boar"), icon: "🐗", count: p => p.goods.boar, tiers: [1, 3, 5, 7] },
+  { label: msg("Cattle"), icon: "🐄", count: p => p.goods.cattle, tiers: [1, 2, 4, 6] },
+  { label: msg("Unused spaces"), icon: "⬜", count: p => p.farm.filter((c, i) => free(p, i) && !inPasture(p, i)).length, per: () => -1 },
+  { label: msg("Fenced stables"), icon: "🛖", count: p => p.farm.filter((c, i) => c.stable && inPasture(p, i)).length, per: () => 1 },
+  { label: msg("Rooms"), icon: "🏠", count: roomCount, per: p => ({ wood: 0, clay: 1, stone: 2 })[p.house] },
+  { label: msg("Family"), icon: "👤", count: p => p.people, per: () => 3 },
+  { label: msg("Begging cards"), icon: "🥺", count: p => p.begging, per: () => -BEGGING },
+  { label: msg("Improvements"), icon: "🔥", count: p => p.cards.length, points: p => cardsOf(p).reduce((a, c) => a + (c.pts || 0), 0) },
+  { label: msg("Bonus"), icon: "⭐", count: p => cardsOf(p).filter(c => c.bonus).length,
     points: p => cardsOf(p).reduce((a, c) => a + (c.bonus ? c.bonus.at.filter(n => p.goods[c.bonus.good] >= n).length : 0), 0) },
 ];
 const tier = (n, at) => n < at[0] ? -1 : at.filter(k => n >= k).length;
@@ -306,6 +312,7 @@ function shuffle(list, rng) {
 const alive = g => g.players.map((_, i) => i).filter(i => !g.players[i].out);
 const add = (p, goods) => { for (const [k, n] of Object.entries(goods)) p.goods[k] = (p.goods[k] || 0) + n; };
 export const goodsText = goods => Object.entries(goods).filter(([, n]) => n).map(([k, n]) => `${n}${GOODS[k].icon}`).join(" ");
+export const low = text => tr(text).toLowerCase(); // a name from these tables, within a sentence
 export const need = p => 2 * p.people - p.babies; // food at a harvest: babies born this round eat 1
 
 export const SETTINGS = [];
@@ -348,7 +355,7 @@ function startRound(g) {
     if (p.future[g.round]) { p.goods.food += p.future[g.round]; delete p.future[g.round]; }
   }
   g.phase = "work";
-  g.log.push(`Round ${g.round}: ${SPACES[card].name}`);
+  g.log.push(msg("Round {n}: {space}", { n: g.round, space: SPACES[card].name }));
   g.turn = g.start;
   if (g.players[g.turn].out) nextTurn(g);
 }
@@ -371,7 +378,7 @@ function harvest(g) {
     p.fed = p.out; p.crafted = [];
   }
   g.phase = "feed";
-  g.log.push(`Harvest: the fields are in, time to feed the family`);
+  g.log.push(msg("Harvest: the fields are in, time to feed the family"));
   afterFeed(g);
 }
 
@@ -387,7 +394,7 @@ function afterFeed(g) {
       if (born.length > best.length && arrange(p, { ...p.goods, ...Object.fromEntries(born.map(a => [a, p.goods[a] + 1])) })) best = born;
     }
     for (const a of best) p.goods[a]++;
-    if (best.length) g.log.push(`${p.name}'s ${best.map(a => GOODS[a].icon).join("")} had young`);
+    if (best.length) g.log.push(msg("{name}'s {animals} had young", { name: p.name, animals: best.map(a => GOODS[a].icon).join("") }));
   }
   if (g.round >= ROUNDS) finish(g);
   else startRound(g);
@@ -422,9 +429,9 @@ function take(g, s, a) {
   }
   add(p, got); sp.acc = {};
   const what = goodsText(got);
-  if (S.start) { g.start = s; g.log.push(`${p.name} will start next round`); }
-  if (S.grow) { p.people++; p.babies++; sp.kid = true; g.log.push(`${p.name} had a child`); }
-  else if (what) g.log.push(`${p.name}: ${what}`);
+  if (S.start) { g.start = s; g.log.push(msg("{name} will start next round", { name: p.name })); }
+  if (S.grow) { p.people++; p.babies++; sp.kid = true; g.log.push(msg("{name} had a child", { name: p.name })); }
+  else if (what) g.log.push(msg("{name}: {goods}", { name: p.name, goods: what }));
   call(g, s, "onSpace", id);
   g.doing = { space: id, used: {}, fences: [], extra: [] };
   g.before = before;
@@ -444,14 +451,14 @@ export function allowed(g) {
 // Whether `done` would go through now, or what's still in the way.
 export function doneProblem(g) {
   const d = g.doing, S = SPACES[d.space], p = g.players[g.turn];
-  if (S.first && !d.used[S.first]) return `${VERBS[S.first].label} first`;
-  if (S.does && !Object.keys(d.used).length && !d.fences.length) return "Do something first, or undo";
+  if (S.first && !d.used[S.first]) return VERBS[S.first].before;
+  if (S.does && !Object.keys(d.used).length && !d.fences.length) return msg("Do something first, or undo");
   if (d.fences.length) {
     const bad = fenceProblem(p, [...p.fences, ...d.fences]);
     if (bad) return bad;
-    if (!has(p, fenceCost(g, g.turn, d.fences.length))) return `Not enough wood for ${d.fences.length} fences`;
+    if (!has(p, fenceCost(g, g.turn, d.fences.length))) return msg("Not enough wood for {n} {n|fence|fences}", { n: d.fences.length });
   }
-  if (!fits(p)) return "Too many animals: cook or let some go";
+  if (!fits(p)) return msg("Too many animals: cook or let some go");
   return "";
 }
 
@@ -467,7 +474,7 @@ const MOVES = {
     if (!V || !V.run || !allowed(g).includes(a.verb) || !V.ok(g, s, a)) return false;
     const said = V.run(g, s, a);
     g.doing.used[a.verb] = (g.doing.used[a.verb] || 0) + 1;
-    if (said) g.log.push(`${g.players[s].name} ${said}`);
+    if (said) g.log.push(said);
   } },
   // {type: "fence", e}: put a fence on an edge, or take back one put there this visit.
   fence: { when: (g, s) => onTurn(g, s) && g.doing && allowed(g).includes("fence"), run(g, s, a) {
@@ -497,7 +504,7 @@ const MOVES = {
   done: { when: (g, s) => onTurn(g, s) && g.doing, run(g, s) {
     if (doneProblem(g)) return false;
     const p = g.players[s], f = g.doing.fences;
-    if (f.length) { pay(p, fenceCost(g, s, f.length)); p.fences.push(...f); g.log.push(`${p.name} built ${f.length} fence${f.length > 1 ? "s" : ""}`); }
+    if (f.length) { pay(p, fenceCost(g, s, f.length)); p.fences.push(...f); g.log.push(msg("{name} built {n} {n|fence|fences}", { name: p.name, n: f.length })); }
     nextTurn(g);
   } },
   // {type: "undo"}: take this visit back.
@@ -529,7 +536,7 @@ const MOVES = {
     p.goods.food -= paid;
     p.begging += want - paid;
     p.fed = true;
-    if (want > paid) g.log.push(`${p.name} begged for ${want - paid} food`);
+    if (want > paid) g.log.push(msg("{name} begged for {n} food", { name: p.name, n: want - paid }));
     afterFeed(g);
   } },
 };
@@ -550,7 +557,7 @@ export function removePlayer(g, seat) {
   if (n.phase === "work" && n.turn === seat && n.before) n = n.before;
   const p = n.players[seat];
   p.out = true; p.left = 0; p.fed = true;
-  n.log.push(`${p.name} left`);
+  n.log.push(msg("{name} left", { name: p.name }));
   const live = alive(n);
   if (!live.length || (live.length === 1 && n.players.length > 1)) { n.done = true; n.phase = "done"; n.doing = n.before = null; n.winners = live; return n; }
   if (n.phase === "feed") afterFeed(n);

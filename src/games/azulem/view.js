@@ -6,6 +6,9 @@
 import { N, FLOOR, FIRST, TO_FLOOR, fits, colourAt } from "./rules.js";
 import { TILES, COLORS, tile, slot, plate } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who } from "../../i18n.js";
+
+const { t: tx } = scope("azulem");
 
 const NS = "http://www.w3.org/2000/svg";
 const S = 20, STEP = 22, WALL_X = 118, FLOOR_Y = 124;   // the board's tile size and layout
@@ -80,7 +83,7 @@ function drawMarket() {
     out += pick(-1, c, x, y, cs) + `<text class="az-n" x="${x + cs + 1.5}" y="${y + cs - 2}">${n}</text>`;
   });
   if (G.marker) { const [x, y] = cell(groups.length); out += tile(FIRST, x, y, cs); }
-  if (!groups.length && !G.marker) out += `<text class="az-empty" x="0" y="4">centre</text>`;
+  if (!groups.length && !G.marker) out += `<text class="az-empty" x="0" y="4">${tx("centre")}</text>`;
   market.setAttribute("viewBox", "-104 -104 208 208");
   market.innerHTML = out;
   market.classList.toggle("live", myTurn());
@@ -96,7 +99,7 @@ function drawBoard(seat) {
   const b = G.boards[seat], p = G.players[seat], placed = lastPlaced(seat);
   const can = sel && seat === G.turn && myTurn();
   let out = `<rect x="-6" y="-24" width="${WALL_X + 5 * STEP + 8}" height="${FLOOR_Y + S + 40}" rx="6" fill="${COLORS.board}" stroke="${COLORS.boardEdge}"/>`;
-  out += `<text class="az-head" x="0" y="-8">${esc(p.name)}${p.out ? " (left)" : ""}</text><text class="az-head az-score" x="${WALL_X + 5 * STEP - 2}" y="-8">${b.score}</text>`;
+  out += `<text class="az-head" x="0" y="-8">${esc(p.out ? tx("{name} (left)", { name: p.name }) : who(p.name))}</text><text class="az-head az-score" x="${WALL_X + 5 * STEP - 2}" y="-8">${b.score}</text>`;
   for (let row = 0; row < N; row++) {
     const l = b.lines[row], y = row * STEP, ok = can && fits(b, row, sel.c);
     let line = "";
@@ -120,7 +123,7 @@ function drawBoard(seat) {
   });
   if (can) floor += `<rect class="az-target" x="-1" y="${FLOOR_Y - 1}" width="${FLOOR.length * STEP}" height="${S + 2}" rx="3"/>`;
   out += `<g ${can ? `data-line="${TO_FLOOR}"` : ""} class="${can ? "az-ok" : ""}">${floor}</g>`;
-  out += `<text class="az-pen" x="${FLOOR.length * STEP + 22}" y="${FLOOR_Y + 14}">floor</text>`;
+  out += `<text class="az-pen" x="${FLOOR.length * STEP + 22}" y="${FLOOR_Y + 14}">${tx("floor")}</text>`;
   board.setAttribute("viewBox", `-8 -26 ${WALL_X + 5 * STEP + 12} ${FLOOR_Y + S + 44}`);
   board.innerHTML = out;
 }
@@ -132,12 +135,17 @@ function lastPlaced(seat) {
 }
 
 function message() {
-  if (sel) { const n = count(sel.from, sel.c); return `${n} ${TILES[sel.c].name} picked up: tap a line to put ${n > 1 ? "them" : "it"} on, or the floor.`; }
+  if (sel) { const n = count(sel.from, sel.c); return tx("{tiles} picked up: tap a line to put {n|it|them} on, or the floor.", { tiles: TILES[sel.c].of(n), n }); }
   const L = G.last;
-  if (!L) return myTurn() ? "Tap a tile on a plate or in the centre to take every tile of its colour there." : "";
-  const who = G.players[L.seat].name, where = L.line === TO_FLOOR ? "the floor" : `line ${L.line + 1}`;
-  let text = `${who} took ${L.n} ${TILES[L.c].name} from ${L.from === -1 ? "the centre" : "plate " + (L.from + 1)} to ${where}.`;
-  if (L.report) text += ` Round ${L.round}: ` + L.report.map((r, i) => `${G.players[i].name} ${sign(r.gained + r.lost)}${r.bonus ? `, bonus +${r.bonus}` : ""}`).join(" · ");
+  if (!L) return myTurn() ? tx("Tap a tile on a plate or in the centre to take every tile of its colour there.") : "";
+  const v = { name: G.players[L.seat].name, tiles: TILES[L.c].of(L.n), plate: L.from + 1, line: L.line + 1 };
+  let text = L.from === -1
+    ? (L.line === TO_FLOOR ? tx("{name} took {tiles} from the centre to the floor.", v) : tx("{name} took {tiles} from the centre to line {line}.", v))
+    : (L.line === TO_FLOOR ? tx("{name} took {tiles} from plate {plate} to the floor.", v) : tx("{name} took {tiles} from plate {plate} to line {line}.", v));
+  if (L.report) text += " " + tx("Round {n}: {gains}", { n: L.round, gains: L.report.map((r, i) => {
+    const x = { name: G.players[i].name, v: sign(r.gained + r.lost), b: r.bonus };
+    return r.bonus ? tx("{name} {v}, bonus +{b}", x) : who(x.name) + " " + x.v;
+  }).join(" · ") });
   return text;
 }
 const sign = v => v > 0 ? "+" + v : v < 0 ? "−" + -v : "±0";

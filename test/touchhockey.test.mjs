@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import hockey from "../src/games/touchhockey/index.js";
 import { W, H, PR, MR, DT, GOAL, LEVELS, advance, stepTo, keepIn, moveMallet, mouth, lead } from "../src/games/touchhockey/rules.js";
 import { THEMES, table } from "../src/games/touchhockey/art.js";
+import { scope } from "../src/i18n.js";
+
+const { tr } = scope("touchhockey");
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 // A game whose puck is live, sitting at (x, y) moving (vx, vy) at time 0.
@@ -142,6 +145,6 @@ test("the last goal ends it; a player who leaves hands their side to the compute
 
 test("every theme draws a table, and the lobby offers them all", () => {
   for (const t of THEMES) assert.ok(table({ theme: t.id, goal: [154, 106] }).includes(t.table));
-  assert.deepEqual(hockey.settings.find(s => s.key === "theme").options().map(o => o[1]), THEMES.map(t => t.name));
+  assert.deepEqual(hockey.settings.find(s => s.key === "theme").options().map(o => o[1]), THEMES.map(t => tr(t.name)));
   assert.equal(hockey.newGame([{ name: "a" }, { name: "b" }], { target: 7, theme: 4 }, 0).theme, "doodle");
 });

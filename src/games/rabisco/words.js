@@ -1,6 +1,9 @@
 // Rabisco's words, and how guesses are matched against them. A language is one entry in LANGS: its
-// name in the lobby, the articles a guess may start with ("a cat" is "cat") and its words, common
+// name in the lobby (a msg), its id in src/i18n.js, the articles a guess may start with ("a cat" is "cat") and its words, common
 // things that can be drawn. The setting is the entry's place in the table, so add new ones at the end.
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("rabisco");
 const list = text => text.trim().split(/\s*[,\n]\s*/).filter(Boolean);
 
 const ENGLISH = list(`
@@ -101,8 +104,8 @@ ninho, pena, teia de aranha, colmeia, pegada, sombra, dormir, dançar, nadar, pe
 `);
 
 export const LANGS = [
-  { name: "English", articles: ["a", "an", "the"], words: ENGLISH },
-  { name: "Portuguese (Portugal)", articles: ["o", "a", "os", "as", "um", "uma", "uns", "umas"], words: PORTUGUESE },
+  { name: msg("English"), id: "en", articles: ["a", "an", "the"], words: ENGLISH },
+  { name: msg("Portuguese (Portugal)"), id: "pt-PT", articles: ["o", "a", "os", "as", "um", "uma", "uns", "umas"], words: PORTUGUESE },
 ];
 
 // Letters and digits only, lower case, no accents: how words are compared.

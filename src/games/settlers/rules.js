@@ -6,21 +6,25 @@
 // Everything is one table each: resources, buildings, development cards, ports and actions. A new
 // card or action is one entry; the view reads the same tables.
 
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("settlers");
+
 export const RES = ["lumber", "brick", "wool", "grain", "ore"];
 export const RES_INFO = {
-  lumber: { icon: "🌲", label: "Lumber", tile: "Forest", color: "#3f9b57" },
-  brick: { icon: "🧱", label: "Brick", tile: "Hills", color: "#d0683f" },
-  wool: { icon: "🐑", label: "Wool", tile: "Pasture", color: "#9bd46a" },
-  grain: { icon: "🌾", label: "Grain", tile: "Fields", color: "#e8c547" },
-  ore: { icon: "⛰️", label: "Ore", tile: "Mountains", color: "#8c94a6" },
+  lumber: { icon: "🌲", label: msg("Lumber"), tile: "Forest", color: "#3f9b57" },
+  brick: { icon: "🧱", label: msg("Brick"), tile: "Hills", color: "#d0683f" },
+  wool: { icon: "🐑", label: msg("Wool"), tile: "Pasture", color: "#9bd46a" },
+  grain: { icon: "🌾", label: msg("Grain"), tile: "Fields", color: "#e8c547" },
+  ore: { icon: "⛰️", label: msg("Ore"), tile: "Mountains", color: "#8c94a6" },
 };
-export const DESERT = { icon: "🌵", label: "Desert", color: "#e3d3a4" };
+export const DESERT = { icon: "🌵", label: msg("Desert"), color: "#e3d3a4" };
 
 export const BUILD = {
-  road: { label: "Road", cost: { lumber: 1, brick: 1 }, max: 15 },
-  settlement: { label: "Settlement", cost: { lumber: 1, brick: 1, wool: 1, grain: 1 }, max: 5, vp: 1 },
-  city: { label: "City", cost: { grain: 2, ore: 3 }, max: 4, vp: 2 },
-  dev: { label: "Development card", cost: { wool: 1, grain: 1, ore: 1 } },
+  road: { label: msg("Road"), cost: { lumber: 1, brick: 1 }, max: 15 },
+  settlement: { label: msg("Settlement"), cost: { lumber: 1, brick: 1, wool: 1, grain: 1 }, max: 5, vp: 1 },
+  city: { label: msg("City"), cost: { grain: 2, ore: 3 }, max: 4, vp: 2 },
+  dev: { label: msg("Development card"), cost: { wool: 1, grain: 1, ore: 1 } },
 };
 export const BANK_EACH = 19;
 export const HAND_LIMIT = 7;   // more than this on a 7 and you discard half
@@ -29,44 +33,44 @@ export const ARMY_MIN = 3, ROAD_MIN = 5, AWARD_VP = 2;
 // Development cards. `play(g, seat, a)` changes g and returns true, or false if it can't be played.
 // `when`: the phases it can be played in. `vp`: a hidden point instead of something to play.
 export const DEV = {
-  knight: { label: "Knight", icon: "⚔️", count: 14, when: ["roll", "main"],
-    text: "Move the robber and steal a card. Three or more knights make the largest army.",
+  knight: { label: msg("Knight"), icon: "⚔️", count: 14, when: ["roll", "main"],
+    text: msg("Move the robber and steal a card. Three or more knights make the largest army."),
     play(g, seat) { g.players[seat].knights++; g.back = g.phase; g.phase = "robber"; return true; } },
-  roads: { label: "Road Building", icon: "🛤️", count: 2, when: ["main"],
-    text: "Build two roads for free.",
+  roads: { label: msg("Road Building"), icon: "🛤️", count: 2, when: ["main"],
+    text: msg("Build two roads for free."),
     play(g, seat) {
       g.free = Math.min(2, BUILD.road.max - count(g, seat, "road"));
       if (g.free && EDGES.some((_, e) => canRoad(g, seat, e))) g.phase = "roads"; else g.free = 0;
       return true;
     } },
-  plenty: { label: "Year of Plenty", icon: "🎁", count: 2, when: ["main"],
-    text: "Take any two resources from the bank.",
+  plenty: { label: msg("Year of Plenty"), icon: "🎁", count: 2, when: ["main"],
+    text: msg("Take any two resources from the bank."),
     play(g, seat, a) {
       const want = [a.res, a.res2];
       if (!want.every(r => RES.includes(r))) return false;
       const need = tally(want);
       if (!RES.every(r => g.bank[r] >= (need[r] || 0))) return false;
       for (const r of want) move(g.bank, g.players[seat].hand, r, 1);
-      g.log.push(`${g.players[seat].name} took ${want.map(r => RES_INFO[r].icon).join("")} from the bank`);
+      g.log.push(msg("{name} took {cards} from the bank", { name: g.players[seat].name, cards: want.map(r => RES_INFO[r].icon).join("") }));
       return true;
     } },
-  monopoly: { label: "Monopoly", icon: "💰", count: 2, when: ["main"],
-    text: "Name a resource: everyone gives you all of theirs.",
+  monopoly: { label: msg("Monopoly"), icon: "💰", count: 2, when: ["main"],
+    text: msg("Name a resource: everyone gives you all of theirs."),
     play(g, seat, a) {
       if (!RES.includes(a.res)) return false;
       let got = 0;
       g.players.forEach((p, i) => { if (i !== seat) { got += p.hand[a.res]; move(p.hand, g.players[seat].hand, a.res, p.hand[a.res]); } });
-      g.log.push(`${g.players[seat].name} took every ${RES_INFO[a.res].icon} (${got})`);
+      g.log.push(msg("{name} took every {res} ({n})", { name: g.players[seat].name, res: RES_INFO[a.res].icon, n: got }));
       return true;
     } },
-  vp: { label: "Victory Point", icon: "⭐", count: 5, vp: 1,
-    text: "One point, kept hidden until it wins you the game." },
+  vp: { label: msg("Victory Point"), icon: "⭐", count: 5, vp: 1,
+    text: msg("One point, kept hidden until it wins you the game.") },
 };
 
 export const SETTINGS = [
   { key: "target", label: "Points to win", def: 10,
-    options: () => [[8, "8 (quick)"], [10, "10 (classic)"], [12, "12"]],
-    summary: v => `${v} points` },
+    options: () => [[8, tx("8 (quick)")], [10, tx("10 (classic)")], [12, "12"]],
+    summary: v => tx("{n} {n|point|points}", { n: v }) },
 ];
 
 // ---- The island's shape: hexes in rings around the middle, their corners and edges ----------------
@@ -303,7 +307,7 @@ export const ACTIONS = {
   roll: { phases: ["roll"], who: "turn", run(g, seat, a, rng) {
     g.dice = [rng(6) + 1, rng(6) + 1];
     const sum = g.dice[0] + g.dice[1];
-    g.log.push(`${g.players[seat].name} rolled ${sum}`);
+    g.log.push(msg("{name} rolled {n}", { name: g.players[seat].name, n: sum }));
     if (sum === 7) {
       g.discard = owed(g);
       g.back = "main";
@@ -316,7 +320,7 @@ export const ACTIONS = {
     if (!need || !give || handSize(give) !== need || !has(hand, give)) return false;
     for (const r of RES) move(hand, g.bank, r, give[r]);
     delete g.discard[seat];
-    g.log.push(`${g.players[seat].name} discarded ${need}`);
+    g.log.push(msg("{name} discarded {n}", { name: g.players[seat].name, n: need }));
     if (!Object.keys(g.discard).length) g.phase = "robber";
     return true;
   } },
@@ -349,14 +353,14 @@ export const ACTIONS = {
     if (!g.deck.length || !has(g.players[seat].hand, BUILD.dev.cost)) return false;
     pay(g, seat, BUILD.dev.cost);
     g.players[seat].dev.push({ k: g.deck.pop(), t: g.turnNo });
-    g.log.push(`${g.players[seat].name} bought a development card`);
+    g.log.push(msg("{name} bought a development card", { name: g.players[seat].name }));
     return true;
   } },
   dev: { phases: ["roll", "main"], who: "turn", run(g, seat, a) {
     if (!DEV[a.kind] || !playable(g, seat, a.kind)) return false;
     const p = g.players[seat], k = p.dev.findIndex(c => c.k === a.kind && c.t < g.turnNo);
     const was = clone(g);
-    g.log.push(`${p.name} played ${DEV[a.kind].label}`);
+    g.log.push(msg("{name} played {card}", { name: p.name, card: DEV[a.kind].label }));
     if (!DEV[a.kind].play(g, seat, a)) { Object.assign(g, was); return false; }
     p.dev.splice(k, 1);
     g.devPlayed = true;
@@ -368,7 +372,7 @@ export const ACTIONS = {
     if (hand[a.give] < n || !g.bank[a.get]) return false;
     move(hand, g.bank, a.give, n);
     move(g.bank, hand, a.get, 1);
-    g.log.push(`${g.players[seat].name} traded ${n}${RES_INFO[a.give].icon} for 1${RES_INFO[a.get].icon} with the bank`);
+    g.log.push(msg("{name} traded {n}{give} for 1{get} with the bank", { name: g.players[seat].name, n, give: RES_INFO[a.give].icon, get: RES_INFO[a.get].icon }));
     return true;
   } },
   offer: { phases: ["main"], who: "turn", run(g, seat, a) {
@@ -398,7 +402,7 @@ export const ACTIONS = {
     const me = g.players[seat].hand, them = g.players[a.with].hand;
     if (!has(me, o.give) || !has(them, o.get)) return false;
     for (const r of RES) { move(me, them, r, o.give[r]); move(them, me, r, o.get[r]); }
-    g.log.push(`${g.players[seat].name} traded with ${g.players[a.with].name}`);
+    g.log.push(msg("{name} traded with {other}", { name: g.players[seat].name, other: g.players[a.with].name }));
     g.offer = null;
     return true;
   } },
@@ -448,7 +452,7 @@ function steal(g, seat, from, rng) {
   let k = rng(n);
   const r = RES.find(r => (k -= hand[r]) < 0);
   move(hand, g.players[seat].hand, r, 1);
-  g.log.push(`${g.players[seat].name} stole a card from ${g.players[from].name}`);
+  g.log.push(msg("{name} stole a card from {other}", { name: g.players[seat].name, other: g.players[from].name }));
 }
 function afterRobber(g) { g.phase = g.back || "main"; g.back = null; }
 
@@ -504,7 +508,7 @@ export function removePlayer(g, seat) {
   for (const r of RES) move(p.hand, n.bank, r, p.hand[r]);
   delete n.discard[seat];
   if (n.offer) { n.offer.yes = n.offer.yes.filter(s => s !== seat); n.offer.no = n.offer.no.filter(s => s !== seat); }
-  n.log.push(`${p.name} left`);
+  n.log.push(msg("{name} left", { name: p.name }));
   const live = alive(n);
   if (live.length === 1) { n.winner = live[0]; n.phase = "done"; return n; }
   if (n.turn === seat) {

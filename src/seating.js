@@ -2,6 +2,7 @@
 // edge zone per side (facing.js SIDES). Drag a player to their edge, or tap them and then tap it.
 import { SIDES, sideOf, setSide } from "./facing.js";
 import { el } from "./utils.js";
+import { t, who } from "./i18n.js";
 
 let picked = null; // name of the player tapped, waiting for an edge
 
@@ -9,7 +10,7 @@ let picked = null; // name of the player tapped, waiting for an edge
 export function seatingPicker(players, changed) {
   if (picked && !players.some(p => p.name === picked)) picked = null;
   const box = el("div", "seating");
-  const screen = el("div", "seating-screen", picked ? `Where does ${picked} sit? Tap their edge.` : "Drag each player to the edge they sit at, or tap a player, then an edge.");
+  const screen = el("div", "seating-screen", picked ? t("Where does {name} sit? Tap their edge.", { name: picked }) : t("Drag each player to the edge they sit at, or tap a player, then an edge."));
   box.append(screen);
   const move = (name, side) => { picked = null; setSide(name, side); changed(); };
 
@@ -19,7 +20,7 @@ export function seatingPicker(players, changed) {
     zone.style.gridArea = side.id;
     zone.classList.toggle("target", !!picked);
     zone.setAttribute("role", "group");
-    zone.setAttribute("aria-label", `${side.label} edge`);
+    zone.setAttribute("aria-label", t(side.label));
     zone.addEventListener("click", e => { if (picked && !e.target.closest(".seat-chip")) move(picked, side.id); });
     if (picked) {
       zone.tabIndex = 0;
@@ -38,9 +39,9 @@ function chip(p, move, changed) {
   const c = el("button", "seat-chip" + (picked === p.name ? " picked" : ""));
   c.type = "button";
   c.style.setProperty("--c", p.color);
-  c.append(el("span", "swatch"), el("span", "nm", p.name));
+  c.append(el("span", "swatch"), el("span", "nm", who(p.name)));
   c.firstChild.style.background = p.color;
-  c.setAttribute("aria-label", `${p.name}, sits at the ${sideOf(p.name).label.toLowerCase()}`);
+  c.setAttribute("aria-label", t(sideOf(p.name).sits, { name: p.name }));
   c.setAttribute("aria-pressed", picked === p.name);
 
   let drag = null;

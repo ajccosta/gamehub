@@ -7,6 +7,12 @@
 <style>body { font: 16px system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0; color: #555; }</style>
 <p>Signing in…</p>
 <script>
+// This page loads nothing, so its two lines are translated here: the hub's language setting, else the browser's.
+const TEXT = { pt: ["A iniciar sessão…", "Voltar ao Game Hub"] };
+let chosen = "auto";
+try { chosen = JSON.parse(localStorage.getItem("gh-prefs")).language || "auto"; } catch {}
+const tag = chosen === "auto" ? navigator.language || "en" : chosen, text = TEXT[tag.split("-")[0]];
+if (text) { document.documentElement.lang = tag; document.title = document.querySelector("p").textContent = text[0]; }
 // Where the sign-in provider sends the browser back (src/accounts.js). Hands its answer to the hub's
 // page through localStorage, which picks it up (src/profile.js), then closes this pop-up, or, when
 // the sign-in ran in the page itself because pop-ups were blocked, goes back to the hub.
@@ -21,7 +27,7 @@ if (toApp) {
   const p = document.querySelector("p"), a = document.createElement("a");
   const { id_token = "", state, error = "" } = got;
   a.href = `intent://signin?${new URLSearchParams({ state, ...(id_token && { id_token }), ...(error && { error }) })}#Intent;scheme=gamehub;package=com.ajccosta.gamehub;end`;
-  a.textContent = "Back to Game Hub";
+  a.textContent = text ? text[1] : "Back to Game Hub";
   p.replaceChildren(a);
   location.href = a.href;   // some browsers wait for a tap on the link instead
 } else if (pending && pending.popup) { window.close(); setTimeout(() => location.replace("./"), 500); }

@@ -9,28 +9,31 @@
 // for their sum, which is further but risks doubles, and doubles move you back. More than one counter
 // adds which to move, and duels make where you land matter against the others.
 import { readSettings } from "../../settings.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg, tr } = scope("snakes");
 
 export const SIZES = [8, 10, 12];
 // Snakes and ladders of each kind per 100 squares, by the density setting.
-export const DENSITY = { 1: ["Few", 5], 2: ["Normal", 8], 3: ["Many", 11] };
+export const DENSITY = { 1: [msg("Few"), 5], 2: [msg("Normal"), 8], 3: [msg("Many"), 11] };
 
 // Twists: rules to switch on and combine. Each is a lobby chip under "Twists" and a line of the rules,
 // and the rules read it as B[key] (boardOf).
 export const TWISTS = [
-  { key: "bump", name: "Duels", def: 1, hint: "Land on another player's counter and you both roll a die. The lower roll goes back to the nearest snake behind it and slides down (or to the start, with no snake behind). Ties roll again." },
-  { key: "exact", name: "Exact finish", def: 1, hint: "Reach the last square with the exact number; the rest of the move bounces back down." },
+  { key: "bump", name: "Duels", on: () => tx("duels"), def: 1, hint: "Land on another player's counter and you both roll a die. The lower roll goes back to the nearest snake behind it and slides down (or to the start, with no snake behind). Ties roll again." },
+  { key: "exact", name: "Exact finish", on: () => tx("exact finish"), def: 1, hint: "Reach the last square with the exact number; the rest of the move bounces back down." },
 ];
 
 export const SETTINGS = [
   { key: "size", label: "Board", def: 10, options: () => SIZES.map(s => [s, `${s}×${s}`]), summary: v => `${v}×${v}` },
-  { key: "density", label: "Snakes and ladders", def: 2, options: () => Object.entries(DENSITY).map(([k, [name]]) => [Number(k), name]),
-    summary: v => v === 2 ? "" : `${DENSITY[v][0].toLowerCase()} snakes and ladders` },
-  { key: "dice", label: "Dice", def: 2, options: () => [[1, "One die"], [2, "One or two, your call"]],
-    summary: v => v === 2 ? "one or two dice" : "one die" },
-  { key: "tokens", label: "Counters each", def: 1, options: () => [[1, "One"], [2, "Two"], [3, "Three"]],
-    summary: v => v > 1 ? `${v} counters each` : "" },
+  { key: "density", label: "Snakes and ladders", def: 2, options: () => Object.entries(DENSITY).map(([k, [name]]) => [Number(k), tr(name)]),
+    summary: v => v === 2 ? "" : v === 1 ? tx("few snakes and ladders") : tx("many snakes and ladders") },
+  { key: "dice", label: "Dice", def: 2, options: () => [[1, tx("One die")], [2, tx("One or two, your call")]],
+    summary: v => v === 2 ? tx("one or two dice") : tx("one die") },
+  { key: "tokens", label: "Counters each", def: 1, options: () => [[1, tx("One")], [2, tx("Two")], [3, tx("Three")]],
+    summary: v => v > 1 ? tx("{v} counters each", { v }) : "" },
   ...TWISTS.map(t => ({ key: t.key, label: t.name, hint: t.hint, group: "Twists", def: t.def,
-    options: () => [[0, "Off"], [1, "On"]], summary: v => v ? t.name.toLowerCase() : "" })),
+    options: () => [[0, tx("Off")], [1, tx("On")]], summary: v => v ? t.on() : "" })),
 ];
 
 export const clone = o => JSON.parse(JSON.stringify(o));

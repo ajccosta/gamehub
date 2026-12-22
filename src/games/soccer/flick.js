@@ -9,6 +9,10 @@
 import { W, H, GOAL, DT, SIZES, clamp, clone, goalLine, lineUp, centre, walls, bump, cap } from "./pitch.js";
 import { COLORS } from "./art.js";
 import { nextSeed as next } from "../bodies.js";
+import { SKILL_SUMMARIES } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { t, msg, tr } = scope("soccer");
 
 export const FR = 5.5, BR = 3.2;           // disc and ball radius
 export const MAX_FLICK = 0.3;             // fastest a disc may be flicked (pitch units per ms)
@@ -16,12 +20,12 @@ export const FLICKS = 3;
 const FRICTION = 0.9955, STOP = 0.003, WALL_E = 0.65, BODY_E = 0.85, BALL_M = 0.6, MAX_STEPS = 8000;
 const THINK_MS = 700;                     // the computer waits this long after a roll has been shown
 export const TARGETS = [3, 5, 7];
-export const SKILLS = [["Gentle", .35, 12], ["Steady", .12, 30], ["Sharp", .03, 60]]; // [name, aim noise, tries]
+export const SKILLS = [[msg("Gentle"), .35, 12], [msg("Steady"), .12, 30], [msg("Sharp"), .03, 60]]; // [name, aim noise, tries]
 
 export const SETTINGS = [
-  { key: "size", label: "Discs a side", def: 5, options: () => SIZES.map(v => [v, `${v} a side`]), summary: v => `${v} a side` },
-  { key: "target", label: "Goals to win", def: 3, options: () => TARGETS.map(v => [v, String(v)]), summary: v => `first to ${v}` },
-  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, name]), summary: (v, n) => n === 1 ? `${SKILLS[v][0].toLowerCase()} computer` : "" },
+  { key: "size", label: "Discs a side", def: 5, options: () => SIZES.map(v => [v, t("{v} a side", { v })]), summary: v => t("{v} a side", { v }) },
+  { key: "target", label: "Goals to win", def: 3, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("first to {v}", { v }) },
+  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, tr(name)]), summary: (v, n) => n === 1 ? tr(SKILL_SUMMARIES[v]) : "" },
 ];
 
 const still = d => ({ team: d.team, slot: d.slot, x: d.x, y: d.y });

@@ -6,8 +6,12 @@ import { icon, itemSvg } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
 
-const legend = WEAPON_KEYS.map(k => `${itemSvg(k, "mn-inline")} ${WEAPONS[k].name}${WEAPONS[k].ammo > 0 ? ` (${WEAPONS[k].ammo})` : ""}`).join(", ");
+const { t } = scope("minhocas");
+
+// The weapons as the rules list them; a translation (lang/) gives `name`, the name in its language.
+export const legend = (name = x => x.k) => WEAPON_KEYS.map(k => `${itemSvg(k, "mn-inline")} ${name(WEAPONS[k].name)}${WEAPONS[k].ammo > 0 ? ` (${WEAPONS[k].ammo})` : ""}`).join(", ");
 
 export default {
   id: "minhocas",
@@ -22,7 +26,7 @@ export default {
   rules: [
     "Teams take turns, a different earthworm of theirs each time. Walk, aim and use <b>one weapon</b> before the time runs out, then get away in the few seconds that are left. The last team with an earthworm wins.",
     "Walk with <b>← →</b>, aim with <b>↑ ↓</b> (or drag the sight), jump with <b>Enter</b> and backflip with <b>Backspace</b>. Hold <b>space</b> for power and let go to fire. <b>Q</b>, <b>E</b> and <b>R</b> choose a weapon, <b>1–5</b> the fuse, <b>X</b> ends the turn. On a phone, use the buttons; drag the map to look round.",
-    "Each team has: " + legend + ". Those without a number never run out. The wind, new every turn, pushes the bazooka's rockets; the shotgun fires twice; dynamite goes off once you've run; for the air strike and the teleport, tap a spot and fire.",
+    "Each team has: " + legend() + ". Those without a number never run out. The wind, new every turn, pushes the bazooka's rockets; the shotgun fires twice; dynamite goes off once you've run; for the air strike and the teleport, tap a spot and fire.",
     "Blasts dig <b>craters</b>, hurt more the nearer they are and throw earthworms about. Long falls hurt too, and the <b>water</b> drowns. After round " + SUDDEN + " the sea starts to rise. If nobody is left, it's a draw.",
   ],
   settings: SETTINGS,
@@ -32,13 +36,12 @@ export default {
   removePlayer,
   turnOf,
   score: (g, i) => g.worms[i] ? String(health(g, i)) : "",
-  note: (g, i) => g.worms[i] && !alive(g, i) ? "out" : "",
+  note: (g, i) => g.worms[i] && !alive(g, i) ? t("out") : "",
   clock: (g, seat, now) => seat === turnOf(g) && g.phase === "aim" ? Math.max(0, Math.min(g.time * 1000, g.until - now)) : null,
   status(g, ctx) {
-    if (g.done) return "Game over";
-    const who = g.players[g.turn].name;
-    if (!ctx.you(g.turn)) return `${who}'s turn`;
-    return g.phase === "retreat" ? "Get away!" : g.using ? "One more shot" : "Your turn: walk, aim and fire";
+    if (g.done) return t("Game over");
+    if (!ctx.you(g.turn)) return t("{name}'s turn", { name: g.players[g.turn].name });
+    return g.phase === "retreat" ? t("Get away!") : g.using ? t("One more shot") : t("Your turn: walk, aim and fire");
   },
   result,
   view,

@@ -12,6 +12,7 @@ import { dial } from "./link.js";
 import { myPid } from "./profile.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
 import { myName, homeError, show, receive, setLost, render, liveIn } from "./ui.js";
+import { t, msg as say } from "./i18n.js";
 
 const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
@@ -19,15 +20,15 @@ const FIRST_JOIN_TRIES = 3; // "no such room" this many times before a fresh joi
 
 export function joinGame(code) {
   code = (code || "").toUpperCase().trim();
-  if (!/^[A-Z0-9]{5}$/.test(code)) { homeError("Room codes are 5 letters or digits."); return; }
-  if (typeof Peer === "undefined") { homeError("Online play is unavailable: PeerJS didn't load. Check your connection."); return; }
+  if (!/^[A-Z0-9]{5}$/.test(code)) { homeError(say("Room codes are 5 letters or digits.")); return; }
+  if (typeof Peer === "undefined") { homeError(say("Online play is unavailable: PeerJS didn't load. Check your connection.")); return; }
   homeError("");
   state.role = "client";
   state.joinCode = code;
   state.retries = 0;
   try { sessionStorage.setItem(JOIN_KEY, code); } catch {}
   $("join").disabled = true;
-  $("join").textContent = "Joining…";
+  $("join").textContent = t("Joining…");
   keepAwake(true);
   openPeer();
 }
@@ -48,7 +49,7 @@ function openPeer() {
   peer.on("error", e => {
     if (peer !== state.peer || state.role !== "client") return;
     if (e.type === "peer-unavailable") linkLost("no-room");
-    else if (e.type === "browser-incompatible") fail("This browser can't make peer-to-peer connections.");
+    else if (e.type === "browser-incompatible") fail(say("This browser can't make peer-to-peer connections."));
     // Never got onto the matchmaking server: say so, as some networks block it.
     else { healPeer(openPeer); linkLost(peer.open ? undefined : "no-server"); }
   });
@@ -82,30 +83,32 @@ function connectToHost() {
       setTimeout(() => takeRoom(msg.room), 300);
     }
     else if (msg.t === "handover") { state.nextHost = String(msg.to || "Someone").slice(0, 16); state.retries = 0; }
-    else if (msg.t === "kicked") leave("The host removed you from the room.");
-    else if (msg.t === "bye") leave("The host closed the room.");
+    else if (msg.t === "kicked") leave(say("The host removed you from the room."));
+    else if (msg.t === "bye") leave(say("The host closed the room."));
   });
   conn.on("close", () => { if (conn === state.hostConn) linkLost(); });
   conn.on("error", () => { if (conn === state.hostConn) linkLost(); });
 }
 
-export const NO_SERVER = "Couldn't reach the matchmaking server. Check your connection, or try mobile data or another Wi-Fi.";
+export const NO_SERVER = say("Couldn't reach the matchmaking server. Check your connection, or try mobile data or another Wi-Fi.");
 
 // Lost the host: retry with backoff. Before we've ever been in the room, "no such room" is final
 // after a few tries (the code is wrong, or the host left while we were away).
 function linkLost(why) {
   if (state.role !== "client") return;
   if (why === "no-room" && !state.room && state.retries >= FIRST_JOIN_TRIES - 1) {
-    fail(`No room found with code ${state.joinCode}. Check the code, or ask the host if their room is still open.`);
+    fail(say("No room found with code {code}. Check the code, or ask the host if their room is still open.", { code: state.joinCode }));
     return;
   }
   if (why === "no-server" && !state.room && state.retries >= FIRST_JOIN_TRIES - 1) { fail(NO_SERVER); return; }
-  if (!state.room && state.retries >= 5) { fail("Couldn't reach the room. Check your connection and try again."); return; }
-  if (state.room) setLost(state.nextHost ? `${state.nextHost} is taking over as host. Reconnecting…` : why === "no-room" ? "The host is offline. Waiting for them to come back…" : "Lost connection to the host. Reconnecting…");
+  if (!state.room && state.retries >= 5) { fail(say("Couldn't reach the room. Check your connection and try again.")); return; }
+  if (state.room) setLost(state.nextHost ? takingOver(state.nextHost) : why === "no-room" ? say("The host is offline. Waiting for them to come back…") : say("Lost connection to the host. Reconnecting…"));
   clearTimeout(state.retryTimer);
   const wait = Math.min(10000, 800 * 2 ** state.retries++);
   state.retryTimer = setTimeout(retry, wait);
 }
+
+const takingOver = name => say("{name} is taking over as host. Reconnecting…", { name });
 
 // After handing the room to `nextHost`, this tab stays in it as an ordinary player.
 export function becomeClient(nextHost) {
@@ -115,7 +118,7 @@ export function becomeClient(nextHost) {
   state.nextHost = nextHost;
   state.mine = [];
   try { sessionStorage.setItem(JOIN_KEY, state.joinCode); } catch {}
-  setLost(`${nextHost} is taking over as host. Reconnecting…`);
+  setLost(takingOver(nextHost));
   render();
   openPeer();
 }
@@ -164,7 +167,7 @@ export function leave(msg) {
   state.mine = [];
   state.retries = 0;
   $("join").disabled = false;
-  $("join").textContent = "Join";
+  $("join").textContent = t("Join");
   $("result").hidden = true;
   setLost(null);
   $("hdr-code").textContent = "";

@@ -6,22 +6,27 @@
 // edges 0–2 and its second on 3–5 before it's turned; turned t sixths clockwise, edge e shows what
 // edge e − t showed.
 
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("cascais");
+
 // ---- Habitats, wildlife and tiles ---------------------------------------------------------------
 // The wildlife each habitat's tiles can hold. The tile set below is built from this.
 export const HABITATS = {
-  mountain: { name: "Mountain", color: "#8d8f99", likes: ["bear", "elk", "hawk"] },
-  forest:   { name: "Forest",   color: "#2f7a43", likes: ["bear", "elk", "fox"] },
-  prairie:  { name: "Prairie",  color: "#d2bf4c", likes: ["elk", "fox", "hawk"] },
-  wetland:  { name: "Wetland",  color: "#5fae96", likes: ["salmon", "fox", "hawk"] },
-  river:    { name: "River",    color: "#3f86d4", likes: ["salmon", "hawk", "bear"] },
+  mountain: { name: msg("Mountain"), color: "#8d8f99", likes: ["bear", "elk", "hawk"] },
+  forest:   { name: msg("Forest"),   color: "#2f7a43", likes: ["bear", "elk", "fox"] },
+  prairie:  { name: msg("Prairie"),  color: "#d2bf4c", likes: ["elk", "fox", "hawk"] },
+  wetland:  { name: msg("Wetland"),  color: "#5fae96", likes: ["salmon", "fox", "hawk"] },
+  river:    { name: msg("River"),    color: "#3f86d4", likes: ["salmon", "hawk", "bear"] },
 };
 export const HAB = Object.keys(HABITATS);
+// The name, and the forms it takes in a sentence.
 export const ANIMALS = {
-  bear:   { name: "Bear",   icon: "🐻" },
-  elk:    { name: "Elk",    icon: "🦌" },
-  salmon: { name: "Salmon", icon: "🐟" },
-  hawk:   { name: "Hawk",   icon: "🦅" },
-  fox:    { name: "Fox",    icon: "🦊" },
+  bear:   { name: msg("Bear"),   icon: "🐻", the: msg("the bear"), one: msg("a bear"), several: msg("bear##several") },
+  elk:    { name: msg("Elk"),    icon: "🦌", the: msg("the elk"), one: msg("an elk"), several: msg("elk##several") },
+  salmon: { name: msg("Salmon"), icon: "🐟", the: msg("the salmon"), one: msg("a salmon"), several: msg("salmon##several") },
+  hawk:   { name: msg("Hawk"),   icon: "🦅", the: msg("the hawk"), one: msg("a hawk"), several: msg("hawk##several") },
+  fox:    { name: msg("Fox"),    icon: "🦊", the: msg("the fox"), one: msg("a fox"), several: msg("fox##several") },
 };
 export const ANIMAL = Object.keys(ANIMALS);
 export const PER_ANIMAL = 20; // tokens of each animal in the bag
@@ -59,25 +64,25 @@ const STARTER_AT = [[0, 0], [-1, 1], [0, 1]];
 // One entry a card. score(z) gets the board's wildlife (see scoreCard) and returns points.
 const pts = (table, n) => table[Math.min(n, table.length - 1)];
 export const CARDS = [
-  { animal: "bear", set: "A", name: "Bear pairs", text: "Pairs of bears (exactly two together): 1 pair 4, 2 pairs 11, 3 pairs 19, 4 pairs 27.",
+  { animal: "bear", set: "A", name: msg("Bear pairs"), text: msg("Pairs of bears (exactly two together): 1 pair 4, 2 pairs 11, 3 pairs 19, 4 pairs 27."),
     score: z => pts([0, 4, 11, 19, 27], z.groups().filter(c => c.length === 2).length) },
-  { animal: "bear", set: "B", name: "Bear trios", text: "Each group of exactly three bears scores 10.",
+  { animal: "bear", set: "B", name: msg("Bear trios"), text: msg("Each group of exactly three bears scores 10."),
     score: z => 10 * z.groups().filter(c => c.length === 3).length },
-  { animal: "elk", set: "A", name: "Elk lines", text: "Straight lines of elk: 1 elk 2, 2 in a line 5, 3 in a line 9, 4 in a line 13. Each elk counts in one line.",
+  { animal: "elk", set: "A", name: msg("Elk lines"), text: msg("Straight lines of elk: 1 elk 2, 2 in a line 5, 3 in a line 9, 4 in a line 13. Each elk counts in one line."),
     score: z => z.partition(lines, s => pts([0, 2, 5, 9, 13], s.length)) },
-  { animal: "elk", set: "B", name: "Elk herds", text: "Herds of elk in these shapes: 1 elk 2, 2 side by side 5, a triangle of 3 9, a diamond of 4 13. Each elk counts in one herd.",
+  { animal: "elk", set: "B", name: msg("Elk herds"), text: msg("Herds of elk in these shapes: 1 elk 2, 2 side by side 5, a triangle of 3 9, a diamond of 4 13. Each elk counts in one herd."),
     score: z => z.partition(herds, s => pts([0, 2, 5, 9, 13], s.length)) },
-  { animal: "salmon", set: "A", name: "Salmon runs", text: "A run is a chain of salmon where none touches more than two others: 1 scores 2, 2 5, 3 8, 4 12, 5 16, 6 20, 7+ 25.",
+  { animal: "salmon", set: "A", name: msg("Salmon runs"), text: msg("A run is a chain of salmon where none touches more than two others: 1 scores 2, 2 5, 3 8, 4 12, 5 16, 6 20, 7+ 25."),
     score: z => z.runs().reduce((a, c) => a + pts([0, 2, 5, 8, 12, 16, 20, 25], c.length), 0) },
-  { animal: "salmon", set: "B", name: "Short runs", text: "Runs of salmon (none touching more than two others): 1 scores 2, 2 4, 3 9, 4 11, 5+ 17.",
+  { animal: "salmon", set: "B", name: msg("Short runs"), text: msg("Runs of salmon (none touching more than two others): 1 scores 2, 2 4, 3 9, 4 11, 5+ 17."),
     score: z => z.runs().reduce((a, c) => a + pts([0, 2, 4, 9, 11, 17], c.length), 0) },
-  { animal: "hawk", set: "A", name: "Lone hawks", text: "Hawks touching no other hawk: 1 scores 2, 2 5, 3 8, 4 11, 5 14, 6 18, 7 22, 8+ 26.",
+  { animal: "hawk", set: "A", name: msg("Lone hawks"), text: msg("Hawks touching no other hawk: 1 scores 2, 2 5, 3 8, 4 11, 5 14, 6 18, 7 22, 8+ 26."),
     score: z => pts([0, 2, 5, 8, 11, 14, 18, 22, 26], z.lone().length) },
-  { animal: "hawk", set: "B", name: "Hawks in sight", text: "Lone hawks that see another hawk along a straight line: 2 score 5, 3 9, 4 12, 5 16, 6 20, 7 24, 8+ 28.",
+  { animal: "hawk", set: "B", name: msg("Hawks in sight"), text: msg("Lone hawks that see another hawk along a straight line: 2 score 5, 3 9, 4 12, 5 16, 6 20, 7 24, 8+ 28."),
     score: z => pts([0, 0, 5, 9, 12, 16, 20, 24, 28], z.lone().filter(c => z.sees(c)).length) },
-  { animal: "fox", set: "A", name: "Curious foxes", text: "Each fox scores 1 for every different animal next to it, foxes included.",
+  { animal: "fox", set: "A", name: msg("Curious foxes"), text: msg("Each fox scores 1 for every different animal next to it, foxes included."),
     score: z => z.at.reduce((a, c) => a + new Set(z.around(c)).size, 0) },
-  { animal: "fox", set: "B", name: "Fox dinners", text: "Each fox scores for the animals (not foxes) it has two or more of next to it: 1 kind 3, 2 kinds 5, 3 kinds 7.",
+  { animal: "fox", set: "B", name: msg("Fox dinners"), text: msg("Each fox scores for the animals (not foxes) it has two or more of next to it: 1 kind 3, 2 kinds 5, 3 kinds 7."),
     score: z => z.at.reduce((a, c) => {
       const n = {}; for (const w of z.around(c)) if (w !== "fox") n[w] = (n[w] || 0) + 1;
       return a + pts([0, 3, 5, 7], Object.values(n).filter(v => v >= 2).length);
@@ -87,10 +92,10 @@ export const SETS = ["A", "B"];
 export const cardFor = (animal, set) => CARDS.find(c => c.animal === animal && c.set === set);
 
 export const SETTINGS = [
-  { key: "cards", label: "Scoring cards", def: 0, options: () => [[0, "A cards"], [1, "B cards"], [2, "Mixed (random)"]],
-    summary: v => ["", "B cards", "mixed cards"][v] || "" },
-  { key: "turns", label: "Length", def: 20, options: () => [[20, "20 turns"], [12, "Quick (12 turns)"]],
-    summary: v => v === 12 ? "quick game (12 turns)" : "" },
+  { key: "cards", label: "Scoring cards", def: 0, options: () => [[0, tx("A cards")], [1, tx("B cards")], [2, tx("Mixed (random)")]],
+    summary: v => v === 1 ? tx("B cards") : v === 2 ? tx("mixed cards") : "" },
+  { key: "turns", label: "Length", def: 20, options: () => [[20, tx("20 turns")], [12, tx("Quick (12 turns)")]],
+    summary: v => v === 12 ? tx("quick game (12 turns)") : "" },
 ];
 
 // ---- Small helpers ------------------------------------------------------------------------------
@@ -150,7 +155,7 @@ function overpopulated(g) {
   for (let tries = 0; tries < 20; tries++) {
     const t = g.market.tokens;
     if (!t[0] || !t.every(x => x === t[0]) || !g.bag.some(x => x !== t[0])) return;
-    g.log.push(`Four ${ANIMALS[t[0]].name.toLowerCase()} in the market: wiped`);
+    g.log.push(msg("Four {animal} in the market: wiped", { animal: ANIMALS[t[0]].several }));
     swap(g, [0, 1, 2, 3]);
   }
 }
@@ -187,7 +192,7 @@ export function act(g, seat, a) {
       const n = clone(g);
       swap(n, [0, 1, 2, 3].filter(i => n.market.tokens[i] === w));
       n.culled = true;
-      n.log.push(`${p.name} swapped three ${ANIMALS[w].name.toLowerCase()}`);
+      n.log.push(msg("{name} swapped three {animal}", { name: p.name, animal: ANIMALS[w].several }));
       overpopulated(n);
       return n;
     }
@@ -197,7 +202,7 @@ export function act(g, seat, a) {
       const n = clone(g);
       n.players[seat].nature--;
       swap(n, s);
-      n.log.push(`${p.name} spent a chestnut to swap ${s.length} token${s.length > 1 ? "s" : ""}`);
+      n.log.push(msg("{name} spent a chestnut to swap {n} {n|token|tokens}", { name: p.name, n: s.length }));
       overpopulated(n);
       return n;
     }
@@ -223,10 +228,10 @@ export function act(g, seat, a) {
   if (g.phase === "token" && a.type === "token") {
     if (a.at !== null && !homes(p.board, g.hold).includes(a.at)) return null;
     const n = clone(g), me = n.players[seat];
-    if (a.at === null) { n.bag.push(n.hold); n.log.push(`${me.name} put back a ${ANIMALS[n.hold].name.toLowerCase()}`); }
+    if (a.at === null) { n.bag.push(n.hold); n.log.push(msg("{name} put back {animal}", { name: me.name, animal: ANIMALS[n.hold].one })); }
     else {
       me.board[a.at].w = n.hold;
-      if (TILES[me.board[a.at].t].key) { me.nature++; n.log.push(`${me.name} placed a ${ANIMALS[n.hold].name.toLowerCase()} on a keystone: +1 🌰`); }
+      if (TILES[me.board[a.at].t].key) { me.nature++; n.log.push(msg("{name} placed {animal} on a keystone: +1 🌰", { name: me.name, animal: ANIMALS[n.hold].one })); }
     }
     n.hold = null;
     endTurn(n);
@@ -398,7 +403,7 @@ export function removePlayer(g, seat) {
   if (!g.players[seat] || g.players[seat].out || g.done) return g;
   const n = clone(g);
   n.players[seat].out = true;
-  n.log.push(`${n.players[seat].name} left`);
+  n.log.push(msg("{name} left", { name: n.players[seat].name }));
   const live = alive(n);
   if (live.length === 1 && g.players.length > 1) { n.done = true; n.phase = "done"; n.winners = live; n.final = scores(n).map(s => s.total); return n; }
   if (!live.length) { n.done = true; n.phase = "done"; n.winners = []; return n; }

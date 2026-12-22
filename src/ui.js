@@ -17,11 +17,15 @@ import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
 import { voiceBadge } from "./voice.js";
 import { holdStage } from "./screen.js";
+import { t, tr, num, who, language, gameText, onLanguage } from "./i18n.js";
 
 // A game's picture, the same on its card, open rooms, tournaments and profiles.
 export const gameIcon = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
 export const myName = () => $("name").value.trim().slice(0, 16) || "Player";
-export function homeError(msg) { $("home-error").textContent = msg; $("home-error").hidden = !msg; }
+// The lines that stay up until something changes (they take msg("...")), kept to say again in another language.
+const said = {};
+const say = (id, line) => { said[id] = line; $(id).textContent = tr(line); };
+export function homeError(line) { say("home-error", line); $("home-error").hidden = !line; }
 export function show(screen) {
   for (const id of ["home", "lobby", "game"]) $(id).hidden = id !== screen;
   if (screen !== "home") stopPreview(); else watchRooms();
@@ -43,11 +47,11 @@ export function stageOption() {
 }
 // Everyone in the room is on this device (and nobody is watching): there's no one to chat with.
 const allHere = () => state.role === "host" && !!state.room && state.conns.size === 0 && state.room.seats.every((s, i) => state.mine.includes(i) || s.ai);
-export function setNetNote(t) { $("net-note").textContent = t; }
+export function setNetNote(line) { say("net-note", line); }
 // The connection banner: a message while reconnecting, null once everything is fine again.
-export function setLost(msg) {
-  $("lost").hidden = !msg || !state.room;
-  if (msg) $("lost-text").textContent = msg;
+export function setLost(line) {
+  $("lost").hidden = !line || !state.room;
+  if (line) say("lost-text", line);
 }
 
 // `now` is the host's clock when it sent the room, so timed games agree on how much time is left.
@@ -82,28 +86,37 @@ export function render() {
 function gameCards(box, selected, onPick, interactive = true, preview = false) {
   box.replaceChildren(...CATEGORIES.flatMap(c => {
     const games = GAMES.filter(g => g.category === c.id);
-    return games.length ? [el("h3", "gc-category", c.name), ...games.map(card)] : [];
+    return games.length ? [el("h3", "gc-category", t(c.name)), ...games.map(card)] : [];
   }));
   function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id)); b.setAttribute("aria-pressed", g.id === selected); }
-    b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", g.tagline),
-      el("span", "gc-players", g.minPlayers === g.maxPlayers ? `${g.minPlayers} players` : `${g.minPlayers}–${g.maxPlayers} players`));
+    b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", gameText(g).t(g.tagline)),
+      el("span", "gc-players", g.minPlayers === g.maxPlayers ? t("{n} players", { n: g.minPlayers }) : t("{min}–{max} players", { min: g.minPlayers, max: g.maxPlayers })));
     if (preview) previewOn(b, g);
     return b;
   }
 }
 function rulesList(box, game) {
-  box.replaceChildren(...game.rules.map(r => { const li = el("li"); li.innerHTML = r; return li; }));
+  box.replaceChildren(...game.rules.map(r => { const li = el("li"); li.innerHTML = gameText(game).t(r); return li; }));
 }
+
+// Another language: draw everything again, mounting the game's view afresh (the game itself carries
+// on) unless it can't be without losing something (`view.keep`).
+onLanguage(() => {
+  for (const id in said) say(id, said[id]);
+  const room = state.room, game = room && room.phase === "game" && gameById(room.gameId);
+  if (!game || !game.view.keep) forgetView();
+  if (room) render(); else { renderHome(); watchRooms(); }
+});
 
 export function renderHome() {
   const picked = gameById(state.pickedGame || store.get("gh-game"));
   state.pickedGame = picked.id;
   gameCards($("home-games"), picked.id, id => { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }, true, true);
-  $("create").textContent = `Create room · ${picked.name}`;
+  $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai;
-  $("home-rules-title").textContent = `How to play ${picked.name}`;
+  $("home-rules-title").textContent = t("How to play {game}", { game: picked.name });
   rulesList($("home-rules"), picked);
 }
 
@@ -111,14 +124,14 @@ export function renderHome() {
 // it's remembered by (and rejoins with).
 function nameInput(s) {
   const input = el("input", "seat-name seat-edit");
-  input.value = s.name;
+  input.value = who(s.name);
   input.maxLength = 16;
   input.dataset.rename = s.ctrl;
-  input.setAttribute("aria-label", "Name");
+  input.setAttribute("aria-label", t("Name"));
   input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
   input.addEventListener("change", () => {
     const name = input.value.trim().slice(0, 16), i = state.room.seats.findIndex(x => x.ctrl === s.ctrl);
-    if (!name || i < 0) { input.value = s.name; return; }
+    if (!name || i < 0) { input.value = who(s.name); return; }
     if (s.ctrl === "host" || s.ctrl === TOKEN) { $("name").value = name; store.set("gh-name", name); }
     sendName(i, name);
   });
@@ -144,13 +157,13 @@ export function watchRooms() {
 function renderOpenRooms(list) {
   const note = $("open-rooms-note");
   note.hidden = !!(list && list.length);
-  note.textContent = list ? "No open rooms right now. Create one, or join a friend's private room by its code." : "Couldn't reach the matchmaking server.";
+  note.textContent = list ? t("No open rooms right now. Create one, or join a friend's private room by its code.") : t("Couldn't reach the matchmaking server.");
   $("open-rooms").replaceChildren(...(list || []).map(r => {
     const game = gameById(r.game), li = el("li", "open-room"), icon = gameIcon(game);
     const what = el("span", "or-what");
-    what.append(el("span", "or-game", r.host ? `${r.host}'s ${game.name}` : game.name), el("span", "or-info",
-      [`${r.players}/${r.max} players`, r.phase === "game" && "playing now"].filter(Boolean).join(" · ")));
-    const b = el("button", "ghost small", r.phase === "game" ? "Watch" : "Join");
+    what.append(el("span", "or-game", r.host ? t("{name}'s {game}", { name: r.host, game: game.name }) : game.name), el("span", "or-info",
+      [t("{n}/{max} players", { n: r.players, max: r.max }), r.phase === "game" && t("playing now")].filter(Boolean).join(" · ")));
+    const b = el("button", "ghost small", r.phase === "game" ? t("Watch") : t("Join"));
     b.addEventListener("click", () => joinGame(r.code));
     li.append(icon, what, b);
     return li;
@@ -167,27 +180,27 @@ function renderLobby() {
   $("public-on").checked = roomsPublic();
   $("wait-note").hidden = host;
   gameCards($("lobby-games"), game.id, pickGame, host);
-  $("lobby-rules-title").textContent = `How to play ${game.name}`;
+  $("lobby-rules-title").textContent = t("How to play {game}", { game: game.name });
   rulesList($("lobby-rules"), game);
-  $("seat-count").textContent = `Players (${room.seats.length}/${game.maxPlayers})`;
+  $("seat-count").textContent = t("Players ({n}/{max})", { n: room.seats.length, max: game.maxPlayers });
   // Redrawing the seats mustn't lose a name someone is halfway through typing.
   const typing = document.activeElement && document.activeElement.dataset.rename;
   const typed = typing && { value: document.activeElement.value, at: document.activeElement.selectionStart };
   $("seats").replaceChildren(...room.seats.map((s, i) => {
     const li = el("li", "seat");
     const host_ = s.ctrl === "host";
-    const tag = s.ai ? computerTag(game, s.ai) : !s.online ? "offline" : !mine.includes(i) ? (host_ ? "host" : "") : s.ctrl.startsWith("local-") ? "this device" : host_ ? "you · host" : "you";
-    li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", s.name), el("span", "tag" + (s.online ? "" : " off"), tag));
+    const tag = s.ai ? computerTag(game, s.ai) : !s.online ? t("offline") : !mine.includes(i) ? (host_ ? t("host") : "") : s.ctrl.startsWith("local-") ? t("this device") : host_ ? t("you · host") : t("you");
+    li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", who(s.name)), el("span", "tag" + (s.online ? "" : " off"), tag));
     const voice = voiceBadge(s);
     if (voice) li.append(voice);
     if (host && canHost(s)) {
-      const h = el("button", "ghost small", "Make host");
+      const h = el("button", "ghost small", t("Make host"));
       h.disabled = !!state.handover;
-      h.addEventListener("click", () => confirmTap(h, "Tap again", () => handOver(s.ctrl, true)));
+      h.addEventListener("click", () => confirmTap(h, t("Tap again"), () => handOver(s.ctrl, true)));
       li.append(h);
     }
     if (host && s.ctrl !== "host") {
-      const b = el("button", "ghost small danger", "Remove");
+      const b = el("button", "ghost small danger", t("Remove"));
       b.addEventListener("click", () => kick(s.ctrl));
       li.append(b);
     }
@@ -202,7 +215,7 @@ function renderLobby() {
   if (seating) $("seating").replaceChildren(seatingPicker(mine.map(i => room.seats[i]), render));
   const last = room.last && gameById(room.last.gameId);
   $("review-last").hidden = !(last && last.ai);
-  if (last) $("review-last").textContent = `Review the last game of ${last.name}`;
+  if (last) $("review-last").textContent = t("Review the last game of {game}", { game: last.name });
   const st = room.settings[game.id];
   $("lobby-info").textContent = host ? "" : [game.name, describeSettings(game.settings, st, room.seats.length)].filter(Boolean).join(" · ");
   if (host) {
@@ -213,25 +226,28 @@ function renderLobby() {
     if (game.ai) aiChoices(game);
     const shared = sharesDevice(room, game);
     $("start").disabled = n < game.minPlayers || n > game.maxPlayers || shared;
-    $("start").textContent = n < game.minPlayers ? `Need at least ${game.minPlayers} players`
-      : shared ? `${game.name} needs a device per player: remove the extra players here`
-      : n > game.maxPlayers ? `${game.name} takes at most ${game.maxPlayers}`
-      : `Start ${game.name} · ${n} player${n > 1 ? "s" : ""}${game.fillSeats && game.ai && n < game.maxPlayers ? ` + ${game.maxPlayers - n} computer${game.maxPlayers - n > 1 ? "s" : ""}` : ""}`;
+    $("start").textContent = n < game.minPlayers ? t("Need at least {n} {n|player|players}", { n: game.minPlayers })
+      : shared ? t("{game} needs a device per player: remove the extra players here", { game: game.name })
+      : n > game.maxPlayers ? t("{game} takes at most {n}", { game: game.name, n: game.maxPlayers })
+      : t("Start {game} · {n} {n|player|players}", { game: game.name, n })
+        + (game.fillSeats && game.ai && n < game.maxPlayers ? t(" + {n} {n|computer|computers}", { n: game.maxPlayers - n }) : "");
   }
 }
 
 // "computer · Hard", plus the network it scores positions with when it isn't the hand-written one.
 function computerTag(game, ai) {
   const brain = game.ai && brainsOf(game.ai).find(b => b.id === ai.brain);
-  return ["computer", levelOf(game.ai, ai.level).name, brain && brain.id !== "heuristic" ? brain.name : ""].filter(Boolean).join(" · ");
+  const text = gameText(game).t;
+  return [t("computer"), text(levelOf(game.ai, ai.level).name), brain && brain.id !== "heuristic" ? text(brain.name) : ""].filter(Boolean).join(" · ");
 }
 // The level and brain pickers for adding a computer, refilled when the game changes (keeping the picks).
 function aiChoices(game) {
   const fill = (sel, list, def) => {
-    if (sel.dataset.game === game.id) return;
+    const drawn = game.id + " " + language();
+    if (sel.dataset.game === drawn) return;
     const was = sel.value;
-    sel.dataset.game = game.id;
-    sel.replaceChildren(...list.map(x => { const o = el("option", null, x.name); o.value = x.id; return o; }));
+    sel.dataset.game = drawn;
+    sel.replaceChildren(...list.map(x => { const o = el("option", null, gameText(game).t(x.name)); o.value = x.id; return o; }));
     sel.value = list.some(x => x.id === was) ? was : def;
   };
   fill($("ai-level"), levelsOf(game.ai), defaultLevel(game.ai).id);
@@ -244,14 +260,15 @@ function aiChoices(game) {
 // Entries with a `group` are chips under that group's heading instead, to switch on and combine.
 function renderSettings(game, st) {
   const box = $("settings"), n = state.room.seats.length;
-  if (box.dataset.game !== game.id) { box.dataset.game = game.id; box.replaceChildren(); }
+  const drawn = game.id + " " + language(), text = gameText(game).t;
+  if (box.dataset.game !== drawn) { box.dataset.game = drawn; box.replaceChildren(); }
   const groups = new Map();
   for (const d of game.settings) {
-    if (d.group) { settingChip(box, d, st, n, groups); continue; }
+    if (d.group) { settingChip(box, d, st, n, groups, text); continue; }
     let field = document.getElementById("setf-" + d.key);
     if (!field) {
       field = el("div", "field"); field.id = "setf-" + d.key;
-      const lb = el("label", null, d.label); lb.htmlFor = "set-" + d.key;
+      const lb = el("label", null, text(d.label)); lb.htmlFor = "set-" + d.key;
       const sel = el("select"); sel.id = "set-" + d.key;
       sel.addEventListener("change", () => setSetting(d.key, Number(sel.value)));
       field.append(lb, sel);
@@ -261,33 +278,33 @@ function renderSettings(game, st) {
     const sig = opts.map(o => o.join("=")).join("|");
     if (sel.dataset.sig !== sig) {
       sel.dataset.sig = sig;
-      sel.replaceChildren(...opts.map(([v, t]) => { const o = el("option", null, t); o.value = v; return o; }));
+      sel.replaceChildren(...opts.map(([v, name]) => { const o = el("option", null, name); o.value = v; return o; }));
     }
     sel.value = String(st[d.key]);
     field.hidden = !!(d.hidden && d.hidden(st));
   }
   // Under each group, what the chips that are on do.
   for (const [g, on] of groups) $("setn-" + g).replaceChildren(...on.map(d => {
-    const p = el("p"); p.append(el("b", null, `${d.icon || ""} ${d.label}: `), d.hint || ""); return p;
+    const p = el("p"); p.append(el("b", null, `${d.icon || ""} ${text(d.label)}: `), d.hint ? text(d.hint) : ""); return p;
   }));
 }
 // A chip steps through the entry's options (off, on, or more levels) on each tap, and is lit whenever
 // it isn't on the first (off), whatever the default.
-function settingChip(box, d, st, n, groups) {
+function settingChip(box, d, st, n, groups, text) {
   const gid = d.group.replace(/\W+/g, "-");
   let field = document.getElementById("setg-" + gid);
   if (!field) {
     field = el("div", "field"); field.id = "setg-" + gid;
     const row = el("div", "set-chips"); row.id = "setr-" + gid;
     const note = el("div", "note set-notes"); note.id = "setn-" + gid;
-    field.append(el("label", null, d.group), row, note);
+    field.append(el("label", null, text(d.group)), row, note);
     box.append(field);
   }
   if (!groups.has(gid)) groups.set(gid, []);
   let b = document.getElementById("setc-" + d.key);
   if (!b) {
     b = el("button", "ghost small set-chip"); b.id = "setc-" + d.key; b.type = "button";
-    if (d.hint) b.title = d.hint;
+    if (d.hint) b.title = text(d.hint);
     b.addEventListener("click", () => {
       const opts = d.options(state.room.seats.length), cur = state.room.settings[state.room.gameId][d.key];
       const i = opts.findIndex(([v]) => v === cur);
@@ -296,7 +313,7 @@ function settingChip(box, d, st, n, groups) {
     $("setr-" + gid).append(b);
   }
   const opts = d.options(n), v = st[d.key], on = v !== opts[0][0], opt = opts.find(([k]) => k === v);
-  b.textContent = `${d.icon ? d.icon + " " : ""}${d.label}${on && opts.length > 2 && opt ? `: ${opt[1]}` : ""}`;
+  b.textContent = `${d.icon ? d.icon + " " : ""}${text(d.label)}${on && opts.length > 2 && opt ? `: ${opt[1]}` : ""}`;
   b.classList.toggle("on", on);
   b.setAttribute("aria-pressed", on);
   b.hidden = !!(d.hidden && d.hidden(st));
@@ -322,8 +339,9 @@ function renderGame() {
     const pick = !!game.pickPlayer;
     const d = el(pick ? "button" : "div", "chip" + (i === turn && !res ? " turn" : "") + (out ? " out" : "") + (!seat.online && !out ? " off" : "") + (pick && i === viewing ? " viewing" : ""));
     d.style.setProperty("--c", seat.color);
-    if (pick) { d.type = "button"; d.title = `Show ${seat.name}'s board`; d.addEventListener("click", () => { state.viewing = i === turn ? null : i; render(); }); }
-    d.append(swatch(seat.color), el("span", "nm", seat.name + (isYou(i) ? " (you)" : "")));
+    if (pick) { d.type = "button"; d.title = t("Show {name}'s board", { name: seat.name }); d.addEventListener("click", () => { state.viewing = i === turn ? null : i; render(); }); }
+    d.append(swatch(seat.color), el("span", "nm", who(seat.name) + (isYou(i) ? t(" (you)") : "")));
+    if (!seat.online && !out) d.querySelector(".nm").dataset.off = t(" · offline");
     const voice = voiceBadge(seat);
     if (voice) d.append(voice);
     const sc = game.score(g, i);
@@ -350,7 +368,7 @@ function renderGame() {
   st.replaceChildren();
   if (turn >= 0 && !res) st.append(swatch(room.seats[turn].color));
   const offline = turn >= 0 && !res && room.seats[turn] && !room.seats[turn].online;
-  st.append(game.status(g, ctx) + (offline ? " (offline)" : ""));
+  st.append(game.status(g, ctx) + (offline ? t(" (offline)") : ""));
   // The review screen has the game's view meanwhile (views keep one board each): resume after it.
   if (reviewing()) { mounted = null; renderResult(game, g, res); return; }
   if (!mounted || mounted.id !== game.id) {
@@ -369,12 +387,12 @@ function renderGame() {
   const ft = $("facing-toggle");
   ft.hidden = !passAndPlay(mine);
   ft.setAttribute("aria-pressed", facingOn());
-  ft.textContent = `Face player: ${facingOn() ? "on" : "off"}`;
+  ft.textContent = facingOn() ? t("Face player: on") : t("Face player: off");
   game.view.render(g, ctx);
   const rt = $("remove-turn");
   rt.hidden = !(state.role === "host" && offline);
-  rt.textContent = offline ? `Remove ${room.seats[turn].name}` : "Remove player";
-  rt.onclick = () => confirmTap(rt, "Tap again to remove", () => knockOut(turn));
+  rt.textContent = offline ? t("Remove {name}", { name: room.seats[turn].name }) : t("Remove player");
+  rt.onclick = () => confirmTap(rt, t("Tap again to remove"), () => knockOut(turn));
   renderEnd(!!res);
   // Let the board finish animating the last move before covering it with the result.
   renderResult(game, g, res && !(game.view.busy && game.view.busy()) ? res : null);
@@ -401,9 +419,9 @@ function viewedSeat(game, g, turn) {
 }
 
 function fmtClock(ms) {
-  if (ms < 10000) return (Math.floor(Math.max(0, ms) / 100) / 10).toFixed(1);
-  const t = Math.ceil(ms / 1000);
-  return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  if (ms < 10000) return num(Math.floor(Math.max(0, ms) / 100) / 10, 1);
+  const s = Math.ceil(ms / 1000);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 // Updates the clock pills in place; main.js calls this a few times a second during timed games.
 export function renderClocks() {
@@ -426,10 +444,10 @@ function renderResult(game, g, res) {
   if (!res) return;
   const seats = state.room.seats, w = res.winners;
   $("result-swatches").replaceChildren(...(w.length ? w : [-1]).map(i => { const s = el("div", "win-blob"); s.style.setProperty("--c", seats[i] ? seats[i].color : "var(--line)"); return s; }));
-  $("result-title").textContent = res.title || (!w.length ? "Nobody is left."
-    : w.length === 1 ? (isYou(w[0]) ? "You win!" : `${seats[w[0]].name} wins!`)
-    : `${w.map(i => seats[i].name).join(" & ")} tie!`);
-  $("result-lines").replaceChildren(...(res.lines || []).map(t => el("li", null, t)));
+  $("result-title").textContent = res.title || (!w.length ? t("Nobody is left.")
+    : w.length === 1 ? (isYou(w[0]) ? t("You win!") : t("{name} wins!", { name: seats[w[0]].name }))
+    : t("{names} tie!", { names: w.map(i => who(seats[i].name)).join(t(" & ")) }));
+  $("result-lines").replaceChildren(...(res.lines || []).map(line => el("li", null, line)));
   $("review-game").hidden = !game.ai || !state.room.history;
   // Spectators follow whoever sends the room back.
   const seated = state.mine.length > 0;
@@ -459,9 +477,9 @@ function renderChat() {
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   list.replaceChildren(...chat.map(m => {
     const li = el("li");
-    const who = el("b", null, m.name + " ");
-    who.style.color = m.color || "inherit";
-    li.append(who, m.text);
+    const from = el("b", null, who(m.name) + " ");
+    from.style.color = m.color || "inherit";
+    li.append(from, m.text);
     return li;
   }));
   if (atBottom || lastId(chat) !== shownUpTo) list.scrollTop = list.scrollHeight;
@@ -477,12 +495,12 @@ const fromHere = m => state.mine.some(i => state.room.seats[i] && state.room.sea
 // A short message in the same corner as chat.
 export const notice = text => toast({ name: "", text });
 function toast(m) {
-  const t = $("chat-toast"), who = el("b", null, m.name && m.name + " ");
-  who.style.color = m.color || "inherit";
-  t.replaceChildren(who, m.text);
-  t.hidden = false;
+  const box = $("chat-toast"), from = el("b", null, m.name && who(m.name) + " ");
+  from.style.color = m.color || "inherit";
+  box.replaceChildren(from, m.text);
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.hidden = true, 4000);
+  toastTimer = setTimeout(() => box.hidden = true, 4000);
 }
 export function markChatRead() {
   readUpTo = lastId(state.room && state.room.chat || []);

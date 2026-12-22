@@ -3,8 +3,11 @@
 // round again, with the Assassin's last chance when good has three quests.
 import { ROLES, MODULES, SIZES, deal, chipOf, sideOf, allowed, looksOf } from "./roles.js";
 import { decide } from "./brain.js";
+import { scope } from "../../i18n.js";
 
-const chip = (key, label, hint, group) => ({ key, label, hint, group, def: 0, options: () => [[0, "Off"], [1, "On"]], summary: v => v ? label : "" });
+const { t, msg, tr } = scope("avelar");
+
+const chip = (key, label, hint, group) => ({ key, label, hint, group, def: 0, options: () => [[0, t("Off")], [1, t("On")]], summary: v => v ? tr(label) : "" });
 export const SETTINGS = [
   ...[...new Set(Object.keys(ROLES).map(chipOf).filter(Boolean))].map(k => chip(k, ROLES[k].name, ROLES[k].chip.hint, "Characters")),
   ...Object.entries(MODULES).map(([k, m]) => chip(k, m.name, m.hint, "Rules")),
@@ -90,7 +93,7 @@ function step(g, seat, a) {
       g.proposals.push({ quest: g.quest, leader: g.leader, team: g.team, votes, ok });
       g.leader = (g.leader + 1) % n(g);
       if (ok) Object.assign(g, { phase: "quest", cards: {} });
-      else if (++g.rejects >= 5) end(g, "evil", "Five teams in a row were turned down.");
+      else if (++g.rejects >= 5) end(g, "evil", msg("Five teams in a row were turned down."));
       else Object.assign(g, { phase: "team", team: [] });
       return true;
     }
@@ -102,10 +105,10 @@ function step(g, seat, a) {
       const fails = Object.values(g.cards).filter(c => c === "fail").length;
       g.results.push({ quest: g.quest, team: g.team, fails, ok: fails < g.need[g.quest] });
       g.rejects = 0;
-      if (wins(g, "evil") === 3) end(g, "evil", "Three quests failed.");
+      if (wins(g, "evil") === 3) end(g, "evil", msg("Three quests failed."));
       else if (wins(g, "good") === 3) {
         if (assassinSeat(g) >= 0) g.phase = "assassin";
-        else end(g, "good", "Three quests succeeded.");
+        else end(g, "good", msg("Three quests succeeded."));
       } else if (g.lady !== null && g.quest >= 1 && g.quest <= 3) g.phase = "lady";
       else nextQuest(g);
       return true;
@@ -121,8 +124,8 @@ function step(g, seat, a) {
     case "assassin": {
       if (a.t !== "name" || !other(g, a.of) || a.of === seat) return false;
       g.named = a.of;
-      if (ROLES[g.roles[a.of]].target) end(g, "evil", `The Assassin found ${ROLES[g.roles[a.of]].name}.`);
-      else end(g, "good", "Three quests succeeded, and the Assassin missed Merlin.");
+      if (ROLES[g.roles[a.of]].target) end(g, "evil", msg("The Assassin found {role}.", { role: ROLES[g.roles[a.of]].name }));
+      else end(g, "good", msg("Three quests succeeded, and the Assassin missed Merlin."));
       return true;
     }
   }

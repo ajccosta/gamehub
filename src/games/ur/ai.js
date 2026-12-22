@@ -5,6 +5,9 @@
 // with no move passes the turn, as in the rules. A position is valued by how far each side's pieces
 // have run, less what the pieces standing in reach of an enemy risk going home.
 import { newGame, PIECES, HOME, OFF, ROSETTES, SAFE, SHARED } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("ur");
 
 const ROLL = PIECES;
 const ODDS = [1, 4, 6, 4, 1].map(n => n / 16);
@@ -142,10 +145,10 @@ export const ai = {
     return moves(pos).includes(i) ? i : null;
   },
   describe(m, pos) {
-    if (m === ROLL) return "roll";
+    if (m === ROLL) return tx("roll");
     const from = pos.p[pos.turn * PIECES + m], to = target(pos, m, pos.roll);
-    const what = from === HOME ? `enter to ${to}` : to === OFF ? `bear off from ${from}` : `${from} to ${to}`;
-    return what + (enemyAt(pos, pos.turn, to) >= 0 ? ", taking" : "") + (ROSETTES.includes(to) ? ", rosette" : "");
+    const what = from === HOME ? tx("enter to {to}", { to }) : to === OFF ? tx("bear off from {from}", { from }) : tx("{from} to {to}", { from, to });
+    return what + (enemyAt(pos, pos.turn, to) >= 0 ? tx(", taking") : "") + (ROSETTES.includes(to) ? tx(", rosette") : "");
   },
   temperature: 0.2,
   nets: [],

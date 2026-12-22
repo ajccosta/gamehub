@@ -10,15 +10,20 @@ import { MAX_PUTT, roll } from "./course.js";
 import { SKILLS, choose } from "./computer.js";
 import { COLORS } from "./art.js";
 import { clone, cap } from "../bodies.js";
+import { scope } from "../../i18n.js";
+
+const { t, msg, tr } = scope("minigolf");
 
 export const CAP = 6, MAX_PLAYERS = 6;
 const THINK_MS = 800;
 
+const SKILL_SUMMARIES = [msg("gentle computer"), msg("steady computer"), msg("sharp computer")];
+
 export const SETTINGS = [
-  { key: "holes", label: "Course", def: 9, options: () => COURSES.map(v => [v, `${v} holes`]), summary: v => `${v} holes` },
-  { key: "cpus", label: "Computer players", def: 1, options: n => Array.from({ length: Math.max(1, MAX_PLAYERS - n + 1) }, (_, i) => [i, i ? String(i) : "None"]),
-    summary: v => v ? `${v} computer${v > 1 ? "s" : ""}` : "" },
-  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, name]), summary: v => `${SKILLS[v][0].toLowerCase()} computer`, hidden: st => !Number(st.cpus) },
+  { key: "holes", label: "Course", def: 9, options: () => COURSES.map(v => [v, t("{v} holes", { v })]), summary: v => t("{v} holes", { v }) },
+  { key: "cpus", label: "Computer players", def: 1, options: n => Array.from({ length: Math.max(1, MAX_PLAYERS - n + 1) }, (_, i) => [i, i ? String(i) : t("None")]),
+    summary: v => v ? t("{v} {v|computer|computers}", { v }) : "" },
+  { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, tr(name)]), summary: v => tr(SKILL_SUMMARIES[v]), hidden: st => !Number(st.cpus) },
 ];
 
 export const holeOf = g => g.holes[g.hole];
@@ -125,11 +130,11 @@ export function result(g) {
   const seats = g.players.map((_, i) => i).filter(i => !g.players[i].out);
   const best = Math.min(...seats.map(i => total(g, i)));
   const top = seats.filter(i => total(g, i) === best), par = parSoFar(g);
-  const vs = n => n === par ? "level par" : n < par ? `${par - n} under par` : `${n - par} over par`;
+  const vs = n => n === par ? t("level par") : n < par ? t("{n} under par", { n: par - n }) : t("{n} over par", { n: n - par });
   const winners = top.filter(i => !isComputer(g, i));
   return {
     winners,
-    ...(!winners.length && { title: `${g.players[top[0]].name} wins` }),
-    lines: seats.slice().sort((a, b) => total(g, a) - total(g, b)).map(i => `${g.players[i].name}: ${total(g, i)} (${vs(total(g, i))})`),
+    ...(!winners.length && { title: t("{name} wins", { name: g.players[top[0]].name }) }),
+    lines: seats.slice().sort((a, b) => total(g, a) - total(g, b)).map(i => t("{name}: {n} ({vs})", { name: g.players[i].name, n: total(g, i), vs: vs(total(g, i)) })),
   };
 }

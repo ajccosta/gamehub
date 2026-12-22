@@ -5,6 +5,9 @@ import { CITIES, NB, START } from "../src/games/pandemonio/map.js";
 import { ai } from "../src/games/pandemonio/ai.js";
 import { search } from "../src/ai/search.js";
 import game from "../src/games/pandemonio/index.js";
+import { scope } from "../src/i18n.js";
+
+const { tr } = scope("pandemonio");
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const city = name => CITIES.findIndex(c => c[0] === name);
@@ -187,13 +190,13 @@ test("losing: the player deck running out, too many outbreaks, a colour's cubes 
   set(g, city("Lugo"), 0, 3);
   g.ideck = [city("Murcia"), city("Lugo")];
   g = run(g, { t: "pass" });
-  assert.ok(g.done && !g.won && /outbreaks/.test(g.why));
+  assert.ok(g.done && !g.won && /outbreaks/.test(tr(g.why)));
   g = blank(["medic", "warden"]);
   g.at = [city("Faro"), city("Faro")];
   g.supply[0] = 1;
   g.ideck = [city("Porto"), city("Lugo")];
   g = run(g, { t: "pass" });
-  assert.ok(g.done && !g.won && /blue/.test(g.why));
+  assert.ok(g.done && !g.won && /blue/.test(tr(g.why)));
 });
 
 test("a player leaving: their turn passes on, their cards go; the last one leaving ends it", () => {

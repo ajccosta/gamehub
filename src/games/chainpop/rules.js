@@ -1,4 +1,7 @@
 // Cocó Wars rules (first made as Chainpop), from github.com/ajccosta/chainpop (engine.js). Pure: no DOM, no shared state.
+import { scope } from "../../i18n.js";
+const { t: tx, msg, tr } = scope("chainpop");
+
 export const PALETTE = ["#e8473f", "#2f7de1", "#24a865", "#f2b417", "#8e5bd8", "#f07c2a", "#17a6a6", "#e0559a", "#7a8a1f", "#5b6bd8"];
 export const colorFor = i => i < PALETTE.length ? PALETTE[i] : `hsl(${Math.round((i * 137.508) % 360)} 68% 52%)`;
 // Board side by player count, informed by bot simulation (docs/bot-simulation.md).
@@ -12,20 +15,20 @@ export const clone = o => JSON.parse(JSON.stringify(o));
 export const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const SETTINGS = [
   { key: "size", label: "Board", def: 0,
-    options: n => [[0, `Auto (${autoSize(n)}×${autoSize(n)})`], ...range(4, 15).map(k => [k, `${k}×${k}`])],
+    options: n => [[0, tx("Auto ({n}×{n})", { n: autoSize(n) })], ...range(4, 15).map(k => [k, `${k}×${k}`])],
     summary: (v, n) => `${v || autoSize(n)}×${v || autoSize(n)}` },
   { key: "popAt", label: "Pops at", def: 4,
-    options: () => range(2, 8).map(k => [k, `${k} dots`]),
-    summary: v => `pops at ${v}` },
+    options: () => range(2, 8).map(k => [k, tx("{n} dots", { n: k })]),
+    summary: v => tx("pops at {v}", { v }) },
   { key: "clock", label: "Clock", def: 0,
-    options: () => [[0, "Off"], [30, "30 s"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"], [600, "10 min"]],
-    summary: v => v ? `${v < 60 ? v + " s" : v / 60 + " min"} each` : "" },
+    options: () => [[0, tx("Off")], [30, "30 s"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"], [600, "10 min"]],
+    summary: v => !v ? "" : v < 60 ? tx("{n} s each", { n: v }) : tx("{n} min each", { n: v / 60 }) },
   { key: "inc", label: "Per move", def: 0, hidden: st => !st.clock,
     options: () => [[0, "+0 s"], [1, "+1 s"], [2, "+2 s"], [3, "+3 s"], [5, "+5 s"], [10, "+10 s"]],
-    summary: (v, n, st) => st.clock && v ? `+${v} s per move` : "" },
+    summary: (v, n, st) => st.clock && v ? tx("+{v} s per move", { v }) : "" },
   { key: "randomStart", label: "Random starts", def: 0,
-    options: () => [[0, "Off"], [1, "On"]],
-    summary: v => v ? "random starts" : "" },
+    options: () => [[0, tx("Off")], [1, tx("On")]],
+    summary: v => v ? tx("random starts") : "" },
 ];
 
 // Modifiers: optional twists that combine freely. Each entry is also a lobby setting (an on/off chip
@@ -41,7 +44,7 @@ export const MODS = [
   { key: "walls", icon: "🪨", name: "Walls", hint: "Rocks on the board. Nothing grows there and bursts stop at them.",
     setup: g => scatter(g, "rock", Math.max(2, Math.round(g.size * g.size / 10))) },
   { key: "bombs", icon: "💣", name: "Bombs", hint: "A burst that hits a bomb sets it off, taking all 8 squares around it.",
-    levels: [[1, "Shown"], [2, "Hidden"]],
+    levels: [[1, msg("Shown")], [2, msg("Hidden")]],
     setup: g => scatter(g, "bomb", Math.max(2, Math.round(g.size * g.size / 18))) },
   { key: "gold", icon: "👑", name: "Golden square", hint: "Own it when your turn starts and it gains a dot, up to the brink of bursting.",
     setup: g => scatter(g, "gold", 1, i => ring(g.size, i) > 0 || g.size < 5),
@@ -71,8 +74,8 @@ export const MODS = [
 ];
 for (const m of MODS) SETTINGS.push({
   key: m.key, label: m.name, icon: m.icon, hint: m.hint, group: "Modifiers", def: 0,
-  options: () => [[0, "Off"], ...(m.levels || [[1, "On"]])],
-  summary: v => v ? `${m.icon} ${m.name}${m.levels ? ` (${m.levels.find(([k]) => k === v)[1].toLowerCase()})` : ""}` : "",
+  options: () => [[0, tx("Off")], ...(m.levels || [[1, "On"]]).map(([k, label]) => [k, tr(label)])],
+  summary: v => v ? `${m.icon} ${tr(m.name)}${m.levels ? ` (${tr(m.levels.find(([k]) => k === v)[1]).toLowerCase()})` : ""}` : "",
 });
 const modsOn = s => MODS.filter(m => s.mods && s.mods[m.key]);
 
@@ -288,15 +291,16 @@ export function diagonal(size, wrap, a, b) {
 
 // Opening rules against the second dropper's edge (a blob dropped diagonally to yours can't be hit,
 // and bursts into you first). Each is an action besides tapping a square: `can(g)` says whether the
-// player on turn may take it, `apply(s)` changes the (cloned) state; the board shows a button for it.
+// player on turn may take it, `apply(s)` changes the (cloned) state; the board shows a button for it
+// (`label`); `word` and `ask` name it in the status line and in review.
 // The turn then passes on, unless the rule `stays`. ai.js and tools/cpp/chainpop.cpp keep their own
 // copies of these as extra moves.
 export const OPENERS = [
   // Two players, the pie rule: the first player drops both first blobs, one of each colour, so they
   // can't afford to make either much better. The other then picks a colour: swap to take the
   // first-dropped blob and move next, or keep theirs and let the first player move.
-  { type: "swap", label: "Swap colours", stays: true,
-    hint: "Two players: the first player drops both first blobs, one of each colour. The other player then picks: swap colours to take the first blob and move next, or keep their own and let the first player move.",
+  { type: "swap", label: msg("Swap colours"), word: msg("swap"), ask: msg("swap colours"), stays: true,
+    hint: msg("Two players: the first player drops both first blobs, one of each colour. The other player then picks: swap colours to take the first blob and move next, or keep their own and let the first player move."),
     can: choosing,
     apply(s) {
       for (const c of s.cells) if (c.o >= 0) c.o = 1 - c.o;
@@ -306,12 +310,12 @@ export const OPENERS = [
       s.swapped = true;
       s.pie = 2;
     } },
-  { type: "keep", label: "Keep colours",
-    hint: "Two players: keep the blob the first player dropped for you; they move next.",
+  { type: "keep", label: msg("Keep colours"), word: msg("keep"), ask: msg("keep colours"),
+    hint: msg("Two players: keep the blob the first player dropped for you; they move next."),
     can: choosing, apply(s) { s.pie = 2; } },
   // Three or more: someone dropped diagonally to your first blob after you; let them burst first.
-  { type: "skip", label: "Skip: let them burst first",
-    hint: "Three or more players: if someone drops their first blob diagonally to yours, you may skip your second turn.",
+  { type: "skip", label: msg("Skip: let them burst first"), word: msg("skip"), ask: msg("skip: let them burst first"),
+    hint: msg("Three or more players: if someone drops their first blob diagonally to yours, you may skip your second turn."),
     can(g) {
       const me = g.players[g.turn];
       return g.players.length > 2 && me.moved && me.turns === 1 && !me.skipped

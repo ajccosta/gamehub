@@ -5,8 +5,9 @@ import { HOLES } from "./holes.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { scope } from "../../i18n.js";
 
-const name = (g, i, ctx) => ctx && ctx.you(i) ? "You" : g.players[i].name;
+const { t } = scope("minigolf");
 
 export default {
   id: "minigolf",
@@ -30,14 +31,14 @@ export default {
   removePlayer: rules.removePlayer,
   turnOf: rules.turnOf,
   score: (g, i) => g.players[i] ? String(rules.total(g, i)) : "",
-  note: (g, i) => g.players[i] && !g.done && g.balls[i].in ? "in" : "",
+  note: (g, i) => g.players[i] && !g.done && g.balls[i].in ? t("in") : "",
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Round over";
-    const where = `Hole ${g.hole + 1} of ${g.holes.length}, par ${HOLES[rules.holeOf(g)].par}`;
-    if (rules.computerTurn(g)) return `${where}: ${g.players[g.turn].name} is putting`;
+    if (g.done) return t("Round over");
+    const where = t("Hole {n} of {total}, par {par}", { n: g.hole + 1, total: g.holes.length, par: HOLES[rules.holeOf(g)].par });
+    if (rules.computerTurn(g)) return t("{where}: {name} is putting", { where, name: g.players[g.turn].name });
     const seat = rules.turnOf(g);
-    return ctx.you(seat) ? `${where}: pull back from your ball and let go` : `${where}: ${name(g, seat, ctx)} putts`;
+    return ctx.you(seat) ? t("{where}: pull back from your ball and let go", { where }) : t("{where}: {name} putts", { where, name: g.players[seat].name });
   },
   result: rules.result,
   view,

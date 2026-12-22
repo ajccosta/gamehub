@@ -13,6 +13,7 @@ import { review as runReview, think, topMoves } from "./ai/client.js";
 import { CLASSES, FORCED, classify, summary, winChance } from "./ai/review.js";
 import { reviewable } from "./ai/levels.js";
 import { forgetView, render } from "./ui.js";
+import { t as tx, tr, who as shownName, onLanguage } from "./i18n.js";
 import { encodeGame, gameLink, codeInHash } from "./share.js";
 
 const THINK_MS = 400;   // per move: about a minute for a long game, and it fills in as it goes
@@ -42,7 +43,7 @@ export function openReview(data) {
   const key = data.gameId + JSON.stringify(data.history.steps);
   const known = data.entries && data.entries.length === steps.length ? data.entries : kept && kept.key === key ? kept.entries : null;
   rv = { game, gameId: data.gameId, history: data.history, seats: data.seats, states, steps, entries: known ? known.slice() : steps.map(() => undefined), at: states.length - 1, best: false };
-  $("rv-title").textContent = `Review: ${game.name}`;
+  $("rv-title").textContent = tx("Review: {game}", { game: game.name });
   $("review").hidden = false;
   const stage = $("rv-stage");
   stage.replaceChildren();
@@ -60,6 +61,16 @@ export function openReview(data) {
     });
   show(rv.at);
 }
+
+// Everything again in the new language, the board included.
+onLanguage(() => {
+  if (!rv) return;
+  const { game } = rv, stage = $("rv-stage");
+  $("rv-title").textContent = tx("Review: {game}", { game: game.name });
+  if (!game.view.keep) { stage.replaceChildren(); game.view.mount(stage, ctx()); }
+  $("rv-moves").replaceChildren();
+  show(rv.at);
+});
 
 export function closeReview(quiet) {
   if (!rv) return;
@@ -79,6 +90,15 @@ const ctx = () => ({ mine: [], seats: rv.seats, you: () => false, viewing: null,
 
 // The engine's move was really better than the one played: two moves that both win are both "Best".
 const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED && e.bestName !== e.playedName;
+
+const seatName = seat => shownName((rv.seats[seat] || {}).name || "");
+// What the move of step k, "played" or "best", is called. The entry has a name from the computer's worker
+// (or from whoever shared the game), in English, so it's named again here for this reader's language.
+function moveName(k, which) {
+  const e = rv.entries[k], ai = rv.game.ai;
+  if (ai.describe) try { return ai.describe(e[which], ai.encode(rv.states[k])); } catch {}
+  return String(e[which + "Name"]);
+}
 
 // Shows the position after `at` steps (0 is the start), with the best move marked when the one played
 // wasn't it, as chess sites draw their arrow; with `best`, the position before that move instead.
@@ -111,7 +131,7 @@ function nameIn(state, action) {
 
 // The computer's picks where the game stands at rv.at: rv.ex = {at, seat, top, pick, line, shown,
 // thinking}, top being [{action, name, value}] once it has looked (or an error), line the moves of the
-// pick played out [{seat, name, action, state}], shown the one on the board (-1: the game's own).
+// pick played out [{seat, action, state}], shown the one on the board (-1: the game's own).
 function explore() {
   const at = rv.at, state = rv.states[at], seat = turnIn(state), ex = rv.ex = { at, seat, top: null, pick: null, line: [], shown: -1 };
   if (!exploring || seat < 0) return;
@@ -129,19 +149,19 @@ function explore() {
 async function playOut(k) {
   const ex = rv.ex, run = ex.run = {}, game = rv.game;
   ex.pick = k; ex.line = []; ex.shown = -1; ex.thinking = true;
-  let state = rv.states[ex.at], seat = ex.seat, action = ex.top[k].action, name = ex.top[k].name;
+  let state = rv.states[ex.at], seat = ex.seat, action = ex.top[k].action;
   let at = (rv.steps[ex.at - 1] || {}).at || Date.now();
   while (ex.line.length < EXPLORE.plies) {
     const next = game.act(state, seat, action, at += 1000);
     if (!next) break;
-    ex.line.push({ seat, name, action, state: next });
+    ex.line.push({ seat, action, state: next });
     if (ex.line.length === 1) show(rv.at); else drawExplore();
     state = next; seat = turnIn(state);
     if (seat < 0 || ex.line.length === EXPLORE.plies) break;
     const r = await think(rv.gameId, state, { ms: EXPLORE.lineMs }).catch(() => null);
     if (!rv || rv.ex !== ex || ex.run !== run) return;
     if (!r || !r.action) break;
-    action = r.action; name = nameIn(state, action);
+    action = r.action;
   }
   ex.thinking = false;
   drawExplore();
@@ -150,8 +170,8 @@ async function playOut(k) {
 function draw(moved) {
   const { steps, entries, seats, at } = rv;
   const done = entries.filter(e => e !== undefined).length;
-  $("rv-progress").textContent = rv.error ? `Couldn't finish: ${rv.error}` : done < steps.length ? `Analysing… ${done}/${steps.length}` : "";
-  $("rv-at").textContent = at ? `Move ${at} of ${steps.length}` : "Start";
+  $("rv-progress").textContent = rv.error ? tx("Couldn't finish: {why}", { why: String(rv.error) }) : done < steps.length ? tx("Analysing… {done}/{n}", { done, n: steps.length }) : "";
+  $("rv-at").textContent = at ? tx("Move {k} of {n}", { k: at, n: steps.length }) : tx("Start##of a game");
   $("rv-first").disabled = $("rv-prev").disabled = at === 0;
   $("rv-next").disabled = $("rv-last").disabled = at === steps.length;
   drawMove(steps[at - 1], entries[at - 1]);
@@ -166,43 +186,44 @@ function draw(moved) {
 function drawMove(step, e) {
   const box = $("rv-move"), [who, best, chance] = [el("div"), el("div"), el("div")];
   box.replaceChildren(who, best, chance);
-  if (!step) { who.append(el("span", "note", "Step through the game with the arrows, or pick a move.")); return; }
-  const seat = rv.seats[step.seat] || { name: "", color: "" };
+  if (!step) { who.append(el("span", "note", tx("Step through the game with the arrows, or pick a move."))); return; }
+  const seat = rv.seats[step.seat] || { name: "", color: "" }, name = seatName(step.seat);
   who.append(swatch(seat.color));
-  if (!step.action) { who.append(`${seat.name || "A player"} left the game.`); return; }
-  if (e === undefined) { who.append(`${seat.name} played. `, el("span", "note", "Analysing…")); return; }
-  if (!e) { who.append(`${seat.name} played.`); return; }
+  if (!step.action) { who.append(tx("{name} left the game.", { name: name || tx("A player") })); return; }
+  if (e === undefined) { who.append(tx("{name} played.", { name }) + " ", el("span", "note", tx("Analysing…"))); return; }
+  if (!e) { who.append(tx("{name} played.", { name })); return; }
   const c = classify(e);
-  who.append(`${seat.name} played ${e.playedName} `, badge(c), el("b", null, c.name));
+  who.append(tx("{name} played {move}", { name, move: moveName(rv.at - 1, "played") }) + " ", badge(c), el("b", null, tr(c.name)));
   if (missed(e)) {
-    best.append(el("span", "rv-best", `${e.bestName} was best`));
-    const t = el("button", "ghost small", rv.best ? "Show what was played" : "Show it before the move");
+    best.append(el("span", "rv-best", tx("{move} was best", { move: moveName(rv.at - 1, "best") })));
+    const t = el("button", "ghost small", rv.best ? tx("Show what was played") : tx("Show it before the move"));
     t.addEventListener("click", () => { rv.best = !rv.best; show(rv.at); });
     best.append(t);
   }
-  chance.append(el("span", "note", `Chances: ${pct(e.playedValue)}${missed(e) ? `, best play ${pct(e.value)}` : ""}`));
+  chance.append(el("span", "note", missed(e) ? tx("Chances: {a}, best play {b}", { a: pct(e.playedValue), b: pct(e.value) })
+    : tx("Chances: {a}", { a: pct(e.playedValue) })));
 }
-const pct = v => Math.round(100 * winChance(v)) + "%";
+const pct = v => tx("{n}%", { n: Math.round(100 * winChance(v)) });
 
 // The computer's picks where the game stands, and the line it played out from one of them.
 function drawExplore() {
   const box = $("rv-explore"), ex = rv.ex;
-  const toggle = el("button", "ghost small", exploring ? "Hide the computer's moves" : "What would the computer play here?");
+  const toggle = el("button", "ghost small", exploring ? tx("Hide the computer's moves") : tx("What would the computer play here?"));
   toggle.addEventListener("click", () => { exploring = !exploring; rv.ex = null; show(rv.at); });
   box.replaceChildren(toggle);
   if (!exploring || !ex) return;
-  if (ex.seat < 0) { box.append(el("p", "note", "Nobody has a move here.")); return; }
-  const seat = rv.seats[ex.seat] || { name: "", color: "" };
-  if (typeof ex.top === "string") { box.append(el("p", "note", `Couldn't look: ${ex.top}`)); return; }
+  if (ex.seat < 0) { box.append(el("p", "note", tx("Nobody has a move here."))); return; }
+  const seat = rv.seats[ex.seat] || { name: "", color: "" }, name = seatName(ex.seat), here = rv.states[ex.at];
+  if (typeof ex.top === "string") { box.append(el("p", "note", tx("Couldn't look: {why}", { why: ex.top }))); return; }
   const head = el("p", "note");
-  head.append(swatch(seat.color), ex.top ? `Best moves for ${seat.name}: pick one to see the computer play on` : `${seat.name} to move. Thinking…`);
+  head.append(swatch(seat.color), ex.top ? tx("Best moves for {name}: pick one to see the computer play on", { name }) : tx("{name} to move. Thinking…", { name }));
   const picks = el("ol", "rv-picks");
   // Placeholders while it thinks, so the panel doesn't change height when the moves come in.
   for (let k = 0; k < EXPLORE.top; k++) {
     const t = ex.top && ex.top[k], b = el("button", "rv-pick" + (ex.pick === k ? " on" : ""));
     b.type = "button";
     b.disabled = !t;
-    b.append(el("span", "rv-n", String(k + 1)), el("b", null, t ? t.name : ""), el("span", "note", t ? pct(t.value) : ""));
+    b.append(el("span", "rv-n", String(k + 1)), el("b", null, t ? nameIn(here, t.action) : ""), el("span", "note", t ? pct(t.value) : ""));
     if (t) b.addEventListener("click", () => playOut(k));
     const li = el("li");
     li.append(b);
@@ -216,19 +237,19 @@ function drawExplore() {
     const b = el("button", "ghost small", label);
     b.type = "button";
     b.disabled = off;
-    b.setAttribute("aria-label", d < 0 ? "Previous move in the line" : "Next move in the line");
+    b.setAttribute("aria-label", d < 0 ? tx("Previous move in the line") : tx("Next move in the line"));
     b.addEventListener("click", () => stepLine(d));
     line.append(b);
   }
   ex.line.forEach((ply, k) => {
     const b = el("button", "rv-ply" + (ex.shown === k ? " on" : ""));
     b.type = "button";
-    b.append(swatch((rv.seats[ply.seat] || {}).color), ply.name);
+    b.append(swatch((rv.seats[ply.seat] || {}).color), nameIn(k ? ex.line[k - 1].state : here, ply.action));
     b.addEventListener("click", () => { ex.shown = k; show(rv.at); });
     line.append(b);
   });
   if (ex.thinking) line.append(el("span", "note", "…"));
-  const back = el("button", "ghost small", "Back to the game");
+  const back = el("button", "ghost small", tx("Back to the game"));
   back.addEventListener("click", () => { ex.run = null; ex.pick = null; ex.line = []; ex.shown = -1; show(rv.at); });
   box.append(line, back);
 }
@@ -261,10 +282,10 @@ function drawGraph() {
 function drawSummary() {
   const rows = summary(rv.entries, rv.seats), kinds = [...CLASSES, FORCED];
   const head = el("tr");
-  head.append(el("th"), el("th", null, "Accuracy"), ...kinds.map(c => { const th = el("th"); th.title = c.name; th.append(badge(c)); return th; }));
+  head.append(el("th"), el("th", null, tx("Accuracy")), ...kinds.map(c => { const th = el("th"); th.title = tr(c.name); th.append(badge(c)); return th; }));
   $("rv-summary").replaceChildren(head, ...rows.filter(r => r.moves).map(r => {
     const tr = el("tr"), who = el("th");
-    who.append(swatch(rv.seats[r.seat].color), rv.seats[r.seat].name);
+    who.append(swatch(rv.seats[r.seat].color), seatName(r.seat));
     tr.append(who, el("td", "rv-acc", r.accuracy === null ? "–" : r.accuracy.toFixed(0)), ...kinds.map(c => el("td", null, String(r.counts[c.id] || ""))));
     return tr;
   }));
@@ -286,8 +307,8 @@ function drawList(moved) {
     if (b.dataset.k === key) return;
     b.dataset.k = key;
     b.classList.toggle("on", k === rv.at - 1);
-    b.replaceChildren(swatch(seat.color), el("span", "rv-n", String(k + 1)), s.action ? (e ? e.playedName : "…") : "left");
-    if (missed(e)) b.append(el("span", "rv-alt", `best ${e.bestName}`));
+    b.replaceChildren(swatch(seat.color), el("span", "rv-n", String(k + 1)), s.action ? (e ? moveName(k, "played") : "…") : tx("left##the game"));
+    if (missed(e)) b.append(el("span", "rv-alt", tx("best {move}", { move: moveName(k, "best") })));
     if (c) b.append(badge(c));
   });
   const on = list.children[rv.at - 1];
@@ -298,16 +319,16 @@ function drawList(moved) {
   }
 }
 
-const badge = c => { const b = el("span", "rv-badge", c.mark); b.style.setProperty("--c", c.color); b.title = c.name; return b; };
+const badge = c => { const b = el("span", "rv-badge", c.mark); b.style.setProperty("--c", c.color); b.title = tr(c.name); return b; };
 function swatch(color) { const s = el("span", "swatch"); s.style.background = color || "var(--line)"; return s; }
 
 $("rv-close").addEventListener("click", () => closeReview());
 // Copies a link to this game (with its analysis once that has finished).
 $("rv-share").addEventListener("click", async () => {
   const b = $("rv-share"), url = gameLink(await encodeGame({ gameId: rv.gameId, seats: rv.seats, history: rv.history }, rv.entries));
-  try { await navigator.clipboard.writeText(url); b.textContent = "Link copied"; }
-  catch { prompt("Link to this game", url); }
-  setTimeout(() => b.textContent = "Share", 2500);
+  try { await navigator.clipboard.writeText(url); b.textContent = tx("Link copied"); }
+  catch { prompt(tx("Link to this game"), url); }
+  setTimeout(() => b.textContent = tx("Share"), 2500);
 });
 for (const [id, to] of [["rv-first", () => 0], ["rv-prev", () => rv.at - 1], ["rv-next", () => rv.at + 1], ["rv-last", () => rv.steps.length]])
   $(id).addEventListener("click", () => { rv.best = false; show(to()); });

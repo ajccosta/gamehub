@@ -9,20 +9,23 @@
 // What goes off: r (crater and reach), dmg at its centre, push (how fast it throws a worm). In flight:
 // wind (feels it), bounce (keeps this much of its speed off the ground, until the fuse runs out; without
 // it the first touch sets it off), pic (what it looks like, if not the weapon), split (what it bursts into). fuse: the player picks 1–5 s.
-//   ammo: shots per team, -1 for no end    shots: how many the turn gives    retreat: ms to walk after
+//   name: shown with tr    ammo: shots per team, -1 for no end    shots: how many the turn gives    retreat: ms to walk after
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("minhocas");
 export const FUSES = [1, 2, 3, 4, 5];
 const RETREAT = 3000;
 
 export const WEAPONS = {
-  bazooka: { name: "Bazooka", kind: "throw", pic: "rocket", wind: true, r: 44, dmg: 48, push: 5.5, ammo: -1, retreat: RETREAT },
-  grenade: { name: "Grenade", kind: "throw", bounce: .5, fuse: true, r: 44, dmg: 48, push: 5.5, ammo: -1, retreat: RETREAT },
-  cluster: { name: "Cluster bomb", kind: "throw", bounce: .45, fuse: true, r: 26, dmg: 20, push: 3.5, ammo: 3, retreat: RETREAT,
+  bazooka: { name: msg("Bazooka"), kind: "throw", pic: "rocket", wind: true, r: 44, dmg: 48, push: 5.5, ammo: -1, retreat: RETREAT },
+  grenade: { name: msg("Grenade"), kind: "throw", bounce: .5, fuse: true, r: 44, dmg: 48, push: 5.5, ammo: -1, retreat: RETREAT },
+  cluster: { name: msg("Cluster bomb"), kind: "throw", bounce: .45, fuse: true, r: 26, dmg: 20, push: 3.5, ammo: 3, retreat: RETREAT,
     split: { v: [[-2.4, -3.2], [-1.2, -4], [0, -4.4], [1.2, -4], [2.4, -3.2]], pic: "bomblet", r: 26, dmg: 22, push: 3.5 } },
-  shotgun: { name: "Shotgun", kind: "ray", r: 11, dmg: 25, push: 2.8, ammo: -1, shots: 2, retreat: RETREAT },
-  dynamite: { name: "Dynamite", kind: "drop", r: 72, dmg: 75, push: 8, ammo: 1, retreat: 5000 },
-  bat: { name: "Bat", kind: "bat", reach: 28, dmg: 30, push: 6, ammo: 2, retreat: RETREAT },
-  strike: { name: "Air strike", kind: "strike", count: 5, gap: 26, pic: "rocket", r: 32, dmg: 30, push: 4, ammo: 1, retreat: RETREAT },
-  teleport: { name: "Teleport", kind: "teleport", ammo: 2, retreat: 0 },
+  shotgun: { name: msg("Shotgun"), kind: "ray", r: 11, dmg: 25, push: 2.8, ammo: -1, shots: 2, retreat: RETREAT },
+  dynamite: { name: msg("Dynamite"), kind: "drop", r: 72, dmg: 75, push: 8, ammo: 1, retreat: 5000 },
+  bat: { name: msg("Bat"), kind: "bat", reach: 28, dmg: 30, push: 6, ammo: 2, retreat: RETREAT },
+  strike: { name: msg("Air strike"), kind: "strike", count: 5, gap: 26, pic: "rocket", r: 32, dmg: 30, push: 4, ammo: 1, retreat: RETREAT },
+  teleport: { name: msg("Teleport"), kind: "teleport", ammo: 2, retreat: 0 },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS);
 // What the player gives each kind: a direction, a charged power, a spot on the map.

@@ -19,6 +19,7 @@ import { RANGE, volumeOf, withVolume, gainOf } from "./voice-volume.js";
 import { onSheet, sheetOpen, closeSheet } from "./sheets.js";
 import { sendVoice } from "./client.js";
 import { notice } from "./ui.js";
+import { t as tx, who, onLanguage } from "./i18n.js";
 
 export const PHONE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h3.5l2 5-2.5 1.6a11 11 0 0 0 5.9 5.9l1.6-2.5 5 2V19a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 3.5 5.1 1.5 1.5 0 0 1 5 3.5z"/></svg>`;
 export const MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="mic-slash" d="M4 4l16 16"/></svg>`;
@@ -69,7 +70,7 @@ async function openMic() {
   try {
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch {
-    notice("Couldn't use the microphone. Check that this site is allowed to use it.");
+    notice(tx("Couldn't use the microphone. Check that this site is allowed to use it."));
     return false;
   }
   audio();
@@ -226,9 +227,8 @@ export function sync() {
 
 const nameOf = token => {
   const s = state.room && state.room.seats.find(s => !s.left && deviceOf(s) === token);
-  return s ? s.name : "Someone";
+  return s ? who(s.name) : tx("Someone");
 };
-const listOf = names => names.length < 3 ? names.join(" and ") : `${names[0]} and ${names.length - 1} others`;
 
 function drawButtons(want) {
   const others = reachable() ? inCall(roster(), me()) : [], p = $("call-btn");
@@ -237,14 +237,14 @@ function drawButtons(want) {
   // In the call it opens the call sheet (sheets.js), where you hang up.
   if (want) { p.dataset.sheet = "call"; p.setAttribute("aria-controls", "call"); p.setAttribute("aria-expanded", sheetOpen("call")); }
   else { delete p.dataset.sheet; p.removeAttribute("aria-controls"); p.removeAttribute("aria-expanded"); }
-  const what = want ? "Voice call: who's in it, volume, hang up" : others.length ? "Join the voice call" : "Start a voice call";
+  const what = want ? tx("Voice call: who's in it, volume, hang up") : others.length ? tx("Join the voice call") : tx("Start a voice call");
   p.title = what;
   p.setAttribute("aria-label", what);
   const b = $("mic-btn");
   b.hidden = !want;
   b.classList.toggle("on", micOn);
   b.setAttribute("aria-pressed", micOn);
-  const label = holdToTalk() ? "Hold to talk (or hold V)" : micOn ? "Turn your microphone off" : "Turn your microphone on";
+  const label = holdToTalk() ? tx("Hold to talk (or hold V)") : micOn ? tx("Turn your microphone off") : tx("Turn your microphone on");
   b.title = label;
   b.setAttribute("aria-label", label);
 }
@@ -258,15 +258,17 @@ function drawRing(want, now) {
   const ring = !want && !declined && others.length > 0;
   $("ring").hidden = !ring;
   if (ring) {
-    $("ring-text").textContent = others.length > 1 ? `${listOf(others.map(nameOf))} are on a voice call` : `${nameOf(others[0])} is calling`;
+    const [a, b] = others.map(nameOf), n = others.length - 1;
+    $("ring-text").textContent = !n ? tx("{name} is calling", { name: a }) : n === 1 ? tx("{a} and {b} are on a voice call", { a, b })
+      : tx("{a} and {n} others are on a voice call", { a, n });
     if (!ringing) ringing = now;
     if (now - ringing < RING_SOUND && now - chirped > 3000) { chirped = now; chirp(); }
   } else ringing = 0;
 
   if (!want) { present = null; return; }
   if (present) {
-    for (const t of others) if (!present.has(t)) notice(`${nameOf(t)} joined the call`);
-    for (const t of present) if (!others.includes(t)) notice(`${nameOf(t)} left the call`);
+    for (const t of others) if (!present.has(t)) notice(tx("{name} joined the call", { name: nameOf(t) }));
+    for (const t of present) if (!others.includes(t)) notice(tx("{name} left the call", { name: nameOf(t) }));
   }
   present = new Set(others);
 }
@@ -331,10 +333,11 @@ function paint(b) {
   b.classList.toggle("muted", mute);
   b.classList.toggle("lost", !heard);
   b.classList.toggle("speaking", heard && levelOf(token) > SPEAKING);
-  b.title = mine ? (micOn ? "Your microphone is on" : "Your microphone is off")
-    : !heard ? `Can't hear ${name}: no voice connection yet`
-    : mute ? `Muted. Tap to hear ${name} again` : v.mic ? `Tap to mute ${name}` : `${name}'s microphone is off`;
+  b.title = mine ? (micOn ? tx("Your microphone is on") : tx("Your microphone is off"))
+    : !heard ? tx("Can't hear {name}: no voice connection yet", { name })
+    : mute ? tx("Muted. Tap to hear {name} again", { name }) : v.mic ? tx("Tap to mute {name}", { name }) : tx("{name}'s microphone is off", { name });
 }
+onLanguage(() => { const want = wanted(); drawButtons(want); drawRing(want, Date.now()); drawCall(want, true); });
 const drawBadges = () => { for (const b of document.querySelectorAll("[data-voice]")) paint(b); };
 
 // The call sheet: you and the others in the call, each with a volume (yours is your microphone), the
@@ -352,10 +355,10 @@ function drawCall(want, force) {
     return li;
   };
   $("call-list").replaceChildren(
-    row(me(), "You", prefControl("micgain")),
-    ...others.map(t => row(t, nameOf(t), rangeInput(RANGE, personOf(t), `Volume of ${nameOf(t)}`, v => setVolume(t, v), v => setVolume(t, v, true)))),
+    row(me(), tx("You"), prefControl("micgain")),
+    ...others.map(t => row(t, nameOf(t), rangeInput(RANGE, personOf(t), tx("Volume of {name}", { name: nameOf(t) }), v => setVolume(t, v), v => setVolume(t, v, true)))),
   );
-  if (!others.length) $("call-list").append(el("li", "note", "Nobody has picked up yet."));
+  if (!others.length) $("call-list").append(el("li", "note", tx("Nobody has picked up yet.")));
   $("call-hear").replaceChildren(prefControl("hear"));
   $("call-talk").replaceChildren(prefControl("talk"));
 }

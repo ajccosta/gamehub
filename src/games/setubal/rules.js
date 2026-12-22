@@ -12,6 +12,9 @@
 // stay, who gets an action card) or a card. The real game draws one at random (settle); the computer
 // player's search averages over every card still in the deck instead (ai.js chance).
 import { readSettings } from "../../settings.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("setubal");
 
 // Every kind of card: the numbers 0–12 (n copies of n, one 0), the modifiers, the actions.
 export const MODS = ["+2", "+4", "+6", "+8", "+10", "x2"];
@@ -23,8 +26,8 @@ export const fullDeck = () => KINDS.flatMap((k, i) => Array(COPIES[i]).fill(k));
 export const SEVEN = 7, BONUS = 15;
 
 export const SETTINGS = [
-  { key: "target", label: "Play to", def: 200, options: () => [100, 150, 200, 300].map(v => [v, `${v} points`]),
-    summary: v => v === 200 ? "" : `to ${v}` },
+  { key: "target", label: "Play to", def: 200, options: () => [100, 150, 200, 300].map(v => [v, tx("{v} points", { v })]),
+    summary: v => v === 200 ? "" : tx("to {v}", { v }) },
 ];
 
 export const clone = o => JSON.parse(JSON.stringify(o));

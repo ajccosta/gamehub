@@ -28,6 +28,10 @@ export const SHAPES = {
 export const pic = (inner, cls = "") => `<svg class="${cls}" viewBox="0 0 10 10" aria-hidden="true">${inner}</svg>`;
 export const die = (v, ring) => pic(SHAPES.die(v, ring), "ch-die-ico");
 
+// The pictures in the rules (index.js) and their translations (lang/).
+const inline = svg => `<span class="ch-inline">${svg}</span>`;
+export const RULE_PICS = { dice: inline(die(3) + die(5) + die(2) + die(6)), runner: inline(pic(SHAPES.runner("#e8473f"))), flag: inline(pic(SHAPES.flag("#2f7de1"))) };
+
 // The card icon: the middle of the board (columns 6, 7 and 8) with a marker and a runner climbing,
 // and a die in front.
 const cells = (x, n, c) => Array.from({ length: n }, (_, k) => `<rect x="${x}" y="${28 - 4 * (k + 1)}" width="5" height="3.4" rx="1" fill="${colColor(c)}"/>`).join("");

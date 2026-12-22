@@ -2,16 +2,19 @@
 // the card icon, the lobby's theme chips and the board alike. Pieces are drawn round (0, 0): place them
 // with a transform. Mallets wear their player's colour in every theme.
 import { W, H, PR, MR, mouth } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("touchhockey");
 
 // Each theme: the table, its rim, the lines (and the goal arcs at each end, the near one first), the
 // puck (with a star on it in some) and a glow round lines and pieces in the neon one.
 export const THEMES = [
-  { id: "classic", name: "Classic", table: "#f4f4f2", rim: "#c9ccd0", line: "#e28b8b", arcs: ["#e28b8b", "#e28b8b"], puck: "#23262b", ring: "#4a4f57" },
-  { id: "glow", name: "Neon", table: "#0b0b0b", rim: "#2a2a2a", line: "#3fd629", arcs: ["#ff5a1f", "#3b6bff"], puck: "#f3e02a", ring: "#fff6a0", glow: true },
-  { id: "blue", name: "Blue", table: "#5a51de", rim: "#c9ccd0", line: "#ecebff", arcs: ["#ecebff", "#ecebff"], puck: "#efd92c", ring: "#c9b61e" },
-  { id: "green", name: "Green", table: "#1fbf14", rim: "#c9ccd0", line: "#f6ea1c", arcs: ["#f6ea1c", "#f6ea1c"], puck: "#23262b", ring: "#4a4f57" },
-  { id: "doodle", name: "Doodle", table: "#fbfcff", rim: "#9db7d6", line: "#e2574c", arcs: ["#f0a326", "#f0a326"], puck: "#3e5fa8", ring: "#2c447c", star: "#e2574c", grid: "#cfdcec" },
-  { id: "space", name: "Space", table: "#08103a", rim: "#c9ccd0", line: "#2b3670", arcs: ["#c9ccd0", "#c9ccd0"], puck: "#f3d92a", ring: "#c9ae1a", star: "#1b2140", stars: "#f3d92a" },
+  { id: "classic", name: msg("Classic"), summary: msg("classic table"), table: "#f4f4f2", rim: "#c9ccd0", line: "#e28b8b", arcs: ["#e28b8b", "#e28b8b"], puck: "#23262b", ring: "#4a4f57" },
+  { id: "glow", name: msg("Neon"), summary: msg("neon table"), table: "#0b0b0b", rim: "#2a2a2a", line: "#3fd629", arcs: ["#ff5a1f", "#3b6bff"], puck: "#f3e02a", ring: "#fff6a0", glow: true },
+  { id: "blue", name: msg("Blue"), summary: msg("blue table"), table: "#5a51de", rim: "#c9ccd0", line: "#ecebff", arcs: ["#ecebff", "#ecebff"], puck: "#efd92c", ring: "#c9b61e" },
+  { id: "green", name: msg("Green"), summary: msg("green table"), table: "#1fbf14", rim: "#c9ccd0", line: "#f6ea1c", arcs: ["#f6ea1c", "#f6ea1c"], puck: "#23262b", ring: "#4a4f57" },
+  { id: "doodle", name: msg("Doodle"), summary: msg("doodle table"), table: "#fbfcff", rim: "#9db7d6", line: "#e2574c", arcs: ["#f0a326", "#f0a326"], puck: "#3e5fa8", ring: "#2c447c", star: "#e2574c", grid: "#cfdcec" },
+  { id: "space", name: msg("Space"), summary: msg("space table"), table: "#08103a", rim: "#c9ccd0", line: "#2b3670", arcs: ["#c9ccd0", "#c9ccd0"], puck: "#f3d92a", ring: "#c9ae1a", star: "#1b2140", stars: "#f3d92a" },
 ];
 export const themeOf = id => THEMES.find(t => t.id === id) || THEMES[0];
 

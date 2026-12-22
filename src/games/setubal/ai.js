@@ -9,9 +9,12 @@
 // than nothing): so a pending hit is weighed by its risk of busting, and Freeze takes that away.
 import { KINDS, MODS, SEVEN, BONUS, apply, run, drawn, targets, turnOf, points, banked, newGame } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("setubal");
 
 const STAY = 0, HIT = 1, GIVE = 10;   // moves: stay, hit, or GIVE + the seat an action card goes to
-const NAMES = { freeze: "Freeze", flip3: "Flip Three", second: "Second Chance" };
+const NAMES = { freeze: msg("Freeze"), flip3: msg("Flip Three"), second: msg("Second Chance") };
 
 const counts = cards => { const c = new Array(KINDS.length).fill(0); for (const x of cards) c[KINDS.indexOf(x)]++; return c; };
 const copyRow = r => ({ ...r, nums: r.nums.slice(), mods: r.mods.slice(), acts: r.acts.slice(), held: r.held.slice() });
@@ -152,9 +155,9 @@ export const ai = {
     return null;
   },
   describe(m, p) {
-    if (m === HIT) return "hit";
-    if (m === STAY) return "stay";
-    return `${NAMES[p.choice.card]} to ${p.players[m - GIVE].name}`;
+    if (m === HIT) return tx("hit");
+    if (m === STAY) return tx("stay");
+    return tx("{card} to {name}", { card: NAMES[p.choice.card], name: p.players[m - GIVE].name });
   },
   nets: [],
   training: {

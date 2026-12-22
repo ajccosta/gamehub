@@ -2,6 +2,9 @@
 // flat shape on a 10×10 grid, the jokers a two-colour star, the back a blue card with a diamond. The
 // card icon, the hand, the melds, the pile and the red 3s all draw from SUITS, JOKER_ART and card().
 // Nothing here is Canasta's own: any game with a standard deck can draw from it.
+import { scope } from "../../i18n.js";
+
+const { t } = scope("canasta");
 
 export const SUITS = [
   { name: "clubs", sym: "♣", ink: "#1f2633",
@@ -31,7 +34,9 @@ export const back = () => `<svg viewBox="0 0 50 70" aria-hidden="true"><rect x="
 
 // The card number used by the rules (deck * 52 + suit * 13 + rank - 1; jokers from 104) as a picture.
 export const card = c => c >= 104 ? face(0, -1) : face(c % 13 + 1, Math.floor(c % 52 / 13));
-export const cardName = c => c >= 104 ? "Joker" : RANKS[c % 13 + 1] + SUITS[Math.floor(c % 52 / 13)].sym;
+export const cardName = c => c >= 104 ? t("Joker") : RANKS[c % 13 + 1] + SUITS[Math.floor(c % 52 / 13)].sym;
+// A few cards ([rank, suit]) in a line of the rules' text (lang/ builds its keys with it too).
+export const row = cards => `<span class="cn-rule-cards">${cards.map(([r, s]) => face(r, s)).join("")}</span>`;
 
 // The home screen icon: a fanned meld of kings with a joker in it.
 const fanned = (svg, x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><svg x="-7" y="-10" width="14" height="19.6" viewBox="0 0 50 70">${svg.replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg></g>`;

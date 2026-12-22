@@ -7,6 +7,9 @@
 import { cellOf, boardOf, choices, landing, counts, deltaOf } from "./rules.js";
 import { snake, ladder, die, SQUARES, SNAKE_COLORS } from "./art.js";
 import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx } = scope("snakes");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -18,6 +21,8 @@ const CLUSTER = [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2], [0, 0], [0, -.28], 
 
 let root, board, art, panel, dice, rollBtns, hint, pieceEls = [], ctx, shown = null, queue = [], busy = false;
 let builtFor = "", hinted = null;
+
+export const diceText = list => list.length === 2 ? tx("{a} and {b}", { a: list[0], b: list[1] }) : list.join();
 
 export const view = {
   mount(stage) {
@@ -131,7 +136,7 @@ function build(g) {
     board.append(sq);
   }
   const strip = el("div", "sl-strip");
-  strip.append(el("span", null, "Start"));
+  strip.append(el("span", null, tx("Start##square")));
   board.append(strip);
   // Ladders under snakes, both between square centres.
   const at = s => { const { r, c } = spot(n, s); return [c + 0.5, r + 0.5]; };
@@ -183,7 +188,8 @@ function draw(g, { dice: rollingDice, rolling, moving }) {
     pe.classList.toggle("can", can);
     pe.classList.remove("hot");
     pe.tabIndex = can ? 0 : -1;
-    pe.setAttribute("aria-label", `${g.players[seat].name}'s counter, ${s === 0 ? "at the start" : s === B.N ? "home" : "on " + s}`);
+    const v = { name: g.players[seat].name, s };
+    pe.setAttribute("aria-label", s === 0 ? tx("{name}'s counter, at the start", v) : s === B.N ? tx("{name}'s counter, home", v) : tx("{name}'s counter, on {s}", v));
   }));
 
   // Where each counter would end up, marked with the move; moves ending on one square side by side.
@@ -199,7 +205,7 @@ function draw(g, { dice: rollingDice, rolling, moving }) {
     t.style.setProperty("--dx", list.length > 1 ? (i - (list.length - 1) / 2) * 0.42 : 0);
     t.classList.toggle("small", list.length > 1);
     setRC(t, r, col);
-    t.setAttribute("aria-label", `Move ${delta < 0 ? "back " + -delta : delta} to square ${to}`);
+    t.setAttribute("aria-label", delta < 0 ? tx("Move back {n} to square {to}", { n: -delta, to }) : tx("Move {n} to square {to}", { n: delta, to }));
     t.addEventListener("click", () => ctx.act({ type: "move", token: c }));
     const pe = pieceEls[g.turn][c], hot = on => { t.classList.toggle("hot", on); pe.classList.toggle("hot", on); };
     t.onmouseenter = () => hot(true); t.onmouseleave = () => hot(false);
@@ -217,7 +223,7 @@ function draw(g, { dice: rollingDice, rolling, moving }) {
 
   drawDice(rolling || moving ? rollingDice : g.dice ?? (g.last && g.last.dice), rolling, g.dice === null);
   drawRolls(counts(B), live && g.dice === null);
-  hint.textContent = !live || !g.dice ? "" : "Pick a counter: tap it, or where it ends up";
+  hint.textContent = !live || !g.dice ? "" : tx("Pick a counter: tap it, or where it ends up");
   panel.style.setProperty("--pc", g.done ? "var(--line)" : g.players[g.turn].color);
 }
 
@@ -228,7 +234,7 @@ function drawRolls(list, on) {
     rollBtns.dataset.key = key;
     rollBtns.replaceChildren(...list.map(count => {
       const b = el("button", "sl-roll");
-      b.innerHTML = `<span class="sl-roll-dice">${die(count === 1 ? 1 : 5).repeat(count)}</span>Roll ${["", "one die", "two dice"][count]}`;
+      b.innerHTML = `<span class="sl-roll-dice">${die(count === 1 ? 1 : 5).repeat(count)}</span>${count === 1 ? tx("Roll one die") : tx("Roll two dice")}`;
       b.addEventListener("click", () => ctx.act({ type: "roll", count }));
       return b;
     }));
@@ -249,5 +255,5 @@ function drawDice(values, rolling, spent, colors) {
     d.classList.remove("rolling");
     if (rolling) { void d.offsetWidth; d.style.setProperty("--k", k); d.classList.add("rolling"); }
   });
-  dice.setAttribute("aria-label", values ? `Dice: ${values.join(" and ")}` : "Dice not rolled");
+  dice.setAttribute("aria-label", values ? tx("Dice: {dice}", { dice: diceText(values) }) : tx("Dice not rolled"));
 }

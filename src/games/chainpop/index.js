@@ -3,6 +3,8 @@ import { SETTINGS, MODS, OPENERS, opener, openersFor, dropsFor, newGame, play, c
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope, many } from "../../i18n.js";
+const { t, msg } = scope("chainpop");
 
 // Out of the game, and if it was on time, marked so the strip can say so.
 function knockOut(g, seat, now, flagged) {
@@ -31,7 +33,7 @@ export default {
     "A blob that reaches the pop count <b>bursts</b>, throwing a dot to each neighbouring square and taking it over. Bursts chain.",
     "Lose all your blobs and you're out. The <b>last player standing</b> wins.",
     "With a clock on, running out of time knocks you out.",
-    ...OPENERS.map(r => `<b>${r.type[0].toUpperCase() + r.type.slice(1)}</b>: ${r.hint}`),
+    ...OPENERS.map(r => `<b>${r.type[0].toUpperCase() + r.type.slice(1)}</b>: ${r.hint.k}`),
     ...MODS.map(m => `${m.icon} <b>${m.name}</b> (modifier): ${m.hint}`),
   ],
   settings: SETTINGS,
@@ -54,11 +56,11 @@ export default {
   turnOf: g => g.winner === -1 ? g.turn : -1,
   score: (g, i) => g.players[i].moved ? String(counts(g)[i]) : "–",
   clock: (g, i, now) => g.clock && (!g.players[i].out || g.players[i].flagged) ? clockLeft(g, i, now) : null,
-  note: (g, i) => g.players[i].flagged ? "out of time" : "",
+  note: (g, i) => g.players[i].flagged ? t("out of time") : "",
   status(g, ctx) {
-    if (g.winner !== -1) return "Game over";
+    if (g.winner !== -1) return t("Game over");
     const line = turnLine(g, ctx), left = g.mods && g.mods.shrink && g.size - 2 * (g.ring + 1) >= 2 ? g.shrinkAt - g.moves : 0;
-    return left ? `${line} · ⏳ edge falls in ${left} move${left > 1 ? "s" : ""}` : line;
+    return left ? t("{line} · ⏳ edge falls in {n} {n|move|moves}", { line, n: left }) : line;
   },
   result: g => g.winner === -1 ? null : { winners: g.winner >= 0 ? [g.winner] : [] },
   view,
@@ -69,12 +71,16 @@ export default {
 function turnLine(g, ctx) {
   const cur = g.players[g.turn], you = ctx.you(g.turn);
   if (!ctx.mine.includes(g.turn)) {
-    const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out) ? "You're out. " : "";
-    return `${out}Waiting for ${cur.name}…`;
+    const out = ctx.mine.length && ctx.mine.every(i => g.players[i].out);
+    return out ? t("You're out. Waiting for {name}…", { name: cur.name }) : t("Waiting for {name}…", { name: cur.name });
   }
-  const whose = `${you ? "Your" : cur.name + "'s"} turn: `, opens = openersFor(g);
-  if (opens.length && !g.cells.some((_, i) => canPlay(g, i))) return whose + opens.map(r => r.label.toLowerCase()).join(" or ");
-  const or = opens.map(r => ` or ${r.type}`).join(""), owner = dropsFor(g);
-  if (owner !== g.turn) return `${whose}drop ${g.players[owner].name}'s first blob on any empty square`;
-  return whose + (cur.moved ? `tap one of ${you ? "your" : "their"} blobs` : "drop a blob on any empty square") + or;
+  const opens = openersFor(g), owner = dropsFor(g);
+  const say = (...options) => {
+    const what = many(options, t(" or "));
+    return you ? t("Your turn: {what}", { what }) : t("{name}'s turn: {what}", { name: cur.name, what });
+  };
+  if (opens.length && !g.cells.some((_, i) => canPlay(g, i))) return say(...opens.map(r => r.ask));
+  if (owner !== g.turn) return say(msg("drop {name}'s first blob on any empty square", { name: g.players[owner].name }));
+  const move = !cur.moved ? msg("drop a blob on any empty square") : you ? msg("tap one of your blobs") : msg("tap one of their blobs");
+  return say(move, ...opens.map(r => r.word));
 }

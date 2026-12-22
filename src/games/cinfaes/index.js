@@ -4,6 +4,9 @@ import { ICON, die, boxPic } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
+
+const { t, tr } = scope("cinfaes");
 
 const inline = svg => `<span class="cf-inline">${svg}</span>`;
 const box = id => inline(boxPic(boxById(id)));
@@ -32,21 +35,25 @@ export default {
   turnOf: g => g.done ? -1 : g.turn,
   score: (g, i) => String(total(g, i)),
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     const p = g.players[g.turn], l = g.last;
     let before = "";
-    if (l && l.type === "score") before = `${ctx.you(l.seat) ? "You" : g.players[l.seat].name} scored ${l.pts + l.extra} in ${boxById(l.box).name.toLowerCase()}. `;
-    if (!ctx.mine.includes(g.turn)) return `${before}Waiting for ${p.name}…`;
-    const who = ctx.you(g.turn) ? "Your" : p.name + "'s";
-    if (!g.dice) return `${before}${who} turn: roll`;
-    return `${who} turn: ${g.rolls < MAX_ROLLS ? "keep dice and roll again, or pick a box" : "pick a box"}`;
+    if (l && l.type === "score") {
+      const n = l.pts + l.extra, box = tr(boxById(l.box).name).toLowerCase();
+      before = ctx.you(l.seat) ? t("You scored {n} in {box}. ", { n, box }) : t("{name} scored {n} in {box}. ", { name: g.players[l.seat].name, n, box });
+    }
+    if (!ctx.mine.includes(g.turn)) return before + t("Waiting for {name}…", { name: p.name });
+    const yours = ctx.you(g.turn), name = p.name;
+    if (!g.dice) return before + (yours ? t("Your turn: roll") : t("{name}'s turn: roll", { name }));
+    if (g.rolls < MAX_ROLLS) return yours ? t("Your turn: keep dice and roll again, or pick a box") : t("{name}'s turn: keep dice and roll again, or pick a box", { name });
+    return yours ? t("Your turn: pick a box") : t("{name}'s turn: pick a box", { name });
   },
   result(g) {
     if (!g.done) return null;
     const ranked = g.players.map((p, i) => i).sort((a, b) => g.players[a].out - g.players[b].out || total(g, b) - total(g, a));
     return {
       winners: g.winners,
-      lines: ranked.map(i => `${g.players[i].name}: ${total(g, i)}${g.players[i].out ? " (left)" : ""}`),
+      lines: ranked.map(i => t("{name}: {n}", { name: g.players[i].name, n: total(g, i) }) + (g.players[i].out ? t(" (left)") : "")),
     };
   },
   view,

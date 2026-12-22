@@ -13,6 +13,7 @@
 // which is what makes the computer weigh pushing on against stopping.
 import { COLS, HEIGHTS, RUNNERS, options, advance, commit, claimsOf, newGame } from "./rules.js";
 import { tanh } from "../../ai/net.js";
+import { scope } from "../../i18n.js";
 
 const ROLL = 0, STOP = 1, PICK = 2;
 
@@ -153,6 +154,7 @@ export function order(p, list) {
   return list.map(m => [gain(m), m]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
 }
 
+const { t: tx } = scope("cantanhede");
 export const ai = {
   encode, moves, play, chance, turn, result, hash, evaluate, order,
   action: (m, p) => m === ROLL ? { type: "roll" } : m === STOP ? { type: "stop" } : { type: "pick", i: m - PICK },
@@ -164,9 +166,11 @@ export const ai = {
     return null;
   },
   describe(m, p) {
-    if (m === ROLL) return "roll on";
-    if (m === STOP) return "stop";
-    return p && p.opts ? p.opts[m - PICK].join(" and ") : "pick";
+    if (m === ROLL) return tx("roll on");
+    if (m === STOP) return tx("stop");
+    if (!p || !p.opts) return tx("pick");
+    const [a, b] = p.opts[m - PICK];
+    return b ? tx("{a} and {b}", { a, b }) : String(a);
   },
   nets: [],
   training: {

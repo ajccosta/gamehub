@@ -3,6 +3,9 @@ import { newGame, act, removePlayer, movable, offCount, PIECES } from "./rules.j
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
+
+const { t } = scope("ur");
 
 export default {
   id: "ur",
@@ -32,21 +35,21 @@ export default {
   turnOf: g => g.done ? -1 : g.turn,
   score: (g, i) => `${offCount(g, i)}/${PIECES}`,
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     const p = g.players[g.turn], mine = ctx.mine.includes(g.turn), l = g.last;
-    const name = i => ctx.you(i) ? "You" : g.players[i].name;
-    const before = l && l.type === "roll" && l.pass ? `${name(l.seat)} rolled ${l.roll}: no move. `
-      : l && l.type === "move" && l.again && l.seat === g.turn ? "Rosette! " : "";
-    if (!mine) return `${before}Waiting for ${p.name}…`;
-    if (g.roll === null) return `${before}${ctx.you(g.turn) ? "Your" : p.name + "'s"} turn: roll the dice`;
-    return `Rolled ${g.roll}: move a piece${movable(g).length === 1 ? " (one choice)" : ""}`;
+    const before = l && l.type === "roll" && l.pass
+      ? (ctx.you(l.seat) ? t("You rolled {n}: no move. ", { n: l.roll }) : t("{name} rolled {n}: no move. ", { name: g.players[l.seat].name, n: l.roll }))
+      : l && l.type === "move" && l.again && l.seat === g.turn ? t("Rosette! ") : "";
+    if (!mine) return before + t("Waiting for {name}…", { name: p.name });
+    if (g.roll === null) return before + (ctx.you(g.turn) ? t("Your turn: roll the dice") : t("{name}'s turn: roll the dice", { name: p.name }));
+    return movable(g).length === 1 ? t("Rolled {n}: move a piece (one choice)", { n: g.roll }) : t("Rolled {n}: move a piece", { n: g.roll });
   },
   result(g) {
     if (!g.done) return null;
     const ranked = g.players.map((p, i) => [p, i]).sort((a, b) => offCount(g, b[1]) - offCount(g, a[1]));
     return {
       winners: g.winner >= 0 ? [g.winner] : [],
-      lines: ranked.map(([p, i]) => `${p.name}: ${offCount(g, i)} of ${PIECES} borne off${p.out ? " (left)" : ""}`),
+      lines: ranked.map(([p, i]) => t("{name}: {n} of {total} borne off", { name: p.name, n: offCount(g, i), total: PIECES }) + (p.out ? t(" (left)") : "")),
     };
   },
   view,

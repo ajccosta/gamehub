@@ -4,6 +4,7 @@
 //
 // The app offers `GameHubApp` (android/java/…/Bridge.java) and calls back on `window.hubApp`.
 import { el } from "./utils.js";
+import { t, tr, msg, onLanguage } from "./i18n.js";
 
 const native = globalThis.GameHubApp || null;
 export const inApp = !!native;
@@ -30,9 +31,9 @@ export function readRelease(json) {
 export function offerFor({ have, android, release, room }) {
   if (!release) return null;
   if (have !== null) return release.version > have
-    ? { title: "A new version is ready", note: "Your browser downloads it; open the file to update.", button: "Get the update", url: release.url } : null;
-  return android ? { title: "Get the Android app", note: "Every game in one app. Against the computer or on one phone, it works offline.",
-    button: "Download", url: release.url, ...(room && { room }) } : null;
+    ? { title: msg("A new version is ready"), note: msg("Your browser downloads it; open the file to update."), button: msg("Get the update"), url: release.url } : null;
+  return android ? { title: msg("Get the Android app"), note: msg("Every game in one app. Against the computer or on one phone, it works offline."),
+    button: msg("Download"), url: release.url, ...(room && { room }) } : null;
 }
 
 // A link that opens the app at `hash` (a room's code), or comes back to `page` where it isn't installed.
@@ -112,16 +113,19 @@ export async function offerApp(card, room) {
   const o = offerFor({ have: native ? native.version() : null, android, release, room });
   card.hidden = !o;
   if (!o) return;
-  const icon = el("img"), text = el("div"), get = el("button", "small", o.button);
-  icon.src = "icon.svg"; icon.alt = "";
-  get.type = "button";
-  get.onclick = () => openOutside(o.url) || location.assign(o.url);
-  text.append(el("b", null, o.title), el("p", "note", o.note));
-  card.replaceChildren(icon, text, get);
-  if (o.room) {
-    const go = el("button", "ghost small", "Open this room in the app");
+  const draw = () => {
+    const icon = el("img"), text = el("div"), get = el("button", "small", tr(o.button));
+    icon.src = "icon.svg"; icon.alt = "";
+    get.type = "button";
+    get.onclick = () => openOutside(o.url) || location.assign(o.url);
+    text.append(el("b", null, tr(o.title)), el("p", "note", tr(o.note)));
+    card.replaceChildren(icon, text, get);
+    if (!o.room) return;
+    const go = el("button", "ghost small", t("Open this room in the app"));
     go.type = "button";
     go.onclick = () => location.assign(appLink(o.room, location.href));
     card.append(go);
-  }
+  };
+  onLanguage(draw);
+  draw();
 }

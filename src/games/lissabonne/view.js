@@ -3,6 +3,9 @@
 import { TILES, spots, claimable, key } from "./rules.js";
 import { el } from "../../utils.js";
 import { camera } from "../camera.js";
+import { scope } from "../../i18n.js";
+
+const { t: tx, tr } = scope("lissabonne");
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -11,6 +14,11 @@ const svg = (tag, attrs = {}) => {
   return e;
 };
 const T = 100; // a tile, in map units
+
+const PUT = {
+  city: () => tx("Put a follower on the city"), road: () => tx("Put a follower on the road"),
+  cloister: () => tx("Put a follower on the cloister"), field: () => tx("Put a follower on the field"),
+};
 
 // ---- Tile art -----------------------------------------------------------------------------------
 const CORNER = [[0, 0], [T, 0], [T, T], [0, T]];  // the corner each side (N E S W) starts at, clockwise
@@ -101,7 +109,7 @@ export const view = {
     preview = null; handR = 0; seen = "";
     const root = el("div", "lb");
     ui.wrap = el("div", "lb-mapwrap");
-    ui.map = svg("svg", { class: "lb-map", role: "img", "aria-label": "The map" });
+    ui.map = svg("svg", { class: "lb-map", role: "img", "aria-label": tx("The map") });
     const defs = svg("defs");
     for (const t of Object.values(TILES)) defs.append(tileArt(t));
     ui.layer = svg("g");
@@ -125,7 +133,7 @@ export const view = {
     cam.show(bounds(g));
     drawBoard(g, ctx, mine);
     drawHand(g, ctx, mine);
-    ui.log.replaceChildren(...g.log.slice(-5).reverse().map(t => el("li", null, t)));
+    ui.log.replaceChildren(...g.log.slice(-5).reverse().map(line => el("li", null, tr(line))));
   },
 };
 
@@ -150,7 +158,7 @@ function drawBoard(g, ctx, mine) {
       const on = preview && preview.x === s.x && preview.y === s.y;
       if (on) L.append(place(g.tile, s.x, s.y, preview.r));
       const r = svg("rect", { x: s.x * T + 3, y: s.y * T + 3, width: T - 6, height: T - 6, class: "lb-spot" + (on ? " on" : ""), tabindex: 0, role: "button",
-        "aria-label": on ? "Turn the tile" : `Try the tile here` });
+        "aria-label": on ? tx("Turn the tile") : tx("Try the tile here") });
       const pick = () => {
         if (on) preview.r = s.turns[(s.turns.indexOf(preview.r) + 1) % s.turns.length];
         else preview = { x: s.x, y: s.y, r: s.turns.includes(handR) ? handR : s.turns[0] };
@@ -166,7 +174,7 @@ function drawBoard(g, ctx, mine) {
     const [x, y] = g.placed.split(",").map(Number), cell = g.board[g.placed], tile = TILES[cell.k];
     for (const f of claimable(g)) {
       const [ax, ay] = turn(anchor(tile, f), cell.r);
-      const c = svg("circle", { cx: x * T + ax, cy: y * T + ay, r: 11, class: "lb-target", tabindex: 0, role: "button", "aria-label": `Put a follower on the ${tile.features[f].t}` });
+      const c = svg("circle", { cx: x * T + ax, cy: y * T + ay, r: 11, class: "lb-target", tabindex: 0, role: "button", "aria-label": PUT[tile.features[f].t]() });
       c.style.setProperty("--c", g.players[g.turn].color);
       const go = () => ctx.act({ type: "follow", f });
       c.addEventListener("click", go);
@@ -179,34 +187,34 @@ function drawBoard(g, ctx, mine) {
 function drawHand(g, ctx, mine) {
   const h = ui.hand;
   h.replaceChildren();
-  if (g.done) { h.append(el("p", "note", "The tiles have run out.")); return; }
+  if (g.done) { h.append(el("p", "note", tx("The tiles have run out."))); return; }
   const p = g.players[g.turn];
   if (g.phase === "follow") {
-    h.append(el("p", "lb-hint", mine ? "Tap a circle on your tile to put a follower there." : `${p.name} is deciding on a follower.`));
-    if (mine) { const b = el("button", "ghost", "No follower"); b.addEventListener("click", () => ctx.act({ type: "follow", f: -1 })); h.append(b); }
+    h.append(el("p", "lb-hint", mine ? tx("Tap a circle on your tile to put a follower there.") : tx("{name} is deciding on a follower.", { name: p.name })));
+    if (mine) { const b = el("button", "ghost", tx("No follower")); b.addEventListener("click", () => ctx.act({ type: "follow", f: -1 })); h.append(b); }
     return;
   }
   const r = preview ? preview.r : handR;
-  const pic = svg("svg", { viewBox: `0 0 ${T} ${T}`, class: "lb-tile", role: "img", "aria-label": "The tile drawn" });
+  const pic = svg("svg", { viewBox: `0 0 ${T} ${T}`, class: "lb-tile", role: "img", "aria-label": tx("The tile drawn") });
   pic.append(place(g.tile, 0, 0, r));
   pic.style.setProperty("--c", p.color);
   const row = el("div", "lb-handrow");
   row.append(pic);
   if (mine) {
     const btns = el("div", "lb-btns");
-    const rot = el("button", "ghost", "Turn ⟳");
+    const rot = el("button", "ghost", tx("Turn ⟳"));
     rot.addEventListener("click", () => {
       if (preview) { const s = spots(g, g.tile).find(s => s.x === preview.x && s.y === preview.y); preview.r = s.turns[(s.turns.indexOf(preview.r) + 1) % s.turns.length]; handR = preview.r; }
       else handR = (handR + 1) % 4;
       redraw();
     });
-    const ok = el("button", null, "Place");
+    const ok = el("button", null, tx("Place"));
     ok.disabled = !preview;
     ok.addEventListener("click", () => { if (preview) ctx.act({ type: "place", ...preview }); });
     btns.append(rot, ok);
     row.append(btns);
   }
-  h.append(row, el("p", "lb-hint", mine ? (preview ? "Tap the tile on the map to turn it, then Place." : "Tap a glowing square to try the tile there.") : `${p.name}'s tile`));
+  h.append(row, el("p", "lb-hint", mine ? (preview ? tx("Tap the tile on the map to turn it, then Place.") : tx("Tap a glowing square to try the tile there.")) : tx("{name}'s tile", { name: p.name })));
 }
 
 // The map's extent with a free square around it, in map units.

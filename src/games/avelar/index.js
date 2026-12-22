@@ -6,8 +6,20 @@ import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
+import { scope } from "../../i18n.js";
 
+const { t, tr } = scope("avelar");
 const name = (g, i) => g.players[i].name;
+// The result's title for each end the rules store (g.why). A game saved before those were msgs has the
+// text itself, which for a found Merlin isn't here.
+const FOUND = "The Assassin found {role}.";
+const ENDS = {
+  "Five teams in a row were turned down.": () => t("Evil wins: five teams in a row were turned down"),
+  "Three quests failed.": () => t("Evil wins: three quests failed"),
+  "Three quests succeeded.": () => t("Good wins: three quests succeeded"),
+  [FOUND]: g => t("Evil wins: the Assassin found {role}", { role: tr(ROLES[g.roles[g.named]].name) }),
+  "Three quests succeeded, and the Assassin missed Merlin.": () => t("Good wins: three quests succeeded, and the Assassin missed Merlin"),
+};
 
 export default {
   id: "avelar",
@@ -34,15 +46,15 @@ export default {
   score: () => "",
   stillBoard: true,
   status(g, ctx) {
-    if (g.done) return "Game over";
+    if (g.done) return t("Game over");
     const waiting = pending(g), mine = waiting.some(i => ctx.mine.includes(i) && !(ctx.seats[i] && ctx.seats[i].ai));
-    const q = `Quest ${g.quest + 1}`;
+    const q = g.quest + 1;
     switch (g.phase) {
-      case "team": return mine ? `${q}: pick ${g.sizes[g.quest]} players for the team` : `${q}: ${name(g, g.leader)} is picking a team…`;
-      case "vote": return mine ? `${q}: approve or reject the team` : `${q}: voting on the team (${waiting.length} to go)…`;
-      case "quest": return mine ? `${q}: play your quest card` : `${q}: the team is on the quest…`;
-      case "lady": return mine ? "Lady of the Lake: look at a player's side" : `${name(g, g.lady)} uses the Lady of the Lake…`;
-      case "assassin": return mine ? "Good won three quests: name Merlin" : `The Assassin, ${name(g, assassinSeat(g))}, is looking for Merlin…`;
+      case "team": return mine ? t("Quest {q}: pick {n} players for the team", { q, n: g.sizes[g.quest] }) : t("Quest {q}: {name} is picking a team…", { q, name: name(g, g.leader) });
+      case "vote": return mine ? t("Quest {q}: approve or reject the team", { q }) : t("Quest {q}: voting on the team ({n} to go)…", { q, n: waiting.length });
+      case "quest": return mine ? t("Quest {q}: play your quest card", { q }) : t("Quest {q}: the team is on the quest…", { q });
+      case "lady": return mine ? t("Lady of the Lake: look at a player's side") : t("{name} uses the Lady of the Lake…", { name: name(g, g.lady) });
+      case "assassin": return mine ? t("Good won three quests: name Merlin") : t("The Assassin, {name}, is looking for Merlin…", { name: name(g, assassinSeat(g)) });
     }
     return "";
   },
@@ -52,8 +64,11 @@ export default {
     const won = winners(g), order = [...won, ...g.players.map((_, i) => i).filter(i => !won.includes(i))];
     return {
       winners: won,
-      title: `${g.winner === "good" ? "Good" : "Evil"} wins: ${g.why.charAt(0).toLowerCase()}${g.why.slice(1, -1)}`,
-      lines: order.map(i => `${g.players[i].name}: ${ROLES[g.roles[i]].name} (${sideOf(g, i)})${g.players[i].out ? " (left)" : ""}`),
+      title: (ENDS[g.why.k || g.why] || ENDS[FOUND])(g),
+      lines: order.map(i => {
+        const v = { name: name(g, i), role: tr(ROLES[g.roles[i]].name), side: sideOf(g, i) === "good" ? t("good") : t("evil") };
+        return g.players[i].out ? t("{name}: {role} ({side}) (left)", v) : t("{name}: {role} ({side})", v);
+      }),
     };
   },
   view,

@@ -4,22 +4,26 @@
 // keeping any you like between rolls, then spend what you rolled on roads, settlements, cities and
 // knights. Building nothing costs 2 points. After the last round the highest total wins.
 
+import { scope } from "../../i18n.js";
+
+const { t: tx, msg } = scope("charlatan");
+
 export const RES = ["ore", "grain", "wool", "lumber", "brick", "gold"];
 export const RES_INFO = {
-  ore: { icon: "⛰️", label: "Ore", color: "#8c94a6" },
-  grain: { icon: "🌾", label: "Grain", color: "#e8c547" },
-  wool: { icon: "🐑", label: "Wool", color: "#9bd46a" },
-  lumber: { icon: "🪵", label: "Lumber", color: "#3f9b57" },
-  brick: { icon: "🧱", label: "Brick", color: "#d0683f" },
-  gold: { icon: "🪙", label: "Gold", color: "#f2b417" },
+  ore: { icon: "⛰️", label: msg("Ore"), color: "#8c94a6" },
+  grain: { icon: "🌾", label: msg("Grain"), color: "#e8c547" },
+  wool: { icon: "🐑", label: msg("Wool"), color: "#9bd46a" },
+  lumber: { icon: "🪵", label: msg("Lumber"), color: "#3f9b57" },
+  brick: { icon: "🧱", label: msg("Brick"), color: "#d0683f" },
+  gold: { icon: "🪙", label: msg("Gold"), color: "#f2b417" },
 };
 
 // Every kind of building in one table: the view, the cost legend and the rules all read it.
 export const BUILDINGS = {
-  road: { label: "Road", cost: { lumber: 1, brick: 1 } },
-  settlement: { label: "Settlement", cost: { lumber: 1, brick: 1, wool: 1, grain: 1 } },
-  city: { label: "City", cost: { ore: 3, grain: 2 } },
-  knight: { label: "Knight", cost: { ore: 1, wool: 1, grain: 1 } },
+  road: { label: msg("Road"), cost: { lumber: 1, brick: 1 } },
+  settlement: { label: msg("Settlement"), cost: { lumber: 1, brick: 1, wool: 1, grain: 1 } },
+  city: { label: msg("City"), cost: { ore: 3, grain: 2 } },
+  knight: { label: msg("Knight"), cost: { ore: 1, wool: 1, grain: 1 } },
 };
 export const GOLD_TRADE = 2;   // gold dice per resource of your choice
 export const IDLE_PENALTY = -2;
@@ -74,11 +78,11 @@ const rngFor = (g, rng) => typeof rng === "function" ? rng : seeded(g, rng);
 
 export const SETTINGS = [
   { key: "rounds", label: "Rounds", def: 15,
-    options: () => [[5, "5 (quick)"], [10, "10"], [15, "15 (classic)"], [20, "20"]],
-    summary: v => `${v} rounds` },
+    options: () => [[5, tx("5 (quick)")], [10, "10"], [15, tx("15 (classic)")], [20, "20"]],
+    summary: v => tx("{n} rounds", { n: v }) },
   { key: "penalty", label: "Idle turn", def: 1,
-    options: () => [[1, `${IDLE_PENALTY} points`], [0, "No penalty"]],
-    summary: v => v ? "" : "no idle penalty" },
+    options: () => [[1, tx("{n} points", { n: IDLE_PENALTY })], [0, tx("No penalty")]],
+    summary: v => v ? "" : tx("no idle penalty") },
 ];
 
 function freshTurn() {

@@ -2,6 +2,9 @@
 // deck, the action buttons and the rules all draw from CARDS, so a card looks the same everywhere and
 // a new kind is one entry.
 import { KINDS } from "./rules.js";
+import { scope } from "../../i18n.js";
+
+const { msg, tr } = scope("setubal");
 
 // Numbers in a wheel of colours, the modifiers on gold, the actions each on their own.
 const HUES = ["#8a8f9c", "#7a5c3e", "#c0392b", "#d35400", "#e0a100", "#7cab2e", "#2e9e5b", "#169c9c",
@@ -24,12 +27,12 @@ export const CARDS = Object.fromEntries(KINDS.map(k => {
   if (typeof k === "number") return [k, { bg: "#fffaf0", ink: HUES[k], label: String(k), name: String(k) }];
   if (k[0] === "+" || k === "x2") return [k, { bg: GOLD, ink: GOLD_INK, label: k === "x2" ? "×2" : k, name: k === "x2" ? "×2" : k }];
   return [k, {
-    freeze: { bg: "#dff1ff", ink: "#1f6fb2", glyph: GLYPHS.freeze, name: "Freeze" },
-    flip3: { bg: "#f1e6ff", ink: "#7a3db8", glyph: GLYPHS.flip3, name: "Flip Three" },
-    second: { bg: "#ffe3ec", ink: "#d6336c", glyph: GLYPHS.second, name: "Second Chance" },
+    freeze: { bg: "#dff1ff", ink: "#1f6fb2", glyph: GLYPHS.freeze, name: msg("Freeze") },
+    flip3: { bg: "#f1e6ff", ink: "#7a3db8", glyph: GLYPHS.flip3, name: msg("Flip Three") },
+    second: { bg: "#ffe3ec", ink: "#d6336c", glyph: GLYPHS.second, name: msg("Second Chance") },
   }[k]];
 }));
-export const cardName = c => CARDS[c].name;
+export const cardName = c => tr(CARDS[c].name);
 
 // A card's shapes on the 10×14 grid (no <svg>), for placing inside other pictures.
 export function cardShapes(c) {
@@ -50,6 +53,8 @@ export const backShapes = `<rect x=".3" y=".3" width="9.4" height="13.4" rx="1.4
 const svg = (inner, cls) => `<svg class="${cls}" viewBox="0 0 10 14" aria-hidden="true">${inner}</svg>`;
 export const card = (c, cls = "st-card") => svg(cardShapes(c), cls);
 export const back = (cls = "st-card") => svg(backShapes, cls);
+// A few cards in a line of the rules (index.js) and its translations (lang/).
+export const row = cards => `<span class="st-rule-cards">${cards.map(c => card(c, "st-card small")).join("")}</span>`;
 
 // The card icon: a hand of four cards fanned out, the deck behind.
 export const icon = `<svg viewBox="0 0 30 22" aria-hidden="true">

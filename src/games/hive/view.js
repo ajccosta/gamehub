@@ -5,6 +5,9 @@ import { BUGS, placeable, placeSpots, moveTargets, parse, top } from "./rules.js
 import { BUG_ART, SIDES, hexPoints, tile } from "./art.js";
 import { el } from "../../utils.js";
 import { camera } from "../camera.js";
+import { scope, who } from "../../i18n.js";
+
+const { t: tx } = scope("hive");
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -24,7 +27,7 @@ export const view = {
     ui = {}; sel = null; shownSeq = null; pcs = new Map(); animUntil = 0;
     const root = el("div", "hv");
     const wrap = el("div", "hv-mapwrap");
-    ui.map = svg("svg", { class: "hv-map", role: "img", "aria-label": "The hive" });
+    ui.map = svg("svg", { class: "hv-map", role: "img", "aria-label": tx("The hive") });
     ui.marks = svg("g"); ui.pieces = svg("g"); ui.targets = svg("g");
     ui.map.append(ui.marks, ui.pieces, ui.targets);
     ui.zoom = el("div", "hv-zoom");
@@ -65,7 +68,7 @@ function draw() {
   for (const k of spots) {
     const [x, y] = xy(k), lift = g.board[k] ? g.board[k].length * LIFT : 0;
     const t = svg("polygon", { points: hexPoints(x, y - lift, R * .86), class: "hv-target", tabindex: 0, role: "button",
-      "aria-label": `${sel.bug ? "Place" : "Move"} here` });
+      "aria-label": sel.bug ? tx("Place here") : tx("Move here") });
     t.style.setProperty("--pc", g.players[g.turn].color);
     const go = () => ctx.act(sel.bug ? { type: "place", bug: sel.bug, to: k } : { type: "move", from: sel.from, to: k });
     t.addEventListener("click", go);
@@ -97,7 +100,8 @@ function drawPieces(g) {
     e.classList.toggle("on", !!(sel && sel.from === k && isTop));
     e.classList.toggle("new", isNew && shownSeq !== null && g.last && g.last.to === k);
     e.tabIndex = can ? 0 : -1;
-    e.setAttribute("aria-label", `${g.players[p[0]].name}'s ${BUGS[p[1]].name}${lvl ? " on top of the hive" : ""}`);
+    e.setAttribute("aria-label", lvl ? tx("{name}'s {bug} on top of the hive", { name: g.players[p[0]].name, bug: BUGS[p[1]].name })
+      : tx("{name}'s {bug}", { name: g.players[p[0]].name, bug: BUGS[p[1]].name }));
   }
   for (const [id, e] of pcs) if (!seen.has(id)) { e.remove(); pcs.delete(id); }
 }
@@ -130,14 +134,14 @@ function drawSide(g) {
   ui.side.replaceChildren(...seats.map(seat => {
     const box = el("div", "hv-hand" + (seat === g.turn && !g.done ? " turn" : ""));
     box.style.setProperty("--pc", g.players[seat].color);
-    box.append(el("div", "hv-name", g.players[seat].name));
+    box.append(el("div", "hv-name", who(g.players[seat].name)));
     const row = el("div", "hv-bugs");
     for (const [bug, n] of Object.entries(g.hand[seat])) {
       const b = el("button", "hv-bug ghost");
       b.type = "button";
       b.innerHTML = tile(bug, seat);
       b.append(el("span", "hv-count", n ? "×" + n : ""));
-      b.title = `${BUGS[bug].name}: ${n} left`;
+      b.title = tx("{bug}: {n} left", { bug: BUGS[bug].name, n });
       const ok = seat === g.turn && can.includes(bug);
       b.disabled = !ok;
       b.classList.toggle("empty", !n);
@@ -149,7 +153,7 @@ function drawSide(g) {
     return box;
   }));
   if (live()) {
-    const hint = el("p", "hv-hint note", sel ? "Tap a dashed cell." : can.length ? "Pick a bug from your hand, or one of your pieces to move it." : "Tap one of your pieces to move it.");
+    const hint = el("p", "hv-hint note", sel ? tx("Tap a dashed cell.") : can.length ? tx("Pick a bug from your hand, or one of your pieces to move it.") : tx("Tap one of your pieces to move it."));
     ui.side.append(hint);
   }
 }

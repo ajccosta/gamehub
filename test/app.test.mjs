@@ -25,9 +25,9 @@ test("signin.html sends an app's answer back to it, and any other to the page", 
   const run = hash => {
     const kept = {}, went = [];
     const location = { hash, search: "", pathname: "/gamehub/signin.html", set href(u) { went.push(u); }, replace(u) { went.push(u); } };
-    vm.runInNewContext(script, { location, URLSearchParams, setTimeout() {}, history: { replaceState() {} },
+    vm.runInNewContext(script, { location, navigator: { language: "pt-PT" }, URLSearchParams, setTimeout() {}, history: { replaceState() {} },
       localStorage: { getItem: () => null, setItem: (k, v) => { kept[k] = v; } },
-      document: { querySelector: () => ({ replaceChildren() {} }), createElement: () => ({}) } });
+      document: { documentElement: {}, querySelector: () => ({ replaceChildren() {} }), createElement: () => ({}) } });
     return { kept, went };
   };
   const app = run("#state=app.x1&id_token=a.b-c_d");

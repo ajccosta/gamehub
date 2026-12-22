@@ -6,6 +6,12 @@ import { ROLES, knowledge, sideOf, allowed } from "./roles.js";
 import { pending, assassinSeat } from "./rules.js";
 import { card, back, token } from "./art.js";
 import { el } from "../../utils.js";
+import { scope, who, many } from "../../i18n.js";
+
+const { t, tr } = scope("avelar");
+// What a player can know of another (roles.js knowledge), as shown.
+const KNOWN = { evil: () => t("evil"), "Merlin or Morgana": () => t("Merlin or Morgana"), "the other Lancelot": () => t("the other Lancelot"),
+  "looks good": () => t("looks good"), "looks evil": () => t("looks evil") };
 
 let root, ui = {};
 let pick = [];      // seats the leader on this device has picked for the team
@@ -22,7 +28,7 @@ function viewpoint(g, ctx) {
   return want === shown ? { me: want } : { me: null, curtain: want };
 }
 
-const names = (g, list) => list.map(i => g.players[i].name).join(", ");
+const names = (g, list) => many(list.map(i => g.players[i].name), ", ");
 const button = (html, cls, on) => { const b = el("button", cls); b.innerHTML = html; b.onclick = on; return b; };
 
 export const view = {
@@ -60,14 +66,14 @@ export const view = {
       seat.innerHTML = open ? card(g.roles[i], ROLES[g.roles[i]].team) : back();
       const tokens = el("span", "av-toks");
       const tok = (k, title) => { const s = el("span", null); s.innerHTML = token(k); s.title = title; tokens.append(s); };
-      if (g.leader === i && !g.done) tok("leader", "Leader");
-      if (g.lady === i && !g.done) tok("lady", "Lady of the Lake");
-      if (team.includes(i) && !g.done) tok("team", "On the team");
-      if (g.phase === "vote" && i in g.votes) tok("voted", "Has voted");
-      else if (last) tok(last.votes[i] ? "approve" : "reject", last.votes[i] ? "Approved the last team" : "Turned down the last team");
-      if (g.phase === "quest" && i in g.cards) tok("voted", "Has played a card");
-      const label = g.done || i === me ? ROLES[g.roles[i]].name : known[i] || "";
-      seat.append(tokens, el("b", "av-name", p.name + (ctx.you(i) ? " (you)" : "")), el("small", null, label));
+      if (g.leader === i && !g.done) tok("leader", t("Leader"));
+      if (g.lady === i && !g.done) tok("lady", t("Lady of the Lake"));
+      if (team.includes(i) && !g.done) tok("team", t("On the team"));
+      if (g.phase === "vote" && i in g.votes) tok("voted", t("Has voted"));
+      else if (last) tok(last.votes[i] ? "approve" : "reject", last.votes[i] ? t("Approved the last team") : t("Turned down the last team"));
+      if (g.phase === "quest" && i in g.cards) tok("voted", t("Has played a card"));
+      const label = g.done || i === me ? tr(ROLES[g.roles[i]].name) : known[i] ? KNOWN[known[i]]() : "";
+      seat.append(tokens, el("b", "av-name", who(p.name) + (ctx.you(i) ? t(" (you)") : "")), el("small", null, label));
       return seat;
     }));
 
@@ -83,18 +89,18 @@ function drawTrack(g) {
     const r = g.results.find(r => r.quest === q), d = el("div", "av-quest" + (q === g.quest && !g.done ? " now" : ""));
     d.innerHTML = r ? token(r.ok ? "success" : "fail") : `<b>${n}</b>`;
     if (r && r.fails) d.append(el("small", null, r.fails + "✕"));
-    else if (!r && g.need[q] > 1) d.append(el("small", null, "2 fails"));
-    d.title = r ? `Quest ${q + 1}: ${names(g, r.team)}, ${r.fails} fail${r.fails === 1 ? "" : "s"}` : `Quest ${q + 1}: ${n} players`;
+    else if (!r && g.need[q] > 1) d.append(el("small", null, t("2 fails")));
+    d.title = r ? t("Quest {q}: {names}, {n} {n|fail|fails}", { q: q + 1, names: names(g, r.team), n: r.fails }) : t("Quest {q}: {n} players", { q: q + 1, n });
     return d;
   });
   const rejects = el("div", "av-rejects");
-  rejects.title = "Teams turned down in a row: five and evil wins";
+  rejects.title = t("Teams turned down in a row: five and evil wins");
   for (let k = 0; k < 5; k++) rejects.append(el("i", k < g.rejects ? "on" : null));
   const row = [el("div", "av-quests"), rejects];
   row[0].append(...quests);
   if (g.switches) {
     const flips = el("div", "av-flips");
-    flips.title = "Lancelot cards turned before quests 3, 4 and 5";
+    flips.title = t("Lancelot cards turned before quests 3, 4 and 5");
     flips.innerHTML = g.flips.map(f => token(f)).join("") + "";
     row.push(flips);
   }
@@ -105,55 +111,55 @@ function drawTrack(g) {
 function drawMe(g, ctx, me, curtain, known, size) {
   ui.me.replaceChildren();
   if (curtain !== undefined) {
-    const b = el("button", null, `I'm ${g.players[curtain].name}: show my card`);
+    const b = el("button", null, t("I'm {name}: show my card", { name: g.players[curtain].name }));
     b.onclick = () => { shown = curtain; redraw(); };
-    ui.me.append(el("p", "note", `Pass the device to ${g.players[curtain].name}, with nobody else looking.`), b);
+    ui.me.append(el("p", "note", t("Pass the device to {name}, with nobody else looking.", { name: g.players[curtain].name })), b);
     return;
   }
   if (me === null) return;
   const role = ROLES[g.roles[me]], side = sideOf(g, me), facts = el("div", "av-facts");
   const cardEl = el("div", "av-mine"); cardEl.innerHTML = card(g.roles[me], role.team);
-  facts.append(el("b", null, `${role.name}${side !== role.team ? ` (now ${side})` : ""}`), el("small", null, role.line));
+  facts.append(el("b", null, tr(role.name) + (side === role.team ? "" : side === "good" ? t(" (now good)") : t(" (now evil)"))), el("small", null, tr(role.line)));
   const labels = {};
   known.forEach((k, i) => { if (k) (labels[k] = labels[k] || []).push(i); });
-  for (const [k, list] of Object.entries(labels)) facts.append(el("p", "note", `${names(g, list)}: ${k}`));
-  const acts = el("div", "av-acts"), say = t => acts.append(el("p", "note", t));
+  for (const [k, list] of Object.entries(labels)) facts.append(el("p", "note", `${tr(names(g, list))}: ${KNOWN[k]()}`));
+  const acts = el("div", "av-acts"), say = text => acts.append(el("p", "note", text));
   const done = () => { shown = null; };
-  if (g.done) say(g.why);
+  if (g.done) say(tr(g.why));
   else if (g.phase === "team" && g.leader === me) {
-    say(`Tap ${size} players for quest ${g.quest + 1}.`);
-    const b = el("button", null, `Propose team (${pick.length}/${size})`);
+    say(t("Tap {n} players for quest {q}.", { n: size, q: g.quest + 1 }));
+    const b = el("button", null, t("Propose team ({n}/{size})", { n: pick.length, size }));
     b.disabled = pick.length !== size;
     b.onclick = () => { ctx.act({ t: "team", team: pick }, me); pick = []; done(); };
     acts.append(b);
   } else if (g.phase === "vote" && !(me in g.votes)) {
-    say(`Send ${names(g, g.team)}?`);
-    acts.append(button(token("approve") + " Approve", "ghost", () => { done(); ctx.act({ t: "vote", yes: true }, me); }),
-      button(token("reject") + " Reject", "ghost", () => { done(); ctx.act({ t: "vote", yes: false }, me); }));
+    say(t("Send {names}?", { names: names(g, g.team) }));
+    acts.append(button(token("approve") + " " + t("Approve"), "ghost", () => { done(); ctx.act({ t: "vote", yes: true }, me); }),
+      button(token("reject") + " " + t("Reject"), "ghost", () => { done(); ctx.act({ t: "vote", yes: false }, me); }));
   } else if (g.phase === "quest" && g.team.includes(me) && !(me in g.cards)) {
     const may = allowed(g, me);
     for (const fail of [false, true]) {
-      const b = button(token(fail ? "fail" : "success") + (fail ? " Fail" : " Success"), "ghost", () => { done(); ctx.act({ t: "card", fail }, me); });
+      const b = button(token(fail ? "fail" : "success") + " " + (fail ? t("Fail") : t("Success")), "ghost", () => { done(); ctx.act({ t: "card", fail }, me); });
       b.disabled = !may.includes(fail ? "fail" : "success");
       acts.append(b);
     }
-  } else if (g.phase === "lady" && g.lady === me) say("Tap a player to see which side they're on.");
-  else if (g.phase === "assassin" && assassinSeat(g) === me) say("Tap the player you think is Merlin.");
+  } else if (g.phase === "lady" && g.lady === me) say(t("Tap a player to see which side they're on."));
+  else if (g.phase === "assassin" && assassinSeat(g) === me) say(t("Tap the player you think is Merlin."));
   ui.me.append(cardEl, facts, acts);
 }
 
 // Every team put forward, oldest first, with how it went.
 function drawLog(g) {
   const open = ui.log.open;
-  ui.log.replaceChildren(el("summary", null, `Record (${g.proposals.length} teams)`));
+  ui.log.replaceChildren(el("summary", null, t("Record ({n} {n|team|teams})", { n: g.proposals.length })));
   ui.log.open = open;
   for (const p of g.proposals) {
     const r = p.ok && g.results.find(r => r.quest === p.quest), yes = p.votes.filter(Boolean).length;
     const line = el("p", "note");
-    line.innerHTML = `Quest ${p.quest + 1}: ${g.players[p.leader].name} → ${names(g, p.team)} · ${yes}–${p.votes.length - yes} `
+    line.innerHTML = t("Quest {q}: {name} → {names} · {yes}–{no}", { q: p.quest + 1, name: g.players[p.leader].name, names: names(g, p.team), yes, no: p.votes.length - yes }) + " "
       + p.votes.map(v => token(v ? "approve" : "reject", "av-tok-s")).join("")
-      + (r ? ` · ${r.fails ? r.fails + " fail" + (r.fails > 1 ? "s" : "") : "success"}` : "");
+      + (r ? " · " + (r.fails ? t("{n} {n|fail|fails}", { n: r.fails }) : t("success")) : "");
     ui.log.append(line);
   }
-  for (const c of g.checks) ui.log.append(el("p", "note", `The Lady: ${g.players[c.by].name} looked at ${g.players[c.of].name}.`));
+  for (const c of g.checks) ui.log.append(el("p", "note", t("The Lady: {a} looked at {b}.", { a: g.players[c.by].name, b: g.players[c.of].name })));
 }
