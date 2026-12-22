@@ -208,7 +208,7 @@ function aimLines(w, a) {
 }
 
 function message() {
-  const V = VARIANTS[G.variant], last = G.last && G.last.text;
+  const V = VARIANTS[G.variant], last = G.last && tr(G.last.text);
   if (G.done) return last || "";
   const target = V.target(G, G.turn), name = G.players[G.turn].name;
   const shot = ctx.you(G.turn) ? t("Your shot: {target}", { target }) : t("{name}'s shot: {target}", { name, target });

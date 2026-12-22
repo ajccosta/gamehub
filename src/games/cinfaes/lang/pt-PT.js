@@ -31,8 +31,8 @@ export default {
   "3 of a kind": "3 iguais",
   "4 of a kind": "4 iguais",
   "Full house": "Full",
-  "Small straight": "Sequência curta",
-  "Large straight": "Sequência longa",
+  "Small straight": "Seq. curta",
+  "Large straight": "Seq. longa",
   "5 of a kind": "5 iguais",
   "Chance": "Sorte",
 
