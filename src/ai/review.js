@@ -30,6 +30,8 @@ export const positions = history => [history.start, ...history.steps.map(s => s.
 // One move of a game, k counting steps from 0: {k, seat, played, best, legal, value (best play, for
 // the mover), playedValue, loss, depth}, or null for a step the engine can't judge (a player removed,
 // the clock running out, a game given up, luck).
+// The budget is `ms` (default 500) and `nodes` (default unlimited): nodes alone, with ms Infinity,
+// gives the same answer on every machine.
 export function reviewMove(ai, history, k, opts = {}) {
   if (ai.rate) return ai.rate(history, k, opts);
   const step = history.steps[k], before = positions(history)[k];
@@ -41,14 +43,14 @@ export function reviewMove(ai, history, k, opts = {}) {
   if (ai.turn(pos) !== seat || !legal.includes(played)) return null;
   const engine = opts.engine || jsEngine(ai), net = opts.net;
   const table = opts.table || engine.newTable(opts.mb || 16);
-  try { return rate(ai, engine, net, table, pos, k, seat, legal, played, opts.ms || 500); } finally { if (!opts.table) table.free(); }
+  try { return rate(ai, engine, net, table, pos, k, seat, legal, played, { ms: opts.ms || 500, nodes: opts.nodes ?? Infinity }); } finally { if (!opts.table) table.free(); }
 }
-function rate(ai, engine, net, table, pos, k, seat, legal, played, ms) {
-  const r = engine.search(pos, { ms, net, table });
+function rate(ai, engine, net, table, pos, k, seat, legal, played, { ms, nodes }) {
+  const r = engine.search(pos, { ms, nodes, net, table });
   // As deep as the best move was searched; but when that settled the game (a win found at once), as
   // deep as it takes to settle the played move too, so a slower win isn't judged by the heuristic.
   const depth = Math.abs(r.value) > 0.95 ? 64 : r.depth - 1;
-  const playedValue = played === r.move ? r.value : engine.valueAt(ai.play(pos, played), seat, depth, { net, table, ms: 2 * ms });
+  const playedValue = played === r.move ? r.value : engine.valueAt(ai.play(pos, played), seat, depth, { net, table, ms: 2 * ms, nodes: 2 * nodes });
   const loss = Math.max(0, winChance(r.value) - winChance(playedValue));
   return { k, seat, played, best: r.move, legal: legal.length, value: r.value, playedValue, loss, depth: r.depth,
     playedName: ai.describe ? ai.describe(played, pos) : String(played), bestName: ai.describe ? ai.describe(r.move, pos) : String(r.move) };
