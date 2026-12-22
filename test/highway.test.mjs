@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import highway from "../src/games/highway/index.js";
+import { CARS, MAPS } from "../src/games/highway/catalogue.js";
+import { climbOf, pointsOf } from "../src/games/highway/land.js";
+import { readSettings } from "../src/settings.js";
+
+const packed = path => JSON.parse(readFileSync(new URL(`../src/games/highway/${path}.json`, import.meta.url)));
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 
@@ -53,4 +59,37 @@ test("the lobby's settings pick the race: track, car and the rest, unknown value
     { track: "voronoi", car: "sprint", laps: 3, size: 60, hills: 60, collisions: 0 });
   const laps = highway.settings.find(s => s.key === "laps");
   assert.ok(laps.hidden({ track: 4 }) && !laps.hidden({ track: 0 }), "a hill climb has no laps");
+});
+
+test("the race runs on the map the lobby shows, and the same map twice is two games", () => {
+  const g = highway.newGame(players(2), { map: 3 }, 1000), again = highway.newGame(players(2), { map: 3 }, 2000);
+  assert.equal(g.seed, MAPS[3].seed);
+  assert.equal(again.seed, g.seed);
+  assert.notEqual(again.id, g.id);
+  assert.ok(!("map" in g.race) && !("undefined" in g.race), "the race server only gets fields it knows");
+});
+
+test("a new room starts on any of the maps, and keeps the one it has", () => {
+  const seen = new Set(Array.from({ length: 300 }, () => readSettings(highway.settings).map));
+  assert.ok(seen.size > 10 && [...seen].every(m => MAPS[m]));
+  assert.equal(readSettings(highway.settings, { map: 7 }).map, 7);
+});
+
+test("every track and car the lobby can pick has its picture", () => {
+  const options = key => highway.settings.find(d => d.key === key).options(2).map(([v]) => v);
+  for (const track of options("track")) for (const size of options("size")) for (const hills of options("hills")) {
+    const { race } = highway.newGame(players(2), { track, size, hills }, 1);
+    const list = packed(`tracks/${race.track}-${size}${race.track === "climb" ? `-${hills}` : ""}`);
+    assert.equal(list.length, MAPS.length);
+    for (const t of list) {
+      assert.ok(t.length > 0 && Number.isFinite(climbOf(t, hills)), `${race.track} ${size} ${hills}`);
+      assert.ok(pointsOf(t).every(([x, z]) => x > t.view[0] && x < t.view[0] + t.view[2] && z > t.view[1] && z < t.view[1] + t.view[2]), "the line is on its map");
+    }
+  }
+  for (const car of CARS) {
+    const { groups, at, index } = packed(`cars/${car.id}`);
+    const corners = Buffer.from(at, "base64").length / 6, order = new Uint16Array(new Uint8Array(Buffer.from(index, "base64")).buffer);
+    assert.equal(groups.reduce((n, g) => n + g.count, 0), order.length, car.id);
+    assert.ok(order.every(i => i < corners), car.id);
+  }
 });

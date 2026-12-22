@@ -10,7 +10,8 @@
 //   settings: [{key, label, def, options(n), summary(v, n, st), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
 //     combine): each tap steps to the next option, the first option is off,
-//     and `hint` explains the ones that are on
+//     and `hint` explains the ones that are on. `first?(r)` picks the value a new room starts with
+//     from a random r in [0, 1), instead of `def`.
 //   newGame(players [{name, color, ai?}], settings, now) -> game state (plain JSON); `ai` ({level,
 //     brain}) marks a computer seat
 //   act(game, seat, action, now) -> next state, or null if the action isn't allowed
@@ -31,6 +32,9 @@
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
 // Optional:
+//   setup: {mount(el, ctx), render(settings, ctx)}: the game's own lobby panel, in place of the
+//     dropdowns, when choosing needs pictures. Everyone in the room sees it; ctx = {host, set(key,
+//     value)}, and only the host may set. It still works from `settings`.
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
 //   clock(game, seat, now) -> ms left on that player's clock, or null; shown in the player strip
 //   note(game, seat) -> short text for the player strip ("out of time")

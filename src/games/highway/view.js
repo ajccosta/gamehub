@@ -7,9 +7,9 @@ import { el } from "../../utils.js";
 
 let root, frame, msg, ctx, G, asked = null, shown = null;
 
-// Asks the race server for a lobby for this game, once per game (keyed by its seed).
+// Asks the race server for a lobby for this game, once per game (keyed by its id).
 async function askRoom(g) {
-  asked = g.seed;
+  asked = g.id;
   try {
     const r = await fetch(`${HIGHWAY.api}/lobbies`, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...race(g), seats: g.players.length, seed: g.seed }), signal: AbortSignal.timeout(10000) });
@@ -59,7 +59,7 @@ export const view = {
     ctx = c; G = g;
     if (g.done) return picture(g.error || "The race is over.", g.places);
     if (g.room === null) {
-      if (ctx.mine.includes(0) && asked !== g.seed) askRoom(g);
+      if (ctx.mine.includes(0) && asked !== g.id) askRoom(g);
       return picture("Setting up the race…");
     }
     const me = ctx.mine.find(i => !g.players[i].out);

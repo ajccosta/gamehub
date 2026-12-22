@@ -3,3 +3,51 @@
 .hw-pic { width: min(40cqw, 40cqh); }
 .hw-msg { text-align: center; max-width: 30rem; padding: 0 1rem; }
 .hw-places { margin: 0; padding-left: 1.4rem; }
+
+/* The race setup in the lobby (setup.js), in the game's own menu colours. */
+.hws { grid-template-columns: minmax(0, 1fr); --led: #ffc729; --text: #f7f2e0; --dim: #b3b8bd; --panel: #1f2126; --key: #3d424f;
+  display: grid; gap: 10px; padding: 20px 12px; border-radius: 12px; color: var(--text); font: 700 .85rem/1.35 ui-monospace, Menlo, Consolas, monospace;
+  background: repeating-linear-gradient(90deg, #d6263a 0 14px, #f0eee8 14px 28px) top / 100% 7px no-repeat,
+    repeating-linear-gradient(90deg, #d6263a 0 14px, #f0eee8 14px 28px) bottom / 100% 7px no-repeat, #0e0f13; }
+.hws-title { margin: 0; color: var(--led); font: inherit; font-size: 1.15rem; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
+.hws-panel { min-width: 0; padding: 10px; border-radius: 10px; background: var(--panel); text-align: center; }
+.hws-pick { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; }
+.hws.host .hws-pick { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+.hws-car, .hws-map { display: block; width: 100%; border-radius: 6px; }
+.hws-car { aspect-ratio: 1.6; cursor: grab; touch-action: pan-y; }
+.hws-car:active { cursor: grabbing; }
+.hws-map { max-width: 320px; margin: 0 auto; aspect-ratio: 1; transition: opacity .15s; }
+.hws-map.loading { opacity: .4; }
+.hws button { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: var(--key); color: var(--text); box-shadow: 0 3px 0 #23262e; font: inherit; line-height: 1; }
+.hws button:hover { background: #4b5160; }
+.hws button:active { transform: translateY(2px); box-shadow: 0 1px 0 #23262e; }
+.hws .hws-arrow { height: 96px; font-size: 1.7rem; }
+.hws .hws-step { width: 44px; height: 40px; font-size: 1.2rem; }
+.hws-name { margin-top: 8px; color: var(--led); font-size: 1.2rem; letter-spacing: .08em; text-transform: uppercase; }
+.hws-dim { min-height: 1.35em; color: var(--dim); font-weight: 400; }
+.hws-blurb { min-height: 2.7em; margin: 6px 0; font: 400 .85rem/1.35 system-ui, sans-serif; }
+.hws-ratings { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; align-items: center; text-align: left; font-size: .78rem; }
+.hws-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; height: 10px; }
+.hws-bar i { border-radius: 2px; background: #33363f; }
+.hws-bar i.on { background: var(--led); }
+.hws-rows { display: grid; gap: 6px; align-content: start; }
+.hws-row { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 8px; border-radius: 8px; background: #17181d; }
+.hws-row[hidden] { display: none; }
+.hws-icon { width: 20px; height: 20px; flex: none; }
+.hws-icon svg { display: block; width: 100%; height: 100%; }
+.hws-label { flex: 1; text-transform: uppercase; }
+.hws-value { min-width: 6.6em; white-space: nowrap; color: var(--led); text-align: center; text-transform: uppercase; }
+/* A phone: tighter rows, so the longest label and value still fit. */
+@container (max-width: 340px) {
+  .hws { padding-left: 8px; padding-right: 8px; }
+  .hws-row { gap: 6px; padding: 4px 6px; font-size: .82rem; }
+  .hws-rows { grid-template-columns: minmax(0, 1fr); }
+  .hws-value { min-width: 5.4em; }
+  .hws .hws-step { width: 40px; }
+}
+/* Wide enough: the car and the track side by side, the rows under them. */
+@container (min-width: 620px) {
+  .hws { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hws-title, .hws-rows { grid-column: 1 / -1; }
+  .hws-rows { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+}

@@ -39,7 +39,10 @@ body {
 /* The home screen and lobby: on a phone one column, with the game cards after everything else; on a
    wide screen the page fills the window, the controls on the left and the game cards beside them. */
 .panel > .side { display: contents; }
-.panel .end { order: 1; }
+.panel .end { order: 2; }
+/* A game's own lobby panel (its `setup`): above the game cards when wide, right before Start on a phone. */
+#lobby-setup { container-type: inline-size; min-width: 0; }
+#start, #start ~ :not(.end), #lobby > .picker { order: 1; }
 
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .logo { font: 800 30px/1 var(--display); letter-spacing: -0.5px; margin: 0; display: flex; gap: 2px; }
@@ -419,7 +422,12 @@ body.stage-only.immersive #exit-stage { display: grid; position: absolute; z-ind
 /* Wide screens: see .panel > .side above. */
 @media (min-width: 900px) {
   #app, body.in-game #app { max-width: none; }
-  #home.panel, #lobby.panel { display: grid; grid-template-columns: minmax(300px, calc(380px * var(--ui, 1))) 1fr; gap: 14px 28px; align-items: start; }
+  #home.panel, #lobby.panel { display: grid; grid-template-columns: minmax(300px, calc(380px * var(--ui, 1))) 1fr; gap: 0 28px; align-items: start; }
+  #lobby.panel { grid-template-rows: auto 1fr; }
+  #lobby > .side { grid-area: 1 / 1 / span 2; }
+  #lobby > .side > * { order: 0; }
+  #lobby-setup { grid-area: 1 / 2; margin-bottom: 18px; }
+  #lobby > .picker { grid-area: 2 / 2; }
   .panel > .side { display: flex; flex-direction: column; gap: 14px; }
   .rv-in { max-width: none; }
 }
