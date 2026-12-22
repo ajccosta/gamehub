@@ -3,142 +3,160 @@
 // the puck, sends the hit and shows its result at once instead of waiting for the host. Other
 // players' mallets arrive on the live channel. The table stands up on a tall stage and lies down on a
 // wide one, always with this device's goal nearest.
-import { W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance, act, moveMallet } from "./rules.js";
-import { table, puck, mallet } from "./art.js";
+//
+// makeView(rules, art) builds it for any table game with air hockey's rules interface (W, H, PR, MR,
+// DT, snap, keepIn, home, stepTo, advance, act, moveMallet) and pictures (table(g), puck(r, g),
+// mallet(r, color, g, side)); Touch Hockey shares it with its own. A rules `lead(side, y)` draws a
+// finger's mallet that far ahead of it, towards the other end, so the finger doesn't hide it.
+import * as rules from "./rules.js";
+import * as art from "./art.js";
 import { el } from "../../utils.js";
 
-const SEND_MS = 40, HIT_GAP = 50, PRED_MS = 1000, GOAL_MS = 1100, MAX_FRAME = 50;
-const NS = "http://www.w3.org/2000/svg";
+export const view = makeView(rules, art);
 
-let root, svg, layer, puckEl, ring, malEls, scoreEl, msgEl, ctx, G, raf = 0, last = 0;  // last: the time mallets have moved to
-let pred, sim, mal, remote, flip;
+export function makeView({ W, H, PR, MR, DT, snap, keepIn, home, stepTo, advance, act, moveMallet, lead }, { table, puck, mallet }) {
 
-const group = (parent, inner) => { const g = document.createElementNS(NS, "g"); g.innerHTML = inner; parent.append(g); return g; };
-const put = (node, x, y) => node.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
-// This device's sides that a person plays (not the computer).
-const mySides = () => G ? ctx.mine.filter(i => i < 2 && !G.robot[i]) : [];
+  const SEND_MS = 40, HIT_GAP = 50, PRED_MS = 1000, GOAL_MS = 1100, MAX_FRAME = 50;
+  const NS = "http://www.w3.org/2000/svg";
 
-export const view = {
-  mount(stage, c) {
-    ctx = c; G = null; pred = null; sim = null; last = 0;
-    mal = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y, sent: 0, hit: 0 }));
-    remote = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y }));
-    root = el("div", "ah");
-    svg = document.createElementNS(NS, "svg");
-    svg.classList.add("ah-table");
-    layer = group(svg, table());
-    ring = group(layer, `<circle r="${PR + 3}" class="ah-ring"/>`);
-    puckEl = group(layer, puck(PR));
-    malEls = [group(layer, ""), group(layer, "")];
-    scoreEl = el("div", "ah-score ui-scale");
-    msgEl = el("div", "ah-msg");
-    root.append(svg, scoreEl, msgEl);
-    stage.append(root);
-    for (const type of ["pointerdown", "pointermove"]) svg.addEventListener(type, pointer);
-    new ResizeObserver(() => orient()).observe(root);
-  },
-  render(g, c) {
-    ctx = c;
-    G = g;
-    if (pred && (g.t >= pred.at || g.done)) pred = null;
-    malEls.forEach((m, i) => { const c = g.players[i].color || "#888"; if (m.dataset.color !== c) { m.dataset.color = c; m.innerHTML = mallet(MR, c); } });
-    orient();
-    if (!raf) { raf = requestAnimationFrame(frame); }
-  },
-  live(seat, data) {
-    if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y) || !remote[seat]) return;
-    const p = keepIn(seat, data.x, data.y);
-    remote[seat].tx = p.x; remote[seat].ty = p.y;
-  },
-};
+  let root, svg, layer, puckEl, ring, malEls, scoreEl, msgEl, ctx, G, raf = 0, last = 0;  // last: the time mallets have moved to
+  let pred, sim, mal, remote, flip, drawn;  // drawn: the game the table and puck were drawn for
 
-// Table units to the screen: standing or lying, turned so this device's goal is nearest.
-function orient() {
-  if (!G || !root) return;
-  const sides = mySides();
-  const wide = root.clientWidth > root.clientHeight * 1.1;
-  flip = sides.includes(1) && !sides.includes(0);
-  const m = wide ? (flip ? [0, -1, 1, 0, 0, W] : [0, 1, -1, 0, H, 0]) : (flip ? [-1, 0, 0, -1, W, H] : [1, 0, 0, 1, 0, 0]);
-  layer.setAttribute("transform", `matrix(${m.join(" ")})`);
-  svg.setAttribute("viewBox", wide ? `-6 -6 ${H + 12} ${W + 12}` : `-6 -6 ${W + 12} ${H + 12}`);
-}
+  const group = (parent, inner) => { const g = document.createElementNS(NS, "g"); g.innerHTML = inner; parent.append(g); return g; };
+  const put = (node, x, y) => node.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+  // This device's sides that a person plays (not the computer).
+  const mySides = () => G ? ctx.mine.filter(i => i < 2 && !G.robot[i]) : [];
 
-// A pointer moves the mallet of the side whose half it is on (or this device's only side).
-function pointer(e) {
-  const sides = mySides();
-  if (!sides.length) return;
-  const ctm = layer.getScreenCTM();
-  if (!ctm) return;
-  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-  const side = sides.length === 1 ? sides[0] : p.y > H / 2 ? 0 : 1;
-  if (!sides.includes(side)) return;
-  const k = keepIn(side, p.x, p.y);
-  mal[side].tx = k.x; mal[side].ty = k.y;
-  if (e.type === "pointerdown") e.preventDefault();
-}
+  const view = {
+    mount(stage, c) {
+      ctx = c; G = null; pred = null; sim = null; last = 0; drawn = null;
+      mal = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y, sent: 0, hit: 0 }));
+      remote = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y }));
+      root = el("div", "ah");
+      svg = document.createElementNS(NS, "svg");
+      svg.classList.add("ah-table");
+      layer = group(svg, "");
+      ring = group(layer, `<circle r="${PR + 3}" class="ah-ring"/>`);
+      puckEl = group(layer, "");
+      malEls = [group(layer, ""), group(layer, "")];
+      scoreEl = el("div", "ah-score ui-scale");
+      msgEl = el("div", "ah-msg");
+      root.append(svg, scoreEl, msgEl);
+      stage.append(root);
+      for (const type of ["pointerdown", "pointermove"]) svg.addEventListener(type, pointer);
+      new ResizeObserver(() => orient()).observe(root);
+    },
+    render(g, c) {
+      ctx = c;
+      G = g;
+      if (pred && (g.t >= pred.at || g.done)) pred = null;
+      if (!drawn) {
+        drawn = g;
+        layer.prepend(group(layer, table(g)));
+        puckEl.innerHTML = puck(PR, g);
+      }
+      malEls.forEach((m, i) => { const c = g.players[i].color || "#888"; if (m.dataset.color !== c) { m.dataset.color = c; m.innerHTML = mallet(MR, c, g, i); } });
+      orient();
+      if (!raf) { raf = requestAnimationFrame(frame); }
+    },
+    live(seat, data) {
+      if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y) || !remote[seat]) return;
+      const p = keepIn(seat, data.x, data.y);
+      remote[seat].tx = p.x; remote[seat].ty = p.y;
+    },
+  };
 
-// Runs the puck on to the host's clock in the rules' steps, moving this device's mallets in the same
-// steps (only over the time since the last frame), so a fast mallet or puck can't pass through the other.
-function frame() {
-  raf = 0;
-  if (!root.isConnected || !G) return;
-  const now = ctx.now(), to = snap(now);
-  if (pred && now - pred.made > PRED_MS) pred = null;
-  let base = pred ? pred.s : G;
-  if (!sim || sim.base !== base) sim = { base, s: advance(base, base.t) };
-  const from = Math.max(last, to - MAX_FRAME), mine = mySides();
-  last = to;
-  stepTo(sim.s, from);
-  while (sim.s.t + DT <= to && !sim.s.done) {
-    stepTo(sim.s, sim.s.t + DT);
-    for (const side of mine) {
-      const s = sim.s, m = mal[side];
-      if (!moveMallet(m, side, s.puck) || s.t <= s.serveAt || now - m.hit < HIT_GAP) continue;
-      const a = { t: "hit", at: s.t, x: m.x, y: m.y, vx: m.vx, vy: m.vy };
-      const next = act(base, side, a, now);
-      if (!next) continue;
-      m.hit = now;
-      base = next;
-      pred = { s: next, at: a.at, made: now };
-      sim = { base: next, s: advance(next, next.t) };
-      ctx.act(a, side);
+  // Table units to the screen: standing or lying, turned so this device's goal is nearest.
+  function orient() {
+    if (!G || !root) return;
+    const sides = mySides();
+    const wide = root.clientWidth > root.clientHeight * 1.1;
+    flip = sides.includes(1) && !sides.includes(0);
+    const m = wide ? (flip ? [0, -1, 1, 0, 0, W] : [0, 1, -1, 0, H, 0]) : (flip ? [-1, 0, 0, -1, W, H] : [1, 0, 0, 1, 0, 0]);
+    layer.setAttribute("transform", `matrix(${m.join(" ")})`);
+    svg.setAttribute("viewBox", wide ? `-6 -6 ${H + 12} ${W + 12}` : `-6 -6 ${W + 12} ${H + 12}`);
+  }
+
+  // A pointer moves the mallet of the side whose half it is on (or this device's only side).
+  function pointer(e) {
+    const sides = mySides();
+    if (!sides.length) return;
+    const ctm = layer.getScreenCTM();
+    if (!ctm) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    const side = sides.length === 1 ? sides[0] : p.y > H / 2 ? 0 : 1;
+    if (!sides.includes(side)) return;
+    if (lead && e.pointerType === "touch") p.y += (side === 0 ? -1 : 1) * lead(side, p.y);
+    const k = keepIn(side, p.x, p.y);
+    mal[side].tx = k.x; mal[side].ty = k.y;
+    if (e.type === "pointerdown") e.preventDefault();
+  }
+
+  // Runs the puck on to the host's clock in the rules' steps, moving this device's mallets in the same
+  // steps (only over the time since the last frame), so a fast mallet or puck can't pass through the other.
+  function frame() {
+    raf = 0;
+    if (!root.isConnected || !G) return;
+    const now = ctx.now(), to = snap(now);
+    if (pred && now - pred.made > PRED_MS) pred = null;
+    let base = pred ? pred.s : G;
+    if (!sim || sim.base !== base) sim = { base, s: advance(base, base.t) };
+    const from = Math.max(last, to - MAX_FRAME), mine = mySides();
+    last = to;
+    stepTo(sim.s, from);
+    while (sim.s.t + DT <= to && !sim.s.done) {
+      stepTo(sim.s, sim.s.t + DT);
+      for (const side of mine) {
+        const s = sim.s, m = mal[side];
+        if (!moveMallet(m, side, s.puck) || s.t <= s.serveAt || now - m.hit < HIT_GAP) continue;
+        const a = { t: "hit", at: s.t, x: m.x, y: m.y, vx: m.vx, vy: m.vy };
+        const next = act(base, side, a, now);
+        if (!next) continue;
+        m.hit = now;
+        base = next;
+        pred = { s: next, at: a.at, made: now };
+        sim = { base: next, s: advance(next, next.t) };
+        ctx.act(a, side);
+      }
     }
+    for (const side of mine) tell(side, now);
+    draw(sim.s, now);
+    raf = requestAnimationFrame(frame);
   }
-  for (const side of mine) tell(side, now);
-  draw(sim.s, now);
-  raf = requestAnimationFrame(frame);
-}
 
-// Tells the others where this device's mallet is, a few times a second.
-function tell(side, now) {
-  const m = mal[side];
-  if (now - m.sent < SEND_MS || (m.sx === m.x && m.sy === m.y)) return;
-  m.sent = now; m.sx = m.x; m.sy = m.y;
-  ctx.live({ x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 }, side);
-}
-
-// Where to draw another device's mallet: not on top of the puck, which its own device keeps it off.
-function offPuck(m, p) {
-  const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
-  return d >= PR + MR || d < 1e-9 ? m : { x: p.x + dx / d * (PR + MR), y: p.y + dy / d * (PR + MR) };
-}
-
-function draw(s, now) {
-  const mine = mySides();
-  put(puckEl, s.puck.x, s.puck.y);
-  put(ring, s.puck.x, s.puck.y);
-  ring.classList.toggle("on", !s.done && s.t <= s.serveAt);
-  for (const side of [0, 1]) {
-    let m;
-    if (s.robot[side]) m = s.mal[side];
-    else if (mine.includes(side)) m = mal[side];
-    else { m = remote[side]; m.x += (m.tx - m.x) * .35; m.y += (m.ty - m.y) * .35; m = offPuck(m, s.puck); }
-    put(malEls[side], m.x, m.y);
+  // Tells the others where this device's mallet is, a few times a second.
+  function tell(side, now) {
+    const m = mal[side];
+    if (now - m.sent < SEND_MS || (m.sx === m.x && m.sy === m.y)) return;
+    m.sent = now; m.sx = m.x; m.sy = m.y;
+    ctx.live({ x: Math.round(m.x * 10) / 10, y: Math.round(m.y * 10) / 10 }, side);
   }
-  // The score, this device's side first, and a word after a goal.
-  const near = flip ? 1 : 0, far = 1 - near, col = i => G.players[i].color || "#888";
-  const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
-  if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
-  const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) ? "Goal!" : mine.length ? "Conceded" : `${G.players[l.side].name} scores`) : "";
-  if (msgEl.textContent !== msg) msgEl.textContent = msg;
+
+  // Where to draw another device's mallet: not on top of the puck, which its own device keeps it off.
+  function offPuck(m, p) {
+    const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
+    return d >= PR + MR || d < 1e-9 ? m : { x: p.x + dx / d * (PR + MR), y: p.y + dy / d * (PR + MR) };
+  }
+
+  function draw(s, now) {
+    const mine = mySides();
+    put(puckEl, s.puck.x, s.puck.y);
+    put(ring, s.puck.x, s.puck.y);
+    ring.classList.toggle("on", !s.done && s.t <= s.serveAt);
+    for (const side of [0, 1]) {
+      let m;
+      if (s.robot[side]) m = s.mal[side];
+      else if (mine.includes(side)) m = mal[side];
+      else { m = remote[side]; m.x += (m.tx - m.x) * .35; m.y += (m.ty - m.y) * .35; m = offPuck(m, s.puck); }
+      put(malEls[side], m.x, m.y);
+    }
+    // The score, this device's side first, and a word after a goal.
+    const near = flip ? 1 : 0, far = 1 - near, col = i => G.players[i].color || "#888";
+    const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
+    if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
+    const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) ? "Goal!" : mine.length ? "Conceded" : `${G.players[l.side].name} scores`) : "";
+    if (msgEl.textContent !== msg) msgEl.textContent = msg;
+  }
+
+  return view;
 }
