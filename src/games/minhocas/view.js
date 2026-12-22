@@ -1,0 +1,441 @@
+// Minhocas on screen: a canvas with the land (paint.js) between two SVGs, one for the sky and one for
+// everything that moves, all three under one camera (look.js).
+//
+// On your turn the view walks and aims your worm on its own, with the rules' own steps (sim.js), keeping
+// the inputs; firing or running out of time hands them to the rules. The others see it over ctx.live.
+// What an action did is then played again from the game as it was before (rules.js play) and shown step
+// by step; busy() holds the hub's result and the computers until it's over.
+import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "./weapons.js";
+import { THEMES } from "./themes.js";
+import { W, H, landOf, landKey, baseOf, carve } from "./land.js";
+import { world, wormAt, stepWorm, dirOf, mirror, fits, DT, DIRS, BODY, MAX_WIND, IDLE, LEFT, RIGHT, HOP, BACKFLIP, TURN } from "./sim.js";
+import { play, turnOf, active, ammoOf, legsLeft, MAX_LEGS, SUDDEN } from "./rules.js";
+import { worm, item, itemSvg, buttonSvg } from "./art.js";
+import { paint } from "./paint.js";
+import { look } from "./look.js";
+import { group, put } from "../board.js";
+import { el } from "../../utils.js";
+
+const CHARGE_MS = 1500;               // from no power to full
+const TURN_SPEED = .22;               // directions a ms, holding an aim key
+const REACH = 58;                     // how far from the worm its sight sits
+const GRAB = 34;                      // how near the sight or the worm a press takes hold of the aim
+const LIVE_MS = 90, RESEND_MS = 3000;
+const NS = "http://www.w3.org/2000/svg";
+
+let root, wrap, canvas, cx, front, back, L, cam, hud, tray, sheet, pad, msgEl, ctx, G, raf = 0;
+let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words;
+
+export const view = {
+  mount(stage, c) {
+    ctx = c;
+    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = null; sea = H; lastNow = 0;
+    prefs = {};                       // each seat's last weapon, fuse and elevation, kept between turns
+    theme = -1;
+    root = el("div", "mn"); root.tabIndex = 0;
+    wrap = el("div", "mn-wrap");
+    back = svg("mn-back"); front = svg("mn-front");
+    canvas = el("canvas", "mn-land"); canvas.width = W; canvas.height = H; cx = canvas.getContext("2d");
+    L = Object.fromEntries(["shots", "worms", "aim", "sea", "fx"].map(k => [k, group(front)]));
+    hud = el("div", "mn-hud ui-scale"); msgEl = el("div", "mn-msg");
+    const zoom = el("div", "mn-zoom ui-scale");
+    wrap.append(back, canvas, front, hud, zoom, msgEl);
+    tray = el("div", "mn-tray ui-scale");
+    pad = el("div", "mn-pad");
+    sheet = el("div", "mn-sheet"); sheet.hidden = true;
+    root.append(wrap, sheet, tray, pad);
+    stage.append(root);
+    cam = look(front, [back, front], canvas, { grab: grabAim, tap });
+    for (const [k, label, title, fn] of [["−", "−", "Zoom out", () => cam.zoom(1 / 1.3)], ["+", "+", "Zoom in", () => cam.zoom(1.3)], ["c", buttonSvg("center", "mn-ico"), "Follow the action", () => cam.follow()]]) {
+      const b = el("button", "ghost small"); b.type = "button"; b.innerHTML = label; b.title = title; b.dataset.k = k;
+      b.addEventListener("click", fn); zoom.append(b);
+    }
+    buildPad();
+    root.addEventListener("keydown", key); root.addEventListener("keyup", key);
+    root.addEventListener("focusout", e => { if (!root.contains(e.relatedTarget)) letGo(); });
+    for (const box of [tray, sheet]) box.addEventListener("click", chosen);
+  },
+  render(g, c) {
+    ctx = c;
+    const was = G;
+    G = g;
+    if (g.theme !== theme || !was || was.seed0 !== g.seed0) scenery();
+    if (seen !== g.n) {
+      seen = g.n;
+      // Only an action that follows on from the game this view last had can be played again.
+      if (was && was.seed0 === g.seed0 && g.n === was.n + 1 && g.last && ctx.now() - g.at < g.dur + 1500) startReplay(was, g);
+      else { anim = null; showLand(g); sea = g.water; }
+      if (!was || was.at !== g.at) { ctl = null; remote = null; closeSheet(); }
+    }
+    drawTray();
+    if (myTurn() && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (!raf) raf = requestAnimationFrame(frame);
+  },
+  live(seat, d) {
+    if (!G || seat !== G.turn || !d || ![d.x, d.y, d.a].every(Number.isFinite) || d.n !== G.n) return;
+    remote = { x: d.x, y: d.y, f: d.f < 0 ? -1 : 1, a: Math.round(d.a), w: WEAPONS[d.w] ? d.w : null, p: Number(d.p) || 0 };
+  },
+  busy: () => !!anim,
+};
+
+function svg(cls) {
+  const s = document.createElementNS(NS, "svg");
+  s.classList.add(cls);
+  s.setAttribute("preserveAspectRatio", "none");
+  return s;
+}
+
+const mySeat = () => { const s = G ? turnOf(G) : -1; return s >= 0 && ctx.mine.includes(s) ? s : -1; };
+const myTurn = () => mySeat() >= 0 && !anim;
+
+// ---- The land -------------------------------------------------------------------------------------
+
+function scenery() {
+  theme = G.theme;
+  const c = THEMES[theme].colors;
+  wrap.style.background = c.sky;
+  let d = `M-2000 ${H + 900}V430`;
+  for (let x = -2000; x <= W + 2000; x += 200) d += `Q${x + 100} ${300 + (x / 200 % 3) * 40} ${x + 200} 430`;
+  back.innerHTML = `<path d="${d}V${H + 900}z" fill="${c.far}"/>`;
+  L.sea.innerHTML = "";
+  for (const [k, y] of [[.55, 0], [.8, 7]]) {
+    let w = `M-2040 ${H + 1500}V${y}`;
+    for (let x = -2040; x < W + 2000; x += 40) w += `q10-5 20 0t20 0`;
+    group(L.sea, `<path d="${w}V${H + 1500}z" fill="${c.water}" opacity="${k}"/>`);
+  }
+}
+
+function showLand(g) {
+  const k = landKey(g);
+  if (k === shownKey) return;
+  shownKey = k;
+  mask = landOf(g).slice();
+  cx.clearRect(0, 0, W, H);
+  paint(cx, mask, baseOf(g), THEMES[g.theme].colors);
+}
+function dig(x, y, r) {
+  carve(mask, x, y, r);
+  paint(cx, mask, baseOf(G), THEMES[G.theme].colors, x - r - 4, y - r - 4, x + r + 5, y + r + 5);
+}
+
+// ---- Playing an action again ------------------------------------------------------------------------
+
+function startReplay(was, g) {
+  showLand(was);
+  const rec = { frames: [], events: [] };
+  play(was, g.last, g.at, rec);
+  // The walk was seen as it happened, unless a computer took it.
+  anim = { ...rec, first: g.last.show ? 0 : rec.walked, done: rec.events.length, next: 0, start: ctx.now(), seat: was.turn, worm: was.cur[was.turn], w: g.last.w, dir: g.last.a };
+  while (anim.next < rec.events.length && rec.events[anim.next].at < anim.first) anim.next++;
+  if (g.last.w) prefs[was.turn] = { ...prefs[was.turn], w: g.last.w };
+  cam.follow();
+}
+
+// What each event of the simulation shows: how long, and its picture at k = 0..1 of that. `start` does
+// something once.
+const text = (x, y, s, fill, size) => `<text x="${x}" y="${y}" style="font-size:${size}px" fill="${fill}" class="mn-num">${s}</text>`;
+const FX = {
+  boom: {
+    ms: 420, start: e => { dig(e.x, e.y, e.r); cam.shake(e.r / 9); },
+    draw: (e, k) => `<circle cx="${e.x}" cy="${e.y}" r="${e.r * (.5 + .6 * k)}" fill="#f2b632" opacity="${1 - k}"/><circle cx="${e.x}" cy="${e.y}" r="${e.r * (.3 + .4 * k)}" fill="#fff3cf" opacity="${1 - k}"/>`,
+  },
+  hurt: { ms: 1300, draw: (e, k) => text(e.x, e.y - 34 - 22 * k, "−" + e.n, G.players[e.team].color, 15) },
+  splash: { ms: 600, draw: (e, k) => [-1, 0, 1].map(d => `<circle cx="${e.x + d * 16 * k}" cy="${e.y - (d ? 26 : 40) * k * (1 - k) * 2.4}" r="${(e.worm ? 5 : 3) * (1 - k)}" fill="#fff" opacity=".85"/>`).join("") },
+  ray: { ms: 180, draw: (e, k) => `<path d="M${e.x} ${e.y}L${e.x2} ${e.y2}" stroke="#fff3cf" stroke-width="2" opacity="${1 - k}"/>` },
+  swing: { ms: 1, draw: () => "" },   // the bat itself: holding()
+  puff: { ms: 500, draw: (e, k) => `<circle cx="${e.x}" cy="${e.y}" r="${6 + 16 * k}" fill="none" stroke="#7a4fb0" stroke-width="${4 * (1 - k)}"/>` },
+  rise: { ms: 1, start: () => say("The sea rises!"), draw: () => "" },
+};
+const say = t => { words = { t, at: ctx.now() }; };
+
+function playEvents(i) {
+  while (anim.next < anim.events.length && anim.events[anim.next].at <= i) {
+    const e = anim.events[anim.next++];
+    if (FX[e.k].start) FX[e.k].start(e);
+    fx.push({ e, at: ctx.now() });
+  }
+}
+
+// ---- My turn --------------------------------------------------------------------------------------
+
+function takeControl() {
+  const seat = mySeat(), p = prefs[seat] ||= { w: "bazooka", f: 3, up: 100 };
+  p.f ||= 3; p.up ??= 100;
+  const w = world(G, landOf(G)), me = wormAt(w, seat, G.cur[seat]);
+  ctl = { seat, p, w, me, hp: me.hp, walk: [], steps: 0, late: 0, power: 0, spot: null, sent: 0, told: 0 };
+  if (G.using) p.w = G.using;
+  if (!ammoOf(G, seat, p.w) && !G.using) p.w = "bazooka";
+  hold = {};
+  if (G.phase === "aim" && !G.using) { cam.follow(); if (ctx.mine.length > 1) say(`${G.players[seat].name}'s turn`); else say("Your turn"); }
+  drawTray();
+}
+
+const direction = (up, f) => { const a = (up % DIRS + DIRS) % DIRS; return f < 0 ? mirror(a) : a; };
+const legal = () => G.phase === "aim" && ctl && !ctl.sent && !ctl.me.air;
+
+function step(code) {
+  const c = ctl;
+  // Standing still changes nothing, so it isn't kept.
+  if (!c.me.air && code === IDLE) return;
+  const n = c.walk.length, more = n && c.walk[n - 2] === code;
+  // A walk as long as the rules take goes no further, but a fall still ends (as the rules have it).
+  c.full ||= c.steps >= legsLeft(G) || !more && n >= MAX_LEGS * 2;
+  if (c.full && !c.me.air) return;
+  if (!c.full) { if (more) c.walk[n - 1]++; else c.walk.push(code, 1); c.steps++; }
+  stepWorm(c.w, c.me, code);
+  if (code !== IDLE) { cam.follow(); if (G.phase === "aim") c.spot = null; }
+}
+
+function control(now, dt) {
+  if (!ctl) takeControl();
+  const c = ctl;
+  if (c.sent) { if (now - c.sent > RESEND_MS) c.sent = 0; return; }
+  if (now >= G.until) { if (c.power && legal()) fire(); else end(); return; }
+  c.late = Math.min(c.late + dt, 12 * DT);
+  while (c.late >= DT) {
+    c.late -= DT;
+    // Only the sight turns while the shot charges.
+    const go = c.power ? IDLE : hold.leap || (hold.left ? LEFT : hold.right ? RIGHT : IDLE);
+    step(c.me.air ? IDLE : go);
+    hold.leap = 0;
+    if (c.me.gone || c.me.hp < c.hp && !c.me.air) return end();
+  }
+  const turn = (hold.up ? 1 : 0) - (hold.down ? 1 : 0);
+  if (turn) { hold.turned = (hold.turned || 0) + dt; aimBy(turn * dt * TURN_SPEED * Math.min(1, .2 + hold.turned / 600)); } else hold.turned = 0;
+  if (c.power) { c.power = Math.min(100, c.power + dt * 100 / CHARGE_MS); if (c.power >= 100) fire(); }
+}
+// Elevation runs from straight down (−quarter) to straight up.
+function aimBy(d) { ctl.p.up = Math.max(-DIRS / 4, Math.min(DIRS / 4, ctl.p.up + d)); }
+
+function send(a) {
+  ctl.sent = ctx.now(); ctl.power = 0;
+  closeSheet();
+  ctx.act({ ...a, walk: ctl.walk }, ctl.seat);
+}
+const end = () => { if (ctl && !ctl.sent) send({ t: "end" }); };
+
+function press() {
+  if (!myTurn() || !legal() || ctl.power) return;
+  const { p, spot } = ctl;
+  if (targets(p.w) && !spot) return say("Tap a spot on the map first");
+  if (charges(p.w)) ctl.power = 1; else fire();
+}
+function release() { if (ctl && ctl.power) fire(); }
+function fire() {
+  if (!legal()) return;
+  const { p, me, spot, power } = ctl, a = { t: "fire", w: p.w };
+  if (aims(p.w)) a.a = direction(Math.round(p.up), me.f);
+  if (charges(p.w)) a.p = Math.max(1, Math.min(100, Math.round(power)));
+  if (WEAPONS[p.w].fuse) a.f = p.f;
+  if (targets(p.w)) Object.assign(a, spot);
+  send(a);
+}
+
+// A press on the map: near the worm or its sight it takes hold of the aim, elsewhere it moves the map.
+function grabAim(x, y) {
+  if (!myTurn() || !ctl || !legal() || !aims(ctl.p.w)) return null;
+  const { me, p } = ctl, [dx, dy] = dirOf(direction(Math.round(p.up), me.f)), near = (a, b) => Math.hypot(a - x, b - y) < GRAB / Math.min(1, cam.scale());
+  if (!near(me.x, me.y - BODY) && !near(me.x + dx * REACH, me.y - 9 + dy * REACH)) return null;
+  return (x, y) => {
+    if (!ctl || !legal()) return;
+    const vx = x - ctl.me.x, vy = ctl.me.y - 9 - y;
+    if (Math.hypot(vx, vy) < 12) return;
+    if (vx * ctl.me.f < 0) step(TURN);
+    ctl.p.up = Math.atan2(vy, Math.abs(vx)) / 2 / Math.PI * DIRS;
+  };
+}
+
+function tap(x, y) {
+  root.focus({ preventScroll: true });
+  if (!myTurn() || !ctl || !legal() || !targets(ctl.p.w)) return;
+  x = Math.round(Math.max(0, Math.min(W - 1, x))); y = Math.round(Math.max(0, Math.min(H - 1, y)));
+  if (WEAPONS[ctl.p.w].kind === "teleport") {
+    // The nearest height it fits at.
+    const m = landOf(G), ok = v => v < G.water && fits(m, x, v), at = Array.from({ length: 80 }, (_, i) => y + (i % 2 ? 1 : -1) * Math.ceil(i / 2)).find(ok);
+    if (at === undefined || at < 0) return say("It doesn't fit there");
+    y = at;
+  }
+  ctl.spot = { x, y };
+}
+
+// ---- Keys, buttons and the picker -------------------------------------------------------------------
+
+const leap = code => on => { if (on) hold.leap = code; };
+const held = k => on => { hold[k] = on; };
+// Everything a key or a button does, with whether it's down: one entry per control.
+const DO = {
+  left: held("left"), right: held("right"), up: held("up"), down: held("down"),
+  jump: leap(HOP), flip: leap(BACKFLIP),
+  fire: on => on ? press() : release(),
+  end: on => on && ctl && !ctl.me.air && myTurn() && end(),
+  next: on => on && cycle(1), prev: on => on && cycle(-1),
+  picker: on => on && toggleSheet(),
+};
+const KEYS = {
+  ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right", ArrowUp: "up", w: "up", ArrowDown: "down", s: "down",
+  Enter: "jump", Backspace: "flip", " ": "fire", x: "end", e: "next", q: "prev", r: "picker",
+};
+function key(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // A focused button keeps its own space and enter.
+  if (e.target !== root && (e.key === " " || e.key === "Enter")) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, down = e.type === "keydown";
+  if (down && FUSES.includes(Number(k)) && myTurn() && ctl) { ctl.p.f = Number(k); drawTray(); return; }
+  if (!KEYS[k] || mySeat() < 0) return;
+  e.preventDefault();
+  if (!down || !e.repeat) DO[KEYS[k]](down);
+}
+function letGo() { hold = {}; if (ctl) ctl.power = 0; }
+
+function buildPad() {
+  const b = k => `<button type="button" data-do="${k}" class="mn-${k}" aria-label="${NAMES[k]}" title="${NAMES[k]}">${buttonSvg(k, "mn-sign")}</button>`;
+  pad.innerHTML = `${b("left")}${b("right")}<span>${b("jump")}${b("flip")}</span><span>${b("up")}${b("down")}</span>${b("fire")}`;
+  for (const n of pad.querySelectorAll("button")) {
+    const f = DO[n.dataset.do];
+    n.addEventListener("pointerdown", e => { e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add("on"); f(true); });
+    for (const t of ["pointerup", "pointercancel"]) n.addEventListener(t, () => { n.classList.remove("on"); f(false); });
+    n.addEventListener("contextmenu", e => e.preventDefault());
+  }
+}
+const NAMES = { left: "Walk left", right: "Walk right", jump: "Jump", flip: "Backflip", up: "Aim up", down: "Aim down", fire: "Fire" };
+
+const can = k => ctl && G.phase === "aim" && (G.using ? G.using === k : ammoOf(G, ctl.seat, k) !== 0);
+function choose(k) { if (!can(k) || ctl.power || ctl.sent) return; ctl.p.w = k; ctl.spot = null; drawTray(); }
+function cycle(by) {
+  if (!ctl || G.using) return;
+  let i = WEAPON_KEYS.indexOf(ctl.p.w);
+  do i = (i + by + WEAPON_KEYS.length) % WEAPON_KEYS.length; while (!can(WEAPON_KEYS[i]));
+  choose(WEAPON_KEYS[i]);
+}
+function chosen(e) {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.w) { choose(b.dataset.w); closeSheet(); }
+  else if (b.dataset.f && ctl) { ctl.p.f = Number(b.dataset.f); drawTray(); }
+  else if (b.dataset.do) DO[b.dataset.do](true);
+  root.focus({ preventScroll: true });
+}
+const closeSheet = () => { sheet.hidden = true; };
+function toggleSheet() {
+  if (!ctl || G.phase !== "aim" || G.using) return closeSheet();
+  sheet.hidden = !sheet.hidden;
+  const left = k => { const n = ammoOf(G, ctl.seat, k); return n < 0 ? "∞" : n; };
+  sheet.innerHTML = WEAPON_KEYS.map(k => `<button type="button" data-w="${k}" class="mn-w${k === ctl.p.w ? " on" : ""}" ${can(k) ? "" : "disabled"}>${itemSvg(k, "mn-big")}<span>${WEAPONS[k].name}</span><small>${left(k)}</small></button>`).join("");
+}
+function drawTray() {
+  const on = myTurn() && ctl, html = !on ? "" : G.phase === "aim"
+    ? `<button type="button" data-do="picker" class="mn-w on" title="Choose a weapon">${itemSvg(ctl.p.w, "mn-ico")}<span>${WEAPONS[ctl.p.w].name}${G.using ? ` (${G.left} more)` : ""}</span></button>`
+      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-f="${f}" class="${f === ctl.p.f ? "on" : ""}" title="${f} second fuse">${f}</button>`).join("")}<small>s</small></span>` : "")
+      + `<button type="button" data-do="end" class="ghost small mn-end">Skip</button>`
+    : `<b>Get away!</b><button type="button" data-do="end" class="ghost small mn-end">Done</button>`;
+  if (tray.dataset.html !== html) { tray.dataset.html = html; tray.innerHTML = html; }
+  root.classList.toggle("mn-mine", mySeat() >= 0);
+}
+
+// ---- Drawing --------------------------------------------------------------------------------------
+
+function frame() {
+  raf = 0;
+  if (!root.isConnected || !G) return;
+  const now = ctx.now(), dt = Math.max(0, Math.min(250, now - (lastNow || now)));
+  lastNow = now;
+  let shown = null;
+  if (anim) {
+    const i = anim.first + Math.floor((now - anim.start) / DT);
+    playEvents(Math.min(i, anim.frames.length));
+    if (i >= anim.frames.length) { playEvents(Infinity); anim = null; showLand(G); drawTray(); ctx.redraw(); }
+    else shown = anim.frames[i];
+  }
+  if (myTurn()) control(now, dt);
+  tell(now);
+  draw(shown, now, dt);
+  raf = requestAnimationFrame(frame);
+}
+
+// Where my worm is and what it's up to, for the other devices.
+function tell(now) {
+  if (!ctl || ctl.sent || anim || now - ctl.told < LIVE_MS) return;
+  const { me, p, power } = ctl, d = { n: G.n, x: Math.round(me.x), y: Math.round(me.y), f: me.f, a: Math.round(p.up), w: p.w, p: Math.round(power) }, key = JSON.stringify(d);
+  if (key === ctl.last) return;
+  ctl.last = key; ctl.told = now;
+  ctx.live(d, ctl.seat);
+}
+
+function draw(shown, now, dt) {
+  const g = G, on = turnOf(g);
+  // The worms: from the replay, else where the game has them, the one on turn where it has walked to.
+  const mine = !anim && ctl, out = !anim && !mine && remote;
+  let who = null, k = 0;
+  g.worms.forEach((team, t) => team.forEach((b, i) => {
+    const e = wormEls[k] ||= group(L.worms), acting = anim ? anim.seat === t && anim.worm === i : on === t && g.cur[t] === i;
+    let x = b.x, y = b.y, hp = b.hp, f = b.f, gone = b.hp <= 0, air = false;
+    if (shown) [x, y, hp, f, air, gone] = shown.worms[k];
+    else if (acting && mine) ({ x, y, hp, f, air } = ctl.me);
+    else if (acting && out) ({ x, y, f } = out);
+    k++;
+    const look = `${g.players[t].color}/${gone}/${hp}`;
+    if (e.dataset.look !== look) {
+      e.dataset.look = look;
+      e.innerHTML = gone ? "" : `<g>${worm(g.players[t].color)}</g><text y="-24" class="mn-hp" fill="${g.players[t].color}">${hp}</text>`;
+    }
+    if (gone) return;
+    put(e, x, y + 1);
+    e.firstChild.setAttribute("transform", `scale(${f < 0 ? -1 : 1} 1)${air ? " rotate(-14)" : ""}`);
+    if (acting) who = { x, y, f, el: e };
+  }));
+  while (wormEls.length > k) wormEls.pop().remove();
+  if (who) L.worms.append(who.el);
+
+  const shots = shown ? shown.shots : [];
+  L.shots.innerHTML = shots.map(s => {
+    const deg = s.pic !== "rocket" ? s.x * 4 % 360 : Math.atan2(s.vy, s.vx) * 180 / Math.PI;
+    return `<g transform="translate(${s.x} ${s.y})"><g transform="rotate(${deg})">${item(s.pic, 13)}</g>${s.left ? text(0, -12, Math.ceil(s.left * DT / 1000), "#fff", 11) : ""}</g>`;
+  }).join("") + (g.charge && !anim ? `<g transform="translate(${g.charge[0]} ${g.charge[1] - 6})">${item(g.using, 14)}</g>` : "");
+
+  L.aim.innerHTML = who && !anim ? sight(who, mine ? { a: ctl.p.up, w: ctl.p.w, p: ctl.power, spot: ctl.spot } : out, now) : anim && who && anim.w ? holding(who, anim) : "";
+
+  sea += (g.water - sea) * (anim ? 0 : Math.min(1, dt / 400));
+  put(L.sea.children[0], now / 60 % 40, sea); put(L.sea.children[1], -now / 40 % 40, sea);
+
+  fx = fx.filter(f => now - f.at < FX[f.e.k].ms);
+  L.fx.innerHTML = fx.map(f => FX[f.e.k].draw(f.e, Math.max(0, (now - f.at) / FX[f.e.k].ms))).join("");
+
+  // The camera goes with what's flying, then with where something went off, then with the worm.
+  const boom = fx.findLast(f => f.e.k === "boom" || f.e.k === "hurt");
+  const at = shots.length ? shots[Math.floor(shots.length / 2)] : boom ? boom.e : who;
+  cam.move(at && [at.x, at.y - 20], dt);
+  drawHud(now);
+}
+
+// The worm's weapon in its grip, turned where it aims (a: elevation).
+const grip = (who, w, a, k = 1) => `<g transform="translate(${who.x} ${who.y - 7}) scale(${who.f < 0 ? -1 : 1} 1) rotate(${-a / DIRS * 360 * k}) translate(7 0)">${item(w, 15)}</g>`;
+function sight(who, s, now) {
+  const arrow = `<path d="M-6-44h12l-6 8z" transform="translate(${who.x} ${who.y - 2 + Math.sin(now / 160) * 3})" fill="${G.players[G.turn].color}" stroke="#fff" stroke-width="1"/>`;
+  if (G.phase !== "aim" || !s || !s.w) return arrow;
+  if (!aims(s.w)) {
+    const p = s.spot;
+    return arrow + grip(who, s.w, 0) + (p ? `<path d="M${p.x - 12} ${p.y}h24M${p.x} ${p.y - 12}v24" class="mn-cross"/><circle cx="${p.x}" cy="${p.y}" r="8" class="mn-cross"/>` : "");
+  }
+  const [dx, dy] = dirOf(direction(Math.round(s.a), who.f)), x = who.x, y = who.y - 9;
+  const dots = s.p ? Array.from({ length: Math.ceil(s.p / 9) }, (_, i) => `<circle cx="${x + dx * (12 + i * 5)}" cy="${y + dy * (12 + i * 5)}" r="${2 + i * .45}" fill="${i > 7 ? "#d6453d" : "#f2b632"}"/>`).join("") : "";
+  const X = x + dx * REACH, Y = y + dy * REACH;
+  return arrow + dots + grip(who, s.w, s.a) + `<circle cx="${X}" cy="${Y}" r="6" class="mn-cross"/><path d="M${X - 9} ${Y}h5M${X + 4} ${Y}h5M${X} ${Y - 9}v5M${X} ${Y + 4}v5" class="mn-cross"/>`;
+}
+// During the replay: the weapon in hand for a moment, a bat swung through.
+function holding(who, a) {
+  const i = Math.floor((ctx.now() - a.start) / DT);
+  if (a.first + i > a.walked + 40 || WEAPONS[a.w].kind === "drop") return "";
+  if (WEAPONS[a.w].kind === "bat") return grip(who, a.w, 330 - 390 * Math.min(1, i / 10));
+  const up = a.dir === undefined ? 0 : who.f < 0 ? mirror(a.dir) : a.dir;
+  return grip(who, a.w, up > DIRS / 2 ? up - DIRS : up);
+}
+
+function drawHud(now) {
+  const g = G, w = g.wind / MAX_WIND, left = g.done ? 0 : Math.max(0, Math.ceil((g.until - now) / 1000)), calm = anim || g.done;
+  const span = g.phase === "aim" ? Math.min(left, g.time) : left;
+  const wind = `<svg class="mn-wind" viewBox="-32 -8 64 16" role="img" aria-label="Wind ${g.wind}"><path d="M0-6V6" stroke="currentColor" stroke-width="1"/><path d="M0-3H${26 * w}V3H0z" fill="#4a8fd0"/>${g.wind ? `<path d="M${26 * w}-6 ${26 * w + 6 * Math.sign(w)} 0 ${26 * w} 6z" fill="#4a8fd0"/>` : ""}</svg>`;
+  const html = `<b class="${span <= 5 && !calm ? "mn-late" : ""}">${calm ? "" : span}</b><span>Wind ${wind}</span><small>${g.round > SUDDEN ? "The sea is rising" : `Round ${g.round}`}</small>`;
+  if (hud.dataset.html !== html) { hud.dataset.html = html; hud.innerHTML = html; }
+  const t = words && now - words.at < 1500 ? words.t : "";
+  if (msgEl.textContent !== t) msgEl.textContent = t;
+}
