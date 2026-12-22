@@ -2,6 +2,7 @@
 import { newGame, act, removePlayer, winners, MAX_PLAYERS, SETTINGS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
+import { setup } from "./setup.js";
 import { demo } from "./demo.js";
 import { scope, who } from "../../i18n.js";
 
@@ -20,9 +21,10 @@ export default {
   rules: [
     "A racing game of its own, played in the browser: everyone in the room lines up on the same track. It's a big download (about 15 MB) the first time.",
     "Steer with the arrow keys, or tilt and tap on a phone. First across the line wins.",
-    "The lobby picks the track and the car everyone drives.",
+    "The host picks the track and the car everyone drives in the lobby, where you can see both.",
   ],
   settings: SETTINGS,
+  setup,
   newGame: (players, settings, now) => newGame(players, settings, now),
   act: (g, seat, a, now) => act(g, seat, a, now),
   removePlayer,

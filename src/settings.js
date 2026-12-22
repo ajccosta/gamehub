@@ -3,7 +3,7 @@ export function readSettings(defs, st = {}) {
   const out = {};
   for (const d of defs) {
     const v = Number(st[d.key]);
-    out[d.key] = d.options(2).some(([k]) => k === v) ? v : d.def;
+    out[d.key] = d.options(2).some(([k]) => k === v) ? v : d.first ? d.first(Math.random()) : d.def;
   }
   return out;
 }

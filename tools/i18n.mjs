@@ -173,6 +173,7 @@ export const NOT_TEXT = [
   ["games/ribatejo/map.js", /^[A-Z][a-z]+( Real)?$/],   // cities: names, through who() or tr()
   ["games/pandemonio/map.js", /^[A-Z][a-z]+$/],
   ["games/pandemonio/art.js", /^[A-Z][a-z]+$/],
+  ["games/highway/catalogue.js", /^\p{Lu}\p{L}+$/u],   // the tracks: places, the same in every language
   ["games/highway/view.js", "fullscreen; gamepad; autoplay"],
   ["games/rabisco/demo.js", "boneco de neve"],     // the demo's guess, in its own word language
   ["games/rabisco/view.js", "(pointer: fine)"],

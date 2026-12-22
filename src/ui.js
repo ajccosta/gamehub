@@ -218,8 +218,11 @@ function renderLobby() {
   if (last) $("review-last").textContent = t("Review the last game of {game}", { game: last.name });
   const st = room.settings[game.id];
   $("lobby-info").textContent = host ? "" : [game.name, describeSettings(game.settings, st, room.seats.length)].filter(Boolean).join(" · ");
+  renderSetup(game, st, host);
+  $("start").hidden = !host;
   if (host) {
-    renderSettings(game, st);
+    $("settings").hidden = !!game.setup;
+    if (!game.setup) renderSettings(game, st);
     const n = room.seats.length, full = n >= game.maxPlayers;
     $("add-local-row").hidden = full || !!game.onePerDevice;
     $("add-ai-row").hidden = full || !game.ai;
@@ -254,6 +257,18 @@ function aiChoices(game) {
   const brains = brainsOf(game.ai);
   fill($("ai-brain"), brains, "heuristic");
   $("ai-brain").hidden = brains.length < 2;
+}
+
+// The game's own lobby panel (its `setup`), if it has one, built again when the game, the host or the language changes.
+function renderSetup(game, st, host) {
+  const box = $("lobby-setup"), ctx = { host, set: setSetting }, key = game.setup ? `${game.id} ${host} ${language()}` : "";
+  box.hidden = !game.setup;
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren();
+    if (game.setup) game.setup.mount(box, ctx);
+  }
+  if (game.setup) game.setup.render(st, ctx);
 }
 
 // One labelled select per settings entry, updated in place (so an open dropdown survives a re-render).
