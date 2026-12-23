@@ -7,6 +7,7 @@ export function readSettings(defs, st = {}) {
   }
   return out;
 }
-export function describeSettings(defs, st, n) {
-  return defs.filter(d => !d.hidden || !d.hidden(st)).map(d => d.summary(st[d.key], n, st)).filter(Boolean).join(" · ");
+// `g` is the game being played, for a setting whose value changes during it.
+export function describeSettings(defs, st, n, g) {
+  return defs.filter(d => !d.hidden || !d.hidden(st)).map(d => d.summary(st[d.key], n, st, g)).filter(Boolean).join(" · ");
 }

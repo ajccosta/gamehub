@@ -3,6 +3,8 @@
 // Search needs millions of positions, so it doesn't use rules.js's state (JSON, cloned per move) but
 // its own: the same game in typed arrays. play() here must do exactly what rules.js's play() does;
 // test/chainpop-ai.test.mjs plays random games with every modifier through both to keep them equal.
+// (One exception: the search doesn't look ahead to an Auto board shrinking when a player goes out,
+// rules.js refit(); it starts from the smaller board once it has.)
 // (The AI also sees hidden bombs: it reads the same state the host keeps.)
 import { SHRINK_ROUNDS, MODS, OPENERS, newGame, diagonal } from "./rules.js";
 import { tanh } from "../../ai/net.js";

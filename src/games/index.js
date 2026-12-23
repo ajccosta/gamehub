@@ -7,7 +7,7 @@
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
 //   css: URL of the game's stylesheet (optional)
 //   rules: [html string]                      shown on the home screen and in the lobby
-//   settings: [{key, label, def, options(n), summary(v, n, st), hidden?(st), group?, icon?, hint?}]
+//   settings: [{key, label, def, options(n), summary(v, n, st, g?), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
 //     combine): each tap steps to the next option, the first option is off,
 //     and `hint` explains the ones that are on. `first?(r)` picks the value a new room starts with

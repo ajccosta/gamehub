@@ -16,7 +16,7 @@ export const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i
 export const SETTINGS = [
   { key: "size", label: "Board", def: 0,
     options: n => [[0, tx("Auto ({n}×{n})", { n: autoSize(n) })], ...range(4, 15).map(k => [k, `${k}×${k}`])],
-    summary: (v, n) => `${v || autoSize(n)}×${v || autoSize(n)}` },
+    summary: (v, n, st, g) => { const k = g ? g.size : v || autoSize(n); return `${k}×${k}`; } },
   { key: "popAt", label: "Pops at", def: 4,
     options: () => range(2, 8).map(k => [k, tx("{n} dots", { n: k })]),
     summary: v => tx("pops at {v}", { v }) },
@@ -137,6 +137,9 @@ export function newGame(players, settings) {
     drops: 0,
     pie: players.length === 2 && !st.randomStart ? 1 : 0,   // the pie rule (OPENERS): 1 until the second player has chosen
     clock: st.clock ? { left: players.map(() => st.clock * 1000), inc: st.inc * 1000, turnAt: 0 } : null,
+    // On an Auto board with three or more players, the board follows the number still in (refit). A size
+    // picked by hand stays, and the Shrinking board modifier shrinks it its own way.
+    fit: !st.size && !st.shrink && players.length > 2,
     mods: Object.fromEntries(MODS.filter(m => st[m.key]).map(m => [m.key, st[m.key]])),
   };
   for (const m of modsOn(game)) if (m.setup) m.setup(game, st[m.key]);
@@ -229,6 +232,35 @@ export function settle(s) {
   return false;
 }
 
+// When players go out, an Auto board comes down to the size it would have for those left: a row and a
+// column at a time, off whichever corner costs least (the golden square first, then dots). It never
+// knocks anyone out: if every corner would, it waits and tries again after the next move.
+// Cell numbers change with the size; `s.last` stays the move as it was played, and `s.mark` is where
+// that square is now (-1 if it fell).
+function refit(s, wave = () => {}) {
+  if (!s.fit || s.winner !== -1) return;
+  const target = autoSize(s.players.filter(p => !p.out).length);
+  while (s.size > target) {
+    const n = s.size, fallen = ([top, left]) => s.cells.map((_, i) => i).filter(i =>
+      Math.floor(i / n) === (top ? 0 : n - 1) || i % n === (left ? 0 : n - 1));
+    const options = [[0, 0], [0, 1], [1, 0], [1, 1]].map(corner => {
+      const fall = fallen(corner), lost = new Set(fall), kept = s.cells.filter((_, i) => !lost.has(i));
+      const room = kept.filter(c => c.o === -1 && c.t !== "rock").length, waiting = s.players.filter(p => !p.out && !p.moved).length;
+      return { corner, fall, safe: room >= waiting && s.players.every((p, k) => p.out || !p.moved || kept.some(c => c.o === k)),
+        cost: fall.reduce((sum, i) => sum + s.cells[i].n + (s.cells[i].t === "gold" ? 1e6 : 0), 0) };
+    }).filter(o => o.safe).sort((a, b) => a.cost - b.cost);
+    if (!options.length) return;
+    const { corner: [top, left], fall } = options[0], lost = new Set(fall);
+    const moved = i => i < 0 || lost.has(i) ? -1 : (Math.floor(i / n) - top) * (n - 1) + i % n - left;
+    wave({ fall });
+    s.cells = s.cells.filter((_, i) => !lost.has(i));
+    s.size = n - 1;
+    for (const p of s.players) p.first = moved(p.first);
+    s.mark = moved(s.mark ?? s.last);
+    wave({});
+  }
+}
+
 // Pass the turn to the next player still in. An unmoved player with no empty square left is out.
 export function advance(s) {
   const n = s.players.length;
@@ -276,6 +308,8 @@ export function play(s0, i) {
   if (s.winner === -1) for (const m of modsOn(s)) if (m.afterMove) m.afterMove(s, gone => waves.push({ cells: clone(s.cells), burst: [], gone }));
   settle(s);
   s.last = i;
+  delete s.mark;
+  refit(s, w => waves.push({ cells: clone(s.cells), size: s.size, mark: s.mark, burst: [], ...w }));
   s.seq++;
   if (s.winner === -1 && !cutting(s)) advance(s);   // after their first blob, the first player drops the other's
   return { state: s, waves };
@@ -330,6 +364,7 @@ export function opener(s0, type) {
   const s = clone(s0);
   r.apply(s);
   s.last = -1;
+  delete s.mark;
   s.seq++;
   if (!r.stays) advance(s);
   return s;
@@ -343,14 +378,15 @@ export function removePlayer(s0, seat) {
   for (const x of s.cells) if (x.o === seat) { x.o = -1; x.n = 0; }
   s.seq++;
   s.last = -1;
-  if (!settle(s) && s.turn === seat) advance(s);
+  delete s.mark;
+  if (!settle(s)) { refit(s); if (s.turn === seat) advance(s); }
   return s;
 }
 
 // How long each burst wave stays on screen. Long chains (low pop counts) speed up so a turn never
 // animates for more than ~6 s. The host also uses the total to start the next player's clock after it.
 export function waveDelays(waves, reduced = false) {
-  const d = waves.map((w, k) => reduced ? 60 : !w.burst.length ? 140 : k < 10 ? 260 : k < 30 ? 120 : 50);
+  const d = waves.map((w, k) => w.fall ? 450 : reduced ? 60 : !w.burst.length ? 140 : k < 10 ? 260 : k < 30 ? 120 : 50);
   const total = d.reduce((a, b) => a + b, 0), cap = 6000;
   return total > cap ? d.map(x => x * cap / total) : d;
 }

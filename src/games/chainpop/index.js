@@ -32,6 +32,7 @@ export default {
     "Your first move drops a blob on <b>any empty square</b>. After that, every move adds a dot to <b>one of your own blobs</b>.",
     "A blob that reaches the pop count <b>bursts</b>, throwing a dot to each neighbouring square and taking it over. Bursts chain.",
     "Lose all your blobs and you're out. The <b>last player standing</b> wins.",
+    "Three or more players on an <b>Auto</b> board: when someone goes out, the board <b>shrinks</b> to the size for the players left. It loses the edges with the fewest dots, and never knocks anyone out.",
     "With a clock on, running out of time knocks you out.",
     ...OPENERS.map(r => `<b>${r.type[0].toUpperCase() + r.type.slice(1)}</b>: ${r.hint.k}`),
     ...MODS.map(m => `${m.icon} <b>${m.name}</b> (modifier): ${m.hint}`),

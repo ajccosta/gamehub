@@ -41,11 +41,17 @@
 .cp .burst.boom { inset: -40%; animation-duration: .5s; z-index: 2; background: radial-gradient(circle, #fff6 0%, var(--c) 45%, transparent 70%); }
 .cp .cell.doomed { animation: cp-doom 1s ease-in-out infinite; }
 .cp .cell.crumble { animation: cp-crumble .4s ease-out; }
+/* The board shrinking when a player goes out (rules.js refit): the edge falls, then the rest grows. */
+.cp .cell.fall { animation: cp-fall .45s ease-in forwards; }
+.cp-board.refit .cell { animation: cp-refit .3s ease-out; }
+@keyframes cp-fall { to { transform: scale(.3) rotate(12deg); opacity: 0; } }
+@keyframes cp-refit { from { transform: scale(var(--from, 1)); } }
 @keyframes cp-doom { 50% { box-shadow: inset 0 0 0 3px var(--danger); } }
 @keyframes cp-crumble { from { transform: scale(.7) rotate(-8deg); opacity: .3; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp .cell.doomed, .cp .cell.crumble { animation: none; }
+  .cp .cell.doomed, .cp .cell.crumble, .cp-board.refit .cell { animation: none; }
+  .cp .cell.fall { animation: none; opacity: .3; }
   .cp .cell.doomed { box-shadow: inset 0 0 0 3px var(--danger); }
   .cp .blob, .cp .blob.ready, .cp .burst { animation: none; }
   .cp .burst { display: none; }

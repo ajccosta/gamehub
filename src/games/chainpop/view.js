@@ -40,14 +40,14 @@ async function pump() {
         animated = true;
         const delays = waveDelays(r.waves, reduced());
         for (let k = 0; k < r.waves.length; k++) {
-          draw(shown, r.waves[k].cells, r.waves[k], g.last, false);
+          draw(shown, r.waves[k].cells, r.waves[k], r.waves[k].mark ?? g.last, false);
           await sleep(delays[k]);
           if (mount !== board) return; // a new game was mounted meanwhile
         }
       }
     }
     shown = g;
-    draw(g, g.cells, {}, g.last, true);
+    draw(g, g.cells, {}, g.mark ?? g.last, true);
   }
   busy = false;
   if (animated) ctx.redraw(); // lets the hub show the result now that the board has settled
@@ -63,8 +63,12 @@ const doomedRing = g => g.mods && g.mods.shrink && g.size - 2 * (g.ring + 1) >= 
 
 function draw(g, cells, wave, last, settled) {
   const burst = wave.burst || [];
-  const n = g.size;
+  const n = wave.size || g.size;
   if (board.childElementCount !== n * n) {
+    // The board shrank: grow the squares that stay into the room left.
+    const before = Math.sqrt(board.childElementCount);
+    board.classList.toggle("refit", before > n);
+    if (before > n) board.style.setProperty("--from", n / before);
     board.style.setProperty("--n", n);
     board.replaceChildren(...cells.map((_, i) => {
       const b = el("button", "cell");
@@ -88,7 +92,7 @@ function draw(g, cells, wave, last, settled) {
   const dropper = g.players[dropsFor(g)];   // (the pie rule: the first player drops the other's blob too)
   board.style.setProperty("--c", dropper ? dropper.color : "transparent");
   board.classList.toggle("mine", interactive);
-  const burstSet = new Set(burst), boomSet = new Set(wave.boom || []), goneSet = new Set(wave.gone || []);
+  const burstSet = new Set(burst), boomSet = new Set(wave.boom || []), goneSet = new Set(wave.gone || []), fallSet = new Set(wave.fall || []);
   const doomed = settled ? doomedRing(g) : -1;
   cells.forEach((x, i) => {
     const cell = board.children[i], t = terrainOf(g, x);
@@ -96,6 +100,7 @@ function draw(g, cells, wave, last, settled) {
     cell.classList.toggle("gold", t === "gold");
     cell.classList.toggle("doomed", doomed >= 0 && t !== "rock" && ring(g.size, i) === doomed);
     if (goneSet.has(i)) { cell.classList.remove("crumble"); void cell.offsetWidth; cell.classList.add("crumble"); }
+    cell.classList.toggle("fall", fallSet.has(i));
     cell.classList.toggle("can", interactive && canPlay(g, i));
     cell.classList.toggle("last", i === last);
     cell.classList.toggle("hint", i === hinted);

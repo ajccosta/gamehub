@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   newGame, play, settle, advance, neighbors, links, counts, canPlay, removePlayer, MODS, SHRINK_ROUNDS,
-  clockLeft, retime, randomStarts, readSettings, autoSize, colorFor,
+  clockLeft, retime, randomStarts, readSettings, autoSize, colorFor, SETTINGS,
 } from "../src/games/chainpop/rules.js";
+import { describeSettings } from "../src/settings.js";
 
 const seats = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: colorFor(i) }));
 
@@ -345,4 +346,73 @@ test("shrinking board: the outer ring turns to rock on schedule", () => {
   assert.equal(r.state.ring, 1);
   assert.ok(r.state.cells.every((c, i) => (c.t === "rock") === (Math.min(i % 6, Math.floor(i / 6), 5 - i % 6, 5 - Math.floor(i / 6)) === 0)));
   assert.ok(r.waves[r.waves.length - 1].gone.length === 20);
+});
+
+// An Auto board shrinks when players go out (rules.js refit).
+const autoGame = (n, blobs, st = {}) => {
+  const g = newGame(seats(n), st);
+  g.turn = 0;
+  for (const p of g.players) p.moved = true;
+  for (const [i, [o, dots]] of Object.entries(blobs)) g.cells[i] = { ...g.cells[i], o, n: dots };
+  return g;
+};
+const at = (size, r, c) => r * size + c;
+
+test("a player bursting out shrinks an Auto board to the size for those left", () => {
+  // 6 players on 8×8; seat 5 is taken by seat 0's burst, leaving 5: 7×7.
+  const n = 8, g = autoGame(6, { [at(n, 3, 3)]: [0, 3], [at(n, 3, 4)]: [5, 1], [at(n, 1, 1)]: [1, 2], [at(n, 1, 5)]: [2, 2], [at(n, 5, 1)]: [3, 2], [at(n, 7, 7)]: [4, 1], [at(n, 5, 5)]: [1, 1] });
+  const { state: s, waves } = play(g, at(n, 3, 3));
+  assert.ok(s.players[5].out);
+  assert.equal(s.size, 7);
+  assert.equal(s.cells.length, 49);
+  assert.deepEqual(counts(s).map(c => c > 0), [true, true, true, true, true, false], "nobody else goes out");
+  // The bottom right corner holds seat 4's only blob, so an empty edge goes instead.
+  assert.equal(s.cells.reduce((k, c) => k + c.n, 0), g.cells.reduce((k, c) => k + c.n, 0) + 1, "no dots lost");
+  assert.equal(s.last, at(n, 3, 3), "the move as played, which the view replays");
+  assert.equal(s.mark, at(7, 2, 2), "where that square is now");
+  assert.deepEqual(waves.slice(-2).map(w => [w.size, w.cells.length, (w.fall || []).length]), [[8, 64, 15], [7, 49, 0]]);
+});
+
+test("a player leaving shrinks the board too, first blobs keep their place, and it only happens where it should", () => {
+  const blobs = Object.fromEntries([0, 1, 2, 3].map(k => [at(7, 2, k + 1), [k, 1]]));
+  const auto = autoGame(4, blobs);
+  auto.players[1].first = at(7, 2, 2);
+  const s = removePlayer(auto, 3);
+  assert.equal(s.size, 6);
+  assert.equal(s.cells[s.players[1].first].o, 1);
+  for (const st of [{ size: 7 }, { shrink: 1 }]) assert.equal(removePlayer(autoGame(4, blobs, st), 3).size, 7);
+  assert.equal(removePlayer(autoGame(5, blobs), 4).size, 7, "4 and 5 players share a size");
+  assert.equal(newGame(seats(2), {}).fit, false);
+});
+
+test("the board waits rather than knock a player out", () => {
+  // Seats 1 and 2 hold only opposite corners, so every row-and-column cut but two takes one; seat 0 holds the others.
+  const g = autoGame(4, { [at(7, 0, 0)]: [0, 1], [at(7, 0, 6)]: [1, 1], [at(7, 6, 0)]: [2, 1], [at(7, 3, 3)]: [3, 1] });
+  const s = removePlayer(g, 3);
+  assert.equal(s.size, 7, "every corner has someone's last blob on it");
+  s.turn = 0;
+  const later = play({ ...s, cells: s.cells.map((c, i) => i === at(7, 3, 3) ? { o: 1, n: 1 } : i === at(7, 3, 2) ? { o: 2, n: 1 } : i === at(7, 2, 3) ? { o: 0, n: 1 } : c) }, at(7, 2, 3)).state;
+  assert.equal(later.size, 6, "it goes once nobody depends on an edge");
+});
+
+test("random Auto games: size follows the players left, nobody is lost to a shrink", () => {
+  for (let round = 0; round < 150; round++) {
+    const st = { randomStart: round % 2, walls: +(round % 3 === 0), bombs: round % 3, gold: round % 2, wrap: +(round % 5 === 0) };
+    let g = newGame(seats(3 + round % 10), st);
+    for (let step = 0; g.winner === -1 && step < 600; step++) {
+      const legal = g.cells.map((_, i) => i).filter(i => canPlay(g, i));
+      const r = play(g, legal[step * 7919 % legal.length]);
+      const last = r.waves.findIndex(w => w.fall);
+      if (last >= 0) { const own = cells => g.players.map((_, k) => cells.some(c => c.o === k)); assert.deepEqual(own(r.waves.at(-1).cells), own(r.waves[last].cells)); }
+      g = r.state;
+      assert.equal(g.cells.length, g.size ** 2);
+      assert.ok(g.size >= 6);
+    }
+  }
+});
+
+test("the line above the board gives the size it has now", () => {
+  const s = removePlayer(autoGame(4, Object.fromEntries([0, 1, 2, 3].map(k => [at(7, 2, k + 1), [k, 1]]))), 3);
+  assert.match(describeSettings(SETTINGS, readSettings({}), 4), /^7×7/);
+  assert.match(describeSettings(SETTINGS, readSettings({}), 4, s), /^6×6/);
 });
