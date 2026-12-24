@@ -35,7 +35,6 @@ export default {
   turnOf: () => -1,
   score: (g, i) => String(g.score[i]),
   stillBoard: true,
-  stageFullscreen: { exitTop: "46px" },
   status(g) {
     if (g.done) return t("Game over");
     if (g.phase === "pick") return t("Choose who you play as");
