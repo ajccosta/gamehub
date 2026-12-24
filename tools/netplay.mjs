@@ -1,6 +1,6 @@
 // How smooth a real-time game looks between two devices over a bad connection, measured in virtual time.
 //
-//   node tools/netplay.mjs [--ref <git ref>] [--game touchhockey|airhockey|mortagua] [--seconds 120] [--seeds 3] [--net <name>]
+//   node tools/netplay.mjs [--ref <git ref>] [--game touchhockey|airhockey|mortagua|penacova] [--seconds 120] [--seeds 3] [--net <name>]
 //
 // It plays a host and a guest against each other with the game's real view and rules (over a stand-in
 // for the page), through a simulated link with delay, jitter and loss, and reports what the guest and
@@ -29,6 +29,11 @@
 //   back     times a minute one of the dead appeared out of nowhere (mostly shot here, but not really)
 //   behind   how far the other player is behind the real one (ms, best fit), and what's left after that (rms)
 //   work     real time a frame took on this computer, ms (mean and 99th percentile)
+//
+// Penacova, per device, in court units (the court is 580, a player runs 225 a second): answer, self, other,
+// behind and work as above, and
+//   shuttle  frames a minute where the shuttle moved 12 units further than it can fly, and the biggest such excess
+//   rally    hits a point, to see that the two did play
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,6 +78,7 @@ class Node_ {
   getAttribute(k) { return this.attrs[k]; }
   querySelector() { return new Node_(); }
   get firstElementChild() { return new Node_(); }
+  get children() { return [new Node_(), new Node_()]; }
   contains() { return true; }
   focus() {}
   addEventListener(type, f) { this.on[type] = f; }
@@ -221,7 +227,78 @@ async function arena(gameId) {
   };
 }
 
-const GAMES = { touchhockey: hockey, airhockey: hockey, mortagua: arena };
+async function badminton(gameId) {
+  const { W, RUN, fly } = await load(`games/${gameId}/rules.js`), { courtOf } = await load(`games/${gameId}/courts.js`);
+  const views = [];   // a copy for each device, as in the arena
+  for (const seat of [0, 1]) views.push((await import(`${pathToFileURL(join(src, `games/${gameId}/view.js`))}?copy=${++copies}`)).view);
+  const RUNS = RUN / 1000 * 1.3, FLIES = 1.7, STEP = 20, SNAP = 4, court = courtOf("hall");
+  const press = (d, type, key) => d.root.on[type]({ type, key, target: { closest: () => null }, preventDefault() {} });
+
+  // A player: runs to where the shuttle they see will come down, and swings at it; otherwise back to the middle.
+  function steer(d, T, rand) {
+    if (d.swung && T > d.swung + 80) { press(d, "keyup", "s"); d.swung = 0; }
+    if (T < d.next) return;
+    d.next = T + 40 + rand() * 40;
+    const s = d.seen[d.seen.length - 1], was = d.seen[d.seen.length - 4], me = s && s.players[d.seat], way = d.seat ? -1 : 1;
+    const swing = () => { if (!d.swung) { press(d, "keydown", "s"); d.swung = T; } };
+    let go = 0;
+    if (!me || !s.shuttle) { if (rand() < .05) swing(); }
+    else {
+      let to = W * (d.seat ? .75 : .25);
+      if (was && was.shuttle) {
+        const ms = (s.t - was.t) / 1000, b = { ...s.shuttle, vx: (s.shuttle.x - was.shuttle.x) / ms, vy: (s.shuttle.y - was.shuttle.y) / ms };
+        if (b.vx * way < 0 || (b.x - W / 2) * way < 0) {
+          if (Math.hypot(b.x - me.x - way * 12, b.y - me.y - 80) < 72) swing();
+          for (let i = 0; i < 600 && (b.y > 70 || b.vy > 0); i++) fly(b, court);
+          to = b.x - way * 20;
+        }
+      }
+      go = Math.abs(to - me.x) < 9 ? 0 : Math.sign(to - me.x);
+    }
+    if (go === d.go) return;
+    const key = way => way < 0 ? "a" : "d";
+    if (d.go) press(d, "keyup", key(d.go));
+    if (go) { press(d, "keydown", key(go)); d.asked.push({ t: T, go }); }
+    d.go = go;
+  }
+  function record(d, t) {
+    const html = d.layer.innerHTML, players = [...html.matchAll(/<g transform="translate\((\S+) (\S+)\) scale\(-?1 1\)">/g)].map(m => ({ t, x: +m[1], y: -m[2] }));
+    const all = [...html.matchAll(/<ellipse cx="(\S+)"/g)], fell = html.match(/<g transform="translate\((\S+) (\S+)\) rotate\(\S+\) scale\(1.15\)">/);
+    d.seen.push({ t, players, shuttle: all.length > 2 ? { t, x: +all[2][1], y: fell ? -fell[2] : 340 } : null, high: !fell, hit: html.includes("pv-hit") });
+  }
+  function report(d, o) {
+    const snaps = { self: [], other: [], shuttle: [] }, seen = d.seen.filter(s => s.t > SETTLED);
+    let hits = 0, points = 0;
+    for (let i = 1; i < seen.length; i++) {
+      const a = seen[i - 1], b = seen[i], ms = b.t - a.t + STEP;
+      for (const [who, seat] of [["self", d.seat], ["other", 1 - d.seat]]) if (a.players[seat] && b.players[seat] && a.shuttle && b.shuttle) {
+        const x = Math.abs(b.players[seat].x - a.players[seat].x) - RUNS * ms; if (x > SNAP) snaps[who].push(x);
+      }
+      if (a.shuttle && b.shuttle) { const x = Math.hypot(b.shuttle.x - a.shuttle.x, a.high || b.high ? 0 : b.shuttle.y - a.shuttle.y) - FLIES * ms; if (x > 12) snaps.shuttle.push(x); }
+      if (b.hit && !a.hit) hits++;
+      if (a.shuttle && !b.shuttle) points++;
+    }
+    const waits = d.asked.map(({ t, go }, k) => {
+      const until = Math.min(t + 500, (d.asked[k + 1] || { t: Infinity }).t);
+      for (let j = Math.max(1, d.seen.findIndex(s => s.t >= t)); j < d.seen.length && d.seen[j].t < until; j++) {
+        const a = d.seen[j - 1].players[d.seat], b = d.seen[j].players[d.seat];
+        if (a && b && (b.x - a.x) * go > .5) return d.seen[j].t - t;
+      }
+      return null;
+    }).filter(x => x !== null);
+    const path = (dev, seat) => dev.seen.filter(s => s.players[seat] && s.t > START).map(s => s.players[seat]);
+    const t = trail(path(d, 1 - d.seat).filter(p => p.t > SETTLED), path(o, 1 - d.seat));
+    return { answer: quantile(waits, .5), slowest: quantile(waits, .95), rally: hits / (points || 1), ...t, work: mean(d.work), workTop: quantile(d.work, .99),
+      ...Object.fromEntries(Object.entries(snaps).flatMap(([k, v]) => [[k, perMinute(v.length)], [k + "Top", Math.max(0, ...v)]])) };
+  }
+  return {
+    settings: {}, views, steer, record, report,
+    mounted(d, [, , layer]) { Object.assign(d, { layer, root: d.stage.kids[0], seen: [], asked: [], work: [], go: 0, swung: 0, next: START + 500 }); },
+    print: d => `answer ${n(d.answer, 0)} (${n(d.slowest, 0)}) ms   snaps/min (biggest): self ${n(d.self)} (${n(d.selfTop)}), other ${n(d.other)} (${n(d.otherTop)}), shuttle ${n(d.shuttle)} (${n(d.shuttleTop)})   behind ${n(d.lag, 0)} ms, ${n(d.left, 2)} off   rally ${n(d.rally)}   work ${n(d.work, 2)} (${n(d.workTop, 2)}) ms`,
+  };
+}
+
+const GAMES = { touchhockey: hockey, airhockey: hockey, mortagua: arena, penacova: badminton };
 
 async function play(gameId, net, seed) {
   const { views, settings, ...kind } = await GAMES[gameId](gameId);
@@ -274,7 +351,7 @@ async function play(gameId, net, seed) {
       if (d === host) later(T, () => hostLive(seat, data));
     };
     const outbox = liveMod && new liveMod.LiveOutbox(ship, (f, ms) => { let on = true; later(T + ms, () => on && f()); return () => { on = false; }; });
-    d.ctx = { mine: [d.seat], seats: [{}, {}], you: () => false, viewing: null, now: d.now, redraw() {},
+    d.ctx = { mine: [d.seat], seats: [{}, {}], you: () => false, viewing: null, quiet: true, now: d.now, redraw() {},
       act: (a, seat) => { const copy = { ...a }; if (d === host) later(T, () => hostAct(seat, copy)); else toHost(() => hostAct(seat, copy), true); },
       live: (data, seat) => outbox ? outbox.send(seat, data, d.now(), fast) : ship(seat, { ...data }) };
     made.length = 0;

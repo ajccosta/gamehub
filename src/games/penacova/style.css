@@ -1,0 +1,95 @@
+/* Penacova. Scoped under .pv: the court fills the stage with the score over it; the keys below, or on a
+   touch screen the buttons: under the court when the stage is tall, beside it when it is wide. */
+.pv { position: relative; height: 100%; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pv [hidden] { display: none !important; }
+.pv-wrap { position: relative; min-height: 0; overflow: hidden; border-radius: 10px; color: #2c2a33; }
+.pv-court { display: block; width: 100%; height: 100%; overflow: visible; touch-action: none; }
+.pv-shade { fill: #000; opacity: .18; }
+.pv-trail { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.pv-hit { stroke: #fff; stroke-width: 3.4; stroke-linecap: round; }
+.pv-smash { stroke: #ffd24a; stroke-width: 5; }
+.pv-up { fill: #d9483b; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.pv-high { font: 700 13px var(--body); text-anchor: middle; fill: #2c2a33; }
+.pv-ico { width: 20px; height: 16px; display: block; }
+
+.pv-hud { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 8px; pointer-events: none; }
+.pv-plate { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 42%; padding: 4px 10px 4px 4px; border-radius: 9px; background: #fffdf6; box-shadow: 0 1px 3px #0003; font: 600 14px/1.15 var(--body); }
+.pv-plate b { flex: none; min-width: 32px; padding: 3px 5px; border-radius: 6px; background: var(--c); color: #fff; font: 800 22px/1 var(--display); text-align: center; }
+.pv-plate span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-plate small { display: block; font-weight: 400; opacity: .7; }
+.pv-plate svg { flex: none; }
+.pv-hud em { align-self: center; font: 700 14px var(--display); }
+.pv-plate:last-child { flex-direction: row-reverse; padding: 4px 4px 4px 10px; text-align: right; }
+
+.pv-msg { position: absolute; inset: 22% 8px auto; text-align: center; pointer-events: none; font: 800 clamp(22px, 7cqmin, 46px)/1.1 var(--display); text-shadow: 0 0 5px #fffdf6, 0 0 12px #fffdf6, 0 0 2px #fffdf6; }
+.pv-msg.small { font-size: clamp(16px, 4cqmin, 24px); }
+
+.pv-pick { position: absolute; inset: 0; display: flex; gap: 10px; padding: 10px; overflow: auto; background: #fffdf666; }
+.pv-card { flex: 1; min-width: 0; max-width: 420px; margin: auto; padding: 12px; border-radius: 12px; background: #fffdf6; border-top: 6px solid var(--c, #8a8f98); box-shadow: 0 2px 8px #0002; }
+.pv-card h3 { margin: 0 0 6px; font: 700 15px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-who { display: flex; align-items: center; gap: 10px; }
+.pv-who b { font: 800 22px/1 var(--display); }
+.pv-who p { margin: 4px 0 0; min-height: 2.6em; font-size: 14px; line-height: 1.3; }
+.pv-fig { flex: none; width: 104px; height: 130px; }
+.pv-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; margin: 8px 0; font-size: 13px; line-height: 1; }
+.pv-card dd { margin: 0; height: 8px; border-radius: 4px; background: #2c2a331f; overflow: hidden; }
+.pv-card dd i { display: block; height: 100%; min-width: 4px; border-radius: 4px; background: var(--c); }
+.pv-faces { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.pv-faces button { min-width: 0; min-height: 0; padding: 2px; border: 2px solid transparent; border-radius: 8px; background: #2c2a3312; box-shadow: none; }
+.pv-faces button.on { border-color: var(--c); background: #fff; }
+.pv-face { display: block; width: 100%; height: auto; }
+.pv-go { width: 100%; margin-top: 8px; padding: 10px; border: none; border-radius: 9px; background: var(--c); color: #fff; font: 700 16px var(--body); }
+.pv-state { margin: 0; text-align: center; font-weight: 600; }
+.pv-cup ol { margin: 0; padding-left: 22px; line-height: 1.7; }
+
+.pv-keys { display: flex; justify-content: space-around; gap: 12px; padding: 6px 4px 0; font-size: 13px; }
+.pv-keys div { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding-top: 3px; border-top: 3px solid var(--c, transparent); }
+.pv-keys kbd { display: inline-block; min-width: 20px; margin-right: 2px; padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel); font: 600 12px/1.4 var(--body); text-align: center; }
+
+.pv-touch { display: none; justify-content: space-between; align-items: center; padding: 10px 4px 4px; touch-action: none; }
+.pv-run { display: flex; gap: 6px; touch-action: none; }
+.pv-run i, .pv-btns button { display: grid; place-items: center; background: var(--panel); border: 2px solid var(--line); color: var(--ink); }
+.pv-run i { width: 68px; height: 76px; border-radius: 14px; }
+.pv-run svg, .pv-jump svg { width: 34px; height: 34px; pointer-events: none; }
+.pv-btns { display: grid; grid-template: "soft swing" 38px "jump swing" 56px / 64px 84px; gap: 6px; touch-action: none; }
+.pv-btns button { min-width: 0; min-height: 0; padding: 0; border-radius: 14px; touch-action: none; font: 700 13px/1.1 var(--body); }
+.pv-btns .pv-soft { grid-area: soft; }
+.pv-btns .pv-jump { grid-area: jump; }
+.pv-btns .pv-swing { grid-area: swing; background: #d9483b; border-color: #d9483b; }
+.pv-swing svg { width: 52px; height: 42px; pointer-events: none; }
+.pv-run i.on, .pv-btns button.on { filter: brightness(.82); }
+@media (pointer: coarse) {
+  .pv-touch:not([hidden]) { display: flex; }
+  .pv-keys { display: none; }
+  @container (min-aspect-ratio: 13/10) {
+    .pv { grid-template: minmax(0, 1fr) / 116px minmax(0, 1fr) 116px; gap: 6px; }
+    .pv-wrap { grid-area: 1 / 2; }
+    .pv-touch:not([hidden]) { display: contents; }
+    .pv-run { grid-area: 1 / 1; align-self: end; padding-bottom: 6px; }
+    .pv-run i { width: 55px; height: 84px; }
+    .pv-btns { grid-area: 1 / 3; align-self: end; padding-bottom: 6px; grid-template: "soft" 40px "jump" 60px "swing" 76px / 116px; }
+    .pv:has(.pv-touch[hidden]) { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  }
+}
+@container (max-width: 620px) {
+  /* The cup's round goes under the scoreboards, which need the width for the names. */
+  .pv-hud { flex-wrap: wrap; row-gap: 4px; }
+  .pv-hud em { order: 1; flex-basis: 100%; text-align: center; }
+  .pv-pick { gap: 6px; padding: 6px; }
+  .pv-pick:not(:has(.own ~ .own)) { flex-direction: column; }
+  .pv-card { width: 100%; padding: 8px; }
+  .pv-card:not(.own) { flex: none; padding-block: 6px; }
+  .pv-card:not(.own) :is(dl, .pv-who p) { display: none; }
+  .pv-card:not(.own) .pv-fig { width: 40px; height: 50px; }
+  .pv-cup ol { display: flex; gap: 26px; }
+  .pv-pick:has(.own ~ .own) .pv-who { flex-direction: column; text-align: center; }
+  .pv-pick:has(.own ~ .own) .pv-faces { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-height: 400px) {
+  .pv-card { padding: 6px 10px; }
+  .pv-fig { width: 62px; height: 78px; }
+  .pv-card h3 { margin-bottom: 0; }
+  .pv-card dl { margin: 4px 0; gap: 2px 8px; font-size: 12px; }
+  .pv-who p { min-height: 0; font-size: 13px; }
+  .pv-go { margin-top: 4px; padding: 6px; }
+}

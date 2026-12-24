@@ -187,8 +187,11 @@ export const NOT_TEXT = [
   ["games/tabletennis/paddle.js", "(pointer: coarse)"],
   ["games/mortagua/rules.js", "Computer"],
   ["games/parque/rules.js", "Computer"],
+  ["games/penacova/rules.js", "Computer"],
+  ["games/penacova/rules.js", /^(Nel|Mimi|Zita|Rolo|Lurdes|Chispa|Lata)$/],   // the characters' names
   ["games/bombarral/view.js", "Enter"],            // keys on the keyboard
   ["games/mortagua/view.js", "Enter"],
+  ["games/penacova/view.js", "Enter"],
 ];
 
 // The hub's catalogue may also hold words several games share.
