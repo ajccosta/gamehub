@@ -2,18 +2,22 @@
 // VARIANTS. A shot is one action; the rules play it out with physics.js until every ball stops, then
 // the variant's settle() decides fouls, points, who shoots next and whether the frame is over. The
 // state keeps the balls as they stood before the last shot and the shot itself, so every view can
-// replay the same simulation.
+// replay the same simulation. With a shot clock, `until` is when the turn runs out; it starts once
+// everyone has seen the last shot play out.
 //
 // Ball 0 is the white. Pool balls are 1..15 (1-7 solids, 8, 9-15 stripes); snooker's reds are 1..15
 // and its colours 16..21 (yellow, green, brown, blue, pink, black).
-import { start, run } from "./physics.js";
+import { start, run, DT } from "./physics.js";
 import { scope, many } from "../../i18n.js";
 
 const { t, msg, tr } = scope("pool");
 
-const POOL = { L: 254, W: 127, R: 2.8575, corner: 8.1, middle: 6.6, rail: 11 };
-const SNOOKER = { L: 356.9, W: 177.8, R: 2.625, corner: 6.4, middle: 5.4, rail: 13 };
-const GAP = 0.02;                         // between racked balls, so the break spreads in a set order
+const POOL = { L: 254, W: 127, R: 2.8575, corner: 8.6, middle: 7, rail: 12 };
+const SNOOKER = { L: 356.9, W: 177.8, R: 2.625, corner: 7, middle: 5.8, rail: 13 };
+const GAP = 0.01, NUDGE = 0.0035;         // cm between racked balls, and how far each sits off its spot: a
+                                          // real rack is never perfect, so no two breaks spread alike
+const BREAK_RAILS = 4;                    // object balls a break has to send to the cushions, if none drops
+const GRACE = 500;                        // ms past the clock for a shot already on its way to arrive
 const clone = g => JSON.parse(JSON.stringify(g));
 
 // Snooker's markings: the baulk line, the D and the colours' spots.
@@ -42,9 +46,9 @@ function shuffle(a, box) {
 }
 
 // Rack spots in rows of the given sizes, the first row's ball at (x0, W/2), rows going up the table.
-function rack(t, x0, rows) {
-  const d = 2 * t.R + GAP, dx = d * Math.sqrt(3) / 2, out = [];
-  rows.forEach((n, r) => { for (let j = 0; j < n; j++) out.push({ x: x0 + r * dx, y: t.W / 2 + (j - (n - 1) / 2) * d }); });
+function rack(t, x0, rows, box) {
+  const d = 2 * t.R + GAP, dx = d * Math.sqrt(3) / 2, out = [], off = () => (rand(box) * 2 - 1) * NUDGE;
+  rows.forEach((n, r) => { for (let j = 0; j < n; j++) out.push({ x: x0 + r * dx + off(), y: t.W / 2 + (j - (n - 1) / 2) * d + off() }); });
   return out;
 }
 
@@ -61,10 +65,21 @@ function respot(g, id, spots) {
   })();
   g.balls.push({ id, x: at[0], y: at[1] });
 }
+const potsOf = (g, i) => (g.pots || [[], []])[i];
 const footSpot = g => [[tableOf(g).L * .75, tableOf(g).W / 2]];
 
 // What settle() returns is a list of sentences (msg), kept in the state for every device to show.
 const potText = (g, ids) => ids.length ? msg("Potted {balls}.", { balls: many(ids.map(id => VARIANTS[g.variant].ballName(id))) }) : null;
+
+// What was wrong with a shot in 8-ball and 9-ball, `wrong` naming the ball that shouldn't have been hit first.
+function poolFoul(o, wrong) {
+  if (o.late) return msg("out of time");
+  if (o.cue) return msg("the white went in");
+  if (o.first === null) return msg("nothing was hit");
+  if (!o.on.includes(o.first)) return wrong();
+  if (o.potted.length || (o.shots ? o.rail : o.rails >= BREAK_RAILS)) return null;
+  return o.shots ? msg("no ball reached a cushion") : msg("the break was too soft");
+}
 
 // ---- 8-ball -----------------------------------------------------------------------------------------
 
@@ -75,7 +90,7 @@ const eight = {
   name: msg("8-ball"), table: POOL, zone: "kitchen", inHand: "table",
   ballName: id => id === 0 ? msg("the white") : msg("the {n}", { n: id }),
   rack(box) {
-    const spots = rack(POOL, POOL.L * .75, [1, 2, 3, 4, 5]);
+    const spots = rack(POOL, POOL.L * .75, [1, 2, 3, 4, 5], box);
     const solids = shuffle([1, 2, 3, 4, 5, 6, 7], box), stripes = shuffle([9, 10, 11, 12, 13, 14, 15], box);
     const corners = rand(box) < .5 ? [solids.pop(), stripes.pop()] : [stripes.pop(), solids.pop()];
     const rest = shuffle([...solids, ...stripes], box);
@@ -98,13 +113,16 @@ const eight = {
     const n = left(g, g.groups[i]);
     return !g.groups[i] ? "" : g.groups[i] === "solids" ? t("solids · {n} left", { n }) : t("stripes · {n} left", { n });
   },
+  // The balls by a player's name: their group, those still to pot first in line.
+  tray(g, i) {
+    const group = g.groups[i];
+    if (!group) return [];
+    const ids = [1, 2, 3, 4, 5, 6, 7].map(id => group === "solids" ? id : id + 8), up = id => g.balls.some(b => b.id === id);
+    return [...ids.map(id => ({ id, done: !up(id) })), { id: 8, done: !up(8) }];
+  },
   settle(g, seat, o) {
     const opp = 1 - seat, brk = o.shots === 0, mine = g.groups[seat], onEight = mine && !o.before.some(id => groupOf(id) === mine);
-    let foul = null;
-    if (o.cue) foul = msg("the white went in");
-    else if (o.first === null) foul = msg("nothing was hit");
-    else if (!brk && !o.on.includes(o.first)) foul = msg("{ball} was hit first", { ball: eight.ballName(o.first) });
-    else if (!brk && !o.potted.length && !o.rail) foul = msg("no ball reached a cushion");
+    const foul = poolFoul(o, () => msg("{ball} was hit first", { ball: eight.ballName(o.first) }));
     const objects = o.potted.filter(id => id !== 0 && id !== 8);
     if (o.potted.includes(8)) {
       if (!brk) {
@@ -138,19 +156,15 @@ const nine = {
   name: msg("9-ball"), table: POOL, zone: "kitchen", inHand: "table",
   ballName: eight.ballName,
   rack(box) {
-    const spots = rack(POOL, POOL.L * .75, [1, 2, 3, 2, 1]), rest = shuffle([2, 3, 4, 5, 6, 7, 8], box);
+    const spots = rack(POOL, POOL.L * .75, [1, 2, 3, 2, 1], box), rest = shuffle([2, 3, 4, 5, 6, 7, 8], box);
     return spots.map((s, i) => ({ id: i === 0 ? 1 : i === 4 ? 9 : rest.pop(), ...s }));
   },
   on: g => [lowest(g)],
   target: g => t("hit the {n} first", { n: lowest(g) }),
   score: () => "",
+  tray: (g, i) => potsOf(g, i).map(id => ({ id })),
   settle(g, seat, o) {
-    const opp = 1 - seat, brk = o.shots === 0;
-    let foul = null;
-    if (o.cue) foul = msg("the white went in");
-    else if (o.first === null) foul = msg("nothing was hit");
-    else if (!o.on.includes(o.first)) foul = msg("the {a} was hit before the {b}", { a: o.first, b: o.on[0] });
-    else if (!brk && !o.potted.length && !o.rail) foul = msg("no ball reached a cushion");
+    const opp = 1 - seat, foul = poolFoul(o, () => msg("the {a} was hit before the {b}", { a: o.first, b: o.on[0] }));
     const objects = o.potted.filter(id => id !== 0);
     if (objects.includes(9)) {
       if (!foul) { g.done = true; g.winner = seat; return [msg("Potted the 9!")]; }
@@ -171,9 +185,9 @@ const remaining = g => reds(g) * 8 + g.balls.filter(b => b.id >= 16 && (reds(g) 
 const snooker = {
   name: msg("Snooker"), table: SNOOKER, zone: "D", inHand: "D",
   ballName: id => id === 0 ? msg("the white") : isRed(id) ? msg("a red") : COLOURS[id],
-  rack() {
+  rack(box) {
     const t = SNOOKER, apex = SPOTS[20][0] + 2 * t.R + 0.5;
-    return [...rack(t, apex, [1, 2, 3, 4, 5]).map((s, i) => ({ id: i + 1, ...s })),
+    return [...rack(t, apex, [1, 2, 3, 4, 5], box).map((s, i) => ({ id: i + 1, ...s })),
       ...Object.entries(SPOTS).map(([id, [x, y]]) => ({ id: +id, x, y }))];
   },
   on(g) {
@@ -182,11 +196,17 @@ const snooker = {
   },
   target: g => g.on === "red" ? t("on a red") : g.on === "colour" ? t("on a colour") : t("on {ball}", { ball: COLOURS[g.on] }),
   score: (g, i) => String(g.scores[i]),
+  tray(g, i) {
+    const n = {};
+    for (const id of potsOf(g, i)) { const k = isRed(id) ? 1 : id; n[k] = (n[k] || 0) + 1; }
+    return Object.keys(n).map(id => ({ id: +id, n: n[id] }));
+  },
   settle(g, seat, o) {
     const opp = 1 - seat, nominated = g.on === "colour" && o.first >= 16 ? o.first : null;
     const legalPot = id => g.on === "red" ? isRed(id) : g.on === "colour" ? id === nominated : id === g.on;
     let foul = null;
-    if (o.cue) foul = msg("the white went in");
+    if (o.late) foul = msg("out of time");
+    else if (o.cue) foul = msg("the white went in");
     else if (o.first === null) foul = msg("nothing was hit");
     else if (!o.on.includes(o.first)) foul = msg("{ball} was hit first", { ball: snooker.ballName(o.first) });
     else { const bad = o.potted.find(id => !legalPot(id)); if (bad !== undefined) foul = msg("{ball} went in", { ball: snooker.ballName(bad) }); }
@@ -214,7 +234,7 @@ const snooker = {
     if (keep) g.on = g.on === "red" ? "colour" : g.on === "colour" ? onAfter(g) : g.on + 1;
     else g.on = onAfter(g);
     g.turn = keep ? seat : opp;
-    g.inHand = o.cue ? "D" : null;
+    g.inHand = o.cue || !g.balls.some(b => b.id === 0) ? "D" : null;
     return text;
   },
   value: (g, me) => (g.scores[me] - g.scores[1 - me]) / (remaining(g) + 25),
@@ -222,22 +242,56 @@ const snooker = {
 
 export const VARIANTS = { eight, nine, snooker };
 export const tableOf = g => VARIANTS[g.variant].table;
+// The balls to show by player i's name: [{id, done? (already off the table), n? (how many)}].
+export const tray = (g, i) => VARIANTS[g.variant].tray(g, i);
 export const onBalls = (g, seat) => VARIANTS[g.variant].on(g, seat);
 
+const clockName = v => v ? t("{n} seconds", { n: v }) : t("Off");
 export const SETTINGS = [
   { key: "variant", label: "Game", def: "eight", options: () => Object.entries(VARIANTS).map(([k, v]) => [k, tr(v.name)]), summary: v => tr((VARIANTS[v] || eight).name) },
+  { key: "clock", label: "Shot clock", def: 30, options: () => [15, 30, 60, 0].map(v => [v, clockName(v)]), summary: v => v ? t("{n} s a shot", { n: v }) : t("no clock") },
 ];
 
 export function newGame(players, settings, now) {
   const variant = VARIANTS[settings.variant] ? settings.variant : "eight", V = VARIANTS[variant], t = V.table;
+  const limit = (settings.clock === undefined ? 30 : +settings.clock || 0) * 1000;
   const box = { seed: Math.floor(Math.abs(now || 0)) % 2147483647 + 1 };
   const balls = V.rack(box);
   const cue = variant === "snooker" ? { x: BAULK - 12, y: t.W / 2 + 10 } : { x: t.L / 4 - 10, y: t.W / 2 };
   return {
     variant, players: players.slice(0, 2).map(p => ({ ...p })),
     balls: [{ id: 0, ...cue }, ...balls], turn: Math.floor(box.seed / 7) % 2, inHand: V.zone, shots: 0,
-    groups: [null, null], scores: [0, 0], on: "red", last: null, done: false, winner: -1,
+    groups: [null, null], scores: [0, 0], pots: [[], []], on: "red",
+    n: 0, last: null, done: false, winner: -1,
+    limit, until: limit ? (now || 0) + START_MS + limit : null,
   };
+}
+
+// How long a view takes over a shot of `steps` simulation steps: the cue's strike, then the balls, a
+// little faster than life.
+export const STRIKE_MS = 170, RATE = 1.3;
+export const showMs = steps => STRIKE_MS + steps * DT / RATE;
+const START_MS = 3000;                    // a new game's first clock waits for everyone to see the table
+
+// Ends seat's turn in s: the variant settles outcome `o`, and the next clock starts after `show` ms.
+function settle(s, seat, o, last, now, show) {
+  const V = VARIANTS[s.variant], said = V.settle(s, seat, o).filter(Boolean), foul = said.some(m => m.k.startsWith("Foul: "));
+  s.pots = s.pots || [[], []];
+  if (!foul) s.pots[seat].push(...o.potted.filter(id => id !== 0));
+  s.n = (s.n || 0) + 1;
+  s.last = { ...last, seat, foul, text: said.length ? many(said, " ") : "", n: s.n };
+  if (s.limit) s.until = (now || 0) + show + s.limit;
+  return s;
+}
+
+// The shot clock: ms left for the player whose turn it is, and the foul when it has run out.
+export const clock = (g, seat, now) => g.done || !g.limit || seat !== g.turn ? null : Math.max(0, Math.min(g.limit, g.until - now));
+export function tick(g, now) {
+  if (g.done || !g.limit || now < g.until + GRACE) return null;
+  const s = clone(g), V = VARIANTS[s.variant];
+  settle(s, g.turn, { late: true, first: null, rail: false, rails: 0, potted: [], cue: false, on: V.on(s), before: s.balls.map(b => b.id), shots: s.shots }, {}, now, 0);
+  if (!s.shots && !s.done) s.inHand = V.zone;       // the break is still to come
+  return s;
 }
 
 // May the white go at (x, y) with ball in hand?
@@ -247,8 +301,9 @@ export function canPlace(g, x, y) {
 }
 
 // Actions, from the seat whose turn it is:
-//   {t: "shot", dx, dy, power 0..1, spin -1..1, at?: {x, y}}   strike the white towards (dx, dy);
-//                                                              with ball in hand, from `at` first
+//   {t: "shot", dx, dy, power 0..1, spin -1..1, side? -1..1, at?: {x, y}}   strike the white
+//                  towards (dx, dy), the tip `spin` above its centre and `side` to the right; with
+//                  ball in hand, from `at` first
 //   {t: "concede"}                                              from either player: the other wins
 export function act(g, seat, a, now) {
   if (g.done || !a || !(seat === 0 || seat === 1)) return null;
@@ -256,21 +311,21 @@ export function act(g, seat, a, now) {
   if (a.t !== "shot" || seat !== g.turn || ![a.dx, a.dy, a.power, a.spin].every(Number.isFinite)) return null;
   const len = Math.sqrt(a.dx * a.dx + a.dy * a.dy);
   if (len < 1e-9 || !(a.power > 0 && a.power <= 1) || Math.abs(a.spin) > 1) return null;
+  const side = a.side === undefined ? 0 : a.side;
+  if (!Number.isFinite(side) || Math.abs(side) > 1) return null;
   const s = clone(g), V = VARIANTS[s.variant];
   if (a.at) {
     if (!Number.isFinite(a.at.x) || !Number.isFinite(a.at.y) || !canPlace(s, a.at.x, a.at.y)) return null;
     s.balls = [{ id: 0, x: a.at.x, y: a.at.y }, ...s.balls.filter(b => b.id !== 0)];
   }
   if (!s.balls.some(b => b.id === 0)) return null;
-  const shot = { dx: a.dx / len, dy: a.dy / len, power: a.power, spin: a.spin };
+  const shot = { dx: a.dx / len, dy: a.dy / len, power: a.power, spin: a.spin, side };
   const before = s.balls, sim = run(start(V.table, before, shot));
-  const o = { first: sim.first, rail: sim.rail, potted: sim.potted.map(p => p.id), cue: sim.potted.some(p => p.id === 0),
+  const o = { first: sim.first, rail: sim.rail, rails: sim.rails.length, potted: sim.potted.map(p => p.id), cue: sim.potted.some(p => p.id === 0),
     on: V.on(s), before: before.map(b => b.id), shots: s.shots };
   s.balls = sim.balls.map(b => ({ id: b.id, x: b.x, y: b.y }));
   s.shots++;
-  const said = V.settle(s, seat, o).filter(Boolean);
-  s.last = { seat, before, shot, potted: sim.potted, foul: said.some(m => m.k.startsWith("Foul: ")), text: said.length ? many(said, " ") : "", n: s.shots };
-  return s;
+  return settle(s, seat, o, { before, shot, potted: sim.potted.map(p => ({ id: p.id, pocket: p.pocket })) }, now, showMs(sim.steps));
 }
 
 // A player who leaves hands the frame to the other.

@@ -1,11 +1,14 @@
-// Pool's computer player: the `ai` hook the search engine (src/ai/search.js) plays through, and the
-// shot list the hover preview picks from. A position is the game itself; its moves are a short list
+// Pool's computer player, the `ai` hook the review's search (src/ai/search.js) plays through, and the
+// shot list the hover preview picks from. A computer seat cues like a person: it tries each shot of the
+// list a few times over with its level's unsteadiness, takes the one that turns out best on average, and
+// plays it as unsteadily (decide). In the search a position is the game itself; its moves are a short list
 // of candidate shots worked out by geometry (pots by the ghost-ball method into each pocket with a
 // clear path, at a few powers and spins, plus safe hits when nothing goes), each played out with the
 // rules' own act(), so the computer sees exactly where the balls will stop.
 import { act, newGame, tableOf, onBalls, canPlace, VARIANTS } from "./rules.js";
-import { pockets, firstBall } from "./physics.js";
+import { pockets, firstBall, start, step } from "./physics.js";
 import { tanh } from "../../ai/net.js";
+import { LEVELS } from "../../ai/levels.js";
 import { scope } from "../../i18n.js";
 
 const { t } = scope("pool");
@@ -14,12 +17,41 @@ const POTS = 6, SAFE = 4;
 const STROKES = [[.45, 0], [.6, 0], [.8, 0], [.6, -.7], [.6, .7]];
 const hyp = (x, y) => Math.sqrt(x * x + y * y);
 
+// Where to send a ball for pocket k: just inside its mouth, not the hole's middle, which lies behind the
+// cushions.
+const mouths = new Map();
+function mouth(t, k) {
+  if (!mouths.has(t)) mouths.set(t, pockets(t).map(p => ({ x: Math.max(MOUTH, Math.min(t.L - MOUTH, p.x)), y: p.x > MOUTH && p.x < t.L - MOUTH ? (p.y < 0 ? 0 : t.W) : Math.max(MOUTH, Math.min(t.W - MOUTH, p.y)) })));
+  return mouths.get(t)[k];
+}
+const MOUTH = 2.5;
+
+// The aim that sends ball b along u, for this stroke. A cut ball is thrown a little off the line of
+// centres by friction, more or less with the spin, so the hit is tried on its own and corrected.
+function sight(t, w, b, u, power, spin) {
+  let nx = u.x, ny = u.y, dx = 0, dy = 0;
+  for (let i = 0; i < 3; i++) {
+    const ax = b.x - nx * 2 * t.R - w.x, ay = b.y - ny * 2 * t.R - w.y, d = hyp(ax, ay);
+    dx = ax / d; dy = ay / d;
+    if (i === 2) break;
+    const sim = start(t, [{ id: 0, x: w.x, y: w.y }, { id: b.id, x: b.x, y: b.y }], { dx, dy, power, spin, side: 0 });
+    while (sim.moving && sim.first === null) step(sim);
+    const o = sim.balls.find(c => c.id === b.id), v = o && hyp(o.vx, o.vy);
+    if (!v) break;
+    // Turn the line of centres back by the angle it went wrong (small, so its sine will do).
+    const e = (o.vx * u.y - o.vy * u.x) / v, mx = nx - ny * e, my = ny + nx * e, m = hyp(mx, my);
+    nx = mx / m; ny = my / m;
+  }
+  return { dx, dy };
+}
+
 // Pots from the white at w: [{dx, dy, id, ease}] best first. Ease falls with distance and cut.
 function pots(g, w, seat = g.turn) {
   const t = tableOf(g), R = t.R, on = onBalls(g, seat), others = g.balls.filter(b => b.id !== 0), out = [];
   for (const b of others) {
     if (!on.includes(b.id)) continue;
-    pockets(t).forEach((p, k) => {
+    pockets(t).forEach((_, k) => {
+      const p = mouth(t, k);
       const ox = p.x - b.x, oy = p.y - b.y, d2 = hyp(ox, oy);
       if (d2 < 1e-6) return;
       const ux = ox / d2, uy = oy / d2, gx = b.x - ux * 2 * R, gy = b.y - uy * 2 * R;
@@ -33,7 +65,7 @@ function pots(g, w, seat = g.turn) {
       if (!hit || hit.id !== b.id || hit.t < d1 - R * .3) return;
       const block = firstBall(t, others, b.x, b.y, ux, uy, b.id);
       if (block && block.t < d2) return;
-      out.push({ dx, dy, id: b.id, ease: cut * cut * 100 / (d1 + 1.6 * d2 + 40) });
+      out.push({ dx, dy, b, u: { x: ux, y: uy }, ease: cut * cut * 100 / (d1 + 1.6 * d2 + 40) });
     });
   }
   return out.sort((a, b) => b.ease - a.ease);
@@ -67,7 +99,7 @@ export function shots(g) {
     const k = `${w.x.toFixed(1)},${w.y.toFixed(1)},${dx.toFixed(4)},${dy.toFixed(4)},${power},${spin}`;
     if (key.has(k)) return;
     key.add(k);
-    out.push({ t: "shot", dx, dy, power, spin, ...(g.inHand && { at: { x: w.x, y: w.y } }) });
+    out.push({ t: "shot", dx, dy, power, spin, side: 0, ...(g.inHand && { at: { x: w.x, y: w.y } }) });
   };
   // Pool's break: hard at the head ball.
   if (g.shots === 0 && g.variant !== "snooker") {
@@ -77,7 +109,7 @@ export function shots(g) {
     return out;
   }
   const all = at.flatMap(w => pots(g, w).map(p => ({ ...p, w }))).sort((a, b) => b.ease - a.ease);
-  for (const p of all.slice(0, POTS)) for (const [power, spin] of STROKES) add(p.w, p.dx, p.dy, power, spin);
+  for (const p of all.slice(0, POTS)) for (const [power, spin] of STROKES) { const a = sight(t, p.w, p.b, p.u, power, spin); add(p.w, a.dx, a.dy, power, spin); }
   // Safe hits: full on the nearest balls on, soft and firm, from the first place.
   const w = at[0];
   if (w) {
@@ -93,9 +125,9 @@ export function shots(g) {
   return out;
 }
 
-// A position: the game without the last shot's replay, and its shots once asked for.
+// A position: the game without the last shot's replay or the clock, and its shots once asked for.
 export function encode(g) {
-  const { last, ...rest } = g;
+  const { last, until, limit, ...rest } = g;
   return { g: rest, list: null };
 }
 const listOf = p => p.list || (p.list = shots(p.g));
@@ -135,8 +167,45 @@ export function order(p, list) {
   return list;
 }
 
+// How steady each level is: `aim` is how far off line a shot goes (radians, one standard deviation),
+// `pace` how far off its power (a share of it), and `tries` how often it pictures each shot.
+const STEADY = {
+  easy: { aim: .02, pace: .15, tries: 2 },
+  normal: { aim: .008, pace: .08, tries: 5 },
+  hard: { aim: .003, pace: .04, tries: 8 },
+  max: { aim: .0008, pace: .015, tries: 8 },
+};
+const levels = LEVELS.map(l => ({ ...l, ...STEADY[l.id] }));
+
+// Random numbers around 0, about 1 wide, from a position's hash: the same table gets the same shot.
+function wobbler(seed) {
+  let s = seed % 2147483646 + 1;
+  const next = () => (s = s * 48271 % 2147483647) / 2147483647;
+  return () => (next() + next() + next() + next() + next() + next() - 3) * Math.SQRT2;
+}
+function wobble(shot, level, off) {
+  const e = level.aim * off(), dx = shot.dx - shot.dy * e, dy = shot.dy + shot.dx * e, d = hyp(dx, dy);
+  return { ...shot, dx: dx / d, dy: dy / d, power: Math.max(.03, Math.min(1, shot.power * (1 + level.pace * off()))) };
+}
+
+export function decide(g, seat, id) {
+  if (g.done || g.turn !== seat) return null;
+  const level = levels.find(l => l.id === id) || levels.find(l => l.def), p = encode(g), off = wobbler(hash(p)[0]);
+  let best = null, most = -Infinity;
+  for (const shot of listOf(p)) {
+    let sum = 0;
+    for (let i = 0; i < level.tries; i++) {
+      const after = { g: act(p.g, seat, wobble(shot, level, off), 0) };
+      const end = after.g ? result(after, seat) : -1;
+      sum += end === null ? evaluate(after, seat) : end;
+    }
+    if (sum > most) { most = sum; best = shot; }
+  }
+  return best && wobble(best, level, off);
+}
+
 export const ai = {
-  encode, moves, play, turn, result, hash, evaluate, order,
+  encode, moves, play, turn, result, hash, evaluate, order, decide, levels,
   action: (m, p) => listOf(p)[m],
   moveOf: () => null,
   describe: (m, p) => { const a = listOf(p)[m]; return a ? t("shot at {n}%", { n: Math.round(a.power * 100) }) : "?"; },
