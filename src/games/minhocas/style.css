@@ -147,7 +147,7 @@
 .called .mn-tv-call { visibility: visible; animation: mn-slam .45s cubic-bezier(.2, 1.6, .4, 1); }
 .mn-tv-burst { position: absolute; left: 0; top: -45%; width: 100%; height: 190%; }
 .mn-tv-shout {
-  position: relative; transform: rotate(-5deg); font: 900 italic min(9.6cqw, 13cqh)/1 var(--display); white-space: nowrap;
+  position: relative; transform: rotate(-5deg); font: 900 italic calc(min(9.6cqw, 13cqh) * var(--fit, 1))/1 var(--display); white-space: nowrap;
   -webkit-text-stroke: .1em #1f262e; paint-order: stroke fill; text-shadow: .06em .08em 0 #1f262e;
 }
 .mn-tv-line { position: relative; display: inline-block; max-width: 74%; margin-top: .5em; padding: .3em .7em; transform: rotate(-2deg); background: #f6ecd2; color: #333a44; font-size: clamp(13px, 3.6cqmin, 26px); }

@@ -59,7 +59,8 @@ export function crowd(show, g, n) {
 export function shout(show, { call, line }) {
   const box = add("mn-tv-call", null, show);
   box.innerHTML = `${props.burst}<div class="mn-tv-ump">${props.umpire}</div>`;
-  add("mn-tv-shout", tr(call), box);
+  const words = tr(call);
+  add("mn-tv-shout", words, box).style.setProperty("--fit", Math.min(1, 17 / words.length));   // a long call still fits the width
   add("mn-tv-line", line, box);
 }
 export function confetti(show, g, color) {
