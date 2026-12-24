@@ -6,6 +6,21 @@ const isGame = frame => {
   catch { return false; }   // a page of the browser's own, which can't be looked into
 };
 
+// Tells the game, on whichever of its pages, the address its own links are made from (src/invite.js). The packer
+// gives only its first page one, which can't name the game.
+export function giveAddress(frame, address) {
+  const give = () => {
+    try {
+      const page = frame.contentDocument;
+      let meta = page.querySelector('meta[name="address"]');
+      if (!meta) { meta = page.createElement("meta"); meta.name = "address"; page.head.append(meta); }
+      meta.content = address;
+    } catch {}
+  };
+  give();
+  frame.addEventListener("load", give);
+}
+
 export const loadGame = (frame, address, tries = 3) => new Promise(done => {
   const end = ok => { frame.removeEventListener("load", look); frame.classList.toggle("loading", !ok); done(ok); };
   const look = () => {

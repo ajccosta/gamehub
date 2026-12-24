@@ -4,6 +4,7 @@ import { GAMES, CATEGORIES, gameById, isNew } from "./games/index.js";
 import { PRIVATE } from "./private/games.js";
 import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
+import { waiting } from "./invite.js";
 import { describeSettings, optionOf } from "./settings.js";
 import { state } from "./state.js";
 import { dealTeams } from "./teams.js";
@@ -129,6 +130,8 @@ export function renderHome() {
   lockBox($("private"), picked.lock ? picked : null, () => { $("create").hidden = !ready(picked); });
   $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai;
+  $("invited").hidden = waiting() !== picked.id;
+  $("invited").textContent = t("A friend invited you to {game}.", { game: picked.name });
   $("home-rules-title").textContent = t("How to play {game}", { game: picked.name });
   rulesList($("home-rules"), picked);
 }

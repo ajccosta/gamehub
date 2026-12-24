@@ -124,6 +124,11 @@ password. Once the password is right, the browser downloads the game and keeps i
 the hub shows in a frame on each player's device. The pages play each other through the room, by the messages at the top of
 `src/private/view.js`; the hub only passes them on, and doesn't hear who won.
 
+A game's page can also invite a friend by a link of its own. It adds what the friend's page needs to the address in its
+`<meta name="address">`, which the hub fills in (`…/?join=CODE#play=<game>`), and the game's entry says what such a
+link may carry, and in what format (`invite: { join: /^[A-Z0-9]{5}$/i }`). The hub keeps it while the friend gives
+the password, then opens the game with it in the page's address, as `?room=solo&join=CODE` (see `src/invite.js`).
+
 1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
 2. Put `package.bin` in a private repository that holds nothing else. Its name is public.
 3. Open `tools/private/lock.html` from a local copy, give it a fine-grained token (that repository only,

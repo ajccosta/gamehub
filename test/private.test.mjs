@@ -9,7 +9,7 @@ import { checksum, isToken, keyFor, lock, newPassword, tokenFrom } from "../src/
 import { cacheName, unpack } from "../src/private/package.js";
 import { PRIVATE, privateById } from "../src/private/games.js";
 import { joiner, pieces } from "../src/private/pieces.js";
-import { loadGame } from "../src/private/frame.js";
+import { giveAddress, loadGame } from "../src/private/frame.js";
 import { GAMES, CATEGORIES, gameById } from "../src/games/index.js";
 import { pack } from "../tools/private/pack.mjs";
 
@@ -152,6 +152,19 @@ test("a frame that got another page asks for the game again, and gives up in the
     frame.dispatchEvent(new Event("load"));   // the game moving on by itself is its own business
     assert.equal(asked.length, times);
   }
+});
+
+test("each page of a game is told the address to make its links from", () => {
+  const frame = new EventTarget();
+  const page = meta => { const p = { meta, querySelector: () => p.meta, createElement: () => ({}), head: { append: m => { p.meta = m; } } }; return p; };
+  const first = frame.contentDocument = page({ content: "../" });
+  giveAddress(frame, "https://x.test/#play=g");
+  assert.equal(first.meta.content, "https://x.test/#play=g");
+  const next = frame.contentDocument = page(null);
+  frame.dispatchEvent(new Event("load"));
+  assert.deepEqual(next.meta, { name: "address", content: "https://x.test/#play=g" });
+  frame.contentDocument = null;   // a page that can't be looked into
+  frame.dispatchEvent(new Event("load"));
 });
 
 test("the service worker reads the cache the package is put in", () => {

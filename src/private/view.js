@@ -4,11 +4,15 @@
 //   page -> hub  {hub: "send", data}   passed on to the other player's page
 //   hub -> page  {hub: "data", data}   what the other page sent
 //                {hub: "left"}         the other player left the game for good
+// A page on its own also gets what a friend's link sent it (src/invite.js), and every page the address to make
+// such links from, as <meta name="address">.
 // Messages can be lost while a device reconnects, so a page that can't miss any asks for them again.
 import { el } from "../utils.js";
 import { t, who } from "../i18n.js";
 import { device, didntStart, start } from "./device.js";
-import { loadGame } from "./frame.js";
+import { state } from "../state.js";
+import { inviteAddress, takeInvitation } from "../invite.js";
+import { giveAddress, loadGame } from "./frame.js";
 import { lockBox } from "./box.js";
 import { joiner, pieces } from "./pieces.js";
 
@@ -33,10 +37,13 @@ export function roomView(game) {
     frame = el("iframe", "private-frame");
     frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock"].join(";");
     frame.title = game.name;
-    const mine = frame, loading = loadGame(frame, `${url}?room=${alone ? "solo" : me() === 0 ? "host" : "guest"}`);
+    const sent = Object.entries(alone ? takeInvitation(game, state.room.startedAt) : {}).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+    const mine = frame, loading = loadGame(frame, `${url}?room=${alone ? "solo" : me() === 0 ? "host" : "guest"}${sent}`);
     root.replaceChildren(frame);
     frame.focus();
-    if (await loading || frame !== mine) return;
+    const loaded = await loading;
+    if (loaded && game.invite) giveAddress(mine, inviteAddress(game));
+    if (loaded || frame !== mine) return;
     frame = null;
     didntStart(game);
     root.replaceChildren();
