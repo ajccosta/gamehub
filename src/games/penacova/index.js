@@ -2,6 +2,7 @@
 import { newGame, act, tick, removePlayer, SETTINGS, ROUNDS, CHARACTERS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope, who } from "../../i18n.js";
@@ -28,6 +29,7 @@ export default {
     "Every character runs, jumps, hits and reaches differently. Alone, you play the <b>computer</b>, or a <b>cup</b> of three matches that get harder: add a computer player in the lobby to choose how well it plays at the start.",
   ],
   settings: SETTINGS,
+  sounds: SOUNDS,
   newGame: (players, settings, now) => newGame(players, settings, now),
   act: (g, seat, a, now) => act(g, seat, a, now),
   tick,

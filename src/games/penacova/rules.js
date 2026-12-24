@@ -297,7 +297,7 @@ function hit(s, seat, v) {
   Object.assign(s.b, v, { by: seat, hits: s.b.hits + 1, at: s.t });
   s.longest = Math.max(s.longest, s.b.hits);
   const speed = Math.sqrt(v.vx * v.vx + v.vy * v.vy);
-  fx(s, v.vy < -300 && speed > 1400 ? "smash" : "hit", { seat, x: s.b.x, y: s.b.y, v: Math.round(speed) });
+  fx(s, v.vy < -300 && speed > 1400 ? "smash" : "hit", { seat, n: `${s.score}/${s.b.hits}`, x: s.b.x, y: s.b.y, v: Math.round(speed) });
 }
 function release(s, t) {
   const p = s.p[s.server], w = p.sw, c = charOf(s.c[s.server]);

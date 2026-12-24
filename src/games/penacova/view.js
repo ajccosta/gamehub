@@ -10,7 +10,7 @@ import { W, RUN, KEYS, STATS, CHARACTERS, ROUNDS, charOf, bounds, side, fly, sna
 import { courtOf } from "./courts.js";
 import { court, net, shuttle, shuttleSvg, figure, figureSvg, faceSvg } from "./art.js";
 import { SOUNDS } from "./sounds.js";
-import { ready, play } from "../../sound.js";
+import { frames } from "../noisy.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { scope, who } from "../../i18n.js";
@@ -45,8 +45,9 @@ const BUTTONS = [
 
 let root, wrap, svg, back, layer, hud, msgEl, pickEl, keysEl, touch, ctx, G, raf = 0, courtId = null;
 // sim: the match as last run, to run again from G when `stale`; pending: control changes G lacks, this
-// device's and the other's; trail: where the shuttle was drawn lately; heard: the last time of each sound.
-let sim = null, stale = false, pending = [], glides = [], asked = 0, ctl = new Map(), lastId = 0, trail = [], heard = new Map(), stride = [0, 0];
+// device's and the other's; trail: where the shuttle was drawn lately.
+let sim = null, stale = false, pending = [], glides = [], asked = 0, ctl = new Map(), lastId = 0, trail = [], stride = [0, 0];
+const ears = frames(SOUNDS);
 
 const mySeats = () => G ? ctx.mine.filter(i => G.p[i] && !G.robot[i] && !G.players[i].out) : [];
 const setHtml = (e, html) => { if (e.dataset.html !== html) { e.dataset.html = html; e.innerHTML = html; } };
@@ -55,7 +56,7 @@ const nameOf = (g, i) => g.cup && i !== g.cup.me ? charOf(g.c[i]).name : who(g.p
 const colorOf = i => G.players[i].color || ["#2f7de1", "#d9483b"][i];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-function reset() { sim = null; stale = false; pending = []; glides = [0, 1, 2].map(() => new Fade(GLIDE)); trail = []; heard = new Map(); ctl = new Map(); }
+function reset() { sim = null; stale = false; pending = []; glides = [0, 1, 2].map(() => new Fade(GLIDE)); trail = []; ears.reset(); ctl = new Map(); }
 
 export const view = {
   latest: true,
@@ -74,7 +75,6 @@ export const view = {
   mount(stage, c) {
     ctx = c; G = null; courtId = null;
     reset();
-    if (!c.quiet) ready();
     root = el("div", "pv");
     root.tabIndex = 0;
     wrap = el("div", "pv-wrap");
@@ -294,7 +294,7 @@ function draw(s, now) {
   else out += shuttle(b.x, -b.y, b.y === 0 ? (angle > 90 || angle < -90 ? 180 : 0) : angle, 1.15);
   layer.innerHTML = out;
   drawHud(s, t);
-  hear(s);
+  ears.hear(ctx, s);
 }
 
 function pose(s, i, p, t) {
@@ -338,17 +338,4 @@ function drawHud(s, t) {
   else if (s.phase === "serve") text = s.score[s.server] === s.points - 1 && last >= 0 ? tx("Match point") : mine.includes(s.server) ? tx("Your serve: swing") : "";
   if (msgEl.textContent !== text) msgEl.textContent = text;
   msgEl.classList.toggle("small", s.phase === "serve");
-}
-
-// Plays the marks not heard yet. A correction can move one by a step or two, so one of the same kind and
-// seat a moment from the last is still that one.
-const SAME = 140, FRESH = 250;
-function hear(s) {
-  if (ctx.quiet) return;
-  for (const e of s.fx) {
-    const id = e.k + (e.seat ?? ""), was = heard.get(id);
-    if (!SOUNDS[e.k] || s.t - e.at > FRESH || (was !== undefined && Math.abs(e.at - was) < SAME)) continue;
-    heard.set(id, e.at);
-    play(SOUNDS[e.k].make, e);
-  }
 }

@@ -5,6 +5,7 @@ import { W, NET, NET_H, KEYS, CHARACTERS, STATS, LEVELS, DT, fly, racketAt, SWIN
 import { COURTS, courtOf } from "../src/games/penacova/courts.js";
 import { LOOKS, SCENES } from "../src/games/penacova/art.js";
 import { SOUNDS } from "../src/games/penacova/sounds.js";
+import { frames } from "../src/games/noisy.js";
 
 const two = () => [{ name: "Ana", color: "#00f" }, { name: "Rui", color: "#f00" }];
 const copy = g => JSON.parse(JSON.stringify(g));
@@ -167,4 +168,25 @@ test("the net is as high as it is drawn", () => {
   s.p[0].x = 30;
   s = until(s, g => g.phase === "point");
   assert.equal(s.score[1], 1, "into the net is the other's point");
+});
+
+test("a match is heard: every hit once, also when a late move shifts its mark", () => {
+  const players = two().map(p => ({ ...p, ai: { level: "champion" } }));
+  const names = new Map(Object.entries(SOUNDS).map(([k, e]) => [e.make, k])), heard = {};
+  let hits = 0;
+  for (const c of COURTS.keys()) {
+    const s = copy(newGame(players, { court: c }, START + c * 7919));
+    const ears = frames(SOUNDS, undefined, { clock: () => s.t, out: make => { const k = names.get(make); heard[k] = (heard[k] || 0) + 1; } });
+    let was = 0;
+    while (!s.done) {
+      stepTo(s, s.t + DT);
+      if (s.b) { if (s.b.hits !== was && s.b.hits) hits++; was = s.b.hits; }
+      const late = copy(s);
+      if (s.t % 60 === 0) for (const e of late.fx) if (e.at + DT <= s.t) e.at += DT;
+      ears.hear({}, late);
+    }
+  }
+  assert.equal(heard.hit + (heard.smash || 0), hits);
+  for (const k of ["swing", "point", "net", "wall"]) assert.ok(heard[k] > 0, k);
+  assert.ok(heard.point <= COURTS.length * 13);
 });
