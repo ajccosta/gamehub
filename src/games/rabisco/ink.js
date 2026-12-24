@@ -4,7 +4,7 @@
 // "f" for a fill), then the points, four letters each. A stroke in progress only ever grows at its
 // end, so one drawing carries on another exactly when its strings start with the other's.
 //
-// It travels twice. As the drawer draws, view.js sends the new letters on the live channel about 20
+// It travels twice. As the drawer draws, paper.js sends the new letters on the live channel about 20
 // times a second (60–100 bytes each time). Every few seconds it also puts what's new into the game
 // with a `draw` action; that sends the whole room to everyone, so it's batched: a usual drawing is 1–2
 // thousand points, 4–8 kB, and never more than MAX_CHARS. Whoever missed live letters has it all again
@@ -45,6 +45,17 @@ export const validOps = ops => ops.length <= MAX_OPS && chars(ops) <= MAX_CHARS 
 export function carriesOn(ops, was) {
   const last = was.length - 1;
   return ops.length > last && was.every((op, i) => i < last ? ops[i] === op : ops[i].startsWith(op));
+}
+
+// A game's `draw` action: keeps the first `keep` ops and puts `ops` after them. With the same rev the
+// drawing may only grow. Changes g, or returns false to refuse.
+export function redraw(g, a) {
+  if (!Number.isInteger(a.keep) || a.keep < 0 || a.keep > g.ops.length || !Array.isArray(a.ops)) return false;
+  if (!Number.isInteger(a.rev) || a.rev < g.rev || a.rev > g.rev + 1000 || !a.ops.every(validOp)) return false;
+  const ops = [...g.ops.slice(0, a.keep), ...a.ops];
+  if (!validOps(ops) || (a.rev === g.rev && (!a.ops.length || !carriesOn(ops, g.ops)))) return false;
+  g.ops = ops;
+  g.rev = a.rev;
 }
 
 // A bitmap of palette entries. show(ops) paints what's new since the last time, or all of it again when

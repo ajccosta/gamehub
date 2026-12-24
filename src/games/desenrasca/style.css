@@ -1,0 +1,59 @@
+/* Desenrasca. Scoped under .dr; the paper and tools are Rabisco's (.rb-*). Tall stage: the time, the paper
+   and the panel in a column. Wide stage: the panel on the right. */
+.dr { position: relative; user-select: none; -webkit-user-select: none; height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.dr [hidden] { display: none; }
+.dr > .rb-paper { flex: 0 1 75cqw; min-height: 0; container-type: size; }
+.dr-top { flex: none; display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.dr-time { font: 800 26px/1 var(--display); min-width: 2ch; font-variant-numeric: tabular-nums; }
+.dr-time.low { color: var(--danger); }
+.dr-mid { flex: 1; min-width: 0; display: flex; justify-content: center; font: 800 18px/1.2 var(--display); }
+.dr-round { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.dr-label { display: inline-flex; align-items: center; gap: 8px; font: 800 18px/1.2 var(--display); }
+.dr-label svg { flex: none; width: 28px; height: 28px; }
+
+.dr-side { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.dr.between .dr-side { flex: 1 1 0; }
+.dr-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.dr-panel button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 6px 8px; }
+.dr-panel button svg { flex: none; width: 22px; height: 22px; }
+.dr.between .dr-panel { display: flex; flex-direction: column; align-items: stretch; }
+.dr.between .dr-panel > * { flex: none; }
+.dr-past { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; text-align: center; }
+.dr-past .dr-word { font-size: 26px; }
+.dr-panel .dr-past button { min-height: 32px; font-size: 13px; }
+.dr-next { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; background: var(--panel); border-radius: 14px; text-align: center; }
+.dr-next button { width: 100%; max-width: 360px; font-size: 18px; }
+.dr-panel p { margin: 0; text-align: center; color: var(--muted); }
+.dr-score { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dr-score li { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; background: var(--panel); border-radius: 10px; }
+.dr-score svg { flex: none; width: 24px; height: 24px; }
+.dr-score span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.dr-score li > b { font: 800 20px/1 var(--display); }
+
+/* The first turn has no drawing yet: the panel in the middle. */
+.dr.start > .rb-paper { display: none; }
+.dr.start .dr-side { justify-content: center; width: min(100%, 520px); margin: 0 auto; }
+
+.dr-word { font: 800 40px/1.1 var(--display); overflow-wrap: anywhere; }
+.dr-cover { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 12px; overflow-y: auto; background: var(--bg); }
+.dr-box { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 560px; text-align: center; }
+.dr-box :is(h2, p) { margin: 0; }
+.dr-box h2 { font: 800 26px/1.15 var(--display); }
+.dr-box p { font-size: 18px; }
+.dr-box > button, .dr-row button { padding: 10px 18px; }
+.dr-heads { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.dr-heads svg { width: 44px; height: 44px; }
+.dr-count { font: 800 64px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.dr-word + .dr-count { font-size: 30px; }
+.dr-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+@container (min-aspect-ratio: 5/4) {
+  .dr:not(.start) { display: grid; grid-template: "top side" auto "paper side" minmax(0, 1fr) / minmax(0, 1fr) minmax(200px, 27%); gap: 8px 14px; }
+  .dr:not(.start) .dr-top { grid-area: top; } .dr:not(.start) > .rb-paper { grid-area: paper; } .dr:not(.start) .dr-side { grid-area: side; }
+  .dr:not(.start) .dr-panel { grid-template-columns: 1fr; }
+  .dr .rb-colors { grid-template-columns: repeat(5, 1fr); } .dr .rb-row { grid-template-columns: repeat(3, 1fr); }
+}
+@container (max-height: 380px) {
+  .dr-box { gap: 6px; } .dr-heads svg { width: 28px; height: 28px; } .dr-count { font-size: 40px; } .dr-word { font-size: 32px; }
+  .dr-panel button { min-height: 36px; } .dr .rb-color { height: 22px; } .dr .rb-tool { height: 30px; }
+}
