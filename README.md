@@ -129,6 +129,10 @@ password. Once the password is right, the browser downloads the game and keeps i
 the hub shows in a frame on each player's device. The pages play each other through the room, by the messages at the top of
 `src/private/view.js`; the hub only passes them on, and doesn't hear who won.
 
+The password itself is never kept. The token it gives is, encrypted: with a key from a passkey if the player wants one
+(it's offered once, after the password), so that opening the game asks for a fingerprint, face or code; otherwise with a key the browser
+holds, which doesn't stop anyone who can use or copy that browser profile (see `src/private/keep.js`).
+
 A game's page can also invite a friend by a link of its own. It adds what the friend's page needs to the address in its
 `<meta name="address">`, which the hub fills in (`…/?join=CODE#play=<game>`), and the game's entry says what such a
 link may carry, and in what format (`invite: { join: /^[A-Z0-9]{5}$/i }`). The hub keeps it while the friend gives
