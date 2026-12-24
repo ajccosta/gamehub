@@ -4,6 +4,7 @@
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
 //   category: an id from CATEGORIES (below), the heading its card sits under
+//   sub: an id from that category's `subs`, the smaller heading inside it (optional: the first one)
 //   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
 //   css: URL of the game's stylesheet (optional)
@@ -173,14 +174,20 @@ if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRI
   link.rel = "stylesheet"; link.href = css;
   document.head.append(link);
 }
-// The headings the game cards are grouped under, in this order. A new category is one entry here.
+// The headings the game cards are grouped under, in this order. A new category is one entry here. One
+// with `subs` has smaller headings inside it: a game names its own in `sub`, or sits under the first.
 export const CATEGORIES = [
   { id: "board", name: "Board and strategy" },
   { id: "cards", name: "Cards" },
   { id: "dice", name: "Dice and luck" },
-  { id: "action", name: "Action" },
+  { id: "action", name: "Action", subs: [{ id: "2d", name: "2D and 2.5D" }, { id: "3d", name: "3D" }] },
   { id: "together", name: "Together and hidden roles" },
 ];
+// The headings with something under them: [{name, groups: [{name?, games}]}].
+export const byCategory = games => CATEGORIES.map(c => {
+  const own = games.filter(g => g.category === c.id), subs = c.subs || [{}];
+  return { name: c.name, groups: subs.map(s => ({ name: s.name, games: c.subs ? own.filter(g => (g.sub || subs[0].id) === s.id) : own })).filter(s => s.games.length) };
+}).filter(c => c.groups.length);
 // How many days a game's card says "New!", from the day in its `added`.
 export const NEW_DAYS = 5;
 export const isNew = (g, now = Date.now()) => !!g.added && now < Date.parse(g.added) + NEW_DAYS * 864e5;

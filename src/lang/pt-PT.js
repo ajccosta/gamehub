@@ -105,6 +105,8 @@ export default {
   "Cards": "Cartas",
   "Dice and luck": "Dados e sorte",
   "Action": "Ação",
+  "2D and 2.5D": "2D e 2,5D",
+  "3D": "3D",
   "Together and hidden roles": "Em equipa e papéis secretos",
 
   // lobby
