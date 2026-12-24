@@ -4,6 +4,7 @@
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
 //   category: an id from CATEGORIES (below), the heading its card sits under
+//   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
 //   css: URL of the game's stylesheet (optional)
 //   rules: [html string]                      shown on the home screen and in the lobby
@@ -153,4 +154,7 @@ export const CATEGORIES = [
   { id: "action", name: "Action" },
   { id: "together", name: "Together and hidden roles" },
 ];
+// How many days a game's card says "New!", from the day in its `added`.
+export const NEW_DAYS = 5;
+export const isNew = (g, now = Date.now()) => !!g.added && now < Date.parse(g.added) + NEW_DAYS * 864e5;
 export const gameById = id => GAMES.find(g => g.id === id) || privateById(id) || GAMES[0];

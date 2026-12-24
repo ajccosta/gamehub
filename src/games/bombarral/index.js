@@ -15,6 +15,7 @@ export default {
   id: "bombarral",
   name: "Bombarral",
   category: "action",
+  added: "2026-12-22",
   emoji: "🍐",
   icon,
   tagline: "Lay bombs, break crates, corner the others: last one standing.",

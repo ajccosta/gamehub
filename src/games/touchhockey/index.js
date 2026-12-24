@@ -19,6 +19,7 @@ export default {
   id: "touchhockey",
   name: "Touch Hockey",
   category: "action",
+  added: "2026-12-22",
   emoji: "🥅",
   icon,
   tagline: "The iPhone classic: big paddles, a puck that hardly slows, six tables.",

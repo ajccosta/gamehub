@@ -12,6 +12,7 @@ export default {
   id: "parque",
   name: "Parque das Nações",
   category: "action",
+  added: "2026-12-24",
   emoji: "🅿️",
   icon,
   tagline: "Park car after car, neatly and fast: the fullest car park wins.",
