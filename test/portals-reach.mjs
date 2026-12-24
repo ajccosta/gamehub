@@ -94,7 +94,7 @@ const fields = ch => ch.fizzlers.map(f => ({ x: f.x - 1, y: f.y1, w: 2, h: f.y2 
 const spawns = (ch, count) => Array.from({ length: count }, (_, s) => cell(Math.round((ch.spawn[0] + s * 14) / G), Math.round(ch.spawn[1] / G) - 1));
 
 /** What can be done in a chamber without a single portal. */
-export function onFoot(ch, count = 2) {
+export function onFoot(ch, count = 1) {
   const walk = flood(ch, bodyRects(ch), spawns(ch, count));
   const exit = [...walk.seen].some(c => { const [x, y] = at(c); return atDoor(ch, x, y, SLACK); });
 

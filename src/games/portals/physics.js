@@ -20,6 +20,7 @@ export const PORTAL_HALF = 11;
 export const GRAB_REACH = 30;
 export const BUTTON_HALF = 13;
 const GRATE_HALF = 4;
+const TOUCH = 0.01;             // bodies this little inside something only touch it
 const SINK = 0.05;               // slower than this onto a floor portal, you have to be well over it
 const FX_MS = 1500;
 const EYE_DY = -2;
@@ -27,11 +28,58 @@ const PORTAL_CD = 150;
 export const COYOTE_MS = 95;
 const JUMP_BUF_MS = 120;
 
+export const PAD_HALF = 10;
+
 export const chamberOf = g => CHAMBERS[g.chambers[g.chamber]];
 
-export function spawnBody(ch, seat) {
+/** What presses a button, and how long it stays on after that. One entry per kind. */
+export const BUTTON_KINDS = {
+  plain: { cubes: true, stays: () => false },
+  person: { cubes: false, stays: () => false },
+  timer: { cubes: true, stays: (btn, ago) => ago < btn.ms },
+  switch: { cubes: true, stays: () => true },
+};
+export const buttonKind = btn => BUTTON_KINDS[btn.kind ?? "plain"];
+
+/**
+ * Parts that come and go with the buttons and sensors named in `by`: on when all of them are at once
+ * (with `any`, when one of them is; with `not`, the other way round). A list inside `by` counts as one:
+ * all of its own. Doors and grilles are in the way while they are off, bridges are there while they are on.
+ * Only what `blocks` stops shots and lasers too.
+ */
+export const GATE_KINDS = {
+  door: { there: on => !on, blocks: true },
+  grille: { there: on => !on, blocks: false },
+  bridge: { there: on => on, blocks: false },
+};
+export const gateOn = (gate, has) => {
+  const met = by => Array.isArray(by) ? by.every(has) : has(by);
+  return (gate.any ? gate.by.some(met) : gate.by.every(met)) !== !!gate.not;
+};
+
+const worldCache = new WeakMap();
+/** A chamber as it stands with some of its buttons on: shut doors are steel, bridges that are off are not there. */
+export function world(ch, on) {
+  if (!ch.gates.length) return ch;
+  let all = worldCache.get(ch);
+  if (!all) worldCache.set(ch, all = new Map());
+  const state = ch.gates.map(gate => gateOn(gate, id => on.includes(id))), key = state.join();
+  let w = all.get(key);
+  if (!w) {
+    const there = ch.gates.filter((gate, i) => GATE_KINDS[gate.kind].there(state[i]));
+    const steel = there.filter(d => GATE_KINDS[d.kind].blocks);
+    w = { ...ch, gateOn: state, solids: [...ch.solids, ...steel], bars: there.filter(d => !steel.includes(d)) };
+    all.set(key, w);
+  }
+  return w;
+}
+export const worldOf = g => world(chamberOf(g), g.on);
+
+/** Where the `rank`th of the players still in begins. */
+export function spawnBody(ch, rank) {
+  const [x, y] = ch.spawns?.[rank % ch.spawns.length] ?? [ch.spawn[0] + rank * 14, ch.spawn[1]];
   return {
-    x: ch.spawn[0] + seat * 14, y: ch.spawn[1],
+    x, y,
     vx: 0, vy: 0, face: 1, grounded: false, coyote: 0, jumpBuf: 0,
     portalCd: 0, hold: -1, input: 0, flip: false,
   };
@@ -40,31 +88,34 @@ export function spawnBody(ch, seat) {
 const spawnCube = c => ({ x: c.x, y: c.y, vx: 0, vy: 0, grounded: false, portalCd: 0, heldBy: -1 });
 export const spawnCubes = ch => ch.cubes.map(spawnCube);
 
+const rankOf = (g, seat) => g.players.slice(0, seat).filter(p => !p.out).length;
+
 /** Put everyone at the start of the chamber they are in. */
 export function enterChamber(g) {
   const ch = chamberOf(g);
-  g.bodies = g.players.map((_, i) => spawnBody(ch, i));
+  g.bodies = g.players.map((_, i) => spawnBody(ch, rankOf(g, i)));
   g.cubes = spawnCubes(ch);
   g.portals = g.players.map(() => [null, null]);
   g.on = [];
+  g.pressed = {};
   g.k = 0;
 }
 
 /** Something to see or hear: kept for a moment, so a screen that missed the exact step still gets it. */
-const say = (g, kind, more = {}) => { g.fx.push({ kind, at: g.t, ...more }); };
+export const say = (g, kind, more = {}) => { g.fx.push({ kind, at: g.t, ...more }); };
 
-/** Everything that stops a body, in a chamber: steel, panels and grates. */
+/** Everything that stops a body, in a chamber: steel, panels, grates, shut doors and bridges. */
 const solidCache = new WeakMap();
 export function walls(ch) {
   let w = solidCache.get(ch);
   if (!w) {
-    w = [...ch.solids, ...ch.grates.map(r => ({ x: r.x - GRATE_HALF, y: r.y1, w: GRATE_HALF * 2, h: r.y2 - r.y1 }))];
+    w = [...ch.solids, ...(ch.bars ?? []), ...ch.grates.map(r => ({ x: r.x - GRATE_HALF, y: r.y1, w: GRATE_HALF * 2, h: r.y2 - r.y1 }))];
     solidCache.set(ch, w);
   }
   return w;
 }
 
-function rayRect(ox, oy, dx, dy, r) {
+export function rayRect(ox, oy, dx, dy, r) {
   let tmin = 0, tmax = 1e9, nx = 0, ny = 0;
   const checks = [
     [ox, dx, r.x, r.x + r.w, -1, 0],
@@ -137,7 +188,7 @@ export function raycast(ch, ox, oy, tx, ty, { ignoreFizzlers = false } = {}) {
 
 // Attempts to open portal `slot` (0 or 1) for `seat` aimed at (tx, ty).
 export function firePortal(g, seat, slot, tx, ty) {
-  const ch = chamberOf(g), b = g.bodies[seat];
+  const ch = worldOf(g), b = g.bodies[seat];
   const ox = b.x, oy = b.y + EYE_DY;
   if (Math.abs(tx - ox) > 1) b.face = tx >= ox ? 1 : -1;
   const hit = raycast(ch, ox, oy, tx, ty);
@@ -184,7 +235,7 @@ function carrySpot(ch, b) {
 }
 
 export function toggleGrab(g, seat) {
-  const ch = chamberOf(g), b = g.bodies[seat];
+  const ch = worldOf(g), b = g.bodies[seat];
   if (b.hold >= 0) {
     const c = g.cubes[b.hold];
     c.heldBy = -1;
@@ -258,24 +309,19 @@ export function computeLasers(ch, portals) {
   return { beams, lit };
 }
 
+const onButton = (btn, x, footY) => Math.abs(x - btn.x) <= BUTTON_HALF && Math.abs(footY - btn.y) <= 4;
+
 export function activeIds(ch, g) {
   const { beams, lit } = computeLasers(ch, g.portals);
-  const active = new Set(lit);
+  const active = new Set(lit), pressed = [];
   for (const btn of ch.buttons) {
-    let on = false;
-    for (let i = 0; i < g.bodies.length; i++) {
-      if (g.players[i].out) continue;
-      const b = g.bodies[i];
-      if (Math.abs(b.x - btn.x) <= BUTTON_HALF && Math.abs((b.y + PHH) - btn.y) <= 4) on = true;
-    }
-    for (const c of g.cubes) {
-      if (c.heldBy >= 0) continue;
-      if (Math.abs(c.x - btn.x) <= BUTTON_HALF && Math.abs((c.y + CHH) - btn.y) <= 4) on = true;
-    }
-    if (on) active.add(btn.id);
+    const kind = buttonKind(btn);
+    const on = g.bodies.some((b, i) => !g.players[i].out && onButton(btn, b.x, b.y + PHH))
+      || (kind.cubes && g.cubes.some(c => c.heldBy < 0 && onButton(btn, c.x, c.y + CHH)));
+    if (on) pressed.push(btn.id);
+    if (on || (btn.id in g.pressed && kind.stays(btn, g.t - g.pressed[btn.id]))) active.add(btn.id);
   }
-  const open = ch.exit.req.every(id => active.has(id));
-  return { active, beams, open };
+  return { active, pressed, beams, open: ch.exit.req.every(id => active.has(id)) };
 }
 
 function gelUnder(ch, x, footY) {
@@ -315,15 +361,20 @@ function tryPortal(body, hw, hh, pairs, moveInput) {
   return null;
 }
 
-/** Push a body out of what it is in. Returns the speed a bounce gel threw it back with, or 0. */
-function resolveSolids(body, hw, hh, ch) {
+/**
+ * Push a body out of what it is in. `from` is where it was a step ago, which tells what it ran into from
+ * what it stands on: walls made of several pieces have no footholds where they meet. Returns the speed a
+ * bounce gel threw it back with, or 0.
+ */
+function resolveSolids(body, hw, hh, ch, from = null) {
   let bounced = 0;
   body.grounded = false;
-  for (const r of walls(ch)) {
-    const ox = (hw + r.w / 2) - Math.abs(body.x - (r.x + r.w / 2));
-    const oy = (hh + r.h / 2) - Math.abs(body.y - (r.y + r.h / 2));
-    if (ox <= 0 || oy <= 0) continue;
-    if (ox < oy) {
+  const inX = (x, r) => (hw + r.w / 2) - Math.abs(x - (r.x + r.w / 2));
+  const inY = (y, r) => (hh + r.h / 2) - Math.abs(y - (r.y + r.h / 2));
+  const push = (r, sideways) => {
+    const ox = inX(body.x, r), oy = inY(body.y, r);
+    if (ox <= 0 || oy <= 0) return;
+    if (sideways ?? ox < oy) {
       body.x += body.x < r.x + r.w / 2 ? -ox : ox;
       body.vx = 0;
     } else if (body.y < r.y + r.h / 2) {
@@ -341,12 +392,30 @@ function resolveSolids(body, hw, hh, ch) {
       body.y += oy;
       if (body.vy < 0) body.vy = 0;
     }
+  };
+  // First what it was beside, above or below already, then the corners: most of those are out of reach by then.
+  const corners = [];
+  for (const r of walls(ch)) {
+    if (inX(body.x, r) <= 0 || inY(body.y, r) <= 0) continue;
+    const level = from && inY(from.y, r) > TOUCH, over = from && inX(from.x, r) > TOUCH;
+    // A bridge that appears around someone lets them through.
+    if (level && over && r.kind === "bridge") continue;
+    if (level !== over) push(r, level); else corners.push(r);
   }
+  for (const r of corners) push(r);
   return bounced;
 }
 
 function overlapsRect(x, y, hw, hh, r) {
   return x + hw > r.x && x - hw < r.x + r.w && y + hh > r.y && y - hh < r.y + r.h;
+}
+
+/** A launch pad throws whatever lands on it, always the same way. */
+function launch(g, body, hh, ch) {
+  const pad = body.grounded && ch.pads.find(p => Math.abs(body.x - p.x) <= PAD_HALF && Math.abs(body.y + hh - p.y) <= 2.5);
+  if (!pad) return;
+  Object.assign(body, { x: pad.x, vx: pad.vx, vy: pad.vy, grounded: false, coyote: 0 });
+  say(g, "pad", { x: pad.x, y: pad.y });
 }
 
 /** A cube that is gone comes back where the chamber keeps it. */
@@ -360,7 +429,7 @@ function dissolve(g, k) {
 const heading = b => (b.flip ? -b.input : b.input);
 
 function stepPlayer(g, i, ch, pairs) {
-  const b = g.bodies[i], prevX = b.x;
+  const b = g.bodies[i], prevX = b.x, from = { x: b.x, y: b.y };
   if (b.portalCd > 0) b.portalCd = Math.max(0, b.portalCd - DT);
   if (b.jumpBuf > 0) b.jumpBuf = Math.max(0, b.jumpBuf - DT);
   b.coyote = b.grounded ? COYOTE_MS : Math.max(0, b.coyote - DT);
@@ -402,7 +471,8 @@ function stepPlayer(g, i, ch, pairs) {
     if (went[0].nx * went[1].nx > 0.5) b.flip = !b.flip;
     say(g, "transit", { seat: i });
   }
-  if (resolveSolids(b, PHW, PHH, ch)) say(g, "bounce", { seat: i });
+  if (resolveSolids(b, PHW, PHH, ch, went ? null : from)) say(g, "bounce", { seat: i });
+  launch(g, b, PHH, ch);
 
   // A fizzler closes your portals and dissolves the cube you carry.
   if (ch.fizzlers.some(f => crosses(f, prevX, b.x, b.y, PHH) || crosses(f, b.x - PHW, b.x + PHW, b.y, PHH))) {
@@ -412,12 +482,12 @@ function stepPlayer(g, i, ch, pairs) {
   if (ch.goo.some(r => overlapsRect(b.x, b.y, PHW, PHH, r))) {
     if (b.hold >= 0) dissolve(g, b.hold);
     say(g, "goo", { seat: i, x: b.x, y: b.y });
-    g.bodies[i] = { ...spawnBody(ch, i), input: b.input };
+    g.bodies[i] = { ...spawnBody(ch, rankOf(g, i)), input: b.input };
   }
 }
 
 function stepCube(g, k, ch, pairs) {
-  const c = g.cubes[k], prevX = c.x;
+  const c = g.cubes[k], prevX = c.x, from = { x: c.x, y: c.y };
   if (c.heldBy >= 0) {
     const h = g.bodies[c.heldBy];
     Object.assign(c, carrySpot(ch, h), { vx: h.vx, vy: h.vy });
@@ -431,7 +501,8 @@ function stepCube(g, k, ch, pairs) {
   c.y += c.vy * DT;
   const went = tryPortal(c, CHW, CHH, pairs, 0);
   if (went) say(g, "transit", {});
-  resolveSolids(c, CHW, CHH, ch);
+  resolveSolids(c, CHW, CHH, ch, went ? null : from);
+  launch(g, c, CHH, ch);
   if ((!went && ch.fizzlers.some(f => crosses(f, prevX, c.x, c.y, CHH)))
       || ch.goo.some(r => overlapsRect(c.x, c.y, CHW, CHH, r))) dissolve(g, k);
 }
@@ -468,16 +539,18 @@ function step(g) {
   }
   g.k++;
 
-  const ch = chamberOf(g), pairs = allPortalPairs(g.portals);
+  const ch = worldOf(g), pairs = allPortalPairs(g.portals);
   for (let i = 0; i < g.bodies.length; i++) if (!g.players[i].out) stepPlayer(g, i, ch, pairs);
   for (let k = 0; k < g.cubes.length; k++) stepCube(g, k, ch, pairs);
 
-  const { active, open } = activeIds(ch, g);
+  const { active, pressed, open } = activeIds(ch, g);
+  for (const id of pressed) g.pressed[id] = g.t;
   const on = [...active].sort();
   for (const id of on) if (!g.on.includes(id)) say(g, "on", { id });
   for (const id of g.on) if (!active.has(id)) say(g, "off", { id });
   g.on = on;
   if (!open || !atExit(g, ch)) return;
+  g.cleared.push(ch.id);
   g.chamber++;
   if (g.chamber >= g.chambers.length) {
     g.done = true;

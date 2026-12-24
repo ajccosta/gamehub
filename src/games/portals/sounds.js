@@ -19,6 +19,11 @@ export const SOUNDS = {
     tone({ len: .25, f: [[0, 180], [.5, 420], [1, 240]], gain: .16, attack: .02 });
   },
   bounce({ tone }) { tone({ len: .28, f: [[0, 140], [.3, 420], [1, 300]], gain: .3 }); },
+  // Thrown by a plate.
+  pad({ tone, noise }) {
+    tone({ len: .3, type: "triangle", f: [[0, 150], [.25, 620], [1, 480]], gain: .3, attack: .003 });
+    noise({ len: .1, filter: "lowpass", f: 1400, gain: .3, attack: .001 });
+  },
   grab({ tone }) { for (const [at, f] of [[0, 520], [.07, 700]]) tone({ at, len: .09, type: "triangle", f, gain: .2 }); },
   drop({ tone, noise }) {
     tone({ len: .14, f: [[0, 190], [1, 80]], gain: .4, attack: .002 });

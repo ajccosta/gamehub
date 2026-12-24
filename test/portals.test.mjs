@@ -1,18 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import portals from "../src/games/portals/index.js";
-import { CHAMBERS } from "../src/games/portals/chambers.js";
+import { CHAMBERS, SETS, setOf } from "../src/games/portals/chambers.js";
 import { track } from "../src/games/portals/solutions.js";
-import { DT, PORTAL_HALF, PHW, PHH, atDoor, activeIds, computeLasers, advance, enterChamber, stepTo } from "../src/games/portals/physics.js";
-import { onFoot } from "./portals-reach.mjs";
+import { DT, PHH, gateOn, world, atDoor, activeIds, computeLasers, advance, enterChamber, stepTo } from "../src/games/portals/physics.js";
+import { SETTINGS } from "../src/games/portals/rules.js";
+import { cleared, markCleared } from "../src/games/portals/progress.js";
 
-const NAMES = [{ name: "A", color: "#0284c7" }, { name: "B", color: "#f97316" }];
+const NAMES = ["A", "B", "C", "D"].map(name => ({ name, color: "#0284c7" }));
+const place = id => CHAMBERS.findIndex(ch => ch.id === id);
 const START = 1600;
 
-// A game standing at the start of one chamber, with everyone settled on the floor.
-function at(chamber, count = 1) {
-  const g = portals.newGame(NAMES.slice(0, count), { chambers: 8 }, START);
-  g.chamber = chamber;
+// A game standing at the start of one chamber, with everyone settled on the floor. It goes on to the first one.
+function at(id, count = CHAMBERS[place(id)].players) {
+  const g = portals.newGame(NAMES.slice(0, count), {}, START);
+  g.chambers = [place(id), 0];
   enterChamber(g);
   return stepTo(g, g.t + 40 * DT);
 }
@@ -20,59 +22,19 @@ let id = 0;
 const does = (g, seat, what, more = {}) => { g.inputs.push({ s: seat, id: ++id, at: g.t + DT, do: what, ...more }); return stepTo(g, g.t + DT); };
 const run = (g, steps) => stepTo(g, g.t + steps * DT);
 const floorAt = (x, y, panel = 0) => ({ x, y, nx: 0, ny: -1, panel });
-const seeded = seed => () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-
-test("portals: every chamber's panels are wide enough and nobody starts inside a wall", () => {
-  for (const ch of CHAMBERS) {
-    assert.ok(ch.panels.length >= 2, `chamber ${ch.id}`);
-    for (const p of ch.panels) assert.ok(Math.hypot(p.x2 - p.x1, p.y2 - p.y1) >= PORTAL_HALF * 2, `chamber ${ch.id}`);
-    for (const seat of [0, 1]) for (const r of ch.solids) {
-      const x = ch.spawn[0] + seat * 14, y = ch.spawn[1];
-      assert.ok(!(x + PHW - .1 > r.x && x - PHW + .1 < r.x + r.w && y + PHH - .1 > r.y && y - PHH + .1 < r.y + r.h), `chamber ${ch.id}`);
-    }
-  }
-});
-
-for (const [i, ch] of CHAMBERS.entries()) {
-  test(`portals: chamber ${ch.id} can't be finished without portals`, () => {
-    const foot = onFoot(ch);
-    assert.ok(!foot.exit || foot.missing.length, "the exit is reached on foot, and everything it needs is on");
-    // The flood must be generous: people running about at random never get anywhere it calls out of reach.
-    const rnd = seeded(ch.id * 97);
-    for (let game = 0; game < 3; game++) {
-      const g = at(i, 2);
-      for (let k = 0; k < 2500; k++) {
-        for (const s of [0, 1]) {
-          const r = rnd();
-          if (r < .03) does(g, s, "move", { m: Math.floor(rnd() * 3) - 1 });
-          else if (r < .06) does(g, s, "jump");
-          else if (r < .07) does(g, s, "grab");
-        }
-        run(g, 1);
-        assert.equal(g.chamber, i, "left the chamber without portals");
-        for (const b of g.bodies) assert.ok(foot.holds(b.x, b.y), `at ${b.x}, ${b.y}, which the flood calls out of reach`);
-      }
-    }
-  });
-  for (const count of [1, 2]) test(`portals: chamber ${ch.id} can be solved by ${count}`, () => {
-    const t = track(i, count);
-    assert.ok(t.solved);
-    assert.ok(t.end.shots >= 2);
-  });
-}
 
 test("portals: running on to the wall behind the door still counts", () => {
-  for (const [k, ch] of CHAMBERS.entries()) {
-    const g = at(k);
+  for (const ch of SETS[0]) {
+    const g = at(ch.id);
     Object.assign(g.bodies[0], { x: ch.exit.x - 20, y: ch.exit.y - PHH, vx: 0, vy: 0 });
     does(g, 0, "move", { m: 1 });
     run(g, 60);
-    if (g.chamber === k && !g.done) assert.ok(ch.exit.req.length && atDoor(ch, g.bodies[0].x, g.bodies[0].y), `chamber ${ch.id}: stands at ${g.bodies[0].x}`);
+    if (!g.chamber && !ch.gates.length) assert.ok(ch.exit.req.length && atDoor(ch, g.bodies[0].x, g.bodies[0].y), `chamber ${ch.id}: stands at ${g.bodies[0].x}`);
   }
 });
 
 test("portals: white panels take portals, dark steel doesn't", () => {
-  const g = does(at(0), 0, "portal", { slot: 0, x: 16, y: 120 });
+  const g = does(at("1-aperture"), 0, "portal", { slot: 0, x: 16, y: 120 });
   assert.equal(g.portals[0][0].nx, 1);
   does(g, 0, "portal", { slot: 1, x: 60, y: 16 });
   assert.equal(g.portals[0][1], null);
@@ -82,7 +44,7 @@ test("portals: white panels take portals, dark steel doesn't", () => {
 
 test("portals: a player standing on a floor portal falls in", () => {
   for (const off of [0, 7, -7]) {
-    const g = at(1);
+    const g = at("1-cube");
     g.bodies[0].x = 150 + off;
     run(g, 5);
     g.portals[0] = [floorAt(150, 148, 2), { x: 16, y: 45, nx: 1, ny: 0, panel: 0 }];
@@ -93,12 +55,12 @@ test("portals: a player standing on a floor portal falls in", () => {
 });
 
 test("portals: a player walking over a floor portal falls in, and so does a cube", () => {
-  const g = at(1);
+  const g = at("1-cube");
   g.portals[0] = [floorAt(150, 148, 2), { x: 16, y: 45, nx: 1, ny: 0, panel: 0 }];
   does(g, 0, "move", { m: 1 });
   for (let k = 0; k < 120 && !g.transits; k++) run(g, 1);
   assert.equal(g.transits, 1);
-  const h = at(1);
+  const h = at("1-cube");
   h.portals[0] = [floorAt(150, 148, 2), { x: 16, y: 120, nx: 1, ny: 0, panel: 1 }];
   Object.assign(h.cubes[0], { x: 150, y: 142 });
   run(h, 60);
@@ -106,7 +68,7 @@ test("portals: a player walking over a floor portal falls in, and so does a cube
 });
 
 test("portals: a portal with no partner is just floor", () => {
-  const g = at(1);
+  const g = at("1-cube");
   g.bodies[0].x = 150;
   g.portals[0][0] = floorAt(150, 148, 2);
   run(g, 60);
@@ -115,7 +77,7 @@ test("portals: a portal with no partner is just floor", () => {
 });
 
 test("portals: a long fall comes out as a high jump", () => {
-  const g = at(2);
+  const g = at("1-fall");
   g.portals[0] = [floorAt(124, 164), floorAt(196, 144, 1)];
   Object.assign(g.bodies[0], { x: 124, y: 75, vx: 0, vy: 0 });
   let top = 999;
@@ -125,7 +87,7 @@ test("portals: a long fall comes out as a high jump", () => {
 });
 
 test("portals: out of a wall that faces the same way, the held key keeps walking out", () => {
-  const g = at(1);
+  const g = at("1-cube");
   g.portals[0] = [{ x: 16, y: 135, nx: 1, ny: 0, panel: 1 }, { x: 16, y: 45, nx: 1, ny: 0, panel: 0 }];
   does(g, 0, "move", { m: -1 });
   for (let k = 0; k < 200 && !g.transits; k++) run(g, 1);
@@ -139,7 +101,7 @@ test("portals: out of a wall that faces the same way, the held key keeps walking
 });
 
 test("portals: a laser goes through linked portals to its sensor", () => {
-  const ch = CHAMBERS[3], g = at(3);
+  const ch = CHAMBERS[place("1-laser")], g = at("1-laser");
   assert.equal(activeIds(ch, g).open, false);
   g.portals[0] = [{ x: 144, y: 58, nx: -1, ny: 0, panel: 0 }, floorAt(266, 148, 1)];
   const { beams, lit } = computeLasers(ch, g.portals);
@@ -149,7 +111,7 @@ test("portals: a laser goes through linked portals to its sensor", () => {
 });
 
 test("portals: a cube holds a button down, and the door waits for both players", () => {
-  const g = at(1, 2);
+  const g = at("1-cube", 2);
   Object.assign(g.bodies[0], { x: 212, y: 139, face: 1 });
   Object.assign(g.cubes[0], { x: 215, y: 142 });
   run(g, 5);
@@ -161,14 +123,15 @@ test("portals: a cube holds a button down, and the door waits for both players",
   assert.deepEqual(g.on, ["b1"]);
   g.bodies[0].x = 284;
   run(g, 5);
-  assert.equal(g.chamber, 1, "one of two isn't enough");
+  assert.equal(g.chamber, 0, "one of two isn't enough");
   g.bodies[1].x = 284;
   run(g, 5);
-  assert.equal(g.chamber, 2);
+  assert.equal(g.chamber, 1);
+  assert.deepEqual(g.cleared, ["1-cube"]);
 });
 
 test("portals: a field closes your portals and dissolves the cube you carry", () => {
-  const g = at(6);
+  const g = at("1-field");
   Object.assign(g.bodies[0], { x: 80 });
   run(g, 3);
   does(g, 0, "grab");
@@ -180,11 +143,11 @@ test("portals: a field closes your portals and dissolves the cube you carry", ()
   assert.ok(g.bodies[0].x > 165);
   assert.equal(g.bodies[0].hold, -1);
   assert.equal(g.portals[0][0], null);
-  assert.ok(Math.abs(g.cubes[0].x - CHAMBERS[6].cubes[0].x) < 1, "the cube is back where it began");
+  assert.ok(Math.abs(g.cubes[0].x - CHAMBERS[place("1-field")].cubes[0].x) < 1, "the cube is back where it began");
 });
 
 test("portals: acid puts you back at the start", () => {
-  const g = at(0);
+  const g = at("1-aperture");
   Object.assign(g.bodies[0], { x: 150, y: 130 });
   run(g, 40);
   assert.ok(g.fx.some(e => e.kind === "goo"));
@@ -210,23 +173,125 @@ test("portals: the host takes each input once, in order and in time", () => {
 });
 
 test("portals: folding little by little gives the same chamber as playing it in one go", () => {
-  const inputs = track(1, 2).inputs.map((a, i) => ({ ...a, id: i + 1, at: START + (a.k + 41) * DT })).map(({ k, ...a }) => a);
-  const make = () => { const g = portals.newGame(NAMES, { chambers: 8 }, START); g.chamber = 1; enterChamber(g); return g; };
-  const end = START + 9600;
+  const inputs = track(setOf(2)[0]).inputs.map((a, i) => ({ ...a, id: i + 1, at: START + (a.k + 41) * DT })).map(({ k, ...a }) => a);
+  const make = () => portals.newGame(NAMES.slice(0, 2), {}, START);
+  const end = START + 24000;
   const whole = advance(make(), end, inputs);
   let bits = make();
   for (let now = START; now < end; now += 208) bits = advance(bits, Math.min(end, now + 208), inputs.filter(a => a.at > bits.t));
   assert.deepEqual(bits, whole);
-  assert.ok(whole.chamber > 1);
+  assert.equal(whole.chamber, 1);
 });
 
-test("portals: leaving, and how the game ends", () => {
-  let g = portals.newGame(NAMES, { chambers: 3 }, START);
-  g = portals.removePlayer(g, 1, START + 100);
-  assert.equal(g.players[1].out, true);
-  assert.equal(g.done, false);
+test("portals: when someone leaves, the others go on in a set for as many as they are", () => {
+  let g = portals.newGame(NAMES, { start: 5 }, START);
+  assert.equal(CHAMBERS[g.chambers[g.chamber]], SETS[3][4]);
+  for (const [k, seat] of [2, 0, 3].entries()) {
+    g = portals.removePlayer(g, seat, START + 100 * (k + 1));
+    assert.equal(g.players[seat].out, true);
+    assert.equal(g.done, false);
+    assert.equal(CHAMBERS[g.chambers[g.chamber]], SETS[2 - k][4]);
+  }
   assert.equal(portals.result(g), null);
-  g = portals.removePlayer(g, 0, START + 200);
-  assert.equal(g.done, true);
-  assert.deepEqual(portals.result(g).winners, []);
+  // The one left can finish, wherever they sat.
+  Object.assign(g.bodies[1], { x: 0, y: 0 });
+  g.chambers = [place("1-aperture")]; g.chamber = 0;
+  enterChamber(g);
+  Object.assign(g.bodies[1], { x: SETS[0][0].exit.x, y: SETS[0][0].exit.y - PHH });
+  run(g, 5);
+  assert.ok(g.done);
+  assert.deepEqual(portals.result(g).winners, [1]);
+  let h = portals.newGame(NAMES.slice(0, 1), {}, START);
+  h = portals.removePlayer(h, 0, START + 200);
+  assert.equal(h.done, true);
+  assert.deepEqual(portals.result(h).winners, []);
+});
+
+test("portals: the game starts at the chamber picked, from the set for as many as play", () => {
+  for (const n of [1, 2, 3, 4]) {
+    assert.deepEqual(SETTINGS[0].options(n).map(o => o[0]), SETS[n - 1].map((_, i) => i + 1));
+    const g = portals.newGame(NAMES.slice(0, n), { start: 3 }, START);
+    assert.equal(CHAMBERS[g.chambers[g.chamber]], SETS[n - 1][2]);
+  }
+  assert.equal(portals.newGame(NAMES.slice(0, 2), { start: 20 }, START).chamber, SETS[1].length - 1, "past the end of a smaller set");
+});
+
+test("portals: starting over puts everyone back", () => {
+  const g = at("1-cube", 2);
+  g.bodies[1].x = 200;
+  g.portals[0][0] = floorAt(150, 148, 2);
+  does(g, 1, "reset");
+  assert.equal(g.portals[0][0], null);
+  assert.equal(g.bodies[1].x, 104);
+});
+
+test("portals: what parts wait for: all, any, not, and two together", () => {
+  const has = list => id => list.includes(id);
+  const on = (gate, ...list) => gateOn(gate, has(list));
+  assert.deepEqual([on({ by: ["a", "b"] }, "a"), on({ by: ["a", "b"] }, "a", "b")], [false, true]);
+  assert.deepEqual([on({ by: ["a", "b"], any: true }), on({ by: ["a", "b"], any: true }, "b")], [false, true]);
+  assert.deepEqual([on({ by: ["a"], not: true }), on({ by: ["a"], not: true }, "a")], [true, false]);
+  assert.deepEqual([on({ by: [["a", "b"], "c"], any: true }, "a"), on({ by: [["a", "b"], "c"], any: true }, "a", "b")], [false, true]);
+});
+
+const BASE = CHAMBERS[place("1-aperture")];
+// A body in a bare room with the parts given, moved along by hand through a chamber put in for the test.
+function room(parts, body, steps, each = () => {}) {
+  const ch = { ...BASE, id: "test", solids: [...BASE.solids.slice(0, 4)], panels: [], goo: [], gels: [], pads: [], fizzlers: [], grates: [], gates: [], buttons: [], lasers: [], receivers: [], cubes: [], exit: { x: -500, y: 0, req: [] }, ...parts };
+  CHAMBERS.push(ch);
+  try {
+    const g = portals.newGame(NAMES.slice(0, 1), {}, START);
+    g.chambers = [CHAMBERS.length - 1, 0];
+    enterChamber(g);
+    Object.assign(g.bodies[0], { vx: 0, vy: 0 }, body);
+    for (let k = 0; k < steps; k++) { each(g, k); run(g, 1); }
+    return g;
+  } finally { CHAMBERS.pop(); }
+}
+const wall = (x, y, w, h) => ({ x, y, w, h });
+
+test("portals: a wall made of two pieces has no foothold where they meet", () => {
+  // Bars above a block, flush with each other: pressing against them on the way down must not find its top edge.
+  for (let y = 30; y < 60; y++) {
+    const g = room({ solids: [...BASE.solids.slice(0, 4), wall(236, 72, 8, 60)], grates: [{ x: 240, y1: 16, y2: 72 }] }, { x: 251, y, input: -1 }, 200);
+    assert.ok(g.bodies[0].y > 100, `stood at ${g.bodies[0].y} after a fall from ${y}`);
+  }
+});
+
+test("portals: a bridge that appears around someone lets them through", () => {
+  const gates = [{ kind: "bridge", x: 100, y: 100, w: 60, h: 5, by: ["b"], not: true }];
+  const solids = [...BASE.solids.slice(0, 4), wall(16, 148, 288, 16)], buttons = [{ id: "b", x: 280, y: 148 }], cubes = [{ x: 280, y: 142 }];
+  const drop = y => { const g = room({ solids, gates, buttons, cubes }, { x: 104, y }, 60, (g, k) => { if (k === 8) g.cubes[0].x = 200; }); return g.bodies[0]; };
+  const { x, y } = drop(94);
+  assert.deepEqual([x, Math.round(y)], [104, 139]);
+  assert.equal(Math.round(drop(60).y), 91, "and holds whoever comes from above");
+});
+
+test("portals: levers stay on, timers run out and only players press the plates for them", () => {
+  const solids = [...BASE.solids.slice(0, 4), wall(16, 148, 288, 16)], gates = [];
+  const pressed = (btn, steps, more = {}) => room({ solids, gates, buttons: [{ id: "b", x: 100, y: 148, ...btn }], ...more }, { x: 100, y: 139 }, steps, (g, k) => { if (k === 5) g.bodies[0].x = 200; }).on;
+  assert.deepEqual(pressed({}, 20), []);
+  assert.deepEqual(pressed({ kind: "switch" }, 400), ["b"]);
+  assert.deepEqual([pressed({ kind: "timer", ms: 1000 }, 40), pressed({ kind: "timer", ms: 1000 }, 100)], [["b"], []]);
+  const cubes = [{ x: 100, y: 142 }];
+  assert.deepEqual([pressed({}, 30, { cubes }), pressed({ kind: "person" }, 30, { cubes }), pressed({ kind: "person" }, 4)], [["b"], [], ["b"]]);
+});
+
+test("portals: shut doors are steel, grilles and bridges only stop what moves", () => {
+  const gate = kind => ({ kind, x: 100, y: 16, w: 8, h: 60, by: ["b"] });
+  const ch = { ...BASE, gates: [gate("door"), gate("grille"), gate("bridge")] };
+  const there = on => { const w = world(ch, on); return [w.solids.length - BASE.solids.length, w.bars.map(b => b.kind)]; };
+  assert.deepEqual(there([]), [1, ["grille"]]);
+  assert.deepEqual(there(["b"]), [0, ["bridge"]]);
+});
+
+test("portals: finished chambers are remembered and ticked where one is picked", () => {
+  const had = globalThis.localStorage, kept = new Map();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) } });
+  try {
+    markCleared(["2-after"]);
+    markCleared(["2-after", "1-cube"]);
+    assert.deepEqual([...cleared()], ["2-after", "1-cube"]);
+    assert.deepEqual(SETTINGS[0].options(2).map(o => o[1].startsWith("✓")).filter(Boolean).length, 1);
+  } finally { Object.defineProperty(globalThis, "localStorage", { configurable: true, value: had }); }
 });

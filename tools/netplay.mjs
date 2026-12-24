@@ -274,7 +274,7 @@ async function portals(gameId) {
       work: mean(d.work), workTop: quantile(d.work, .99), ...Object.fromEntries(Object.entries(snaps).flatMap(([k, v]) => [[k, perMinute(v.length)], [k + "Top", Math.max(0, ...v)]])) };
   }
   return {
-    settings: { chambers: 3 }, quiet: true, views, steer, record, report,
+    settings: { start: 1 }, quiet: true, views, steer, record, report,
     mounted(d, [svg, , layer]) { Object.assign(d, { svg, layer, root: d.stage.kids[0], seen: [], asked: [], work: [], go: 0, next: START + 500 }); },
     print: d => `answer ${n(d.answer, 0)} (${n(d.slowest, 0)}) ms   snaps/min (biggest): self ${n(d.self)} (${n(d.selfTop)}), other ${n(d.other)} (${n(d.otherTop)}); hops ${n(d.hops)}   behind ${n(d.lag, 0)} ms, ${n(d.left, 2)} off   work ${n(d.work, 2)} (${n(d.workTop, 2)}) ms`,
   };

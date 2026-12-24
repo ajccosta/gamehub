@@ -26,6 +26,8 @@
 //     A co-operative game, where everyone wins or loses together, gives every seat (or none) as
 //     winners and its own title ("Everyone wins!"); its ai hook sets `coop` (below).
 //   removePlayer(game, seat, now) -> state with that seat out (they left or were removed)
+//   needsAll: true when the game can't go on without everybody, though it's nobody's turn: the host can
+//     then take out any player who is offline (otherwise only the one whose turn it is)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
 //     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw()}
 //     act sends as `seat` (default: turnOf), if it's one of this device's seats (`mine`): games where
