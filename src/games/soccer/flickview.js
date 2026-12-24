@@ -7,6 +7,8 @@ import { ball, player, COLORS } from "./art.js";
 import { DT } from "./pitch.js";
 import { makePitch, orient, group, put } from "./stage.js";
 import { slingshot, replay } from "../slingshot.js";
+import { noisy, turns, along } from "../noisy.js";
+import { BUTTON_SOUNDS } from "./sounds.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
@@ -20,6 +22,7 @@ const MSG_MS = 1400;
 
 let root, P, ballEl, discEls, ringEls, shot, scoreEl, msgEl, ctx, G, raf = 0;
 let seen, anim, msg;
+const sound = noisy(BUTTON_SOUNDS);
 
 export const view = {
   mount(stage, c) {
@@ -81,6 +84,12 @@ function words(g) {
 function startReplay(g) {
   const r = g.replay;
   anim = replay(each => roll(r.discs, r.ball, r.d, r.vx, r.vy, bodies => each(() => bodies.map(b => [b.x, b.y]))).ms, { every: FRAME_STEPS, dt: DT, start: ctx.now() });
+  const bodies = (anim.frames[0] || []).map((_, i) => turns(anim.frames, f => f[i], FRAME_STEPS * DT, MAX_FLICK)).flat();
+  anim.heard = along([
+    { at: 0, id: "flick", v: Math.hypot(r.vx, r.vy) / MAX_FLICK },
+    ...bodies.filter(k => k.at > 40).map(k => ({ ...k, id: "hit" })),
+    ...(g.last && g.last.type in BUTTON_SOUNDS ? [{ at: anim.ms, id: g.last.type }] : []),
+  ]);
 }
 
 function frame() {
@@ -89,6 +98,7 @@ function frame() {
   const now = ctx.now();
   let at = null;
   if (anim) {
+    anim.heard(now - anim.start, k => sound(ctx, k.id, k.v));
     at = anim.at(now);
     if (!at) { anim = null; orient(P, root, flipped()); ctx.redraw(); }
   }

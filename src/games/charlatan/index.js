@@ -1,6 +1,7 @@
 // Charlatan the Dice game: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, RES_INFO, newGame, act, removePlayer, winners, total, MAX_ROLLS } from "./rules.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { FACES } from "./art.js";
@@ -54,6 +55,7 @@ export default {
     return { winners: w, lines: ranked.map(([p]) => tx("{name}: {n}", { name: p.name, n: total(p) }) + (p.out ? tx(" (left)") : "")) };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };

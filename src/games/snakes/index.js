@@ -2,6 +2,7 @@
 import { SETTINGS, TWISTS, newGame, act, removePlayer, boardOf, choices, deltaOf } from "./rules.js";
 import { ICON } from "./art.js";
 import { view, diceText } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope } from "../../i18n.js";
@@ -69,6 +70,7 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };

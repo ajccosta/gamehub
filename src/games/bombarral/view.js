@@ -11,6 +11,8 @@ import { CELL, GW, GH, FUSE_MS, FLAME_MS, OVER_MS, SHADOW_MS, SPIRAL, STONE, SOF
 import { tile, bomb, flame, picker, picSvg, headSvg, COLORS } from "./art.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
+import { frames } from "../noisy.js";
+import { SOUNDS } from "./sounds.js";
 
 const { t: tx, tr } = scope("bombarral");
 
@@ -24,13 +26,14 @@ const PAD = {
 const ALL = { move: { ...PAD.wasd.move, ...PAD.arrows.move }, lay: [...PAD.wasd.lay, ...PAD.arrows.lay] };
 
 let root, svg, ground, layer, hud, msgEl, touch, ctx, G, raf = 0, drawn = "", hudWas = "";
+const ears = frames(SOUNDS);
 let sim = null, pending = [], ctl = new Map(), lastId = 0;
 
 const mySeats = () => G ? ctx.mine.filter(i => G.p[i] && !G.robot[i] && !G.players[i].out) : [];
 
 export const view = {
   mount(stage, c) {
-    ctx = c; G = null; sim = null; pending = []; ctl = new Map(); drawn = hudWas = "";
+    ctx = c; G = null; sim = null; pending = []; ctl = new Map(); drawn = hudWas = ""; ears.reset();
     root = el("div", "bb");
     root.tabIndex = 0;
     hud = el("div", "bb-hud");
@@ -180,6 +183,7 @@ function frame() {
   const to = Math.min(snap(ctx.now()), G.t + MAX_RUN);
   if (!sim || to < sim.t) sim = advance(G, Math.max(G.t, to), pending);
   else stepTo(sim, to);
+  ears.hear(ctx, sim);
   draw(sim);
   raf = requestAnimationFrame(frame);
 }

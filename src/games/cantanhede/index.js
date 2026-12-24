@@ -2,6 +2,7 @@
 import { SETTINGS, COLS, newGame, act, removePlayer, claimsOf, winnersOf, progress } from "./rules.js";
 import { ICON, RULE_PICS } from "./art.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope, many } from "../../i18n.js";
@@ -62,6 +63,7 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };

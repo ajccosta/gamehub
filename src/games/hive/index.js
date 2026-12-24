@@ -2,6 +2,7 @@
 import { newGame, act, removePlayer, besieged, queenDown, placeable, QUEEN_BY, SETTINGS } from "./rules.js";
 import { BUG_ART, SIDES, hexPoints } from "./art.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { scope } from "../../i18n.js";
 
@@ -58,5 +59,6 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   demo,
 };

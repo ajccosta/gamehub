@@ -9,6 +9,8 @@ import { ball, player } from "./art.js";
 import { makePitch, orient, toPitch, screenDir, group, put } from "./stage.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
+import { frames } from "../noisy.js";
+import { SOUNDS, snap as heard } from "./sounds.js";
 
 const { t: tx } = scope("soccer");
 
@@ -17,6 +19,7 @@ const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDo
 
 let root, P, ballEl, discEls, meEl, scoreEl, msgEl, ctx, G, raf = 0, last = 0;
 let pred, sim, me, remote, held, seenGoal, tap;
+const ears = frames(SOUNDS, heard);
 
 // This device's player: the first of its seats whose place a person steers.
 const mySeat = () => G ? ctx.mine.find(i => discOf(G, i) >= 0) ?? -1 : -1;
@@ -24,7 +27,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const view = {
   mount(stage, c) {
-    ctx = c; G = null; pred = null; sim = null; last = 0; me = null; remote = {}; held = new Set(); seenGoal = null; tap = null;
+    ctx = c; G = null; pred = null; sim = null; last = 0; me = null; remote = {}; held = new Set(); seenGoal = null; tap = null; ears.reset();
     root = el("div", "sc");
     root.tabIndex = 0;
     P = makePitch("sc-pitch");
@@ -161,6 +164,7 @@ function frame() {
     ctx.act(a, me.seat);
   }
   if (me) tell(now);
+  ears.hear(ctx, sim.s);
   draw(sim.s, now);
   raf = requestAnimationFrame(frame);
 }

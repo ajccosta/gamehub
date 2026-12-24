@@ -87,7 +87,7 @@ export function closeReview(quiet) {
 }
 
 // The board can't be played on here.
-const ctx = () => ({ mine: [], seats: rv.seats, you: () => false, viewing: null, now: Date.now, redraw() {}, act() {} });
+const ctx = () => ({ mine: [], seats: rv.seats, you: () => false, viewing: null, now: Date.now, quiet: true, redraw() {}, act() {} });
 
 // The engine's move was really better than the one played: two moves that both win are both "Best".
 const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED && moveName(e.k, "best") !== moveName(e.k, "played");

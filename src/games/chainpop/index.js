@@ -1,6 +1,7 @@
 // Cocó Wars (id "chainpop", its name before): the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, MODS, OPENERS, opener, openersFor, dropsFor, newGame, play, canPlay, removePlayer, counts, clockLeft, retime, waveDelays } from "./rules.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope, many } from "../../i18n.js";
@@ -65,6 +66,7 @@ export default {
   },
   result: g => g.winner === -1 ? null : { winners: g.winner >= 0 ? [g.winner] : [] },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };

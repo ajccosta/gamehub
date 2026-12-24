@@ -27,7 +27,7 @@
 //     winners and its own title ("Everyone wins!"); its ai hook sets `coop` (below).
 //   removePlayer(game, seat, now) -> state with that seat out (they left or were removed)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
-//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw()}
+//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw(), quiet?}
 //     act sends as `seat` (default: turnOf), if it's one of this device's seats (`mine`): games where
 //     players act off-turn (discarding, answering a trade) pass the seat.
 //     live(data, seat) hands view.live?(seat, data) on every other device the data, small and plain
@@ -38,6 +38,7 @@
 //     faster, but some may never arrive (src/live.js). src/smooth.js draws such pieces smoothly.
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
+//     quiet: true in ctx where the view must make no sound (the hover preview, a review, a recording).
 //     keep: true for a view that can't be mounted again mid-game: a change of language only renders it
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
@@ -52,6 +53,11 @@
 //     lobby then shows everyone's team and the host changes them; newGame gets the picks as the players'
 //     `team` and fills in the rest with dealTeams (src/teams.js).
 //   lang: the folder with the translations, for a game whose id isn't its folder's name
+//   sounds: the game's sounds, a table in its sounds.js: id -> {make(kit, ...args), when?(was, is), after?}.
+//     `make` plays with the kit of src/sound.js, mostly with the noises games share (noises.js); `when`
+//     says whether the change between two states makes it (helpers in changed.js), and the hub then plays
+//     it once on each device (src/hear.js), with a call for your turn and a sound for the end. What moves
+//     without new states (a puck, a ball rolling) the view plays from the same table, with noisy.js.
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
 //   shared: the table a real-time game builds with shared() (src/shared.js), whose rules keep a log of
 //     timed hits: they then count by when they were made, not when the host heard of them, so hosting is no

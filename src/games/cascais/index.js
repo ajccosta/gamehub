@@ -1,6 +1,7 @@
 // Cascanoite: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, ANIMAL, ANIMALS, HABITATS, newGame, act, removePlayer, scores } from "./rules.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope } from "../../i18n.js";
@@ -55,6 +56,7 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };
