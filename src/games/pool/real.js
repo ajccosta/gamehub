@@ -25,6 +25,7 @@ export default {
   ...pool,
   id: "realpool",
   lang: "pool",
+  sub: "3d",
   name: "Real Pool",
   added: "2026-12-24",
   icon,
