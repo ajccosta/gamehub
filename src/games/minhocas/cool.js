@@ -12,7 +12,7 @@ import { scope } from "../../i18n.js";
 
 const { msg } = scope("minhocas");
 
-export const FAR = 400;               // how far across from the hit to the water makes it more than a plop
+export const FAR = 500;               // how far across from the hit to the water makes it more than a plop
 
 export const COOL = [
   { k: "walkoff", who: s => s.far.includes(s.last) ? s.far : [], flies: true, color: "#e07a2c", call: msg("WALK-OFF HOME RUN!"),
