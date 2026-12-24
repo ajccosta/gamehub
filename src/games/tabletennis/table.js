@@ -2,7 +2,7 @@
 // in its own half of the screen. It runs the game on from the last state to the host's clock and takes the
 // swings in as they are heard; a ball that turns out to be elsewhere glides there. It also keeps the
 // numbers this prototype is for: how fast the sensors speak and how long a swing takes to show.
-import { net, stepTo, FOLLOW, DT, dirOf, toTable, server } from "./rules.js";
+import { net, stepTo, FOLLOW, DT, dirOf, toTable, server, waiting } from "./rules.js";
 import { TABLE, BALL, cross, unit } from "./physics.js";
 import { COLORS, PADDLE } from "./art.js";
 import { SOUNDS } from "./sounds.js";
@@ -90,7 +90,7 @@ export function makeTable(stage) {
       if (e.k === "hit") hands[e.seat].swing = { at: e.sw ? e.sw + FOLLOW : e.at, dir: hands[e.seat].dir };
     }
     const point = s.ev.findLast(e => e.k === "point"), fresh = point && now - point.at < WORD_MS;
-    word.textContent = fresh ? `${WHY[point.why]()} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}` : "";
+    word.textContent = waiting(s) ? t("Waiting for {name}'s phone", { name: who(s.players[s.ready.indexOf(false)].name) }) : fresh ? `${WHY[point.why]()} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}` : "";
   }
 
   // ---- The paddles ----

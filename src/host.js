@@ -4,7 +4,7 @@
 //
 // The room is saved to sessionStorage on every change, so reloading the host's tab (or the browser
 // restoring a discarded tab) reopens the same room under the same code and everyone reconnects.
-import { gameById } from "./games/index.js";
+import { gameById, PROTOTYPES } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
 import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
@@ -65,7 +65,7 @@ function report() {
   const res = game && game.result(room.game);
   if (!res) return;
   room.reported = true;
-  reportResult(room, res);
+  if (!PROTOTYPES.includes(game)) reportResult(room, res);
 }
 function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
 function sendLatest(c, msg) { try { sendFast(c, msg); } catch {} }

@@ -4,7 +4,7 @@ import * as R from "../src/games/tabletennis/rules.js";
 import { TABLE, RUBBERS, landing } from "../src/games/tabletennis/physics.js";
 
 const NOW = 1e6, me = { name: "Ana" }, bo = { name: "Bo" };
-const fresh = (o = {}, players = [me]) => R.newGame(players, o, NOW);
+const fresh = (o = {}, players = [me]) => ({ ...R.newGame(players, o, NOW), ready: [true, true] });
 const FLAT = { v: [2.5, 0, .6], n: [1, 0, .1] };
 // Runs g on, swinging for `seats` so that the paddle meets the ball `late` ms after the top of its bounce.
 function play(g, { seats = [0], swing = FLAT, late = 0, until = s => s.done, max = 600000 } = {}) {
@@ -97,4 +97,16 @@ test("state stays plain JSON, and bad actions do nothing", () => {
   const s = R.advance(fresh(), NOW + 9000);
   assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
   for (const a of [null, {}, { t: "hit" }, { t: "hit", at: NOW, vf: "x" }, { ...R.swung(FLAT, NOW - 9000) }]) assert.equal(R.act(s, 0, a, NOW + 9000), null);
+});
+
+test("the first serve waits until every player's phone is ready", () => {
+  let g = R.newGame([me, { name: "B" }], {}, NOW);
+  assert.equal(R.act(g, 0, { t: "ready" }, NOW + 5000).ready.join(), "true,false");
+  g = R.act(g, 0, { t: "ready" }, NOW + 5000);
+  assert.equal(R.act(g, 0, { t: "ready" }, NOW + 6000), null);
+  g = R.advance(R.act(g, 0, R.swung({ v: [5, 0, 1], n: [1, 0, 0] }, NOW + 9000), NOW + 9050), NOW + 60000);
+  assert.deepEqual([g.score, g.tally[0].idle, g.ev.length], [[0, 0], 0, 0], "swings before that are only practice");
+  g = R.act(g, 1, { t: "ready" }, NOW + 60000);
+  assert.ok(g.serveAt > g.t && g.serveAt < g.t + 4000);
+  assert.equal(R.advance(g, g.serveAt + 10).ev[0].k, "serve");
 });

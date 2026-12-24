@@ -74,13 +74,14 @@ export function server(s) {
 const held = side => ({ x: -dirOf(side) * 1.55, y: dirOf(side) * .25, z: .3, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 });
 
 export function newGame(players, settings, now) {
-  const at = snap(now), all = players.slice(0, 2).map(p => ({ ...p }));
+  const at = snap(now), all = players.slice(0, 2).map(p => ({ ...p })), robots = () => all.map(p => !!(p.ai || p.computer));
   if (all.length < 2) all.push({ name: "Computer", color: "#8a8f98", computer: true });
   return {
     players: all,
     target: TARGETS.includes(settings.target) ? settings.target : 5,
     help: helpOf(settings.help).id, rubber: rubberOf(settings.rubber).id,
-    level: all.map(p => levelOf(p.ai && p.ai.level).id), robot: all.map(p => !!(p.ai || p.computer)),
+    level: all.map(p => levelOf(p.ai && p.ai.level).id), robot: robots(),
+    ready: robots(),                         // the first serve waits for everyone's phone
     t: at, ball: held(0), serveAt: at + START_MS,
     by: 0,          // who hit the ball last
     serve: true,    // it still has to bounce on their own side first
@@ -110,6 +111,7 @@ function reachable(s, seat) {
   const b = s.ball;
   return !s.dead && !s.serve && s.t > s.serveAt && s.by !== seat && s.up === 1 && b.x * dirOf(seat) < 0 && Math.abs(b.x) < HALF + 1.3 && Math.abs(b.y) < 1.4 && b.z > -.5;
 }
+export const waiting = s => s.ready.includes(false);
 const coming = (s, seat) => !s.dead && s.t > s.serveAt && s.by !== seat;
 
 function struck(s, seat, more) {
@@ -136,6 +138,7 @@ export function returned(ball, seat, { v, n }, rubber, help) {
 function meet(s, seat) {
   const sw = s.sw[seat], due = sw.at + FOLLOW, b = s.ball;
   if (s.t < due) return;
+  if (waiting(s)) { s.sw[seat] = null; return; }           // trying the paddle out
   if (reachable(s, seat)) {
     const off = Math.round(due - s.t - b.vz / G * 1000);      // against the top of the bounce: + is late
     s.ball = returned(b, seat, sw, rubberOf(s.rubber), helpOf(s.help).k);
@@ -174,6 +177,7 @@ function step(s) {
   s.t += DT;
   for (const seat of [0, 1]) if (s.robot[seat]) robot(s, seat);
   for (const seat of [0, 1]) if (s.sw[seat]) meet(s, seat);
+  if (waiting(s)) { s.serveAt = s.t + START_MS; return; }
   if (s.dead && s.t > s.serveAt - TOSS_MS) {
     const by = server(s);
     s.dead = false; s.by = by; s.serve = true; s.up = 0; s.rally = 0; s.tried = false; s.ball = held(by);
@@ -209,12 +213,19 @@ export const swung = ({ v, n }, at) => ({ t: "hit", at, vf: v[0], vr: v[1], vu: 
 // Actions, all from the seat whose side it is:
 //   {t: "hit", at, vf, vr, vu, nf, nr, nu}  that player's swing was fastest at `at`, at velocity v with the
 //                                paddle looking along n; it counts whether or not there was a ball
+//   {t: "ready"}                 their phone is allowed and faced: the serve waits for both
 //   {t: "robot"}                 the computer takes that side over
 //   {t: "sync"}                  run the ball on to now (the hover preview)
 export function act(g, seat, a, now) {
   if (g.done || !a || !(seat === 0 || seat === 1)) return null;
   if (a.t === "sync") { const to = snap(now); return to > g.t ? advance(g, to) : null; }
   if (a.t === "robot") return g.robot[seat] ? null : handOver(g, seat, now);
+  if (a.t === "ready") {
+    if (g.ready[seat]) return null;
+    const s = advance(g, Math.max(g.t, snap(now)));
+    s.ready[seat] = true;
+    return s;
+  }
   return a.t === "hit" && !g.robot[seat] ? net.enter(g, seat, a, now) : null;
 }
 
@@ -228,7 +239,7 @@ export function tick(g, now) {
 
 function handOver(g, seat, now) {
   const s = advance(g, Math.max(g.t, snap(now)));
-  s.robot[seat] = true; s.sw[seat] = null; s.level[seat] = levelOf().id;
+  s.robot[seat] = s.ready[seat] = true; s.sw[seat] = null; s.level[seat] = levelOf().id;
   return s;
 }
 // A player who leaves hands their side to the computer.

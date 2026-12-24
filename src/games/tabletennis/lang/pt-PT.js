@@ -33,6 +33,7 @@ export default {
   " (left)": " (saiu)",
 
   // the big screen
+  "Waiting for {name}'s phone": "À espera do telemóvel de {name}",
   "Net": "Rede",
   "Out": "Fora",
   "Missed": "Falhou",

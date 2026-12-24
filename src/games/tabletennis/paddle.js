@@ -47,7 +47,7 @@ export function makePaddle(stage, seat) {
   const name = new URLSearchParams(location.search).get("sensors");
   hand.source ||= pickSource(name);
   const source = hand.source, line = new Timeline(net);
-  let G, ctx, raf = 0, last = 0, sent = 0, planned = 0, found = 0, told = "", heardAt = 0;
+  let G, ctx, raf = 0, last = 0, sent = 0, planned = 0, found = 0, asked = 0, told = "", heardAt = 0;
 
   const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), keep = el("button", "ghost small");
   const score = el("div", "tt-score"), what = el("div", "tt-what"), face = el("div", "tt-face"), help = el("p", "tt-help"), go = el("button", "tt-go"), rate = el("div", "tt-rate");
@@ -146,7 +146,10 @@ export function makePaddle(stage, seat) {
     last = to;
     stepTo(line.present, to);
     const s = line.show(now, 0);
-    if (step === "play") { if (source.auto) plan(s); if (now - sent >= SEND_MS) send(now); }
+    if (step === "play") {
+      if (!G.ready[seat] && now - asked > 1000) { asked = now; ctx.act({ t: "ready" }, seat); }
+      if (source.auto) plan(s); if (now - sent >= SEND_MS) send(now);
+    }
     news(s);
     score.textContent = `${s.score[seat]} : ${s.score[1 - seat]}`;
     what.textContent = told;

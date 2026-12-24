@@ -10,7 +10,7 @@ const round = (r, tall, n) => Array.from({ length: n }, (_, i) => { const a = 2 
 export const PADDLE = [
   { color: "wood", points: [[-3.6, -5.5], [3.6, -5.5], [1.5, -9.5], [-1.5, -9.5]] },
   { color: "grip", points: [[-1.5, -9], [1.5, -9], [1.8, -18], [-1.8, -18]] },
-  { color: "front", points: round(8, 1.06, 20) },
+  { color: "front", points: round(8, 1.06, 36) },
 ];
 
 const shape = (points, fill) => `<path d="M${points.map(([x, y]) => `${+x.toFixed(1)} ${+(-y).toFixed(1)}`).join("L")}Z" fill="${fill}"/>`;
