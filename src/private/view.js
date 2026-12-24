@@ -9,7 +9,7 @@
 // Messages can be lost while a device reconnects, so a page that can't miss any asks for them again.
 import { el } from "../utils.js";
 import { t, who } from "../i18n.js";
-import { device, didntStart, start } from "./device.js";
+import { device, didntStart, opensAlone, start } from "./device.js";
 import { state } from "../state.js";
 import { inviteAddress, takeInvitation } from "../invite.js";
 import { giveAddress, loadGame } from "./frame.js";
@@ -58,12 +58,12 @@ export function roomView(game) {
     if (root.querySelector(".private-box:not(.note)")) return;
     const box = el("div", "private-box field");
     root.replaceChildren(box);
-    // Once it's open here it starts by itself.
+    // Once it's open here it starts by itself, after the offer of a passkey. With one, it may take a press.
     lockBox(box, game, () => {
       const d = device(game);
-      if (!d.mine) tried = false;
-      else if (!d.busy && !tried) { tried = true; open(); }
-    });
+      if (!d.mine || d.fresh) tried = false;
+      else if (!d.busy && !tried && opensAlone(game)) { tried = true; open(); }
+    }, open);
   }
 
   return {
