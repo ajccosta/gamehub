@@ -149,6 +149,8 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000/.
 
+A page served from your computer or local network still uses the live matchmaking server for rooms, but doesn't register a new player there, so test browsers don't fill it with empty ones. Ratings, tournaments and the account button need a player: to try those, add `?players=live` to the address, or point `MATCHMAKER` in `src/ice.js` at a server of your own.
+
 To run the tests (Node 20 or newer):
 
 ```sh
