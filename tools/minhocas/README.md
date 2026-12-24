@@ -29,3 +29,21 @@ After a change to the rules, the weapons or `expert.js`:
 
 Game numbers: training starts at 100,000,000; 5,000,000 was used while writing the player; the
 published results are from 1,000,000 up. Pick a fresh range for a fresh check.
+
+## The weights in use
+
+From 24 December 2026: three runs of 78 minutes (30 rounds, 94,080 games each), one per 56-thread
+machine, starting from weights set by hand. Run 3 (`--seed 3`) won; the others did not clearly improve.
+On games not used for training or for choosing, two players, 95 % intervals over set-ups:
+
+| Strongest against | games | from | wins |
+|---|---|---|---|
+| the old Hard | 1600 | 1,000,000 | 88.6 % ± 1.5 |
+| itself with the hand-set weights | 1600 | 1,100,000 | 52.9 % ± 1.6 |
+| two old Hards | 300 | 1,300,000 | 66.7 % ± 5.1 (even is 33.3 %) |
+| three old Hards | 240 | 1,400,000 | 55.0 % ± 5.4 (even is 25 %) |
+| the old Medium | 400 | 1,500,000 | 99.0 % ± 1.0 |
+| the old Easy | 400 | 1,600,000 | 98.5 % ± 1.2 |
+
+So the search in `expert.js` brings nearly all of the gain and training a little. Decisions with six
+games at once on that machine: median 156 ms, 99 % within 295, most 457 (old Hard: 236, 617, 689).
