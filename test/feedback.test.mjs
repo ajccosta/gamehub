@@ -80,6 +80,12 @@ test("printing notes: nothing for the terminal to obey, and no note passes for a
   assert.ok(out.startsWith("2 notes in the last 30 days\n"));
   assert.ok(out.includes("\n2026-12-24 · Idea · ur · en · signed \"A[1m B\"\n  | one\n  | 2026-12-24 · Idea · forged"));
   assert.ok(!out.includes("old") && out.includes("3 broken lines left out"));
+  // Nor by filling a row of the terminal, so that what follows starts the next one.
+  for (const [columns, pad] of [[80, "\u00a0"], [80, "x"], [80, "語"], [40, " x"]]) {
+    const rows = show(l({ day, ...good({ text: "nice" + pad.repeat(120) + "2026-12-24 · Problem · the hub" }) }), 30, NOW, columns).split("\n").slice(3, -1);
+    assert.ok(rows.length > 1);
+    for (const r of rows) assert.ok(r.startsWith("  | ") && r.length + (r.match(/語/g) || []).length < columns, r);
+  }
   assert.equal(show("", 30, NOW), "0 notes in the last 30 days\n");
 });
 
@@ -123,6 +129,23 @@ server("the file: private, dated, cut lines mended, old notes deleted", async ()
   assert.equal(statSync(file).size, size);
   const burst = await Promise.all(Array.from({ length: 50 }, (_, i) => s.add(good({ text: "b" + i }))));
   assert.ok(burst.includes("busy") && burst.includes("full") && statSync(file).size <= size + 100);
+});
+
+server("the file: full days for as long as notes are kept never fill it", async () => {
+  const { openStore, LIMITS } = require("./feedback.cjs"), file = join(folder(), "notes.jsonl"), l = o => JSON.stringify(o) + "\n";
+  assert.ok((rules.KEEP_DAYS + 1) * LIMITS.dayBytes < LIMITS.fileBytes);
+  let at = NOW;
+  const open = () => openStore(file, rules, LIMITS, () => at), big = i => good({ text: i + "語".repeat(990) });
+  let s = open(), i = 0;
+  while (await s.add(big(i)) === "new") i++;
+  const day = statSync(file).size;
+  assert.ok(day <= LIMITS.dayBytes && day > LIMITS.dayBytes - 3100 && i < LIMITS.allPerDay);
+  assert.equal(await open().add(big("again")), "many");   // also after a restart
+  await s.tidy();
+  assert.equal(await s.add(big("tidied")), "many");
+  at += DAY;
+  assert.equal(await s.add(big("tomorrow")), "new");
+  assert.equal(statSync(file).size, day + Buffer.byteLength(l({ day: "2026-12-25", ...big("tomorrow") })));
 });
 
 server("addresses: an IPv6 network counts as one", () => {

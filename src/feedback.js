@@ -95,7 +95,7 @@ function render() {
   }
   const go = el("button");
   go.type = "submit"; go.id = "feedback-send";
-  form.append(el("p", "note", t("Please leave out personal details. We keep the note, what it's about, the hub's language and the day for up to {n} days, then delete them. We never keep your network address.", { n: num(KEEP_DAYS) })
+  form.append(el("p", "note", t("Please leave out personal details. We keep the note, what it's about, the hub's language and the day for up to {n} days, then delete them. We don't keep your network address with it.", { n: num(KEEP_DAYS) })
     + (name ? " " + t("Your name goes only if you tick the box.") : "")), go);
   update();
 }

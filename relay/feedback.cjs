@@ -5,7 +5,7 @@
 // - src/feedback-rules.js says exactly what a note may hold, and anything else is refused;
 // - no request gives notes back. The hub's owner reads them over SSH (relay/deploy-matchmaker.sh --feedback);
 // - requests are limited per address, notes per address and in all each day, and the file's size, so a flood
-//   can at worst stop feedback for a while. Addresses are only counted in memory, never written or logged;
+//   can at worst stop feedback for as long as it lasts, and that day. Addresses are only counted in memory, never written or logged;
 // - only the hub's own pages may post from a browser. Other programs can claim any origin, so nothing
 //   relies on that: it just keeps other websites from using their visitors to post;
 // - whatever goes wrong with the file, only feedback stops: rooms and ratings don't touch it.
@@ -18,7 +18,9 @@ const LIMITS = {
   addresses: 5000,       // counted at once; past it, new ones wait for the next minute
   notesPerDay: 20,       // per address
   allPerDay: 200,        // from everyone
-  fileBytes: 20e6,       // of the file; then notes are refused until old ones go
+  dayBytes: 100e3,       // from everyone; small enough that full days for as long as notes are kept fit the file,
+                         // so a long flood can't fill it and shut feedback until those notes get old
+  fileBytes: 20e6,       // of the file, whatever happens; then notes are refused until old ones go
   waiting: 20,           // notes waiting for the disk
 };
 const TIDY_EVERY = 6 * 3600e3;
@@ -38,9 +40,9 @@ function network(ip) {
 
 // The file, held to its limits. rules: src/feedback-rules.js. now: for tests.
 function openStore(file, rules, limits, now = Date.now) {
-  let size = 0, torn = false, open = false, day = "", todays = new Set(), waiting = 0, queue = Promise.resolve();
+  let size = 0, todaySize = 0, torn = false, open = false, day = "", todays = new Set(), waiting = 0, queue = Promise.resolve();
   const line = n => JSON.stringify(n) + "\n";
-  const turnDay = () => { const d = rules.dayOf(now()); if (d !== day) { day = d; todays = new Set(); } };
+  const turnDay = () => { const d = rules.dayOf(now()); if (d !== day) { day = d; todays = new Set(); todaySize = 0; } };
 
   // Reads the file, and rewrites it without the notes past their time (and any line cut short by a crash).
   // The new file is written beside it and takes its place whole, so a crash here loses nothing.
@@ -49,6 +51,7 @@ function openStore(file, rules, limits, now = Date.now) {
     let old = "";
     try { old = await fs.readFile(file, "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; }
     turnDay();
+    todays = new Set(); todaySize = 0;
     const from = rules.firstKept(now());
     let kept = "";
     for (const l of old.split("\n")) {
@@ -56,7 +59,7 @@ function openStore(file, rules, limits, now = Date.now) {
       try { n = JSON.parse(l); } catch { continue; }
       if (!n || !rules.isDay(n.day) || n.day < from) continue;
       kept += l + "\n";
-      if (n.day === day) todays.add(l + "\n");
+      if (n.day === day) { todays.add(l + "\n"); todaySize += Buffer.byteLength(l) + 1; }
     }
     if (kept !== old) {
       const f = await fs.open(file + ".tmp", "wx", 0o600);
@@ -74,11 +77,11 @@ function openStore(file, rules, limits, now = Date.now) {
     turnDay();
     const l = line({ day, ...note });
     if (todays.has(l)) return "kept";   // sent again because the answer got lost
-    if (todays.size >= limits.allPerDay) return "many";
-    const bytes = Buffer.byteLength(l) + 1;
+    const text = (torn ? "\n" : "") + l, bytes = Buffer.byteLength(text);
+    if (todays.size >= limits.allPerDay || todaySize + bytes > limits.dayBytes) return "many";
     if (size + bytes > limits.fileBytes) return "full";
-    size += bytes;                      // counted even if it fails: part of it may be there
-    try { await fs.appendFile(file, (torn ? "\n" : "") + l, { mode: 0o600 }); } catch (e) { torn = true; throw e; }
+    size += bytes; todaySize += bytes;  // counted even if it fails: part of it may be there
+    try { await fs.appendFile(file, text, { mode: 0o600 }); } catch (e) { torn = true; throw e; }
     torn = false;
     todays.add(l);
     return "new";
@@ -108,7 +111,7 @@ function feedback(app, path, { file, origins, load, limits: some, now = Date.now
     return tidy();
   }).catch(e => problem("off", e));
 
-  let tries = new Map(), notes = new Map(), notesDay = 0;   // address -> how many
+  let tries = new Map(), notes = new Map(), notesDay = 0, told = 0;   // address -> how many
   setInterval(() => { tries = new Map(); }, 60e3).unref();
   const add1 = (map, k) => map.set(k, (map.get(k) || 0) + 1);
 
@@ -137,6 +140,7 @@ function feedback(app, path, { file, origins, load, limits: some, now = Date.now
       if ((notes.get(who) || 0) >= limits.notesPerDay) return res.sendStatus(429);
       add1(notes, who);                 // before waiting for the disk, so a burst can't slip past
       const got = await ready.store.add(note).catch(e => { problem("couldn't keep a note", e); return "failed"; });
+      if ((got === "many" || got === "full") && told !== today) { told = today; problem("refusing notes, too much today or in all", { code: got }); }
       if (got !== "new") { const n = notes.get(who) - 1; if (n > 0) notes.set(who, n); else notes.delete(who); }
       res.sendStatus({ new: 204, kept: 204, many: 429, full: 507 }[got] || 503);
     } catch (e) { problem("couldn't answer", e); if (!res.headersSent) res.sendStatus(500); }

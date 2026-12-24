@@ -407,7 +407,7 @@ export default {
   "The hub in general": "O hub em geral",
   "Your note": "A tua mensagem",
   "Add my name, {name}": "Juntar o meu nome, {name}",
-  "Please leave out personal details. We keep the note, what it's about, the hub's language and the day for up to {n} days, then delete them. We never keep your network address.": "Não incluas dados pessoais. Guardamos a mensagem, o assunto, a língua do hub e o dia durante, no máximo, {n} dias, e depois apagamos tudo. Nunca guardamos o teu endereço de rede.",
+  "Please leave out personal details. We keep the note, what it's about, the hub's language and the day for up to {n} days, then delete them. We don't keep your network address with it.": "Não incluas dados pessoais. Guardamos a mensagem, o assunto, a língua do hub e o dia durante, no máximo, {n} dias, e depois apagamos tudo. Não guardamos o teu endereço de rede com a mensagem.",
   "Your name goes only if you tick the box.": "O teu nome só segue se marcares a caixa.",
   "{n} of {max} characters": "{n} de {max} caracteres",
   "{n} of {max} characters: too long": "{n} de {max} caracteres: é demasiado longa",
