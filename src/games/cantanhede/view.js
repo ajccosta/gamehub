@@ -24,12 +24,12 @@ let root, board, panel, diceEl, buttons, hint, ctx, shown = null, queue = [], bu
 export const view = {
   mount(stage) {
     shown = null; queue = []; busy = false; hinted = null; preview = null;
-    root = el("div", "ch");
-    board = el("div", "ch-board");
-    panel = el("div", "ch-panel ui-scale");
-    diceEl = el("div", "ch-dice");
-    buttons = el("div", "ch-buttons");
-    hint = el("div", "ch-hint note");
+    root = el("div", "ca");
+    board = el("div", "ca-board");
+    panel = el("div", "ca-panel ui-scale");
+    diceEl = el("div", "ca-dice");
+    buttons = el("div", "ca-buttons");
+    hint = el("div", "ca-hint note");
     panel.append(diceEl, buttons, hint);
     root.append(board, panel);
     stage.append(root);
@@ -76,22 +76,22 @@ function drawBoard(g, { fresh, bust, ghost }) {
   for (const c of COLS) {
     const H = HEIGHTS[c], owner = g.claimed[c];
     for (let h = 1; h <= H; h++) {
-      const cell = el("div", "ch-cell");
+      const cell = el("div", "ca-cell");
       setRC(cell, cellAt(c, h).row, c - 2);
       cell.style.setProperty("--cc", owner >= 0 ? g.players[owner].color : colColor(c));
       cell.classList.toggle("won", owner >= 0);
       items.push(cell);
     }
-    const label = el("div", "ch-label", String(c));
+    const label = el("div", "ca-label", String(c));
     setRC(label, cellAt(c, 0).row, c - 2);
     label.style.setProperty("--cc", colColor(c));
     items.push(label);
-    if (owner >= 0) items.push(piece(SHAPES.flag(g.players[owner].color), "ch-flag", cellAt(c, H + 1).row, c - 2));
+    if (owner >= 0) items.push(piece(SHAPES.flag(g.players[owner].color), "ca-flag", cellAt(c, H + 1).row, c - 2));
     // Markers on the column, everyone's in their own corner of the cell.
     g.players.forEach((p, seat) => {
       const h = g.pos[seat][c];
       if (!h || p.out || owner >= 0) return;
-      const m = piece(SHAPES.marker(p.color), "ch-marker", cellAt(c, h).row, c - 2);
+      const m = piece(SHAPES.marker(p.color), "ca-marker", cellAt(c, h).row, c - 2);
       const [dx, dy] = SLOTS[seat % SLOTS.length];
       m.style.setProperty("--dx", dx); m.style.setProperty("--dy", dy);
       items.push(m);
@@ -99,7 +99,7 @@ function drawBoard(g, { fresh, bust, ghost }) {
   }
   const runners = { ...g.runners };
   for (const [c, h] of Object.entries(runners)) {
-    const r = piece(SHAPES.runner(turnColor), "ch-runner", cellAt(Number(c), h).row, c - 2);
+    const r = piece(SHAPES.runner(turnColor), "ca-runner", cellAt(Number(c), h).row, c - 2);
     if (fresh && fresh[c] !== h) r.classList.add("new");
     if (bust) r.classList.add("bust");
     items.push(r);
@@ -107,7 +107,7 @@ function drawBoard(g, { fresh, bust, ghost }) {
   if (ghost) {
     const after = { ...runners };
     for (const c of ghost) after[c] = (after[c] ?? g.pos[g.turn][c]) + 1;
-    for (const [c, h] of Object.entries(after)) if (runners[c] !== h) items.push(piece(SHAPES.runner(turnColor), "ch-runner ghost", cellAt(Number(c), h).row, c - 2));
+    for (const [c, h] of Object.entries(after)) if (runners[c] !== h) items.push(piece(SHAPES.runner(turnColor), "ca-runner ghost", cellAt(Number(c), h).row, c - 2));
   }
   board.replaceChildren(...items);
   board.style.setProperty("--turn", g.done ? "transparent" : turnColor);
@@ -131,8 +131,8 @@ function draw(g, { dice, rolling, bust, fresh }) {
   const btns = [];
   if (live && g.dice) {
     options(g, g.dice).forEach((sums, i) => {
-      const b = el("button", "ch-pick");
-      b.innerHTML = sums.map(c => `<span class="ch-sum" style="--cc:${colColor(c)}">${c}</span>`).join(`<span class="ch-and">${tx("and")}</span>`);
+      const b = el("button", "ca-pick");
+      b.innerHTML = sums.map(c => `<span class="ca-sum" style="--cc:${colColor(c)}">${c}</span>`).join(`<span class="ca-and">${tx("and")}</span>`);
       b.setAttribute("aria-label", sums.length > 1 ? tx("Move up {a} and {b}", { a: sums[0], b: sums[1] }) : tx("Move up {a}", { a: sums[0] }));
       b.classList.toggle("hinted", !!hinted && hinted.type === "pick" && hinted.i === i);
       b.addEventListener("click", () => { preview = null; ctx.act({ type: "pick", i }); });
@@ -142,12 +142,12 @@ function draw(g, { dice, rolling, bust, fresh }) {
       btns.push(b);
     });
   } else if (live) {
-    const roll = el("button", "ch-roll primary");
-    roll.innerHTML = `<span class="ch-roll-dice">${die(4).repeat(2)}</span>${tx("Roll")}`;
+    const roll = el("button", "ca-roll primary");
+    roll.innerHTML = `<span class="ca-roll-dice">${die(4).repeat(2)}</span>${tx("Roll")}`;
     roll.addEventListener("click", () => ctx.act({ type: "roll" }));
     btns.push(roll);
     if (Object.keys(g.runners).length) {
-      const stop = el("button", "ch-stop", tx("Stop"));
+      const stop = el("button", "ca-stop", tx("Stop"));
       stop.addEventListener("click", () => ctx.act({ type: "stop" }));
       btns.push(stop);
     }
@@ -164,7 +164,7 @@ function draw(g, { dice, rolling, bust, fresh }) {
 
 // The four dice; a rolled set waiting for nothing is dimmed.
 function drawDice(values, rolling, spent) {
-  if (diceEl.childElementCount !== 4) diceEl.replaceChildren(...Array.from({ length: 4 }, () => el("div", "ch-die")));
+  if (diceEl.childElementCount !== 4) diceEl.replaceChildren(...Array.from({ length: 4 }, () => el("div", "ca-die")));
   [...diceEl.children].forEach((d, k) => {
     const v = values ? values[k] : null;
     d.innerHTML = die(v);

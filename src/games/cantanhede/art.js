@@ -26,10 +26,10 @@ export const SHAPES = {
 
 // A shape as a picture: <svg> of the 10×10 grid.
 export const pic = (inner, cls = "") => `<svg class="${cls}" viewBox="0 0 10 10" aria-hidden="true">${inner}</svg>`;
-export const die = (v, ring) => pic(SHAPES.die(v, ring), "ch-die-ico");
+export const die = (v, ring) => pic(SHAPES.die(v, ring), "ca-die-ico");
 
 // The pictures in the rules (index.js) and their translations (lang/).
-const inline = svg => `<span class="ch-inline">${svg}</span>`;
+const inline = svg => `<span class="ca-inline">${svg}</span>`;
 export const RULE_PICS = { dice: inline(die(3) + die(5) + die(2) + die(6)), runner: inline(pic(SHAPES.runner("#e8473f"))), flag: inline(pic(SHAPES.flag("#2f7de1"))) };
 
 // The card icon: the middle of the board (columns 6, 7 and 8) with a marker and a runner climbing,

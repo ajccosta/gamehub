@@ -163,7 +163,7 @@ export const NOT_TEXT = [
   ["private/package.js", "Bearer "],               // a request header
   ["tournaments.js", "${}'s ${} cup"],             // what the server keeps, shown by cupName
   ["tournaments.js", "ghost small"],
-  ["", /^(ghost|small|danger|dev)( (ghost|small|danger|rb-pay))+$/],   // button classes
+  ["", /^(ghost|small|danger|dev)( (ghost|small|danger|rj-pay))+$/],   // button classes
   ["games/airhockey/rules.js", "Computer"],        // a seat's name, shown by who()
   ["games/touchhockey/rules.js", "Computer"],
   ["games/azulem/art.js", "first player"],         // a tile's key

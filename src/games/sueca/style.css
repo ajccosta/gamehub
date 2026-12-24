@@ -1,55 +1,55 @@
-/* Sueca. Scoped under .sueca. A column: the bar (trump, the teams' points and games), the table (a seat
+/* Sueca. Scoped under .su. A column: the bar (trump, the teams' points and games), the table (a seat
    on each side, the trick in the middle, each card pushed toward the seat that played it) and this
    device's hand, fanned to fit the width. --cw is a card's width on the table, --hw in the hand. */
-.sueca {
+.su {
   --cw: min(16cqw, 12cqh, 72px); --hw: min(20cqw, 19cqh, 96px);
   height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; box-sizing: border-box;
 }
-.sc-card { flex: none; width: var(--cw); aspect-ratio: 5 / 7; position: relative; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .25)); }
-.sc-card svg { display: block; width: 100%; height: 100%; }
-.sc-card.small { width: 30px; filter: none; }
-.sc-card.tiny { width: max(18px, calc(var(--cw) * .4)); filter: none; }
+.su-card { flex: none; width: var(--cw); aspect-ratio: 5 / 7; position: relative; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .25)); }
+.su-card svg { display: block; width: 100%; height: 100%; }
+.su-card.small { width: 30px; filter: none; }
+.su-card.tiny { width: max(18px, calc(var(--cw) * .4)); filter: none; }
 
 /* The bar. */
-.sc-bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
-.sc-trump { display: flex; align-items: center; gap: 6px; }
-.sc-label { font: 700 13px/1 var(--display); color: var(--muted); }
-.sc-team { display: grid; grid-template-columns: auto auto; gap: 0 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; }
-.sc-team.us { border-color: var(--accent); }
-.sc-names { grid-column: 1 / -1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26ch; }
-.sc-pts, .sc-games { color: var(--muted); white-space: nowrap; }
+.su-bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.su-trump { display: flex; align-items: center; gap: 6px; }
+.su-label { font: 700 13px/1 var(--display); color: var(--muted); }
+.su-team { display: grid; grid-template-columns: auto auto; gap: 0 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.su-team.us { border-color: var(--accent); }
+.su-names { grid-column: 1 / -1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26ch; }
+.su-pts, .su-games { color: var(--muted); white-space: nowrap; }
 
 /* The table. */
-.sc-table { flex: 1; min-height: 0; position: relative; }
-.sc-seat { position: absolute; display: flex; align-items: center; gap: 6px; font: 700 13px/1.1 var(--display); color: var(--ink); }
-.sc-seat.bottom { left: 50%; bottom: 0; transform: translateX(-50%); }
-.sc-seat.top { left: 50%; top: 0; transform: translateX(-50%); }
-.sc-seat.left { left: 0; top: 50%; transform: translateY(-50%); flex-direction: column; }
-.sc-seat.right { right: 0; top: 50%; transform: translateY(-50%); flex-direction: column; }
-.sc-name { padding: 3px 8px; border-radius: 99px; border: 2px solid var(--c); background: var(--panel); white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
-.sc-seat.turn .sc-name { background: var(--c); color: #fff; }
-.sc-seat.out .sc-name { opacity: .55; border-style: dashed; }
-.sc-fan { display: flex; }
-.sc-fan .sc-card + .sc-card { margin-left: calc(max(18px, var(--cw) * .4) * -.75); }
+.su-table { flex: 1; min-height: 0; position: relative; }
+.su-seat { position: absolute; display: flex; align-items: center; gap: 6px; font: 700 13px/1.1 var(--display); color: var(--ink); }
+.su-seat.bottom { left: 50%; bottom: 0; transform: translateX(-50%); }
+.su-seat.top { left: 50%; top: 0; transform: translateX(-50%); }
+.su-seat.left { left: 0; top: 50%; transform: translateY(-50%); flex-direction: column; }
+.su-seat.right { right: 0; top: 50%; transform: translateY(-50%); flex-direction: column; }
+.su-name { padding: 3px 8px; border-radius: 99px; border: 2px solid var(--c); background: var(--panel); white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+.su-seat.turn .su-name { background: var(--c); color: #fff; }
+.su-seat.out .su-name { opacity: .55; border-style: dashed; }
+.su-fan { display: flex; }
+.su-fan .su-card + .su-card { margin-left: calc(max(18px, var(--cw) * .4) * -.75); }
 
-.sc-trick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.sc-card.played { position: absolute; left: calc(var(--cw) * -.5); top: calc(var(--cw) * -.7); transition: transform .2s; }
-.sc-card.played.bottom { transform: translateY(calc(var(--cw) * .55)); }
-.sc-card.played.top { transform: translateY(calc(var(--cw) * -.55)); }
-.sc-card.played.left { transform: translateX(calc(var(--cw) * -.75)) rotate(-8deg); }
-.sc-card.played.right { transform: translateX(calc(var(--cw) * .75)) rotate(8deg); }
-.sc-card.played.won { z-index: 2; filter: drop-shadow(0 0 5px #f2b417); }
-.sc-handover {
+.su-trick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.su-card.played { position: absolute; left: calc(var(--cw) * -.5); top: calc(var(--cw) * -.7); transition: transform .2s; }
+.su-card.played.bottom { transform: translateY(calc(var(--cw) * .55)); }
+.su-card.played.top { transform: translateY(calc(var(--cw) * -.55)); }
+.su-card.played.left { transform: translateX(calc(var(--cw) * -.75)) rotate(-8deg); }
+.su-card.played.right { transform: translateX(calc(var(--cw) * .75)) rotate(8deg); }
+.su-card.played.won { z-index: 2; filter: drop-shadow(0 0 5px #f2b417); }
+.su-handover {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; width: max-content; max-width: 70cqw;
   padding: 8px 14px; border-radius: 12px; background: var(--panel); box-shadow: 0 2px 10px rgb(0 0 0 / .25);
   font: 700 15px/1.25 var(--display); text-align: center;
 }
-.sc-handover.soft { max-width: 44cqw; padding: 8px 0; box-shadow: none; background: transparent; color: var(--muted); font-size: 13px; }
+.su-handover.soft { max-width: 44cqw; padding: 8px 0; box-shadow: none; background: transparent; color: var(--muted); font-size: 13px; }
 
 /* The hand: overlapping when ten don't fit across. */
-.sc-hand { flex: none; display: flex; justify-content: center; padding-top: 10px; min-height: calc(var(--hw) * 1.4 + 10px); }
-.sc-hand .sc-card { width: var(--hw); transition: transform .12s; }
-.sc-hand .sc-card + .sc-card { margin-left: min(4px, (100cqw - 16px - var(--n) * var(--hw)) / (var(--n) - 1)); }
-.sc-hand .sc-card.can { cursor: pointer; transform: translateY(-8px); }
-.sc-hand .sc-card.can:hover { transform: translateY(-14px); }
-.sc-hand .sc-card.cannot { filter: brightness(.7) drop-shadow(0 1px 2px rgb(0 0 0 / .25)); }
+.su-hand { flex: none; display: flex; justify-content: center; padding-top: 10px; min-height: calc(var(--hw) * 1.4 + 10px); }
+.su-hand .su-card { width: var(--hw); transition: transform .12s; }
+.su-hand .su-card + .su-card { margin-left: min(4px, (100cqw - 16px - var(--n) * var(--hw)) / (var(--n) - 1)); }
+.su-hand .su-card.can { cursor: pointer; transform: translateY(-8px); }
+.su-hand .su-card.can:hover { transform: translateY(-14px); }
+.su-hand .su-card.cannot { filter: brightness(.7) drop-shadow(0 1px 2px rgb(0 0 0 / .25)); }
