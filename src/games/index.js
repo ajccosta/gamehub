@@ -144,6 +144,7 @@ import snakes from "./snakes/index.js";
 import airhockey from "./airhockey/index.js";
 import touchhockey from "./touchhockey/index.js";
 import pool from "./pool/index.js";
+import darts from "./darts/index.js";
 import soccer, { buttonSoccer } from "./soccer/index.js";
 import azulem from "./azulem/index.js";
 import cantanhede from "./cantanhede/index.js";
@@ -166,7 +167,7 @@ import parque from "./parque/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, darts, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
 for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
 if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");
