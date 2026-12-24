@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newGame, act, tick, removePlayer, turnOf, hint, winners, guessing, SETTINGS, PICK_MS, REVEAL_MS, LOG_KEEP } from "../src/games/rabisco/rules.js";
-import { LANGS, plain, edits, judge } from "../src/games/rabisco/words.js";
+import { newGame, act, tick, removePlayer, turnOf, hint, winners, guessing, teamOf, SETTINGS, PICK_MS, REVEAL_MS, LOG_KEEP } from "../src/games/rabisco/rules.js";
+import { LANGS, LEVELS, plain, edits, judge } from "../src/games/rabisco/words.js";
 import { makeBoard, validOp, validOps, carriesOn, penOp, fillOp, point, pointAt, W, H, BW, S, PALETTE, RADII, OP_CHARS, MAX_CHARS, MAX_OPS, MAX_FILLS } from "../src/games/rabisco/ink.js";
 import rabisco from "../src/games/rabisco/index.js";
 
@@ -221,6 +221,59 @@ test("the longest game never runs out of words", () => {
   assert.equal(turns, 50);
 });
 
+test("a level says which list each word offered comes from", () => {
+  for (const lang of [0, 1]) LEVELS.forEach(({ from }, level) => {
+    let g = start(10, { rounds: 5, level, lang });
+    const offered = [];
+    while (!g.done) {
+      if (g.phase === "pick") { g.choices.forEach((w, i) => assert.ok(LANGS[lang][from[i]].includes(w), w)); offered.push(...g.choices); }
+      g = tick(g, g.ends);
+    }
+    assert.equal(offered.length, 150);
+    assert.equal(new Set(offered).size, offered.length);
+  });
+});
+
+test("with teams, only the drawer's team guesses and the first right one scores for all of it", () => {
+  let g = drawn(5, { teams: 1 });
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => teamOf(g, i)), [0, 1, 0, 1, 0]);
+  assert.deepEqual(guessing(g), [2, 4]);
+  assert.equal(guess(g, 1), null);
+  assert.match(rabisco.status(g, { mine: [1] }), /other team/);
+  g = guess(g, 4);
+  assert.equal(g.phase, "reveal");
+  assert.deepEqual(g.scores, [300, 0, 300, 0, 300]);
+  assert.equal(tick(g, g.ends).drawer, 1);
+});
+
+test("teams draw in turn, equally often, and win together", () => {
+  let g = start(5, { teams: 1, rounds: 2 });
+  const drew = [];
+  while (!g.done) {
+    if (g.phase === "pick") drew.push(g.drawer);
+    if (g.phase === "draw" && g.drawer % 2) g = play(g, g.drawer === 1 ? 3 : 1, { t: "guess", x: g.word }, g.at);
+    g = tick(g, g.ends);
+  }
+  assert.deepEqual(drew, [0, 1, 2, 3, 4, 1, 0, 3, 2, 1, 4, 3]);
+  const r = rabisco.result(g);
+  assert.deepEqual(r.winners, [1, 3]);
+  assert.equal(r.title, "Team 2 won!");
+  assert.equal(rabisco.result({ ...g, scores: [5, 5, 5, 5, 5] }).title, "The teams tied!");
+  assert.deepEqual(r.lines, ["Team 2 (P1, P3): 1800", "Team 1 (P0, P2, P4): 0"]);
+});
+
+test("teams need four players, and end when one has nobody left to guess", () => {
+  assert.deepEqual(guessing(drawn(3, { teams: 1 })), [1, 2]);
+  let g = removePlayer(drawn(5, { teams: 1 }), 0, T0);
+  assert.equal(g.phase, "reveal");
+  assert.equal(g.done, false);
+  g = tick(g, g.ends);
+  assert.equal(g.drawer, 1);
+  g = tick(tick(tick(g, g.ends), g.ends + 1e6), 1e9);
+  assert.equal(g.drawer, 2);
+  assert.equal(removePlayer(g, 3, T0).done, true);
+});
+
 test("a leaving drawer ends the turn, and a leaving guesser may", () => {
   let g = guess(drawn(4), 1);
   const gone = removePlayer(g, 0, T0);
@@ -246,6 +299,15 @@ test("players who left are skipped, and one player alone ends the game", () => {
   let two = removePlayer({ ...drawn(2), scores: [500, 0] }, 0, T0);
   assert.equal(two.done, true);
   assert.deepEqual(rabisco.result(two).winners, [1]);
+});
+
+test("leaving a finished game doesn't change who won", () => {
+  for (const [set, scores] of [[{ teams: 1 }, [100, 200, 100, 200]], [{}, [100, 400, 200, 300]]]) {
+    let g = { ...drawn(4, set), scores, done: true };
+    const was = rabisco.result(g);
+    for (const seat of [1, 3, 2]) g = removePlayer(g, seat, T0);
+    assert.deepEqual(rabisco.result(g), was);
+  }
 });
 
 test("the same start and moves give the same game", () => {

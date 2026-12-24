@@ -1,6 +1,7 @@
 // Rabisco's words, and how guesses are matched against them. A language is one entry in LANGS: its
-// name in the lobby (a msg), its id in src/i18n.js, the articles a guess may start with ("a cat" is "cat") and its words, common
-// things that can be drawn. The setting is the entry's place in the table, so add new ones at the end.
+// name in the lobby (a msg), its id in src/i18n.js, the articles a guess may start with ("a cat" is
+// "cat") and its words: `easy`, common things that can be drawn, `hard`, and `words`, all of them. The
+// setting is the entry's place in the table, so add new ones at the end.
 import { scope } from "../../i18n.js";
 
 const { msg } = scope("rabisco");
@@ -103,9 +104,65 @@ espada, escudo, canhão, arco e flecha, varinha mágica, mapa do tesouro, bandei
 ninho, pena, teia de aranha, colmeia, pegada, sombra, dormir, dançar, nadar, pescar
 `);
 
+// Harder ones: ideas, situations, trades and actions, to be hinted at more than drawn.
+const ENGLISH_HARD = list(`
+gravity, echo, silence, jealousy, boredom, courage, patience, luck, freedom, friendship
+nightmare, daydream, memory, secret, surprise, revenge, danger, victory, defeat, peace
+time travel, black hole, solar eclipse, shooting star, northern lights, earthquake, avalanche, quicksand, drought, flood
+hibernation, evolution, extinction, camouflage, migration, photosynthesis, recycling, pollution, global warming, food chain
+traffic jam, roundabout, speed limit, parking ticket, flat tyre, hitchhiker, shortcut, dead end, lost luggage, jet lag
+sleepwalking, snoring, sneezing, yawning, hiccups, sunburn, toothache, headache, insomnia, dizziness
+blind date, honeymoon, wedding, divorce, twins, family tree, babysitter, midlife crisis, retirement, inheritance
+job interview, pay rise, deadline, night shift, coffee break, strike, bankruptcy, tax, discount, auction
+password, computer virus, spam, search engine, selfie, video call, low battery, software update, hacker, screenshot
+detective, spy, bodyguard, lawyer, judge, archaeologist, surgeon, plumber, electrician, beekeeper
+ventriloquist, tightrope walker, stuntman, magician, fortune teller, conductor, sculptor, lifeguard, referee, hairdresser
+pickpocket, kidnapping, bank robbery, prison break, fingerprint, alibi, witness, handcuffs, getaway car, lie detector
+juggling, whispering, eavesdropping, procrastination, hide and seek, tug of war, arm wrestling, leapfrog, pillow fight, treasure hunt
+penalty shoot-out, photo finish, own goal, relay race, pole vault, synchronised swimming, fencing, marathon, weightlifting, hurdles
+expiry date, leftovers, food poisoning, recipe, picnic, buffet, vegetarian, hangover, brain freeze, midnight snack
+haunted house, shipwreck, desert island, message in a bottle, ghost town, oasis, mirage, labyrinth, drawbridge, trapdoor
+escalator, revolving door, fire escape, spiral staircase, scaffolding, crane, demolition, greenhouse, water wheel, dam
+stethoscope, thermometer, wheelchair, crutches, plaster cast, vaccine, x-ray, blood donor, first aid, hearing aid
+optical illusion, shadow puppet, self-portrait, stained glass, mosaic, origami, tattoo, graffiti, comic strip, stage fright
+election, passport, border, rush hour, lost property, power cut, last minute, second hand, leap year, time zone
+`);
+const PORTUGUESE_HARD = list(`
+gravidade, eco, silêncio, ciúme, tédio, coragem, paciência, sorte, liberdade, amizade
+pesadelo, sonhar acordado, memória, segredo, surpresa, vingança, perigo, vitória, derrota, paz
+viagem no tempo, buraco negro, eclipse solar, estrela cadente, aurora boreal, terramoto, avalanche, areia movediça, seca, inundação
+hibernação, evolução, extinção, camuflagem, migração, fotossíntese, reciclagem, poluição, aquecimento global, cadeia alimentar
+engarrafamento, rotunda, limite de velocidade, multa, pneu furado, boleia, atalho, beco sem saída, mala perdida, portagem
+sonâmbulo, ressonar, espirro, bocejo, soluços, escaldão, dor de dentes, dor de cabeça, insónia, tonturas
+encontro às cegas, lua de mel, casamento, divórcio, gémeos, árvore genealógica, padrinho, crise de meia-idade, reforma, herança
+entrevista de emprego, aumento, prazo, turno da noite, pausa para café, greve, falência, imposto, desconto, leilão
+palavra-passe, vírus informático, publicidade, motor de busca, selfie, videochamada, bateria fraca, atualização, pirata informático, captura de ecrã
+detetive, espião, guarda-costas, advogado, juiz, arqueólogo, cirurgião, canalizador, eletricista, apicultor
+ventríloquo, equilibrista, duplo de cinema, ilusionista, vidente, maestro, escultor, nadador-salvador, árbitro, cabeleireiro
+carteirista, rapto, assalto ao banco, fuga da prisão, impressão digital, álibi, testemunha, algemas, carro de fuga, detetor de mentiras
+malabarismo, sussurrar, escutar à porta, preguiça, jogo das escondidas, puxar a corda, braço de ferro, saltar ao eixo, luta de almofadas, caça ao tesouro
+penálti, linha de meta, autogolo, corrida de estafetas, salto à vara, natação sincronizada, esgrima, maratona, halterofilismo, corrida de barreiras
+prazo de validade, restos, intoxicação alimentar, receita, piquenique, rodízio, vegetariano, ressaca, sardinhada, magusto
+casa assombrada, naufrágio, ilha deserta, mensagem na garrafa, aldeia abandonada, oásis, miragem, labirinto, ponte levadiça, alçapão
+escadas rolantes, porta giratória, saída de emergência, escada em caracol, andaime, grua, demolição, estufa, nora, barragem
+estetoscópio, termómetro, cadeira de rodas, muletas, gesso, vacina, raio-x, dador de sangue, primeiros socorros, aparelho auditivo
+ilusão de ótica, sombras chinesas, autorretrato, vitral, calçada portuguesa, origami, tatuagem, grafíti, banda desenhada, medo do palco
+eleições, passaporte, fronteira, hora de ponta, perdidos e achados, falha de energia, última hora, segunda mão, ano bissexto, fuso horário
+saudade, fado, marcha popular, manjerico, santo popular, romaria, maré baixa, nevoeiro, desenrascanço, fila de espera
+`);
+
+const both = (easy, hard) => ({ easy, hard, words: [...easy, ...hard] });
 export const LANGS = [
-  { name: msg("English"), id: "en", articles: ["a", "an", "the"], words: ENGLISH },
-  { name: msg("Portuguese (Portugal)"), id: "pt-PT", articles: ["o", "a", "os", "as", "um", "uma", "uns", "umas"], words: PORTUGUESE },
+  { name: msg("English"), id: "en", articles: ["a", "an", "the"], ...both(ENGLISH, ENGLISH_HARD) },
+  { name: msg("Portuguese (Portugal)"), id: "pt-PT", articles: ["o", "a", "os", "as", "um", "uma", "uns", "umas"], ...both(PORTUGUESE, PORTUGUESE_HARD) },
+];
+
+// How hard the words are: one entry a level, naming the list each of the three words offered comes
+// from. The setting is the entry's place, so add new ones at the end.
+export const LEVELS = [
+  { name: msg("Mixed words"), from: ["easy", "hard", "hard"] },
+  { name: msg("Easy words"), from: ["easy", "easy", "easy"] },
+  { name: msg("Hard words"), from: ["hard", "hard", "hard"] },
 ];
 
 // Letters and digits only, lower case, no accents: how words are compared.

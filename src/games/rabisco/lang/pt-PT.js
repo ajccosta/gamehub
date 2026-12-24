@@ -11,12 +11,22 @@ export default {
   "The turn ends when everybody has it or time runs out. The highest score after the last round wins.":
     "A vez termina quando toda a gente tiver acertado ou o tempo acabar. Ganha a pontuação mais alta depois da última ronda.",
 
+  "<b>Teams</b> (4 players or more): every other player in the list is on the same team. The teams take turns; only the drawer's own team guesses, and the first right guess ends the turn and scores its points for the team.":
+    "<b>Equipas</b> (4 jogadores ou mais): na lista, os jogadores ficam alternadamente numa equipa e na outra. As equipas jogam à vez; só a equipa de quem desenha dá palpites, e o primeiro palpite certo termina a vez e dá os pontos à equipa.",
+
   // settings
   "Rounds": "Rondas",
   "{n} {n|round|rounds}": "{n} {n|ronda|rondas}",
   "Drawing time": "Tempo para desenhar",
   "{n} s to draw": "{n} s para desenhar",
   "Words": "Palavras",
+  "Difficulty": "Dificuldade",
+  "Mixed words": "Palavras variadas",
+  "Easy words": "Palavras fáceis",
+  "Hard words": "Palavras difíceis",
+  "Teams": "Equipas",
+  "No teams": "Sem equipas",
+  "Two teams (4 players or more)": "Duas equipas (4 jogadores ou mais)",
   "English": "Inglês",
   "Portuguese (Portugal)": "Português (Portugal)",
 
@@ -29,6 +39,11 @@ export default {
   "Draw your word": "Desenha a tua palavra",
   "You got it!": "Acertaste!",
   "{name} is drawing: what is it?": "{name} está a desenhar: o que será?",
+  "Team {n}": "Equipa {n}",
+  "{name} is drawing for the other team": "{name} está a desenhar para a outra equipa",
+  "Team {n} won!": "A equipa {n} ganhou!",
+  "The teams tied!": "As equipas empataram!",
+  "{team} ({names}): {n}": "{team} ({names}): {n}",
   "{name}: {n}": "{name}: {n}",
   "{name}: {n} (left)": "{name}: {n} (saiu)",
 
@@ -36,6 +51,7 @@ export default {
   "Round {n}/{total}": "Ronda {n}/{total}",
   "Pick a word to draw": "Escolhe uma palavra para desenhar",
   "Nobody got it": "Ninguém acertou",
+  "{name} got it: +{pts} for team {n}": "{name} acertou: +{pts} para a equipa {n}",
   "Next turn": "Próxima vez",
   "Type your guess": "Escreve o teu palpite",
   "Your guess": "O teu palpite",

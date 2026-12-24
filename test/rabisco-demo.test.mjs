@@ -29,9 +29,9 @@ test("no fill in a doodle leaks over the whole paper", () => {
 });
 
 test("demo plays whole games by actions alone, as the preview has no tick", () => {
-  for (let n = 2; n <= 10; n += 2) for (const lang of [0, 1]) {
+  for (let n = 2; n <= 10; n += 2) for (const lang of [0, 1]) for (const teams of [0, 1]) {
     const rand = random(n * 77 + lang), drawings = new Set();
-    let g = newGame(players(n), { lang }, 5000 + n), now = 5000 + n, moves = 0, refused = 0;
+    let g = newGame(players(n), { lang, teams }, 5000 + n), now = 5000 + n, moves = 0, refused = 0;
     while (!g.done) {
       assert.ok(++moves < 5000, "never ended");
       const m = demo(g, rand);
@@ -40,7 +40,7 @@ test("demo plays whole games by actions alone, as the preview has no tick", () =
       if (!next) { assert.ok(++refused < 25, `${JSON.stringify(m)} refused in ${g.phase}`); continue; }
       refused = 0;
       g = next;
-      if (g.phase === "reveal") { drawings.add(g.word); assert.ok(g.ops.length > 2 && g.got.length === n - 1); }
+      if (g.phase === "reveal") { drawings.add(g.word); assert.ok(g.ops.length > 2 && g.got.length === (g.teams ? 1 : n - 1)); }
     }
     assert.ok(drawings.size > 1);
     assert.equal(demo(g, rand), null);

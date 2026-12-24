@@ -1,17 +1,19 @@
 // Rabisco's rules: pure functions over a plain-JSON game. A turn runs pick (the drawer takes one of
-// three words) → draw (the others guess) → reveal, once for every player in each round. The word is in
+// three words) → draw (the others guess) → reveal, once for every player in each round. With teams, only
+// the drawer's team guesses, the first right guess ends the turn and its points are the team's. The word is in
 // the state, as other games' secrets are; the view shows it only to those who may see it. ink.js says
 // how the drawing is kept.
-import { LANGS, judge } from "./words.js";
+import { LANGS, LEVELS, judge } from "./words.js";
 import { validOp, validOps, carriesOn } from "./ink.js";
 import { readSettings } from "../../settings.js";
 import { scope, language } from "../../i18n.js";
 
 const { t: tx, tr } = scope("rabisco");
 
-export const CHOICES = 3, PICK_MS = 15000, REVEAL_MS = 6000;
+export const PICK_MS = 15000, REVEAL_MS = 6000;
 export const GUESS_MAX = 40, LOG_KEEP = 40;
 const BEST = 300, LEAST = 100;   // points for a right guess at the start and at the very end
+export const TEAMS = 2, TEAMS_FROM = 4;   // teams, and the players it takes for each to have a guesser
 const DRAWER = 200;              // the drawer's points when everyone guessed it, and less in proportion
 
 const choice = (key, label, def, values, text) =>
@@ -22,6 +24,8 @@ export const SETTINGS = [
   // The lobby starts on the host's own language; where there's no page, and so no host, on the first.
   Object.defineProperty(choice("lang", "Words", 0, LANGS.map((_, i) => i), i => tr(LANGS[i].name)), "def",
     { enumerable: true, get: () => typeof document === "undefined" ? 0 : Math.max(0, LANGS.findIndex(l => l.id === language())) }),
+  choice("level", "Difficulty", 0, LEVELS.map((_, i) => i), i => tr(LEVELS[i].name)),
+  choice("teams", "Teams", 0, [0, 1], v => v ? tx("Two teams (4 players or more)") : tx("No teams")),
 ];
 
 // The same shuffle on every device, from a seed.
@@ -43,26 +47,53 @@ export function newGame(players, settings = {}, now = 0) {
     scores: players.map(() => 0), seed: Math.floor(Math.abs(now || 0)) % 2147483646 + 1,
     round: 1, turn: -1, drawer: -1, done: false,
   };
+  g.teams = !!g.set.teams && players.length >= TEAMS_FROM;
   nextTurn(g, now);
   return g;
 }
 
 const active = g => g.players.map((_, i) => i).filter(i => !g.players[i].out);
 export const hasGot = (g, seat) => g.got.some(x => x.s === seat);
-// Who can still guess this turn.
-export const guessing = g => g.phase === "draw" ? active(g).filter(i => i !== g.drawer && !hasGot(g, i)) : [];
+// Teams take every other seat. Without teams a player is only on their own side.
+export const teamOf = (g, seat) => g.teams ? seat % TEAMS : seat;
+const mates = (g, team) => active(g).filter(i => teamOf(g, i) === team);
+// Whether a seat is one of this turn's guessers, whatever the phase.
+export const isGuesser = (g, seat) => seat >= 0 && seat !== g.drawer && !g.players[seat].out && (!g.teams || teamOf(g, seat) === teamOf(g, g.drawer));
+// Who can still guess this turn: with teams, nobody once one of them has it.
+export const guessing = g => g.phase === "draw" && !(g.teams && g.got.length) ? active(g).filter(i => isGuesser(g, i) && !hasGot(g, i)) : [];
+// Adds points to a seat or, with teams, to everyone on its team, so a seat's score is its team's.
+const award = (g, seat, pts) => g.scores.forEach((_, i) => { if (teamOf(g, i) === teamOf(g, seat)) g.scores[i] += pts; });
 export const turnOf = g => !g.done && g.phase !== "reveal" ? g.drawer : -1;
 
-// The next player's turn to draw, or the end of the game. The language's words are shuffled once and
-// dealt out three a turn, so none comes back until all have been offered.
-function nextTurn(g, now) {
+// The next seat to draw and its round: in seat order, or with teams each team in turn, a round being as
+// many turns each as the bigger team has players (so in a smaller one somebody draws twice).
+function nextDrawer(g) {
+  if (g.teams) {
+    const turn = g.turn + 1, team = turn % TEAMS, last = g.last ? g.last[team] : -1, side = mates(g, team);
+    return { drawer: side.find(i => i > last) ?? side[0], round: Math.floor(turn / (TEAMS * Math.ceil(g.players.length / TEAMS))) + 1 };
+  }
   let { drawer, round } = g;
   do if (++drawer >= g.players.length) { drawer = 0; round++; } while (g.players[drawer].out);
+  return { drawer, round };
+}
+// The words offered in a turn, from the lists the level names. Each list is shuffled once and dealt out in
+// order, so no word comes back until all have been offered.
+function deal(g, turn) {
+  const { from } = LEVELS[g.set.level] || LEVELS[0], seen = {};
+  return from.map(name => {
+    const words = LANGS[g.set.lang][name], n = from.filter(f => f === name).length, k = turn % Math.floor(words.length / n) * n;
+    seen[name] = (seen[name] ?? -1) + 1;
+    return shuffle(words, g.seed)[k + seen[name]];
+  });
+}
+// The next player's turn to draw, or the end of the game.
+function nextTurn(g, now) {
+  const { drawer, round } = nextDrawer(g), turn = g.turn + 1;
   if (round > g.set.rounds) { g.done = true; return; }
-  const turn = g.turn + 1, words = LANGS[g.set.lang].words, k = turn % Math.floor(words.length / CHOICES) * CHOICES;
+  if (g.teams) g.last = Object.assign(Array(TEAMS).fill(-1), g.last, { [teamOf(g, drawer)]: drawer });
   Object.assign(g, {
     round, drawer, turn, phase: "pick", at: now, ends: now + PICK_MS,
-    choices: shuffle(words, g.seed).slice(k, k + CHOICES), word: "", hints: [],
+    choices: deal(g, turn), word: "", hints: [],
     got: [], drew: 0, log: [], ops: [], rev: 0,
   });
 }
@@ -75,7 +106,7 @@ function startDrawing(g, word, now) {
 }
 function endTurn(g, now) {
   const could = g.players.filter((p, i) => i !== g.drawer && (!p.out || hasGot(g, i))).length;
-  g.drew = could && !g.players[g.drawer].out ? Math.round(DRAWER * g.got.length / could / 10) * 10 : 0;
+  g.drew = !g.teams && could && !g.players[g.drawer].out ? Math.round(DRAWER * g.got.length / could / 10) * 10 : 0;
   g.scores[g.drawer] += g.drew;
   Object.assign(g, { phase: "reveal", at: now, ends: now + REVEAL_MS });
 }
@@ -122,7 +153,7 @@ const ACTIONS = {
       if (k !== "right") return;
       const pts = Math.round((LEAST + (BEST - LEAST) * (g.ends - now) / (g.ends - g.at)) / 10) * 10;
       g.got.push({ s: seat, pts });
-      g.scores[seat] += pts;
+      award(g, seat, pts);
       if (!guessing(g).length) endTurn(g, now);
     },
   },
@@ -152,11 +183,10 @@ export function tick(g0, now) {
 }
 
 export function removePlayer(g0, seat, now) {
-  if (!g0.players[seat] || g0.players[seat].out) return g0;
+  if (g0.done || !g0.players[seat] || g0.players[seat].out) return g0;   // a finished game keeps its winners
   const g = JSON.parse(JSON.stringify(g0));
   g.players[seat].out = true;
-  if (g.done) return g;
-  if (active(g).length < 2) g.done = true;
+  if (g.teams ? Array.from({ length: TEAMS }, (_, k) => k).some(k => mates(g, k).length < 2) : active(g).length < 2) g.done = true;
   else if (g.phase === "pick" && seat === g.drawer) nextTurn(g, now);
   else if (g.phase === "draw" && (seat === g.drawer || !guessing(g).length)) endTurn(g, now);
   return g;

@@ -2,7 +2,7 @@
 // guessers' field, and the guesses. The paper shows the game's drawing plus whatever has come on the
 // live channel since; the drawer's own device is ahead of both and sends what's new (see ink.js). The
 // field sits above the paper so a phone's keyboard never covers it, and the rest shrinks to fit.
-import { hint, hasGot, GUESS_MAX } from "./rules.js";
+import { hint, hasGot, isGuesser, teamOf, GUESS_MAX } from "./rules.js";
 import { W, H, BW, BH, PALETTE, PAPER, RADII, OP_CHARS, THIN, makeBoard, carriesOn, validOp, validOps, penOp, fillOp, point, pointAt } from "./ink.js";
 import { TOOLS, tool, dot } from "./art.js";
 import { el } from "../../utils.js";
@@ -73,7 +73,7 @@ export const view = {
       paint();
     }
     if (!drawing()) pen.id = null;
-    const seat = me(), guesser = seat >= 0 && seat !== g.drawer && !g.players[seat].out && !g.done;
+    const seat = me(), guesser = !g.done && isGuesser(g, seat);
     root.classList.toggle("drawing", drawing());
     ui.form.hidden = !guesser;
     ui.tools.hidden = !drawing();
@@ -249,7 +249,7 @@ function drawNote() {
   } else if (G.phase === "pick") ui.note.append(el("b", null, t("{name} is picking a word…", { name: name(G.drawer) })));
   else if (G.phase === "reveal") {
     const gains = [...G.got.map(x => [x.s, x.pts]), ...(G.drew ? [[G.drawer, G.drew]] : [])];
-    ui.note.append(el("b", null, G.word), el("span", null, gains.length ? gains.map(([s, pts]) => `${name(s)} +${pts}`).join(" · ") : t("Nobody got it")));
+    ui.note.append(el("b", null, G.word), el("span", null, gains.length ? gains.map(([s, pts]) => G.teams ? t("{name} got it: +{pts} for team {n}", { name: name(s), pts, n: teamOf(G, s) + 1 }) : `${name(s)} +${pts}`).join(" · ") : t("Nobody got it")));
     if (mine) {
       const b = el("button", "small", t("Next turn"));
       b.type = "button";
