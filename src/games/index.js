@@ -59,6 +59,14 @@
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
 //   onePerDevice: true when each player needs a screen of their own (a real-time game where everyone
 //     steers at once): the lobby then offers no extra players on the host's device
+//   redact(game, seats) -> the game as the device playing `seats` may see it ([]: somebody watching), for
+//     a game with secrets worth keeping from a curious player. Without it every device holds the whole
+//     state and only the view hides things. With it the host sends each device just its share, draws its
+//     own screen from its share too, and sends nothing to a device for which nothing changed. Everything
+//     but newGame, act, tick and removePlayer may be given such a share. The host's tab, and
+//     whoever takes the room over, has it all.
+//   hush(game, seat) -> why `seat` (-1: somebody watching) can't use the chat now, as a short text
+//     already in the reader's language, or null when they can (the village is asleep)
 //   stageFullscreen: {exitTop?} when full screen should be just the game's stage, without the player
 //     strip, status and buttons, for a game that has a whole screen of its own (best with
 //     onePerDevice: the stage alone doesn't turn to face players). The hub comes back for the
@@ -67,6 +75,16 @@
 //     own controls.
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
+//   recording: how the game is recorded and watched again (src/recording/). Without it a game is covered
+//     as long as its view draws from the state and ctx.now(). `false`: it can't be, so nothing is kept.
+//     Else {v?, mine?, waits?}:
+//       v: raise it (from 1) when the state changes shape, so that recordings made before can't be
+//         drawn any more: those are then refused with a message
+//       mine: true plays it back as the player who recorded it, false as somebody watching (default:
+//         watching for a view with live data, whose own pieces follow the player's hand and not the
+//         state; the view may read ctx.from, the seat it was recorded from, to face the same way)
+//       waits: true keeps the stretches where nothing arrives (default: with live data), which are
+//         otherwise cut short
 //   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then
 //     turns only its UI toward the player, not the board (facing.js)
 //   demo(game, rand) -> {seat, action} or null: a move an automatic player could make now (rand() is
@@ -138,6 +156,7 @@ import canasta from "./canasta/index.js";
 import sueca from "./sueca/index.js";
 import minigolf from "./minigolf/index.js";
 import avelar from "./avelar/index.js";
+import aldeia from "./aldeia/index.js";
 import rabisco from "./rabisco/index.js";
 import desenrasca from "./desenrasca/index.js";
 import highway from "./highway/index.js";
@@ -148,7 +167,7 @@ import parque from "./parque/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
 for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
 if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");

@@ -64,7 +64,9 @@ export const view = {
   },
 };
 
-const flipped = () => !!me && G.discs[discOf(G, me.seat)].team === 1;
+// The team whose goal is at the bottom: this device's player's, or the one it's watched from.
+const myTeam = () => { const d = G.discs[discOf(G, me ? me.seat : ctx.from ?? -1)]; return d ? d.team : -1; };
+const flipped = () => myTeam() === 1;
 // Where a seat's player lines up.
 function home(g, seat) {
   const d = g.discs[discOf(g, seat)], s = spot(d.team, g.size, d.slot);
@@ -198,7 +200,7 @@ function draw(s, now) {
   const near = flipped() ? 1 : 0, far = 1 - near, col = t => teamColor(G, t);
   const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
   if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
-  const l = s.last, team = me ? G.discs[discOf(G, me.seat)].team : -1;
+  const l = s.last, team = myTeam();
   const msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (team < 0 || l.team === team ? tx("Goal!") : tx("Conceded"))
     : !s.done && s.t <= s.serveAt && !l ? tx("Kick-off") : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;

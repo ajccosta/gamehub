@@ -10,6 +10,7 @@ import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, 
 import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
 import { cool, kills, COOL, FAR } from "../src/games/minhocas/cool.js";
 import { framing } from "../src/games/minhocas/homerun.js";
+import { lobs, openOf } from "../src/games/minhocas/expert.js";
 import { swingAt, guess, SWING_MS } from "../src/games/minhocas/swing.js";
 import { CONTROLS, KEYS, SKIP, guide, guideHtml, keyList } from "../src/games/minhocas/keys.js";
 import { DO } from "../src/games/minhocas/view.js";
@@ -376,6 +377,44 @@ test("computer players: legal moves, quick, and easy loses to hard", () => {
   assert.ok(wins[1] > wins[0], "easy–hard " + wins.join("–"));
   assert.ok(slowest < 2000, "slowest decision " + Math.round(slowest) + " ms");
   assert.equal(game.ai.decide({ done: true, turn: 0 }, 0, "hard"), null);
+});
+
+test("the strongest computer: legal moves in every set-up, the same each time, and beats hard", () => {
+  const wins = [0, 0];
+  let slowest = 0;
+  for (let k = 0; k < 8; k++) {
+    let g = game.newGame(players(2), { worms: 2 + k % 2, land: k % 4, swing: k % 2, replays: 0 }, 77 + k * 1013), n = 0;
+    const levels = k >> 2 ? ["max", "hard"] : ["hard", "max"];
+    while (!g.done) {
+      assert.ok(++n < 300);
+      const t = performance.now(), a = game.ai.decide(g, g.turn, levels[g.turn]);
+      slowest = Math.max(slowest, performance.now() - t);
+      if (n === 1) assert.deepEqual(game.ai.decide(JSON.parse(JSON.stringify(g)), g.turn, levels[g.turn]), a);
+      const next = game.act(g, g.turn, a, 1000 * n);
+      assert.ok(next, JSON.stringify(a));
+      g = next;
+    }
+    if (g.winner !== null) wins[levels[g.winner] === "max" ? 1 : 0]++;
+  }
+  assert.ok(wins[1] > wins[0], "hard–strongest " + wins.join("–"));
+  assert.ok(slowest < 2000, "slowest decision " + Math.round(slowest) + " ms");
+});
+
+test("the strongest computer's quick throws go off where the rules' do", () => {
+  let n = 0;
+  for (let land = 0; land < 4; land++) {
+    const g = game.newGame(players(2), { worms: 3, land }, 5 + land * 31), w = world(g, landOf(g)), me = wormAt(w, 0, 0), near = openOf(w);
+    for (const k of WEAPON_KEYS.filter(k => WEAPONS[k].kind === "throw")) for (let a = 0; a < DIRS; a += 37) for (const p of [35, 70, 100]) {
+      const got = {};
+      lobs(w, near, me, k, a, p, [1, 2, 3, 4], (f, x, y) => { got[f] = [x, y]; });
+      for (const f of WEAPONS[k].fuse ? [1, 2, 3, 4] : [0]) {
+        const [first] = trace(w, me, shotOf({ w: k, a, p, ...(f && { f }) }));
+        assert.deepEqual(got[f], first && first.slice(0, 2), `${k} ${a} ${p} ${f} on ${land}`);
+        n++;
+      }
+    }
+  }
+  assert.ok(n > 1000);
 });
 
 // ---- Instant replays ------------------------------------------------------------------------------

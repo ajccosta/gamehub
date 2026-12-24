@@ -7,7 +7,7 @@
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, hostLive, addChat, closeRoom, backToLobby, takeRoom, renameSeat, hostVoice } from "./host.js";
+import { hostAct, hostLive, chatFrom, closeRoom, backToLobby, takeRoom, renameSeat, hostVoice } from "./host.js";
 import { dial } from "./link.js";
 import { myPid } from "./profile.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
@@ -15,6 +15,7 @@ import { myName, homeError, show, receive, setLost, render, liveIn, hostNow } fr
 import { HostClock, PING_BURST } from "./clock.js";
 import { LiveOutbox } from "./live.js";
 import { openFast, sendFast, tryFast } from "./fast.js";
+import { recordLive, stopRecording } from "./recording/recorder.js";
 import { t, msg as say } from "./i18n.js";
 
 const JOIN_KEY = "gh-join";
@@ -184,6 +185,7 @@ export function leave(msg) {
   setTimeout(() => p && p.destroy(), 150);
   state.peer = state.hostConn = null;
   state.conns.clear();
+  stopRecording();
   state.role = state.room = state.nextHost = null;
   state.mine = [];
   state.retries = 0;
@@ -204,7 +206,11 @@ export function sendAction(seat, action) {
 }
 
 // `latest`: only the newest matters, so it may go on the fast lane (live.js).
-export function sendLive(seat, data, latest) { (latest ? newest : inOrder).send(seat, data, hostNow(), latest); }
+export function sendLive(seat, data, latest) {
+  const now = hostNow();
+  if (state.role !== "host") recordLive(seat, data, now, now);   // (the host hears its own in liveIn)
+  (latest ? newest : inOrder).send(seat, data, now, latest);
+}
 const inOrder = new LiveOutbox((seat, data, when) => shipLive(seat, data, when, false));
 const newest = new LiveOutbox((seat, data, when) => shipLive(seat, data, when, true));
 function shipLive(seat, data, at, latest) {
@@ -219,7 +225,7 @@ export function sendName(seat, name) {
 }
 
 export function sendChat(text) {
-  if (state.role === "host") { const s = state.room.seats.find(s => s.ctrl === "host"); addChat(s ? s.name : myName(), s ? s.color : "", text); }
+  if (state.role === "host") chatFrom("host", myName(), text);
   else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "chat", text });
 }
 

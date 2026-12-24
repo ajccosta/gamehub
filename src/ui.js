@@ -15,6 +15,7 @@ import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
 import { endButton } from "./stop.js";
+import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -23,7 +24,9 @@ import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
 import { voiceBadge } from "./voice.js";
 import { holdStage } from "./screen.js";
-import { t, tr, num, who, language, gameText, onLanguage } from "./i18n.js";
+import { swatch, playerChip, showClocks, resultTitle } from "./chips.js";
+import { recordRoom, recordLive, hasRecording } from "./recording/recorder.js";
+import { t, tr, who, language, gameText, onLanguage } from "./i18n.js";
 
 // A game's picture, the same on its card, open rooms, tournaments and profiles.
 export const gameIcon = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
@@ -48,7 +51,7 @@ export function show(screen) {
 // game, or a result or review over it.
 export function stageOption() {
   const room = state.room;
-  if (!room || room.phase !== "game" || !$("result").hidden || reviewing()) return null;
+  if (!room || room.phase !== "game" || !$("result").hidden || !$("player-view").hidden || reviewing()) return null;
   return gameById(room.gameId).stageFullscreen || null;
 }
 // Everyone in the room is on this device (and nobody is watching): there's no one to chat with.
@@ -67,6 +70,8 @@ export function receive(room, mine, now) {
   if (now && state.role !== "host") state.clock.heard(now, Date.now());
   state.room = room;
   state.mine = mine;
+  // Only what this device may see: a recording can be passed on.
+  recordRoom({ ...room, game: seenGame(room, mine) }, mine, hostNow());
   render();
 }
 // Another device's live data for the game on screen (see ctx.live), sent at `when` by the host's clock.
@@ -74,6 +79,7 @@ const inbox = new LiveInbox();
 export function liveIn(seat, data, when) {
   const room = state.room, game = room && room.phase === "game" && mounted && gameById(room.gameId);
   if (!game || !game.view.live || (game.view.latest && !inbox.fresh(seat, when))) return;
+  recordLive(seat, data, when, hostNow());
   game.view.live(seat, data, when);
 }
 
@@ -237,6 +243,7 @@ function renderLobby() {
   if (seating) $("seating").replaceChildren(seatingPicker(mine.map(i => room.seats[i]), render));
   const last = room.last && gameById(room.last.gameId);
   $("review-last").hidden = !(last && last.ai);
+  $("watch-last").hidden = !hasRecording();
   if (last) $("review-last").textContent = t("Review the last game of {game}", { game: last.name });
   const st = room.settings[game.id];
   $("lobby-info").textContent = host ? "" : [game.name, describeSettings(game.settings, st, room.seats.length)].filter(Boolean).join(" · ");
@@ -360,33 +367,23 @@ function settingChip(box, d, st, n, groups, text) {
 
 export function toggleFacing(on = !facingOn()) { setFacingOn(on); render(); }
 
-function swatch(color) { const s = el("span", "swatch"); s.style.background = color; return s; }
-
 // "You" only makes sense when this device drives a single seat; with several it's pass-and-play.
 export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i; }
 
 let mounted = null; // {id} of the game view currently in #stage
 // Another copy of a view was mounted elsewhere (the home screen's preview): mount it afresh next time.
 export function forgetView() { mounted = null; }
+// The game as this device may see it: a guest is sent just that, and the host's tab, which holds all of
+// it, shows its players no more than their share.
+const seenGame = (room = state.room, mine = state.mine) => state.role === "host" ? seenBy(gameById(room.gameId), room.game, mine) : room.game;
 function renderGame() {
-  const room = state.room, g = room.game, game = gameById(room.gameId), mine = state.mine;
+  const room = state.room, g = seenGame(), game = gameById(room.gameId), mine = state.mine;
   const turn = game.turnOf(g), res = game.result(g);
   const viewing = viewedSeat(game, g, turn);
+  const pick = game.pickPlayer && (i => { state.viewing = i === turn ? null : i; render(); });
   $("chips").replaceChildren(...room.seats.map((seat, i) => {
-    const out = g.players && g.players[i] && g.players[i].out;
-    const pick = !!game.pickPlayer;
-    const d = el(pick ? "button" : "div", "chip" + (i === turn && !res ? " turn" : "") + (out ? " out" : "") + (!seat.online && !out ? " off" : "") + (pick && i === viewing ? " viewing" : ""));
-    d.style.setProperty("--c", seat.color);
-    if (pick) { d.type = "button"; d.title = t("Show {name}'s board", { name: seat.name }); d.addEventListener("click", () => { state.viewing = i === turn ? null : i; render(); }); }
-    d.append(swatch(seat.color), el("span", "nm", who(seat.name) + (isYou(i) ? t(" (you)") : "")));
-    if (!seat.online && !out) d.querySelector(".nm").dataset.off = t(" · offline");
-    const voice = voiceBadge(seat);
-    if (voice) d.append(voice);
-    const sc = game.score(g, i);
-    if (sc !== "") d.append(el("span", "ct", sc));
-    const note = game.note && game.note(g, i);
-    if (note) d.append(el("span", "chip-note", note));
-    if (game.clock) { const c = el("span", "clock"); c.dataset.seat = i; d.append(c); }
+    const d = playerChip(game, g, seat, i, { turn, over: !!res, you: isYou, viewing, pick }), voice = voiceBadge(seat);
+    if (voice) d.querySelector(".nm").after(voice);
     return d;
   }));
   renderClocks();
@@ -394,7 +391,7 @@ function renderGame() {
   const strip = $("chips"), chip = strip.children[turn];
   if (chip && !res && (chip.offsetLeft < strip.scrollLeft || chip.offsetLeft + chip.offsetWidth > strip.scrollLeft + strip.clientWidth))
     strip.scrollLeft = chip.offsetLeft - 8;
-  $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length, room.game)].filter(Boolean).join(" · ");
+  $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length, g)].filter(Boolean).join(" · ");
   const ctx = {
     mine, seats: room.seats, you: isYou, viewing, now: hostNow, redraw: render,
     // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
@@ -456,25 +453,12 @@ function viewedSeat(game, g, turn) {
   return state.mine.length ? state.mine[0] : 0;
 }
 
-function fmtClock(ms) {
-  if (ms < 10000) return num(Math.floor(Math.max(0, ms) / 100) / 10, 1);
-  const s = Math.ceil(ms / 1000);
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-}
 // Updates the clock pills in place; main.js calls this a few times a second during timed games.
 export function renderClocks() {
   const room = state.room;
   if (!room || room.phase !== "game") return;
   const game = gameById(room.gameId);
-  if (!game.clock) return;
-  const now = hostNow();
-  for (const c of $("chips").querySelectorAll(".clock")) {
-    const ms = game.clock(room.game, Number(c.dataset.seat), now);
-    c.hidden = ms == null;
-    if (ms == null) continue;
-    c.textContent = fmtClock(ms);
-    c.classList.toggle("low", ms < 10000);
-  }
+  if (game.clock) showClocks($("chips"), game, seenGame(), hostNow());
 }
 
 function renderResult(game, g, res) {
@@ -482,11 +466,10 @@ function renderResult(game, g, res) {
   if (!res) return;
   const seats = state.room.seats, w = res.winners;
   $("result-swatches").replaceChildren(...(w.length ? w : [-1]).map(i => { const s = el("div", "win-blob"); s.style.setProperty("--c", seats[i] ? seats[i].color : "var(--line)"); return s; }));
-  $("result-title").textContent = res.title || (!w.length ? t("Nobody is left.")
-    : w.length === 1 ? (isYou(w[0]) ? t("You win!") : t("{name} wins!", { name: seats[w[0]].name }))
-    : t("{names} tie!", { names: w.map(i => who(seats[i].name)).join(t(" & ")) }));
+  $("result-title").textContent = resultTitle(res, seats, isYou);
   $("result-lines").replaceChildren(...(res.lines || []).map(line => el("li", null, line)));
   $("review-game").hidden = !game.ai || !state.room.history;
+  $("result-recording").hidden = !hasRecording();
   // Spectators follow whoever sends the room back.
   const seated = state.mine.length > 0;
   $("again").hidden = !seated;
@@ -519,7 +502,10 @@ export function askHostLeave(btn) {
 let readUpTo = -1, shownUpTo = -1, toastTimer = 0;
 const lastId = chat => chat.length ? chat[chat.length - 1].id || 0 : 0;
 function renderChat() {
-  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat");
+  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat"), field = $("chat-input");
+  const hush = state.room.phase === "game" ? hushed(gameById(state.room.gameId), state.room.game, state.mine[0] ?? -1) : null;
+  field.disabled = !!hush;
+  field.placeholder = hush || t("Say something");
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   list.replaceChildren(...chat.map(m => {
     const li = el("li");

@@ -20,6 +20,7 @@ import { openFast, sendFast, tryFast } from "./fast.js";
 import { driveAI } from "./ai/driver.js";
 import { AI_NAMES, reviewable } from "./ai/levels.js";
 import { canEndGame } from "./stop.js";
+import { seenBy, hushed, newsFor } from "./seen.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
@@ -39,11 +40,19 @@ function roomFor(conn, room) {
   const game = room.game && !conn.shared && gameById(room.gameId);
   return game && game.shared ? { ...room, game: game.shared.plain(room.game) } : room;
 }
+// The room as the device `token` may see it.
+function sendRoom(c, token, now) {
+  const room = roomFor(c, state.room), mine = hostMine(token), game = gameById(room.gameId);
+  const msg = { t: "room", room: room.game ? { ...room, game: seenBy(game, room.game, mine) } : room, mine };
+  const news = newsFor(game, c.heard, msg);
+  c.heard = news.text;
+  if (news.send) send(c, { ...msg, now });
+}
 export function broadcast() {
   const now = Date.now(), voice = state.room.voice;
   // Voice chat lists only devices that are here now (see voice.js).
   if (voice) for (const t of Object.keys(voice)) if (t !== "host" && !(state.conns.get(t) && state.conns.get(t).open)) delete voice[t];
-  for (const [token, c] of state.conns) if (c.open) send(c, { t: "room", room: roomFor(c, state.room), mine: hostMine(token), now });
+  for (const [token, c] of state.conns) if (c.open) sendRoom(c, token, now);
   save();
   advertise(true);
   report();
@@ -171,8 +180,7 @@ function onHostData(conn, msg, fast = false) {
   } else if (msg.t === "name" && conn.token) {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) renameSeat(msg.seat, String(msg.name || ""));
   } else if (msg.t === "chat" && conn.token) {
-    const seat = room.seats.find(s => s.ctrl === conn.token);
-    addChat(seat ? seat.name : conn.playerName, seat ? seat.color : "", msg.text);
+    chatFrom(conn.token, conn.playerName, msg.text);
   } else if (msg.t === "voice" && conn.token) {
     hostVoice(conn.token, msg.on && typeof msg.peer === "string" ? { peer: msg.peer.slice(0, 64), mic: !!msg.mic, since: Number(msg.since) || 0 } : null);
   } else if (msg.t === "lobby" && conn.token && room.phase === "game") {
@@ -272,7 +280,13 @@ function record(seat, action, after, at) {
   h.steps.push(action ? { seat, action, at } : { seat, state: after });
 }
 
-export function addChat(name, color, text) {
+// Something said by the device `ctrl`; `name` is for somebody watching, who has no seat.
+export function chatFrom(ctrl, name, text) {
+  const room = state.room, i = room.seats.findIndex(s => s.ctrl === ctrl), seat = room.seats[i];
+  if (room.phase === "game" && hushed(gameById(room.gameId), room.game, i)) return;
+  addChat(seat ? seat.name : name, seat ? seat.color : "", text);
+}
+function addChat(name, color, text) {
   text = String(text || "").trim().slice(0, 200);
   if (!text) return;
   const chat = state.room.chat;
