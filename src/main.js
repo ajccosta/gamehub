@@ -83,15 +83,21 @@ $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHos
 for (const id of ["fullscreen", "exit-stage"]) $(id).addEventListener("click", () => toggleFullscreen(stageOption()));
 $("facing-on").addEventListener("change", e => toggleFacing(e.target.checked));
 $("facing-toggle").addEventListener("click", () => toggleFacing());
-// Leaving asks first when others would notice, and always when it's the back button (`ask`), which is easy to hit.
-function askLeave(id, ask) {
+// Leaving asks first when others would notice, and always when given a prompt (`ask`), for controls that are
+// easy to hit. `btn` is what shows the question.
+function askLeave(btn, ask) {
   if (state.role !== "host" || !state.room || state.room.seats.length < 2) {
-    if (ask) confirmTap($(id), t("Leave? Go back again"), leave); else leave();
+    if (ask) confirmTap(btn, ask, leave); else leave();
     return;
   }
-  askHostLeave($(id));
+  askHostLeave(btn);
 }
-for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => askLeave(id));
+for (const id of ["leave-lobby", "leave-game"]) $(id).addEventListener("click", () => askLeave($(id)));
+// The icon and name in the header: back to the home page, leaving the room you're in.
+$("home-link").addEventListener("click", () => {
+  closeSheet();
+  if ($("home").hidden) askLeave($("home-ask"), t("Leave? Tap again")); else scrollTo({ top: 0, behavior: "smooth" });
+});
 $("copy-link").addEventListener("click", async () => {
   const url = location.href.split("#")[0] + "#" + state.room.code;
   try { await navigator.clipboard.writeText(url); $("copy-link").textContent = t("Link copied"); }
@@ -133,7 +139,7 @@ addEventListener("online", () => { if (state.role) { if (peerNeedsHealing()) hea
 
 // The Android app (app.js): what its back button undoes, nearest first, and the links it's opened with.
 const shown = id => () => !$(id).hidden, tap = id => () => $(id).click();
-const leaving = id => () => { $(id).scrollIntoView({ block: "nearest" }); askLeave(id, true); };
+const leaving = id => () => { $(id).scrollIntoView({ block: "nearest" }); askLeave($(id), t("Leave? Go back again")); };
 startApp({
   back: [
     [() => !!document.querySelector("dialog[open]"), () => document.querySelector("dialog[open]").close()],

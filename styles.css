@@ -44,8 +44,16 @@ body {
 #lobby-setup { container-type: inline-size; min-width: 0; }
 #start, #start ~ :not(.end), #lobby > .picker { order: 1; }
 
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.logo { font: 800 30px/1 var(--display); letter-spacing: -0.5px; margin: 0; display: flex; gap: 2px; }
+header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logo { font: 800 30px/1 var(--display); letter-spacing: -0.5px; margin: 0; min-width: 0; }
+.hdr-right { flex-shrink: 0; }
+/* The icon and name lead back to the home page; in a room, #home-ask under them asks first. Where the
+   buttons leave no room for the name, it wraps out of sight and the icon stands alone. */
+#home-link { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .2em; max-width: 100%; height: 1.25em; overflow: hidden; padding: 0; background: none; border-radius: 8px; font: inherit; letter-spacing: inherit; }
+#home-link img { width: 1.25em; height: 1.25em; }
+#home-link b { display: flex; align-items: center; gap: 2px; height: 1.25em; font-weight: inherit; }
+#home-ask { position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; max-width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; }
+#home-ask:empty { display: none; }
 .code-pill { font: 700 14px/1 var(--display); letter-spacing: 2px; color: var(--muted); }
 
 .panel { background: var(--panel); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
@@ -79,7 +87,7 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 .rules b { color: var(--ink); }
 
 #join-code { text-transform: uppercase; letter-spacing: 3px; font-family: var(--display); font-weight: 700; }
-.logo span:nth-child(1) { color: var(--accent); } .logo span:nth-child(2) { color: #e8473f; }
+.logo span:nth-of-type(1) { color: var(--accent); } .logo span:nth-of-type(2) { color: #e8473f; }
 
 /* Game picker */
 .game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
