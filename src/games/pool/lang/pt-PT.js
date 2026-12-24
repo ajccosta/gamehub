@@ -1,23 +1,29 @@
 // Pool in European Portuguese (see src/i18n.js; the words agreed on are in src/lang/pt-PT.md).
 export default {
-  "Pull back, aim, pot: 8-ball, 9-ball or snooker.": "Puxa atrás, aponta e mete: bola 8, bola 9 ou snooker.",
+  "Aim, pull back, pot: 8-ball, 9-ball or snooker.": "Aponta, puxa atrás e mete: bola 8, bola 9 ou snooker.",
 
   // rules
-  "On your turn, <b>press anywhere and pull away from the white</b>: the cue points through it, and the further you pull the harder you hit. A guide shows the first ball you'll touch and where it goes. Let go to strike, or come back to cancel. Tap the little white ball to put <b>follow</b> (top) or <b>draw</b> (bottom) on it.": "Na tua vez, <b>toca em qualquer sítio e puxa para longe da branca</b>: o taco aponta através dela e, quanto mais puxares, mais forte é a tacada. Uma guia mostra a primeira bola em que vais tocar e para onde ela vai. Larga para dar a tacada, ou volta atrás para cancelar. Toca na bolinha branca para lhe dar efeito: em cima, <b>a branca segue em frente</b>; em baixo, <b>volta para trás</b>.",
+  "On your turn, <b>drag on the table to swing the cue</b> round the white, or tap where to point it; the wheel beside the table turns it by a hair. The lines show the first ball you'll touch, which way it goes and which way the white does. Then <b>pull the cue back in the power bar and let go</b> to strike; let go near the top to think again.": "Na tua vez, <b>arrasta o dedo na mesa para rodar o taco</b> à volta da branca, ou toca no sítio para onde queres apontar; a roda ao lado da mesa ajusta a pontaria ao milímetro. As linhas mostram a primeira bola em que vais tocar, para onde ela vai e para onde vai a branca. Depois <b>puxa o taco atrás na barra de força e larga</b> para dar a tacada; larga perto do topo para pensares melhor.",
+  "Tap the small white ball to choose where the cue hits: high makes the white <b>follow</b>, low makes it <b>come back</b>, and the sides change how it leaves the cushions.": "Toca na bolinha branca para escolheres onde o taco bate: em cima, a branca <b>segue em frente</b>; em baixo, <b>volta para trás</b>; dos lados, muda a forma como sai das tabelas.",
   "<b>8-ball</b>: after the break, the first ball you pot makes your group, solids or stripes. Pot all of yours, then the 8. Pot the 8 early, or with a foul, and you lose. <b>9-ball</b>: always hit the lowest ball first; whoever pots the 9 legally wins.": "<b>Bola 8</b>: depois da saída, a primeira bola que meteres decide o teu grupo, lisas ou riscadas. Mete todas as tuas e a seguir a 8. Se meteres a 8 cedo de mais, ou com falta, perdes. <b>Bola 9</b>: toca sempre primeiro na bola de número mais baixo; ganha quem meter a 9 sem falta.",
   "<b>Snooker</b>: pot a red (1 point), then a colour (2–7, put back on its spot), and so on; when the reds are gone, the colours in order. A foul gives your opponent at least 4.": "<b>Snooker</b>: mete uma vermelha (1 ponto), depois uma cor (2 a 7, que volta à sua marca), e assim por diante; quando já não houver vermelhas, as cores por ordem. Uma falta dá pelo menos 4 pontos ao adversário.",
-  "You keep shooting while you pot legally. After a foul (the white in, the wrong ball first, nothing hit, or no ball reaching a cushion) the other player has the white in hand: drag it where they like.": "Continuas a jogar enquanto meteres bolas sem falta. Na bola 8 e na bola 9, depois de uma falta (a branca entrar, tocar primeiro na bola errada, não tocar em nenhuma ou nenhuma bola chegar à tabela), o adversário fica com a branca na mão: arrasta-a para onde quiser. No snooker, só fica com ela se a branca entrar, e coloca-a dentro do D.",
+  "You keep shooting while you pot legally. After a foul (the white in, the wrong ball first, nothing hit, no ball reaching a cushion, a break that neither pots a ball nor sends four to the cushions, or the shot clock running out) the other player has the white in hand: drag it where they like.": "Continuas a jogar enquanto meteres bolas sem falta. Na bola 8 e na bola 9, depois de uma falta (a branca entrar, tocar primeiro na bola errada, não tocar em nenhuma, nenhuma bola chegar à tabela, uma saída que não mete nenhuma bola nem leva quatro às tabelas, ou o tempo acabar), o adversário fica com a branca na mão: arrasta-a para onde quiser. No snooker, só fica com ela se a branca entrar, e coloca-a dentro do D.",
 
   // settings
   "Game": "Jogo",
   "8-ball": "Bola 8",
   "9-ball": "Bola 9",
   "Snooker": "Snooker",
+  "Shot clock": "Tempo por tacada",
+  "{n} seconds": "{n} segundos",
+  "Off": "Sem limite",
+  "{n} s a shot": "{n} s por tacada",
+  "no clock": "sem limite de tempo",
 
   // status and result
   "{game}, {target}: waiting for {name}…": "{game}, {target}: à espera de {name}…",
-  "{game}, {target}: pull back from the white to shoot": "{game}, {target}: puxa para longe da branca e larga",
-  "{game}, {target}: place the white, then pull back from the white to shoot": "{game}, {target}: coloca a branca, depois puxa para longe dela e larga",
+  "{game}, {target}: aim, then pull the cue back and let go": "{game}, {target}: aponta, depois puxa o taco atrás e larga",
+  "{game}, {target}: place the white, aim, then pull the cue back and let go": "{game}, {target}: coloca a branca, aponta, depois puxa o taco atrás e larga",
   "open table": "mesa aberta",
   "pot solids": "meter as lisas",
   "pot stripes": "meter as riscadas",
@@ -59,9 +65,13 @@ export default {
   "the {a} was hit before the {b}": "a {a} foi tocada antes da {b}",
   "{ball} went in": "{ball} entrou",
   "no ball reached a cushion": "nenhuma bola chegou à tabela",
+  "the break was too soft": "a saída foi fraca de mais",
+  "out of time": "acabou o tempo",
 
   // table
-  "Spin: tap the top for follow, the bottom for draw": "Efeito: toca em cima para a branca seguir em frente, em baixo para voltar para trás",
+  "Power: pull the cue down and let go": "Força: puxa o taco para baixo e larga",
+  "Fine aim": "Pontaria fina",
+  "Where the cue hits the white": "Onde o taco bate na branca",
   "Your shot: {target}": "A tua tacada: {target}",
   "{name}'s shot: {target}": "Tacada de {name}: {target}",
   "ball in hand": "bola na mão",
