@@ -12,7 +12,7 @@ import { seenBy } from "../src/seen.js";
 // Games without a table: what plays their sounds instead.
 const OWN = {
   minhocas: "its home run", pool: "pool/play.js", realpool: "pool/real.js", parque: "parque/sounds.js",
-  aldeia: "its own", darts: "darts/sounds.js", desenrasca: "its own", highway: "its own engine",
+  aldeia: "its own", darts: "darts/sounds.js", portals: "portals/sounds.js", desenrasca: "its own", highway: "its own engine",
 };
 // Entries of a table that no `when`, `each` or `frame` sets off: the view names them.
 const VIEW_PLAYS = ["minigolf", "buttonsoccer", "chainpop"];
