@@ -43,7 +43,7 @@ async function playOut(game, g, seats, startedAt) {
 
 test("games with computer players can be watched, the others can't", () => {
   const no = GAMES.filter(g => !canWatch(g)).map(g => g.id);
-  assert.deepEqual(no, ["hive", "aldeia", "rabisco", "desenrasca", "highway"]);
+  assert.deepEqual(no, ["hive", "portals", "aldeia", "rabisco", "desenrasca", "highway"]);
   for (const g of GAMES) if (g.ai && g.watch === undefined) assert.ok(canWatch(g), g.id);
   assert.ok(canWatch({ ai: {} }) && !canWatch({ ai: {}, watch: false }) && !canWatch({}));
 });
