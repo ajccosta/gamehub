@@ -443,6 +443,12 @@ body.stage-only.immersive #exit-stage { display: grid; position: absolute; z-ind
 .rv-summary tr > th:first-child { text-align: left; display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .rv-summary .swatch { width: 16px; height: 16px; }
 .rv-acc { font: 800 18px/1 var(--display); }
+@media (max-width: 760px) {   /* every column has to fit: tighter cells, long names wrap */
+  .rv-summary { font-size: 13px; }
+  .rv-summary th, .rv-summary td { padding: 6px 1px; }
+  .rv-summary tr > th:first-child { padding-left: 6px; overflow-wrap: anywhere; }
+  .rv-summary tr > th:first-child .swatch { flex: none; }
+}
 .rv-moves { position: relative; list-style: none; margin: 0; padding: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; max-height: 40vh; overflow: auto; background: var(--panel); border-radius: 14px; }
 .rv-moves.wide { grid-template-columns: 1fr; }
 .rv-moves.wide .rv-step { flex-wrap: wrap; }
