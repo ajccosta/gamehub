@@ -39,7 +39,7 @@ const sound = (id, ...args) => { if (!ctx.quiet) play(SOUNDS[id], ...args); };
 export const view = {
   latest: true,
   mount(stage, c) {
-    ctx = c; G = null; was = {}; boards = new Map(); minis = ""; watched = null; last = 0; release();
+    ctx = c; G = null; was = {}; boards = new Map(); minis = ""; watched = null; last = 0; others.clear(); release();
     if (!c.quiet) ready();
     root = el("div", "pq");
     root.tabIndex = 0;

@@ -2,11 +2,14 @@
 // From where the worm stands, and for the better levels from a short walk away, it traces a fan of
 // directions and powers without touching the land, plays the most promising to the end on a copy, and
 // keeps the one that hurts the others most and its own side least. The level's error goes on the aim last.
+// The strongest level is another player altogether, expert.js: a level with `think` uses that instead.
 import { nextSeed } from "../bodies.js";
 import { WEAPONS, WEAPON_KEYS } from "./weapons.js";
 import { W, landOf, solid, dice } from "./land.js";
 import { world, wormAt, stroll, trace, use, settle, blast, force, fits, BODY, DIRS, IDLE, LEFT, RIGHT, HOP, STEPS } from "./sim.js";
 import { ammoOf, shotOf, active } from "./rules.js";
+import { think } from "./expert.js";
+import { WEIGHTS } from "./weights.js";
 
 // step: how far apart the directions and powers tried are   walks: whether it moves first
 // full: how many shots are played to the end                a, p: most error on direction (of 1024) and power
@@ -14,6 +17,7 @@ const LEVELS = [
   { id: "easy", name: "Easy", step: [32, 12], fuses: [3], walks: false, full: 5, a: 44, p: 14 },
   { id: "medium", name: "Medium", def: true, step: [22, 9], fuses: [2, 4], walks: false, full: 8, a: 15, p: 5 },
   { id: "hard", name: "Hard", step: [16, 7], fuses: [1, 3, 5], walks: true, full: 14, a: 2, p: 1 },
+  { id: "max", name: "Strongest", think: (g, seat) => think(g, seat, WEIGHTS) },
 ];
 // The hover preview's (demo.js): quick, and a fair shot.
 export const DEMO = { step: [32, 12], fuses: [3], walks: false, full: 4, a: 8, p: 3 };
@@ -141,4 +145,5 @@ function away(g, seat, rand) {
   return null;
 }
 
-export const ai = { levels: LEVELS, decide: (g, seat, level) => seat === g.turn && !g.done ? choose(g, seat, LEVELS.find(l => l.id === level) || LEVELS[1]) : null };
+const play = (g, seat, lv) => lv.think ? lv.think(g, seat) : choose(g, seat, lv);
+export const ai = { levels: LEVELS, decide: (g, seat, level) => seat === g.turn && !g.done ? play(g, seat, LEVELS.find(l => l.id === level) || LEVELS[1]) : null };

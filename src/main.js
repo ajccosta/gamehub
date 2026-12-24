@@ -16,6 +16,9 @@ import { onSheet, openSheet, closeSheet, sheetOpen } from "./sheets.js";
 import { startApp, offerApp } from "./app.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
 import { openReview } from "./review.js";
+import { openPlayer } from "./recording/player.js";
+import { lastRecording } from "./recording/recorder.js";
+import "./recording/list.js";
 import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
@@ -95,6 +98,8 @@ $("review-game").addEventListener("click", () => {
   openReview({ gameId: room.gameId, seats: room.seats.map(s => ({ name: s.name, color: s.color })), history: room.history });
 });
 $("review-last").addEventListener("click", () => openReview(state.room.last));
+for (const [id, save] of [["watch-game", false], ["save-game", true], ["watch-last", false]])
+  $(id).addEventListener("click", async () => openPlayer({ card: await lastRecording() }, { save }));
 $("local-name").addEventListener("keydown", e => { if (e.key === "Enter") $("add-local").click(); });
 $("start").addEventListener("click", startGame);
 $("public-on").addEventListener("change", e => setPublic(e.target.checked));
@@ -166,6 +171,7 @@ startApp({
     [() => !!document.querySelector("dialog[open]"), () => document.querySelector("dialog[open]").close()],
     [() => sheetOpen(), closeSheet],
     [isFullscreen, () => toggleFullscreen()],
+    [shown("player-view"), tap("player-close")],
     [shown("review"), tap("rv-close")],
     [shown("result"), tap("close-result")],
     [shown("game"), leaving("leave-game")],

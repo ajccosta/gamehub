@@ -61,3 +61,16 @@
 .pl-hand { stroke-dasharray: 1.6 1.6; stroke-opacity: .7; }
 .pl-call { stroke-width: .7; stroke-opacity: .4; stroke-dasharray: 2 2; }
 .pl-call.on { stroke: #ffd34d; stroke-width: 1.1; stroke-opacity: 1; stroke-dasharray: none; }
+
+/* Standing at it (Real Pool): the picture takes all the width, its lines are in pixels, and until you get
+   down the cue isn't yours to pull */
+.pl.walk { --ratio: 9; }
+.pl-room { position: relative; overflow: hidden; border-radius: 10px; cursor: grab; }
+.pl-room svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; stroke-width: .7; stroke-linejoin: round; }
+.pl-room .pl-guide { stroke-width: 1.8; }
+.pl-room .pl-guide .bad { stroke-width: 2.6; }
+.pl-room .pl-hand { stroke-dasharray: 5 5; }
+.pl-room .pl-call { stroke-width: 2; stroke-dasharray: 6 6; stroke-opacity: .6; }
+.pl-room .pl-call.on { stroke-width: 3.2; stroke-dasharray: none; stroke-opacity: 1; }
+.pl-knee { position: absolute; right: 10px; top: 10px; }
+.pl.stand :is(.pl-power, .pl-wheel) { opacity: .45; pointer-events: none; }
