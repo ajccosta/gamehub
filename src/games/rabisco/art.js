@@ -1,5 +1,5 @@
-// Rabisco's pictures, flat shapes on a 24×24 grid: the drawer's tools, one entry each, used by the tool
-// buttons, the rules and the card icon alike.
+// Rabisco's pictures, flat shapes on a 24×24 grid: the drawer's tools and the paper's other
+// buttons, one entry each, used by the buttons, the rules and the card icon alike.
 import { PALETTE } from "./ink.js";
 import { scope } from "../../i18n.js";
 
@@ -12,6 +12,9 @@ export const TOOLS = {
   eraser: { name: msg("Eraser"), art: `<path d="M9 20l-6-6 5-5 6 6-5 5z" fill="#f283b6"/><path d="M8 9l6-6 7 7-7 5z" fill="${BLUE}"/><path d="M9 19h12v2H9z" fill="${GREY}"/>` },
   undo: { name: msg("Undo"), art: `<path d="M9 3v4h5a6.5 6.5 0 0 1 0 13H6v-3h8a3.5 3.5 0 0 0 0-7H9v4L2 8.5z" fill="currentColor"/>` },
   clear: { name: msg("Clear"), art: `<path d="M9 2h6v2h5v3H4V4h5z" fill="${RED}"/><path d="M5 8h14l-1 14H6z" fill="${GREY}"/><path d="M9 11h2v8H9zM13 11h2v8h-2z" fill="#fff"/>` },
+  // the buttons on a finished drawing (album.js)
+  save: { name: msg("Save this drawing"), art: `<path d="M10 3h4v7h4l-6 7-6-7h4z" fill="${BLUE}"/><path d="M3 15h3v4h12v-4h3v7H3z" fill="${GREY}"/>` },
+  album: { name: msg("All the drawings"), art: `<path d="M7 2h15v13H7z" fill="${GREY}"/><path d="M2 7h16v15H2z" fill="${INK}"/><path d="M4 9h12v11H4z" fill="#fff"/><path d="M5 19l4-6 3 4 1.5-2 2.5 4z" fill="${BLUE}"/><circle cx="13" cy="12" r="1.6" fill="${YELLOW}"/>` },
 };
 const svg = (inner, box = 24) => `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true">${inner}</svg>`;
 export const tool = id => svg(TOOLS[id].art);

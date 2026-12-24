@@ -68,5 +68,13 @@ export default {
   "Clear": "Limpar",
   "Colour {n}": "Cor {n}",
   "Width {n}": "Espessura {n}",
+  "Save this drawing": "Guardar este desenho",
+  "All the drawings": "Todos os desenhos",
+  "Drawings": "Desenhos",
+  "Close": "Fechar",
+  "Tap a drawing to save it.": "Toca num desenho para o guardares.",
+  "Save “{word}”": "Guardar «{word}»",
+  "Saved": "Guardado",
+  "The picture couldn't be saved.": "Não foi possível guardar a imagem.",
   "The paper is full: undo or clear to draw more.": "A folha está cheia: anula ou limpa para desenhares mais.",
 };

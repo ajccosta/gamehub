@@ -19,6 +19,8 @@ final class Bridge {
   @JavascriptInterface public void awake(boolean on) { app.runOnUiThread(() -> app.keepAwake(on)); }
   /** Whether the player is in a room, which then stays connected with the app off the screen. */
   @JavascriptInterface public void room(boolean on) { app.runOnUiThread(() -> app.inRoom(on)); }
+  /** Puts a PNG, in base64, in the phone's gallery. False if it couldn't. */
+  @JavascriptInterface public boolean picture(String name, String png) { return Gallery.save(app, name, png); }
   /** The page's background, as CSS writes a computed colour: "rgb(20, 23, 34)". */
   @JavascriptInterface public void paint(String rgb) { app.runOnUiThread(() -> app.paint(rgb)); }
 }

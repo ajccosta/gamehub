@@ -135,6 +135,7 @@ const shown = id => () => !$(id).hidden, tap = id => () => $(id).click();
 const leaving = id => () => { $(id).scrollIntoView({ block: "nearest" }); askLeave(id, true); };
 startApp({
   back: [
+    [() => !!document.querySelector("dialog[open]"), () => document.querySelector("dialog[open]").close()],
     [() => sheetOpen(), closeSheet],
     [isFullscreen, () => toggleFullscreen()],
     [shown("review"), tap("rv-close")],

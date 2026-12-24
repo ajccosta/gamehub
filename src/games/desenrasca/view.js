@@ -23,7 +23,7 @@ export const view = {
   keep: true,   // the stroke being drawn outlives a change of language: render changes the texts
   mount(stage, c) {
     ctx = c; G = null; drawn = {};
-    paper = makePaper();
+    paper = makePaper(g => g.past ? g.past.word : g.done && g.turn >= 0 ? wordOf(g) : "");
     root = el("div", "dr");
     ui = { top: el("div", "dr-top ui-scale"), time: el("b", "dr-time"), mid: el("div", "dr-mid"), round: el("span", "dr-round"),
       side: el("div", "dr-side"), panel: el("div", "dr-panel ui-scale"), cover: el("div", "dr-cover"), count: el("b", "dr-count") };
