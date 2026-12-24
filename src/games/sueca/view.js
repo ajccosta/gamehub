@@ -4,6 +4,7 @@
 // A finished trick stays on the table a moment before it goes to the winner (busy() meanwhile), and
 // the last trick of a hand a little longer, with the hand's result over it. A round dealt again says so
 // before anyone leads.
+import { allAutomatic } from "../../watch.js";
 import { legal, teamOf, SEATS, TOTAL } from "./rules.js";
 import { cardSvg, backSvg } from "./art.js";
 import { el } from "../../utils.js";
@@ -71,8 +72,8 @@ export const view = {
 
 // Whose view the table is drawn from: this device's seat; a spectator sees it from seat 0.
 const bottomSeat = () => ctx.mine.length ? ctx.mine[0] : 0;
-// The home screen's preview has no player of its own: it shows the bottom hand face up to show off.
-const peek = () => ctx.seats.length > 0 && ctx.seats.every(s => s.ctrl === "demo");
+// Nobody plays here (the home screen's preview, a watched game): every hand lies face up.
+const peek = () => allAutomatic(ctx.seats);
 const name = i => ctx.you(i) ? t("You") : who(g.players[i].name);
 
 function card(c, cls = "") {
@@ -106,10 +107,10 @@ function draw() {
     const p = place(s), seat = el("div", `sc-seat ${p}` + (s === turn ? " turn" : "") + (g.players[s].out ? " out" : ""));
     seat.style.setProperty("--c", (ctx.seats[s] && ctx.seats[s].color) || g.players[s].color);
     seat.append(el("span", "sc-name", s === g.dealer ? t("{name} · deals", { name: name(s) }) : name(s)));
-    // The others' cards, face down: a fan as long as the hand.
+    // The others' cards, face down unless nobody plays: a fan as long as the hand.
     if (p !== "bottom" && g.hands[s].length) {
-      const fan = el("div", "sc-fan");
-      fan.append(...g.hands[s].map(() => card(null, "tiny")));
+      const open = peek(), fan = el("div", "sc-fan" + (open ? " open" : ""));
+      fan.append(...g.hands[s].map(c => card(open ? c : null, "tiny")));
       seat.append(fan);
     }
     table.append(seat);

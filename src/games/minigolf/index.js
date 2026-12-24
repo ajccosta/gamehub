@@ -17,6 +17,7 @@ export default {
   icon,
   tagline: "Putt round walls, sand, water and moving bars.",
   minPlayers: 1,
+  watch: "own",
   maxPlayers: rules.MAX_PLAYERS,
   css: new URL("./style.css", import.meta.url).href,
   rules: [

@@ -1,6 +1,7 @@
 // Open rooms: the list on the home screen, kept by the matchmaking server (relay/matchmaker-server.cjs).
 // A host lists its room there while it's public; a private room is only found by its code. Whether this
 // device's rooms are public is remembered in IndexedDB.
+import { people } from "./watch.js";
 import { serverURL, peerToken } from "./net.js";
 import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
@@ -27,8 +28,8 @@ function listing(now) {
   if (!isPublic || state.role !== "host" || !room || state.handover || now - activeAt > IDLE) return null;
   const game = gameById(room.gameId);
   if (room.phase === "game" && room.game && game.result(room.game)) return null;
-  const hostSeat = room.seats.find(s => s.ctrl === "host");
-  return { code: room.code, game: game.id, host: hostSeat ? hostSeat.name : "", players: room.seats.filter(s => !s.left).length,
+  const here = people(room), hostSeat = here.find(s => s.ctrl === "host");
+  return { code: room.code, game: game.id, host: hostSeat ? hostSeat.name : "", players: here.filter(s => !s.left).length,
     max: game.maxPlayers, phase: room.phase };
 }
 

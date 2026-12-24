@@ -5,8 +5,8 @@ import { state } from "../state.js";
 import { gameById } from "../games/index.js";
 import { hostAct } from "../host.js";
 import { think } from "./client.js";
+import { moveWait } from "../watch.js";
 
-const MIN_WAIT = 700;   // ms between a move landing and a computer answering it
 let thinking = null;    // the game state a computer is answering, while it thinks
 let answering = null;   // the game state computers off their turn are answering (a trade offer), while they wait
 
@@ -21,7 +21,7 @@ export function driveAI() {
     const still = () => thinking === job && state.room === room && room.game === g;
     const go = () => {
       if (!still()) return;
-      if (Date.now() - t0 < MIN_WAIT || (game.view.busy && game.view.busy())) { setTimeout(go, 100); return; }
+      if (Date.now() - t0 < moveWait(room) || (game.view.busy && game.view.busy())) { setTimeout(go, 100); return; }
       thinking = null;
       if (r.action) hostAct(turn, r.action);
     };
@@ -42,5 +42,5 @@ function answerOffers(room, game, g) {
     if (answering !== g) return;
     answering = null;
     if (state.room === room && room.game === g && action) hostAct(i, action);
-  }, Math.max(0, MIN_WAIT - (Date.now() - t0))), e => { console.error("computer player", e); if (answering === g) answering = null; });
+  }, Math.max(0, moveWait(room) - (Date.now() - t0))), e => { console.error("computer player", e); if (answering === g) answering = null; });
 }
