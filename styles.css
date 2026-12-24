@@ -93,6 +93,8 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 .game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .gc-category { grid-column: 1 / -1; margin: 8px 0 -2px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .gc-category:first-child { margin-top: 0; }
+.gc-sub { grid-column: 1 / -1; margin: 4px 0 -4px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.gc-category + .gc-sub { margin-top: 0; }
 .game-card {
   position: relative;
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 2px;
@@ -195,6 +197,8 @@ button.t-game:disabled { cursor: default; }
 .ghost-chip { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 8px 24px rgb(0 0 0 / .3); cursor: grabbing; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; text-transform: none; letter-spacing: normal; }
 .check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.seat-level, .speed select { width: auto; padding: 4px 8px; }
+.game-foot .speed { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
 .tag { white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .settings select { width: 100%; }
@@ -308,7 +312,7 @@ body:not(.in-game) #app > *, body.in-game :is(header, .banner, .chips, #info, .s
 .hdr-right { display: flex; align-items: center; gap: 10px; }
 button.icon { padding: 6px; width: 36px; height: 36px; display: grid; place-items: center; }
 button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* A phone's header holds up to seven buttons (with a voice call on): a smaller logo, no room code (the
+/* A phone's header holds up to eight buttons (with a voice call on): a smaller logo, no room code (the
    lobby shows it), an icon for signing in, and the buttons a little closer. */
 @media (max-width: 480px) {
   header { gap: 8px; }

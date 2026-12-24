@@ -21,7 +21,8 @@ const SKILL_SUMMARIES = [msg("gentle computer"), msg("steady computer"), msg("sh
 
 export const SETTINGS = [
   { key: "holes", label: "Course", def: 9, options: () => COURSES.map(v => [v, t("{v} holes", { v })]), summary: v => t("{v} holes", { v }) },
-  { key: "cpus", label: "Computer players", def: 1, options: n => Array.from({ length: Math.max(1, MAX_PLAYERS - n + 1) }, (_, i) => [i, i ? String(i) : t("None")]),
+  { key: "cpus", label: "Computer players", def: 1, // (nobody playing: enough computers for a match)
+    options: n => Array.from({ length: Math.max(1, MAX_PLAYERS - n + 1) }, (_, i) => [i, i ? String(i) : t("None")]).slice(n ? 0 : 2),
     summary: v => v ? t("{v} {v|computer|computers}", { v }) : "" },
   { key: "skill", label: "Computer", def: 1, options: () => SKILLS.map(([name], i) => [i, tr(name)]), summary: v => tr(SKILL_SUMMARIES[v]), hidden: st => !Number(st.cpus) },
 ];
@@ -33,7 +34,7 @@ const tee = h => ({ x: HOLES[h].tee[0], y: HOLES[h].tee[1], n: 0, done: false, i
 
 export function newGame(players, settings, now) {
   const len = COURSES.includes(settings.holes) ? settings.holes : 9;
-  const cpus = Math.max(0, Math.min(MAX_PLAYERS - players.length, settings.cpus | 0));
+  const cpus = Math.max(players.length ? 0 : 2, Math.min(MAX_PLAYERS - players.length, settings.cpus | 0));
   const all = [...players.map(p => ({ ...p })), ...Array.from({ length: cpus }, (_, i) => ({ name: `Computer ${cpus > 1 ? i + 1 : ""}`.trim(), color: COLORS.computer[i], cpu: true }))];
   const holes = course(len);
   return {

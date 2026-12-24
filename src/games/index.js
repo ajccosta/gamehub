@@ -4,9 +4,11 @@
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
 //   category: an id from CATEGORIES (below), the heading its card sits under
+//   sub: an id from that category's `subs`, the smaller heading inside it (optional: the first one)
 //   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
-//   css: URL of the game's stylesheet (optional)
+//   css: URL of the game's stylesheet (optional). They all load together, so its classes start with a
+//     prefix no other game uses (test/styles.test.mjs)
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st, g?), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
@@ -75,6 +77,9 @@
 //     own controls.
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
+//   watch: people can "Just watch" any game with `ai`, computers in every seat (src/watch.js). `false`: not
+//     this one. "own": the game has no `ai` seats but plays the places nobody took itself, so it is watched
+//     by starting it with no players at all (newGame([], …) must work, and turnOf then stays -1)
 //   recording: how the game is recorded and watched again (src/recording/). Without it a game is covered
 //     as long as its view draws from the state and ctx.now(). `false`: it can't be, so nothing is kept.
 //     Else {v?, mine?, waits?}:
@@ -144,6 +149,8 @@ import snakes from "./snakes/index.js";
 import airhockey from "./airhockey/index.js";
 import touchhockey from "./touchhockey/index.js";
 import pool from "./pool/index.js";
+import realpool from "./realpool/index.js";
+import darts from "./darts/index.js";
 import soccer, { buttonSoccer } from "./soccer/index.js";
 import azulem from "./azulem/index.js";
 import cantanhede from "./cantanhede/index.js";
@@ -166,21 +173,27 @@ import parque from "./parque/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, darts, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
 for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
 if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = css;
   document.head.append(link);
 }
-// The headings the game cards are grouped under, in this order. A new category is one entry here.
+// The headings the game cards are grouped under, in this order. A new category is one entry here. One
+// with `subs` has smaller headings inside it: a game names its own in `sub`, or sits under the first.
 export const CATEGORIES = [
   { id: "board", name: "Board and strategy" },
   { id: "cards", name: "Cards" },
   { id: "dice", name: "Dice and luck" },
-  { id: "action", name: "Action" },
+  { id: "action", name: "Action", subs: [{ id: "2d", name: "2D and 2.5D" }, { id: "3d", name: "3D" }] },
   { id: "together", name: "Together and hidden roles" },
 ];
+// The headings with something under them: [{name, groups: [{name?, games}]}].
+export const byCategory = games => CATEGORIES.map(c => {
+  const own = games.filter(g => g.category === c.id), subs = c.subs || [{}];
+  return { name: c.name, groups: subs.map(s => ({ name: s.name, games: c.subs ? own.filter(g => (g.sub || subs[0].id) === s.id) : own })).filter(s => s.games.length) };
+}).filter(c => c.groups.length);
 // How many days a game's card says "New!", from the day in its `added`.
 export const NEW_DAYS = 5;
 export const isNew = (g, now = Date.now()) => !!g.added && now < Date.parse(g.added) + NEW_DAYS * 864e5;

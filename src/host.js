@@ -18,9 +18,10 @@ import { advertise, relist, unlist } from "./lobbies.js";
 import { myPid, reportResult } from "./profile.js";
 import { openFast, sendFast, tryFast } from "./fast.js";
 import { driveAI } from "./ai/driver.js";
-import { AI_NAMES, reviewable } from "./ai/levels.js";
+import { AI_NAMES, reviewable, brainsOf, defaultLevel } from "./ai/levels.js";
 import { canEndGame } from "./stop.js";
 import { seenBy, hushed, newsFor } from "./seen.js";
+import { canWatch, fewestSeats, isWatched, people, watchSeats } from "./watch.js";
 
 const CHAT_KEEP = 60;
 const LOBBY_GRACE = 45000;           // an offline player keeps their lobby seat this long
@@ -59,9 +60,9 @@ export function broadcast() {
   receive(state.room, hostMine(null), now);
   driveAI();
 }
-// A finished game goes to the server once (profile.js), for ratings and tournaments.
+// A finished game goes to the server once (profile.js), for ratings and tournaments. One that was only watched counts for nothing.
 function report() {
-  const room = state.room, game = room.phase === "game" && !room.reported && room.game && gameById(room.gameId);
+  const room = state.room, game = room.phase === "game" && !room.reported && !isWatched(room) && room.game && gameById(room.gameId);
   const res = game && game.result(room.game);
   if (!res) return;
   room.reported = true;
@@ -83,7 +84,7 @@ export function resumeHost() {
   state.role = "host";
   state.room = saved.room;
   state.localCounter = saved.localCounter || 0;
-  for (const s of state.room.seats) if (isRemote(s)) { s.online = false; if (state.room.phase === "lobby") graceDrop(s.ctrl); }
+  for (const s of people(state.room)) if (isRemote(s)) { s.online = false; if (state.room.phase === "lobby") graceDrop(s.ctrl); }
   broadcast();
   openHost(true);
   return true;
@@ -166,10 +167,10 @@ function onHostData(conn, msg, fast = false) {
     state.conns.set(token, conn);
     clearTimeout(state.dropTimers.get(token));
     state.dropTimers.delete(token);
-    const seat = room.seats.find(s => s.ctrl === token);
+    const here = people(room), seat = here.find(s => s.ctrl === token);
     if (seat) { seat.online = true; if (room.phase === "lobby") { seat.name = name; seat.pid = pid; } }
-    else if (room.phase === "lobby" && room.seats.length < gameById(room.gameId).maxPlayers) {
-      room.seats.push({ name, color: "", ctrl: token, online: true, pid }); recolor();
+    else if (room.phase === "lobby" && here.length < gameById(room.gameId).maxPlayers) {
+      here.push({ name, color: "", ctrl: token, online: true, pid }); recolor();
     }
     broadcast();
   } else if (msg.t === "act" && conn.token && room.phase === "game") {
@@ -205,7 +206,7 @@ export function hostVoice(token, v) {
 function onHostClose(conn) {
   if (!conn.token || state.conns.get(conn.token) !== conn) return;
   state.conns.delete(conn.token);
-  const seat = state.room.seats.find(s => s.ctrl === conn.token);
+  const seat = people(state.room).find(s => s.ctrl === conn.token);
   if (!seat) return;
   seat.online = false;
   if (state.room.phase === "lobby") graceDrop(conn.token);
@@ -215,7 +216,7 @@ function graceDrop(token) {
   clearTimeout(state.dropTimers.get(token));
   state.dropTimers.set(token, setTimeout(() => {
     state.dropTimers.delete(token);
-    const seat = state.room && state.room.seats.find(s => s.ctrl === token);
+    const seat = state.room && people(state.room).find(s => s.ctrl === token);
     if (seat && !seat.online && state.room.phase === "lobby") dropSeat(token);
   }, LOBBY_GRACE));
 }
@@ -234,7 +235,8 @@ export function hostHeartbeat() {
 }
 
 export function dropSeat(ctrl) {
-  const room = state.room;
+  const room = state.room, watcher = (room.parked || []).findIndex(s => s.ctrl === ctrl);
+  if (watcher >= 0) { room.parked.splice(watcher, 1); broadcast(); return; }
   const i = room.seats.findIndex(s => s.ctrl === ctrl);
   if (i < 0) return;
   if (room.phase === "lobby") { room.seats.splice(i, 1); recolor(); broadcast(); }
@@ -301,10 +303,39 @@ export function pickGame(id) {
   const room = state.room, game = gameById(id);
   room.gameId = game.id;
   room.settings[game.id] = readSettings(game.settings, room.settings[game.id]);
+  if (isWatched(room)) { seatWatched(canWatch(game)); return; }
   // Only games with an `ai` hook can seat computers.
   if (!game.ai && room.seats.some(isAI)) { room.seats = room.seats.filter(s => !isAI(s)); recolor(); }
   broadcast();
 }
+
+// "Just watch" (watch.js): the people here get up and computers take the seats, or they sit down again.
+export function setWatching(on) {
+  const room = state.room;
+  if (room.phase === "lobby" && on !== isWatched(room) && (!on || canWatch(gameById(room.gameId)) && !room.match)) seatWatched(on);
+}
+function seatWatched(on) {
+  const room = state.room, game = gameById(room.gameId), here = people(room).filter(s => !isAI(s));
+  if (on) {
+    room.parked = here;
+    room.seats = [];
+    fitSettings(game, room.settings[game.id]);
+    while (room.seats.length < watchSeats(game)) pushAISeat(defaultLevel(game.ai).id, brainsOf(game.ai).at(-1).id);
+  } else {
+    room.seats = here;
+    delete room.parked;
+  }
+  recolor();
+  broadcast();
+}
+// A setting whose options go by the number of players may have lost its value: it takes the first one left.
+function fitSettings(game, st) {
+  for (const d of game.settings) {
+    const opts = d.options(watchSeats(game));
+    if (opts.length && !opts.some(([v]) => v === st[d.key])) st[d.key] = opts[0][0];
+  }
+}
+export function setSpeed(id) { state.room.speed = id; broadcast(); }
 
 export function setSetting(key, value) {
   state.room.settings[state.room.gameId][key] = value;
@@ -327,7 +358,7 @@ export const sharesDevice = (room, game) => !!game.onePerDevice && room.seats.so
 
 export function startGame() {
   const room = state.room, game = gameById(room.gameId);
-  if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers || sharesDevice(room, game) || lacksTeam(room)) return;
+  if (room.seats.length < fewestSeats(room, game) || room.seats.length > game.maxPlayers || sharesDevice(room, game) || lacksTeam(room)) return;
   room.phase = "game";
   // Games that need every seat taken fill the empty ones with computers, until back in the lobby.
   if (game.fillSeats && game.ai) while (room.seats.length < game.maxPlayers) pushAISeat("hard", "heuristic", true);
@@ -346,9 +377,10 @@ export function backToLobby() {
   if (room.phase !== "game") return;
   const played = room.seats.map(s => ({ name: s.name, color: s.color }));
   room.seats = room.seats.filter(s => !s.left && !s.fill);
-  for (const s of room.seats) if (!s.online) graceDrop(s.ctrl);
+  const here = people(room);
+  for (const s of here) if (!s.online) graceDrop(s.ctrl);
   // Spectators who arrived mid-game get a seat for the next one.
-  for (const [token, c] of state.conns) if (c.open && !room.seats.some(s => s.ctrl === token)) room.seats.push({ name: c.playerName, color: "", ctrl: token, online: true, pid: c.pid });
+  for (const [token, c] of state.conns) if (c.open && !here.some(s => s.ctrl === token)) here.push({ name: c.playerName, color: "", ctrl: token, online: true, pid: c.pid });
   recolor();
   // The game just played stays reviewable from the lobby until the next one ends.
   if (room.history) room.last = { gameId: room.gameId, seats: played, history: room.history };
@@ -383,6 +415,12 @@ export function addAIPlayer(level, brain) {
   recolor();
   broadcast();
 }
+export function setAILevel(i, level) {
+  const { phase, seats } = state.room;
+  if (phase !== "lobby" || !seats[i] || !seats[i].ai) return;
+  seats[i].ai.level = level;
+  broadcast();
+}
 // `fill`: put there by startGame for a game with fillSeats, and gone again in the lobby.
 function pushAISeat(level, brain, fill = false) {
   const room = state.room, taken = new Set(room.seats.map(s => s.name));
@@ -414,13 +452,13 @@ export function closeRoom() {
 export const canHost = s => isRemote(s) && !s.left && !!state.conns.get(s.ctrl) && state.conns.get(s.ctrl).open;
 
 export function handOver(token, staying) {
-  const room = state.room, c = state.conns.get(token), seat = room.seats.find(s => s.ctrl === token);
+  const room = state.room, c = state.conns.get(token), seat = people(room).find(s => s.ctrl === token);
   if (state.handover || !seat || !canHost(seat)) return;
   // Leaving takes this device's players with it, as if each had left.
-  if (!staying) for (const ctrl of room.seats.filter(s => !isRemote(s) && !isAI(s)).map(s => s.ctrl)) dropSeat(ctrl);
+  if (!staying) for (const ctrl of people(room).filter(s => !isRemote(s) && !isAI(s)).map(s => s.ctrl)) dropSeat(ctrl);
   const handed = JSON.parse(JSON.stringify(room));
   delete handed.voice;  // every device announces itself again to the new host
-  for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
+  for (const s of [...handed.seats, ...handed.parked || []]) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
   send(c, { t: "handover", room: roomFor(c, handed) });
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
   state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };
@@ -431,7 +469,7 @@ export function handOver(token, staying) {
 
 // Leaving hands the room to a random player who's connected, and closes it only when there's nobody.
 export function hostLeave() {
-  const heirs = state.room.seats.filter(canHost);
+  const heirs = people(state.room).filter(canHost);
   if (!heirs.length) leave();
   else handOver(heirs[Math.floor(Math.random() * heirs.length)].ctrl, false);
 }
@@ -470,7 +508,7 @@ export function takeRoom(room) {
   state.hostOpened = true;
   state.nextHost = null;
   setLost(null);
-  for (const s of room.seats) if (isRemote(s)) { s.online = false; if (room.phase === "lobby") graceDrop(s.ctrl); }
+  for (const s of people(room)) if (isRemote(s)) { s.online = false; if (room.phase === "lobby") graceDrop(s.ctrl); }
   broadcast();
   openHost(true);
 }

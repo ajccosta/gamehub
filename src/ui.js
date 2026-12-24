@@ -1,6 +1,6 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
-import { GAMES, CATEGORIES, gameById, isNew } from "./games/index.js";
+import { GAMES, byCategory, gameById, isNew } from "./games/index.js";
 import { PRIVATE } from "./private/games.js";
 import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
@@ -10,11 +10,12 @@ import { state } from "./state.js";
 import { dealTeams } from "./teams.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam, setAILevel } from "./host.js";
+import { canWatch, isWatched, ownComputers, fewestSeats, people, SPEEDS, speedOf, hasSpeed } from "./watch.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
-import { endButton } from "./stop.js";
+import { canEndGame, endButton } from "./stop.js";
 import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
@@ -98,10 +99,8 @@ export function render() {
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host
 // switches the room's game with them.
 function gameCards(box, selected, onPick, interactive = true, preview = false) {
-  box.replaceChildren(...CATEGORIES.flatMap(c => {
-    const games = [...GAMES, ...PRIVATE].filter(g => g.category === c.id);
-    return games.length ? [el("h3", "gc-category", t(c.name)), ...games.map(card)] : [];
-  }));
+  box.replaceChildren(...byCategory([...GAMES, ...PRIVATE]).flatMap(c => [el("h3", "gc-category", t(c.name)),
+    ...c.groups.flatMap(s => [...(s.name ? [el("h4", "gc-sub", t(s.name))] : []), ...s.games.map(card)])]));
   function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id, b)); b.setAttribute("aria-pressed", g.id === selected); }
@@ -123,7 +122,8 @@ onLanguage(() => {
   for (const id in said) say(id, said[id]);
   const room = state.room, game = room && room.phase === "game" && gameById(room.gameId);
   if (!game || !game.view.keep) forgetView();
-  if (room) render(); else { renderHome(); watchRooms(); }
+  renderHome(); // in a room too: it's what they come back to
+  if (room) render(); else watchRooms();
 });
 
 export function pickHome(id) { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }
@@ -136,6 +136,7 @@ export function renderHome() {
   lockBox($("private"), picked.lock ? picked : null, () => { $("create").hidden = !ready(picked); });
   $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai;
+  $("watch-ai").hidden = !canWatch(picked);
   $("invited").hidden = waiting() !== picked.id;
   $("invited").textContent = t("A friend invited you to {game}.", { game: picked.name });
   $("home-rules-title").textContent = t("How to play {game}", { game: picked.name });
@@ -204,17 +205,23 @@ function renderLobby() {
   gameCards($("lobby-games"), game.id, pickGame, host);
   $("lobby-rules-title").textContent = t("How to play {game}", { game: game.name });
   rulesList($("lobby-rules"), game);
-  $("seat-count").textContent = t("Players ({n}/{max})", { n: room.seats.length, max: game.maxPlayers });
+  const watched = isWatched(room), own = watched && ownComputers(game);
+  $("seat-count").textContent = own ? t("Players") : t("Players ({n}/{max})", { n: room.seats.length, max: game.maxPlayers });
+  $("watch-row").hidden = !host || !!room.match || !canWatch(game);
+  $("watch-on").checked = watched;
+  $("watch-own").hidden = !own;
   const nTeams = teamsIn(room), teams = nTeams ? dealTeams(room.seats, nTeams) : [];
   // Redrawing the seats mustn't lose a name someone is halfway through typing.
   const typing = document.activeElement && document.activeElement.dataset.rename;
   const typed = typing && { value: document.activeElement.value, at: document.activeElement.selectionStart };
-  $("seats").replaceChildren(...room.seats.map((s, i) => {
+  // Whoever is only watching is listed after the computers, when there's more than the host.
+  const watchers = watched && room.parked.length > 1 ? room.parked : [];
+  $("seats").replaceChildren(...[...room.seats, ...watchers].map((s, i) => {
     const li = el("li", "seat");
     const host_ = s.ctrl === "host";
-    const tag = s.ai ? computerTag(game, s.ai) : !s.online ? t("offline") : !mine.includes(i) ? (host_ ? t("host") : "") : s.ctrl.startsWith("local-") ? t("this device") : host_ ? t("you · host") : t("you");
-    li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", who(s.name)), el("span", "tag" + (s.online ? "" : " off"), tag));
-    if (nTeams) {
+    const tag = s.ai ? computerTag(game, s.ai) : watchers.includes(s) && s.online ? t("watching") : !s.online ? t("offline") : !mine.includes(i) ? (host_ ? t("host") : "") : s.ctrl.startsWith("local-") ? t("this device") : host_ ? t("you · host") : t("you");
+    li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", who(s.name)), s.ai && host && watched ? levelPick(game, s.ai.level, level => setAILevel(i, level)) : el("span", "tag" + (s.online ? "" : " off"), tag));
+    if (nTeams && i < room.seats.length) {
       const team = el(host ? "button" : "span", host ? "ghost small" : "tag", t("Team {n}", { n: teams[i] + 1 }));
       if (host) { team.title = t("Change team"); team.addEventListener("click", () => changeTeam(i)); }
       li.append(team);
@@ -252,16 +259,17 @@ function renderLobby() {
   if (host) {
     $("settings").hidden = !!game.setup;
     if (!game.setup) renderSettings(game, st);
-    const n = room.seats.length, full = n >= game.maxPlayers;
-    $("add-local-row").hidden = full || !!game.onePerDevice;
+    const n = room.seats.length, min = fewestSeats(room, game), full = n >= game.maxPlayers;
+    $("add-local-row").hidden = full || watched || !!game.onePerDevice;
     $("add-ai-row").hidden = full || !game.ai;
     if (game.ai) aiChoices(game);
     const shared = sharesDevice(room, game);
-    $("start").disabled = n < game.minPlayers || n > game.maxPlayers || shared || lacksTeam(room);
-    $("start").textContent = n < game.minPlayers ? t("Need at least {n} {n|player|players}", { n: game.minPlayers })
+    $("start").disabled = n < min || n > game.maxPlayers || shared || lacksTeam(room);
+    $("start").textContent = n < min ? t("Need at least {n} {n|player|players}", { n: min })
       : shared ? t("{game} needs a device per player: remove the extra players here", { game: game.name })
       : n > game.maxPlayers ? t("{game} takes at most {n}", { game: game.name, n: game.maxPlayers })
       : lacksTeam(room) ? t("Each team needs a player")
+      : watched ? t("Watch {game}", { game: game.name })
       : t("Start {game} · {n} {n|player|players}", { game: game.name, n })
         + (game.fillSeats && game.ai && n < game.maxPlayers ? t(" + {n} {n|computer|computers}", { n: game.maxPlayers - n }) : "");
   }
@@ -272,6 +280,15 @@ function computerTag(game, ai) {
   const brain = game.ai && brainsOf(game.ai).find(b => b.id === ai.brain);
   const text = gameText(game).t;
   return [t("computer"), text(levelOf(game.ai, ai.level).name), brain && brain.id !== "heuristic" ? text(brain.name) : ""].filter(Boolean).join(" · ");
+}
+// A computer seat's level, to change in place.
+function levelPick(game, level, pick) {
+  const sel = el("select", "seat-level");
+  sel.ariaLabel = t("How strong");
+  sel.append(...levelsOf(game.ai).map(l => { const o = el("option", null, gameText(game).t(l.name)); o.value = l.id; return o; }));
+  sel.value = levelOf(game.ai, level).id;
+  sel.addEventListener("change", () => pick(sel.value));
+  return sel;
 }
 // The level and brain pickers for adding a computer, refilled when the game changes (keeping the picks).
 function aiChoices(game) {
@@ -429,8 +446,20 @@ function renderGame() {
   rt.textContent = offline ? t("Remove {name}", { name: room.seats[turn].name }) : t("Remove player");
   rt.onclick = () => confirmTap(rt, t("Tap again to remove"), () => knockOut(turn));
   renderEnd(!!res);
+  renderSpeed(room, game);
   // Let the board finish animating the last move before covering it with the result.
   renderResult(game, g, res && !(game.view.busy && game.view.busy()) ? res : null);
+}
+
+// How fast the computers move in a watched game, for the host to pick (updated in place, so it stays open).
+function renderSpeed(room, game) {
+  const sel = $("watch-speed");
+  $("speed-row").hidden = !(state.role === "host" && isWatched(room) && hasSpeed(game));
+  if (sel.dataset.lang !== language()) {
+    sel.dataset.lang = language();
+    sel.replaceChildren(...SPEEDS.map(s => { const o = el("option", null, t(s.name)); o.value = s.id; return o; }));
+  }
+  sel.value = speedOf(room).id;
 }
 
 // Back to the lobby without leaving the room: "Stop game" for the host, or for anyone once it's over.
@@ -471,9 +500,9 @@ function renderResult(game, g, res) {
   $("review-game").hidden = !game.ai || !state.room.history;
   $("result-recording").hidden = !hasRecording();
   // Spectators follow whoever sends the room back.
-  const seated = state.mine.length > 0;
-  $("again").hidden = !seated;
-  $("again-note").hidden = seated;
+  const may = canEndGame({ host: state.role === "host", seated: state.mine.length > 0, over: true });
+  $("again").hidden = !may;
+  $("again-note").hidden = may;
 }
 
 // A button that needs a second tap within 3 s; the first tap shows `prompt`.
@@ -492,7 +521,7 @@ export function confirmTap(btn, prompt, action) {
 // The host leaving a room: `btn` asks first when there are others in it. Someone else connected
 // takes over as host; with nobody to take it, leaving closes the room.
 export function askHostLeave(btn) {
-  const seats = state.room.seats;
+  const seats = people(state.room);
   if (seats.length < 2) return hostLeave();
   confirmTap(btn, seats.some(canHost) ? t("Someone else becomes host. Tap again") : t("Leaving ends it for everyone. Tap again"), hostLeave);
 }
