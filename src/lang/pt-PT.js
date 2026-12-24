@@ -189,6 +189,8 @@ export default {
   "Step through the game with the arrows, or pick a move.": "Percorre a partida com as setas, ou escolhe uma jogada.",
   "{name} left the game.": "{name} saiu da partida.",
   "{name} played.": "{name} jogou.",
+  "The computer can't judge this move.": "O computador não consegue avaliar esta jogada.",
+  "Time ran out.": "O tempo acabou.",
   "{name} played {move}": "{name} jogou {move}",
   "{move} was best": "O melhor era {move}",
   "Show what was played": "Mostrar o que foi jogado",

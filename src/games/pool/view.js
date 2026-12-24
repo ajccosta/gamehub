@@ -30,6 +30,7 @@ const TILTED = [[0, 1, 0], [-1, 0, 0], [0, 0, 1]];   // upright, on a table stan
 
 let root, svg, layer, shadows, ballsEl, guideEl, cueEl, traysEl, powerBar, spinBtn, spinDot, spinPad, padEl, msgEl, timer = 0, raf = 0;
 let ctx, G, T, variant, tall, nodes = new Map(), anim = null;
+let hinted = null;             // {a, n}: a shot the review suggests, for the table after shot n
 let lastAim = null;           // {n}: the shot last lined up in front of everyone here
 // What I'm lining up, and what another shooter is (remote).
 let aim, pull, side, spin, cueAt, auto, remote, waiting, drag, sent = 0, sending = 0;
@@ -43,7 +44,7 @@ const unit = (x, y) => { const d = Math.hypot(x, y); return d > 1e-6 ? { dx: x /
 
 export const view = {
   mount(stage, c) {
-    ctx = c; G = null; anim = null; variant = null; nodes = new Map(); drag = null;
+    ctx = c; G = null; anim = null; hinted = null; variant = null; nodes = new Map(); drag = null;
     if (!c.quiet) ready();
     root = el("div", "pl");
     svg = svgEl(null, "svg", "pl-table");
@@ -91,6 +92,7 @@ export const view = {
     draw();
   },
   busy: () => !!anim,
+  hint(a, g) { hinted = a && a.t === "shot" ? { a, n: nth(g) } : null; draw(); },
   live(seat, data) {
     if (!G || seat !== G.turn || ctx.mine.includes(seat) || !data || ![data.dx, data.dy, data.power, data.side, data.spin].every(Number.isFinite)) return;
     const a = unit(data.dx, data.dy), at = data.at;
@@ -390,7 +392,8 @@ function draw() {
   root.classList.toggle("aiming", mine && !waiting);
   msgEl.textContent = anim ? "" : message();
   if (mine && !aim) aim = firstAim();
-  const a = mine ? { ...aim, power: pull, side, spin } : anim ? null : remote, w = !anim && (mine ? white() : remote && remote.at || white());
+  const idea = !mine && !anim && hinted && hinted.n === nth(G) ? hinted.a : null;
+  const a = mine ? { ...aim, power: pull, side, spin } : anim ? null : idea || remote, w = !anim && (!mine && a && a.at || white());
   powerBar.set(a ? a.power : 0);
   spinDot.set(a ? a.side : 0, a ? a.spin : 0);
   spinPad.set(side, spin);
@@ -398,13 +401,13 @@ function draw() {
   if (G.inHand && w) put(node(0), w.x, w.y);
   if (!a || !w || G.done) { guideEl.innerHTML = ""; cueEl.style.display = "none"; return; }
   lastAim = { n: nth(G) };
-  guideEl.innerHTML = (G.inHand ? `<circle cx="${w.x}" cy="${w.y}" r="${T.R * 1.7}" class="pl-hand"/>` : "") + guide(w, a);
+  guideEl.innerHTML = (G.inHand ? `<circle cx="${w.x}" cy="${w.y}" r="${T.R * 1.7}" class="pl-hand"/>` : "") + guide(w, a, !!idea);
   cue(w, a, a.power, 1);
 }
 
 // Where the white goes until it first touches something. On a ball: a ghost of the white there, which
-// way that ball leaves (the fuller the hit, the longer) and which way a stunned white does.
-function guide(w, a) {
+// way that ball leaves (the fuller the hit, the longer; `far`: all the way) and which way a stunned white does.
+function guide(w, a, far) {
   const R = T.R, others = G.balls.filter(b => b.id !== 0), hit = firstBall(T, others, w.x, w.y, a.dx, a.dy);
   const len = hit ? hit.t : toCushion(T, w.x, w.y, a.dx, a.dy), gx = w.x + a.dx * len, gy = w.y + a.dy * len;
   const line = (x, y, ux, uy, from, to) => to > from ? `<path d="M${f(x + ux * from)} ${f(y + uy * from)}L${f(x + ux * to)} ${f(y + uy * to)}"/>` : "";
@@ -413,7 +416,7 @@ function guide(w, a) {
   const b = others.find(o => o.id === hit.id), nx = (b.x - gx) / (2 * R), ny = (b.y - gy) / (2 * R), full = nx * a.dx + ny * a.dy;
   // The wrong ball: a cross, and no help.
   if (!onBalls(G, G.turn).includes(hit.id)) { const c = R * .55; return s + `<path class="bad" d="M${f(gx - c)} ${f(gy - c)}l${2 * c} ${2 * c}m0 ${-2 * c}l${-2 * c} ${2 * c}"/>`; }
-  s += line(b.x, b.y, nx, ny, R, R + GUIDE * full);
+  s += line(b.x, b.y, nx, ny, R, far ? toCushion(T, b.x, b.y, nx, ny) : R + GUIDE * full);
   const u = unit(a.dx - nx * full, a.dy - ny * full);
   return u ? s + line(gx, gy, u.dx, u.dy, R, R + GUIDE * Math.hypot(a.dx - nx * full, a.dy - ny * full)) : s;
 }

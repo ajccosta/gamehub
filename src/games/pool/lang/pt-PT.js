@@ -77,5 +77,14 @@ export default {
   "ball in hand": "bola na mão",
   "ball in hand in the D": "bola na mão, dentro do D",
   "ball in hand behind the line": "bola na mão, atrás da linha",
-  "shot at {n}%": "tacada a {n}%",
+
+  // shots, named in the review
+  "the break, {n}%": "a saída, {n}%",
+  "{ball} into a corner pocket, {n}%": "{ball} num buraco do canto, {n}%",
+  "{ball} into a middle pocket, {n}%": "{ball} num buraco do meio, {n}%",
+  "a hit on {ball}, {n}%": "toque em {ball}, {n}%",
+  "off the cushion, {n}%": "à tabela, {n}%",
+  "{shot}, topspin": "{shot}, efeito para a frente",
+  "{shot}, backspin": "{shot}, efeito para trás",
+  "{shot}, a foul": "{shot}, falta",
 };

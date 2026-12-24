@@ -79,8 +79,9 @@
 //       order?(pos, moves) -> promising first   chance?(pos) -> [[p, pos]] for dice and the like
 //       noisy?(pos) -> [move] the moves that change the position a lot (captures), searched past the depth limit
 //       features(pos, seat) -> Float32Array, FEATURES (a version: bump it when they change), FEATURE_NAMES
-//       action(move, pos) -> the hub action   moveOf(action, pos) -> move or null   describe?(move, pos) -> "C4"
+//       action(move, pos) -> the hub action   moveOf(action, pos) -> move or null (with endless moves, one added to pos)   describe?(move, pos) -> "C4"
 //         (pos is the position the move is played in, for moves that aren't a square)
+//       luck?(pos) -> true where luck decides more than the move does, so the review doesn't rate it
 //       temperature?: scales the levels' random pick, for moves whose values sit close together
 //       nets: [{id, name, url}] trained networks (tools/train.mjs) offered besides the heuristic
 //       training.newGame(rand, players?) -> a varied game for self-play and the arena (tools/)
@@ -101,7 +102,8 @@
 //         computer's move for any seat at a level id, in the worker; the driver asks it for the seat
 //         on turn and for those respond names
 //       rate?(history, k, opts) -> what reviewMove returns: such a game's own rating of a move
-//     view.hint?(action | null) marks a suggested move on the board (the review's best move).
+//     view.hint?(action | null, game) marks a suggested move on the board (the review's best move, for a
+//       position the board may be a move past: `game` is the one it's played in).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
 // The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS

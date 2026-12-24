@@ -430,6 +430,9 @@ body.stage-only.immersive #exit-stage { display: grid; position: absolute; z-ind
 .rv-summary .swatch { width: 16px; height: 16px; }
 .rv-acc { font: 800 18px/1 var(--display); }
 .rv-moves { position: relative; list-style: none; margin: 0; padding: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; max-height: 40vh; overflow: auto; background: var(--panel); border-radius: 14px; }
+.rv-moves.wide { grid-template-columns: 1fr; }
+.rv-moves.wide .rv-step { flex-wrap: wrap; }
+.rv-moves.wide .rv-alt { white-space: normal; }
 .rv-step { width: 100%; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; background: transparent; color: var(--ink); border: 0; font: inherit; font-size: 14px; text-align: left; }
 .rv-step.on { background: var(--bg); box-shadow: inset 0 0 0 2px var(--accent); }
 .rv-step .swatch { width: 12px; height: 12px; box-shadow: none; }
