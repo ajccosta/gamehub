@@ -1,0 +1,75 @@
+/* Aldeia. Scoped under .al; uses the hub's color tokens. Tall stage: the narrator, your card and the village
+   in a column. Wide stage: the village on the right, the rest on the left. The night is dark in both themes. */
+.al { height: 100%; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.al > * { flex: none; }
+.al button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.al-scene { position: relative; overflow: hidden; border-radius: 18px; background: #a9d3e6; min-height: 124px; display: flex; }
+.al.night .al-scene { background: #232a52; }
+.al-sky { position: absolute; inset: auto 0 0; height: 82px; }
+.al-sky svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.al-say { position: relative; width: 100%; padding: 10px 14px 54px; color: #1d2233; }
+.al.night .al-say { color: #f6f0dc; }
+.al-top { display: flex; justify-content: space-between; align-items: baseline; font: 700 14px/1.3 var(--display); }
+.al-clock { font: 800 24px/1 var(--display); font-variant-numeric: tabular-nums; }
+.al-clock.soon { color: #b3261c; }
+.al.night .al-clock.soon { color: #ffb4a8; }
+.al-line { margin: 2px 0 0; max-width: 30em; font: 800 clamp(18px, 5cqw, 24px)/1.2 var(--display); overflow-wrap: anywhere; }
+
+.al-news { list-style: none; margin: 0; padding: 8px 12px; background: var(--panel); border-radius: 14px; display: grid; gap: 6px; }
+.al-news li { display: flex; align-items: center; gap: 10px; font-weight: 700; overflow-wrap: anywhere; }
+.al-news .al-pic { width: 34px; }
+.al-pic, .al-face { display: block; line-height: 0; flex: none; }
+.al-pic svg, .al-face svg { width: 100%; height: auto; display: block; }
+
+.al-mine { background: var(--panel); border-radius: 18px; padding: 10px 12px; display: flex; gap: 12px; align-items: flex-start; min-height: 128px; }
+.al-card { flex: none; width: 84px; padding: 0; background: none; border-radius: 9px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.al-card:hover { filter: none; } .al-card svg { pointer-events: none; }
+.al-told { min-width: 0; flex: 1; user-select: none; -webkit-user-select: none; }
+.al-told b { font: 800 18px/1.2 var(--display); }
+.al-told p { margin: 2px 0 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.al-told .al-hint { color: var(--muted); }
+.al-told .al-now { font-weight: 700; }
+
+.al-acts, .al-panel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.al-acts .note, .al-panel .note { flex: 1 1 100%; margin: 0; }
+.al-acts button { flex: 1 1 120px; }
+.al-panel { background: var(--panel); border-radius: 14px; padding: 10px 12px; }
+.al-pick { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+
+.al-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.al-seat { background: var(--panel); color: var(--ink); border: 2px solid transparent; border-radius: 12px; padding: 6px 4px 4px; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; font: inherit; text-align: center; box-shadow: inset 0 -4px 0 -1px var(--c); }
+.al-seat:disabled { opacity: 1; }
+.al-seat .al-pic { width: 34px; }
+.al-seat.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); }
+.al-seat.doomed { border-color: var(--danger); }
+.al-seat.out { background: none; box-shadow: none; border-color: var(--line); }
+.al-seat.out .al-pic { opacity: .65; }
+.al-seat.out .al-name { text-decoration: line-through; color: var(--muted); }
+.al-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 13px/1.25 var(--display); }
+.al-seat.you .al-name { color: var(--accent); }
+.al-seat small { max-width: 100%; font-size: 11px; line-height: 1.2; min-height: 1.2em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; }
+
+.al-log { background: var(--panel); border-radius: 14px; padding: 8px 12px; }
+.al-log summary { cursor: pointer; font: 700 14px/1.4 var(--display); }
+.al-log ul { list-style: none; margin: 4px 0 0; padding: 0; font-size: 14px; }
+.al-log .al-round { margin-top: 6px; font-weight: 700; color: var(--muted); }
+.al-log .al-secret { padding-left: 10px; border-left: 3px solid var(--line); }
+
+@container (min-aspect-ratio: 5/4) {
+  .al { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: min-content; align-content: start; column-gap: 14px; }
+  .al > * { grid-column: 1; }
+  .al-scene { grid-column: 1 / -1; min-height: 150px; }
+  .al-sky { height: 118px; }
+  .al-seats { grid-column: 2; grid-row: 2 / span 6; align-content: start; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .al-seat .al-pic { width: 52px; }
+  .al-name { font-size: 15px; } .al-seat small { font-size: 12px; }
+  .al-mine:not([hidden]) .al-card { width: 110px; }
+  /* No card of your own (the preview, somebody watching): the village has all the room. */
+  .al.watch > * { grid-column: 1 / -1; }
+  .al.watch .al-scene { min-height: 220px; } .al.watch .al-sky { height: 170px; }
+  .al.watch .al-seats { grid-row: auto; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .al.watch .al-seat .al-pic { width: 104px; }
+  .al.watch .al-name { font-size: 20px; } .al.watch .al-seat small { font-size: 15px; }
+}

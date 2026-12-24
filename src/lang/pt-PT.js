@@ -386,6 +386,7 @@ export default {
 
   // private games (src/private)
   "Password": "Palavra-passe",
+  "A friend invited you to {game}.": "Um amigo convidou-te para {game}.",
   "Open": "Abrir",
   "Playing": "A jogar",
   "{game} is ready on this device.": "{game} está pronto neste dispositivo.",

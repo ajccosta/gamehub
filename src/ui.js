@@ -4,6 +4,7 @@ import { GAMES, CATEGORIES, gameById, isNew } from "./games/index.js";
 import { PRIVATE } from "./private/games.js";
 import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
+import { waiting } from "./invite.js";
 import { describeSettings, optionOf } from "./settings.js";
 import { state } from "./state.js";
 import { dealTeams } from "./teams.js";
@@ -14,6 +15,7 @@ import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
 import { endButton } from "./stop.js";
+import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -68,7 +70,8 @@ export function receive(room, mine, now) {
   if (now && state.role !== "host") state.clock.heard(now, Date.now());
   state.room = room;
   state.mine = mine;
-  recordRoom(room, mine, hostNow());
+  // Only what this device may see: a recording can be passed on.
+  recordRoom({ ...room, game: seenGame(room, mine) }, mine, hostNow());
   render();
 }
 // Another device's live data for the game on screen (see ctx.live), sent at `when` by the host's clock.
@@ -133,6 +136,8 @@ export function renderHome() {
   lockBox($("private"), picked.lock ? picked : null, () => { $("create").hidden = !ready(picked); });
   $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai;
+  $("invited").hidden = waiting() !== picked.id;
+  $("invited").textContent = t("A friend invited you to {game}.", { game: picked.name });
   $("home-rules-title").textContent = t("How to play {game}", { game: picked.name });
   rulesList($("home-rules"), picked);
 }
@@ -368,8 +373,11 @@ export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i
 let mounted = null; // {id} of the game view currently in #stage
 // Another copy of a view was mounted elsewhere (the home screen's preview): mount it afresh next time.
 export function forgetView() { mounted = null; }
+// The game as this device may see it: a guest is sent just that, and the host's tab, which holds all of
+// it, shows its players no more than their share.
+const seenGame = (room = state.room, mine = state.mine) => state.role === "host" ? seenBy(gameById(room.gameId), room.game, mine) : room.game;
 function renderGame() {
-  const room = state.room, g = room.game, game = gameById(room.gameId), mine = state.mine;
+  const room = state.room, g = seenGame(), game = gameById(room.gameId), mine = state.mine;
   const turn = game.turnOf(g), res = game.result(g);
   const viewing = viewedSeat(game, g, turn);
   const pick = game.pickPlayer && (i => { state.viewing = i === turn ? null : i; render(); });
@@ -383,7 +391,7 @@ function renderGame() {
   const strip = $("chips"), chip = strip.children[turn];
   if (chip && !res && (chip.offsetLeft < strip.scrollLeft || chip.offsetLeft + chip.offsetWidth > strip.scrollLeft + strip.clientWidth))
     strip.scrollLeft = chip.offsetLeft - 8;
-  $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length, room.game)].filter(Boolean).join(" · ");
+  $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length, g)].filter(Boolean).join(" · ");
   const ctx = {
     mine, seats: room.seats, you: isYou, viewing, now: hostNow, redraw: render,
     // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
@@ -450,7 +458,7 @@ export function renderClocks() {
   const room = state.room;
   if (!room || room.phase !== "game") return;
   const game = gameById(room.gameId);
-  showClocks($("chips"), game, room.game, hostNow());
+  if (game.clock) showClocks($("chips"), game, seenGame(), hostNow());
 }
 
 function renderResult(game, g, res) {
@@ -494,7 +502,10 @@ export function askHostLeave(btn) {
 let readUpTo = -1, shownUpTo = -1, toastTimer = 0;
 const lastId = chat => chat.length ? chat[chat.length - 1].id || 0 : 0;
 function renderChat() {
-  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat");
+  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat"), field = $("chat-input");
+  const hush = state.room.phase === "game" ? hushed(gameById(state.room.gameId), state.room.game, state.mine[0] ?? -1) : null;
+  field.disabled = !!hush;
+  field.placeholder = hush || t("Say something");
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   list.replaceChildren(...chat.map(m => {
     const li = el("li");
