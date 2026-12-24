@@ -11,7 +11,7 @@
 // count whole, ones someone else claimed nothing). A player whose turn it is can always stop, so their
 // runners count as kept; a roll not yet made counts as its average over the dice, busts included,
 // which is what makes the computer weigh pushing on against stopping.
-import { COLS, HEIGHTS, RUNNERS, options, advance, commit, claimsOf, newGame } from "./rules.js";
+import { COLS, HEIGHTS, RUNNERS, options, advance, commit, winnersOf, newGame } from "./rules.js";
 import { tanh } from "../../ai/net.js";
 import { scope } from "../../i18n.js";
 
@@ -48,7 +48,8 @@ function outcomes(p) {
 export function encode(g) {
   return { pos: g.pos.map(o => ({ ...o })), claimed: { ...g.claimed }, runners: { ...g.runners }, turn: g.turn,
     phase: g.dice ? "pick" : "roll", opts: g.dice ? options(g, g.dice) : null,
-    out: g.players.map(p => p.out), target: g.target, winner: g.done ? g.winner : -1 };
+    out: g.players.map(p => p.out), target: g.target,
+    won: !g.done ? [] : g.winner !== -1 ? [g.winner] : winnersOf(g) };
 }
 const P = p => p.pos.length;
 function nextTurn(q) {
@@ -56,14 +57,14 @@ function nextTurn(q) {
   for (let k = 1; k <= P(q); k++) { const t = (q.turn + k) % P(q); if (!q.out[t]) { q.turn = t; return; } }
 }
 
-export const turn = p => p.winner === -1 ? p.turn : -1;
+export const turn = p => p.won.length ? -1 : p.turn;
 export function result(p, me) {
-  if (p.winner === me) return 1;
-  if (p.winner !== -1 || p.out[me]) return -1;
+  if (p.won.includes(me)) return 2 / p.won.length - 1;   // a shared win counts its share: two ways, 0
+  if (p.won.length || p.out[me]) return -1;
   return null;
 }
 export function moves(p) {
-  if (p.winner !== -1 || p.phase === "rolling") return [];
+  if (p.won.length || p.phase === "rolling") return [];
   if (p.phase === "pick") return p.opts.map((_, i) => PICK + i);
   return Object.keys(p.runners).length ? [ROLL, STOP] : [ROLL];
 }
@@ -72,7 +73,8 @@ export function play(p, m) {
   if (m === STOP) {
     const q = { ...p, pos: p.pos.map(o => ({ ...o })), claimed: { ...p.claimed }, runners: { ...p.runners } };
     commit(q);
-    if (claimsOf(q, q.turn) >= q.target) q.winner = q.turn; else nextTurn(q);
+    q.won = winnersOf(q, q.out);
+    if (!q.won.length) nextTurn(q);
     return q;
   }
   const q = { ...p, runners: { ...p.runners }, phase: "roll" };
@@ -81,7 +83,7 @@ export function play(p, m) {
   return q;
 }
 export function chance(p) {
-  if (p.phase !== "rolling" || p.winner !== -1) return null;
+  if (p.phase !== "rolling" || p.won.length) return null;
   return outcomes(p).map(([pr, opts]) => {
     if (!opts.length) { const q = { ...p }; nextTurn(q); return [pr, q]; }
     return [pr, { ...p, phase: "pick", opts }];

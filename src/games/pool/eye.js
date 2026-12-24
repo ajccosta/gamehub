@@ -72,8 +72,7 @@ export function way(t) {
   }
   return {
     length, at,
-    // The place nearest to p, and the one from which `a` {dx, dy} is straight ahead over the white at w.
-    near: (p, out) => best(out, q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2),
+    // The place from which `a` {dx, dy} is straight ahead over the white at w.
     behind: (w, a, out) => best(out, q => { const x = w.x - q.x, y = w.y - q.y; return 1 - (x * a.dx + y * a.dy) / Math.sqrt(x * x + y * y); }),
     // The shorter way from u to v, signed.
     between: (u, v) => { const d = ((v - u) % length + length) % length; return d > length / 2 ? d - length : d; },

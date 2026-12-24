@@ -197,6 +197,8 @@ button.t-game:disabled { cursor: default; }
 .ghost-chip { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); box-shadow: 0 8px 24px rgb(0 0 0 / .3); cursor: grabbing; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; text-transform: none; letter-spacing: normal; }
 .check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.seat-level, .speed select { width: auto; padding: 4px 8px; }
+.game-foot .speed { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: normal; }
 .tag { white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .settings select { width: 100%; }

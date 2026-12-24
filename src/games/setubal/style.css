@@ -1,64 +1,64 @@
-/* Setúbal. Scoped under .st. The lanes share the stage's height (two columns of them on a wide stage
+/* Setúbal. Scoped under .sb. The lanes share the stage's height (two columns of them on a wide stage
    with many players); each lane is a size container so its cards fit its height, and cards overlap
    when a row grows longer than the lane is wide. The panel goes under the lanes, or beside them on a
    wide stage. */
-.st { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 6px; box-sizing: border-box; }
-.st-lanes { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr)); gap: 6px; }
-.st-panel { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.sb { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 6px; box-sizing: border-box; }
+.sb-lanes { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr)); gap: 6px; }
+.sb-panel { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 @container (min-aspect-ratio: 5/4) {
-  .st { flex-direction: row; }
-  .st-panel { flex-direction: column; width: 160px; }
-  .st.many .st-lanes { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows2, 2), minmax(0, 1fr)); }
+  .sb { flex-direction: row; }
+  .sb-panel { flex-direction: column; width: 160px; }
+  .sb.many .sb-lanes { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows2, 2), minmax(0, 1fr)); }
 }
 
-.st-lane {
+.sb-lane {
   container-type: size; position: relative; display: flex; align-items: center; gap: 8px; min-width: 0;
   padding: 4px 8px; border-radius: 12px; background: var(--panel, #fff); border: 2px solid transparent;
   border-left: 6px solid var(--pc); font: inherit; color: var(--ink); text-align: left; cursor: default;
   box-sizing: border-box; transition: border-color .2s, box-shadow .2s;
 }
-button.st-lane { padding: 4px 8px; border-radius: 12px; background: var(--panel, #fff); }
-.st-lane.turn { border-color: color-mix(in srgb, var(--pc) 70%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--pc) 40%, transparent); }
-.st-lane.target { cursor: pointer; border-color: color-mix(in srgb, var(--accent) 60%, transparent); border-style: dashed; border-left: 6px solid var(--pc); }
-.st-lane.target:hover, .st-lane.hint { background: color-mix(in srgb, var(--accent) 14%, var(--panel, #fff)); }
-.st-lane.bust .st-cards, .st-lane.out .st-cards { opacity: .45; filter: grayscale(.6); }
-.st-lane.frozen { background: color-mix(in srgb, #dff1ff 55%, var(--panel, #fff)); }
+button.sb-lane { padding: 4px 8px; border-radius: 12px; background: var(--panel, #fff); }
+.sb-lane.turn { border-color: color-mix(in srgb, var(--pc) 70%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--pc) 40%, transparent); }
+.sb-lane.target { cursor: pointer; border-color: color-mix(in srgb, var(--accent) 60%, transparent); border-style: dashed; border-left: 6px solid var(--pc); }
+.sb-lane.target:hover, .sb-lane.hint { background: color-mix(in srgb, var(--accent) 14%, var(--panel, #fff)); }
+.sb-lane.bust .sb-cards, .sb-lane.out .sb-cards { opacity: .45; filter: grayscale(.6); }
+.sb-lane.frozen { background: color-mix(in srgb, #dff1ff 55%, var(--panel, #fff)); }
 
-.st-head { flex: none; width: clamp(58px, 22cqw, 100px); display: flex; flex-direction: column; gap: 1px; }
-.st-name { font: 700 clamp(11px, 22cqh, 15px)/1.15 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.st-total { font: 800 clamp(16px, 34cqh, 26px)/1 var(--display); }
-.st-sub { font: 700 clamp(10px, 18cqh, 13px)/1.1 var(--display); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-sub.bad { color: var(--danger, #d33); }
+.sb-head { flex: none; width: clamp(58px, 22cqw, 100px); display: flex; flex-direction: column; gap: 1px; }
+.sb-name { font: 700 clamp(11px, 22cqh, 15px)/1.15 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-total { font: 800 clamp(16px, 34cqh, 26px)/1 var(--display); }
+.sb-sub { font: 700 clamp(10px, 18cqh, 13px)/1.1 var(--display); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-sub.bad { color: var(--danger, #d33); }
 
 /* Cards: each box shrinks when the row is crowded, its picture keeps its size and overlaps the next. */
-.st-cards { --ch: min(calc(100cqh - 6px), 120px); --cw: calc(var(--ch) * 10 / 14); flex: 1; min-width: 0; height: var(--ch); display: flex; flex-wrap: nowrap; overflow: visible; padding-right: 4px; }
-.st-c { position: relative; flex: 0 1 calc(var(--cw) + 3px); min-width: 7px; height: var(--ch); }
-.st-c:last-child { flex-shrink: 0; }
-.st-c > svg { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); display: block; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .25)); }
-.st-c.held > svg { opacity: .6; }
-.st-c.dup::after {
+.sb-cards { --ch: min(calc(100cqh - 6px), 120px); --cw: calc(var(--ch) * 10 / 14); flex: 1; min-width: 0; height: var(--ch); display: flex; flex-wrap: nowrap; overflow: visible; padding-right: 4px; }
+.sb-c { position: relative; flex: 0 1 calc(var(--cw) + 3px); min-width: 7px; height: var(--ch); }
+.sb-c:last-child { flex-shrink: 0; }
+.sb-c > svg { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); display: block; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .25)); }
+.sb-c.held > svg { opacity: .6; }
+.sb-c.dup::after {
   content: ""; position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch);
   background: linear-gradient(45deg, transparent 45%, #d33 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #d33 45% 55%, transparent 55%);
 }
-.st-c.new { animation: st-deal .32s ease-out both; }
-@keyframes st-deal { from { opacity: 0; transform: translate(-30px, -14px) rotate(-12deg) scale(.8); } }
-@media (prefers-reduced-motion: reduce) { .st-c.new { animation: none; } }
+.sb-c.new { animation: sb-deal .32s ease-out both; }
+@keyframes sb-deal { from { opacity: 0; transform: translate(-30px, -14px) rotate(-12deg) scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .sb-c.new { animation: none; } }
 
 /* The panel: deck, discard pile, round, buttons. */
-.st-piles { display: flex; gap: 10px; }
-.st-pile { position: relative; width: 40px; height: 56px; }
-.st-pile.empty { border: 2px dashed var(--line); border-radius: 6px; box-sizing: border-box; }
-.st-pile .st-pile-card { width: 100%; height: 100%; display: block; }
-.st-pile.discard .st-pile-card { opacity: .5; transform: rotate(8deg); }
-.st-pile span { position: absolute; right: -6px; bottom: -6px; min-width: 20px; padding: 1px 4px; border-radius: 9px; background: var(--ink); color: var(--bg); font: 700 12px/1.3 var(--display); text-align: center; }
-.st-info { font: 700 14px/1.2 var(--display); color: var(--muted); text-align: center; }
-.st-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
-.st-buttons .hint { outline: 3px solid var(--accent); outline-offset: 2px; }
-.st-hit, .st-stay { min-width: 72px; }
-.st-risk { width: 100%; text-align: center; font-size: 13px; }
-.st-give { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; font: 700 14px/1.2 var(--display); }
-.st-card.small { width: 22px; height: 31px; }
-.st-buttons button.ghost { border-color: color-mix(in srgb, var(--pc, var(--line)) 60%, var(--line)); }
+.sb-piles { display: flex; gap: 10px; }
+.sb-pile { position: relative; width: 40px; height: 56px; }
+.sb-pile.empty { border: 2px dashed var(--line); border-radius: 6px; box-sizing: border-box; }
+.sb-pile .sb-pile-card { width: 100%; height: 100%; display: block; }
+.sb-pile.discard .sb-pile-card { opacity: .5; transform: rotate(8deg); }
+.sb-pile span { position: absolute; right: -6px; bottom: -6px; min-width: 20px; padding: 1px 4px; border-radius: 9px; background: var(--ink); color: var(--bg); font: 700 12px/1.3 var(--display); text-align: center; }
+.sb-info { font: 700 14px/1.2 var(--display); color: var(--muted); text-align: center; }
+.sb-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.sb-buttons .hint { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sb-hit, .sb-stay { min-width: 72px; }
+.sb-risk { width: 100%; text-align: center; font-size: 13px; }
+.sb-give { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; font: 700 14px/1.2 var(--display); }
+.sb-card.small { width: 22px; height: 31px; }
+.sb-buttons button.ghost { border-color: color-mix(in srgb, var(--pc, var(--line)) 60%, var(--line)); }
 /* Cards inside the rules text. */
-.st-rule-cards { display: inline-flex; gap: 2px; vertical-align: middle; }
-.st-rule-cards .st-card.small { width: 16px; height: 22px; }
+.sb-rule-cards { display: inline-flex; gap: 2px; vertical-align: middle; }
+.sb-rule-cards .sb-card.small { width: 16px; height: 22px; }

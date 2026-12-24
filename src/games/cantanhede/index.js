@@ -1,5 +1,5 @@
 // Cantanhede: the hub-facing module (see games/index.js for the shape). A push-your-luck dice climb.
-import { SETTINGS, COLS, newGame, act, removePlayer, claimsOf, progress } from "./rules.js";
+import { SETTINGS, COLS, newGame, act, removePlayer, claimsOf, winnersOf, progress } from "./rules.js";
 import { ICON, RULE_PICS } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
@@ -22,7 +22,7 @@ export default {
     `Climb the eleven columns, 2 to 12, each as tall as its sum is unlikely. On your turn, <b>roll four dice</b> ${RULE_PICS.dice} and split them into two pairs: each pair's sum moves a <b>runner</b> ${RULE_PICS.runner} one step up that column (3 and 5 make 8, 2 and 6 make 8 again: two steps).`,
     "You have <b>three runners</b> a turn. Once they're all out, only their columns can move. Roll again as often as you dare, or <b>stop</b> to keep the climb: your markers move up to the runners.",
     "A roll you can't use at all is a <b>bust</b>: the runners go home and the turn's climb is lost.",
-    `Stop at the top of a column to <b>claim</b> it ${RULE_PICS.flag}: nobody climbs it again. <b>Claim three columns</b> to win (two or four, by the setting).`,
+    `Stop at the top of a column to <b>claim</b> it ${RULE_PICS.flag}: nobody climbs it again. <b>Claim three columns</b> to win (two or four, by the setting). If every column is claimed before that, the most columns wins.`,
   ],
   settings: SETTINGS,
   newGame: (players, settings, now) => newGame(players, settings, now),
@@ -52,9 +52,10 @@ export default {
   },
   result(g) {
     if (!g.done) return null;
-    const ranked = g.players.map((p, i) => i).sort((a, b) => (b === g.winner) - (a === g.winner) || progress(g, b) - progress(g, a));
+    const winners = g.winner >= 0 ? [g.winner] : winnersOf(g);
+    const ranked = g.players.map((p, i) => i).sort((a, b) => winners.includes(b) - winners.includes(a) || progress(g, b) - progress(g, a));
     return {
-      winners: g.winner >= 0 ? [g.winner] : [],
+      winners,
       lines: ranked.map(i => { const won = COLS.filter(c => g.claimed[c] === i), v = { name: g.players[i].name, n: won.length, cols: won.join(", ") };
         if (g.players[i].out) return won.length ? t("{name}: claimed {cols} (left)", v) : t("{name}: no columns (left)", v);
         return won.length ? t("{name}: claimed {cols}", v) : t("{name}: no columns", v); }),
