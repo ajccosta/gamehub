@@ -4,7 +4,7 @@
 //
 // The room is saved to sessionStorage on every change, so reloading the host's tab (or the browser
 // restoring a discarded tab) reopens the same room under the same code and everyone reconnects.
-import { gameById } from "./games/index.js";
+import { gameById, PROTOTYPES } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
 import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
@@ -66,7 +66,7 @@ function report() {
   const res = game && game.result(room.game);
   if (!res) return;
   room.reported = true;
-  reportResult(room, res);
+  if (!PROTOTYPES.includes(game)) reportResult(room, res);
 }
 function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handler deals with it */ } }
 function sendLatest(c, msg) { try { sendFast(c, msg); } catch {} }
@@ -100,8 +100,23 @@ export function createGame(gameId, match) {
     seats: [{ name: myName(), color: colorFor(0), ctrl: "host", online: true, pid: myPid() }], game: null, chat: [],
     ...(match && { match }),
   };
+  if (game.bigScreen) seatScreen(true);
   broadcast();
   openHost(false);
+}
+
+// A game with "bigScreen" is shown on this device while others play on theirs: its own seat is kept aside in
+// `room.screen` meanwhile, so it runs the room without playing.
+function seatScreen(on) {
+  const room = state.room, i = room.seats.findIndex(s => s.ctrl === "host");
+  if (on && i >= 0) [room.screen] = room.seats.splice(i, 1);
+  else if (!on && room.screen) { room.seats.unshift(room.screen); delete room.screen; }
+  recolor();
+}
+export function setScreen(on) {
+  if (state.room.phase !== "lobby" || isWatched(state.room) || !gameById(state.room.gameId).bigScreen) return;
+  seatScreen(on);
+  broadcast();
 }
 
 // `resumed`: the code is already out there, so never swap it for a new one; wait for it instead.
@@ -306,6 +321,8 @@ export function pickGame(id) {
   if (isWatched(room)) { seatWatched(canWatch(game)); return; }
   // Only games with an `ai` hook can seat computers.
   if (!game.ai && room.seats.some(isAI)) { room.seats = room.seats.filter(s => !isAI(s)); recolor(); }
+  // Another game starts with this device as its table, or gives the seat back.
+  if (!!room.screen !== !!game.bigScreen) seatScreen(!!game.bigScreen);
   broadcast();
 }
 
@@ -315,15 +332,17 @@ export function setWatching(on) {
   if (room.phase === "lobby" && on !== isWatched(room) && (!on || canWatch(gameById(room.gameId)) && !room.match)) seatWatched(on);
 }
 function seatWatched(on) {
-  const room = state.room, game = gameById(room.gameId), here = people(room).filter(s => !isAI(s));
+  const room = state.room, game = gameById(room.gameId), here = () => people(room).filter(s => !isAI(s));
   if (on) {
-    room.parked = here;
+    seatScreen(false);  // nobody plays, so the device showing the game is a watcher like the rest
+    room.parked = here();
     room.seats = [];
     fitSettings(game, room.settings[game.id]);
     while (room.seats.length < watchSeats(game)) pushAISeat(defaultLevel(game.ai).id, brainsOf(game.ai).at(-1).id);
   } else {
-    room.seats = here;
+    room.seats = here();
     delete room.parked;
+    if (game.bigScreen) seatScreen(true);
   }
   recolor();
   broadcast();
@@ -457,6 +476,7 @@ export function handOver(token, staying) {
   // Leaving takes this device's players with it, as if each had left.
   if (!staying) for (const ctrl of people(room).filter(s => !isRemote(s) && !isAI(s)).map(s => s.ctrl)) dropSeat(ctrl);
   const handed = JSON.parse(JSON.stringify(room));
+  delete handed.screen;  // this device watches the new host's room instead
   delete handed.voice;  // every device announces itself again to the new host
   for (const s of [...handed.seats, ...handed.parked || []]) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
   send(c, { t: "handover", room: roomFor(c, handed) });

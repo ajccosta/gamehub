@@ -8,7 +8,7 @@ import { createGame } from "./host.js";
 import { joinGame } from "./client.js";
 import { myName, homeError, gameIcon } from "./ui.js";
 import { openSheet, closeSheet, onSheet, sheetOpen } from "./sheets.js";
-import { GAMES, gameById } from "./games/index.js";
+import { GAMES, PROTOTYPES, gameById } from "./games/index.js";
 import { privateById } from "./private/games.js";
 import { openPlayer } from "./player.js";
 import { state } from "./state.js";
@@ -34,8 +34,8 @@ export async function refreshClub() {
   let list = null, board = null;
   const game = gameById(state.pickedGame);
   try { [list, board] = await Promise.all([api("/tournaments"), api(`/ratings?game=${boardPool(game)}`)]); } catch {}
-  // The hub doesn't hear who wins a private game, so it has no tournaments or ratings.
-  $("club").hidden = !list || !!privateById(state.pickedGame);
+  // The hub doesn't hear who wins a private game or a prototype, so they have no tournaments or ratings.
+  $("club").hidden = !list || !!privateById(state.pickedGame) || PROTOTYPES.includes(game);
   if ($("club").hidden) return;
   renderList(list);
   renderBoard(game, board || []);

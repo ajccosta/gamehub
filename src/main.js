@@ -2,7 +2,7 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
+import { createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
@@ -21,7 +21,7 @@ import { lastRecording } from "./recording/recorder.js";
 import "./recording/list.js";
 import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
-import { gameById } from "./games/index.js";
+import { gameById, PROTOTYPES } from "./games/index.js";
 import { people } from "./watch.js";
 import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
 import { ready, watch } from "./private/device.js";
@@ -51,6 +51,9 @@ function openInvite() {
   return code;
 }
 const invited = openInvite();
+// A prototype has no card: it opens from its own link (…/?try=<id>).
+const trying = new URLSearchParams(location.search).get("try");
+if (PROTOTYPES.some(g => g.id === trying)) state.pickedGame = trying;
 renderHome();
 await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 // This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
@@ -107,6 +110,7 @@ for (const [id, save] of [["watch-game", false], ["save-game", true], ["watch-la
 $("local-name").addEventListener("keydown", e => { if (e.key === "Enter") $("add-local").click(); });
 $("start").addEventListener("click", startGame);
 $("public-on").addEventListener("change", e => setPublic(e.target.checked));
+$("screen-on").addEventListener("change", e => setScreen(e.target.checked));
 $("again").addEventListener("click", sendLobby);
 $("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
 $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
@@ -116,7 +120,7 @@ $("facing-toggle").addEventListener("click", () => toggleFacing());
 // Leaving asks first when others would notice, and always when given a prompt (`ask`), for controls that are
 // easy to hit. `btn` is what shows the question.
 function askLeave(btn, ask) {
-  if (state.role !== "host" || !state.room || people(state.room).length < 2) {
+  if (state.role !== "host" || !state.room || people(state.room).length < (state.room.screen ? 1 : 2)) {
     if (ask) confirmTap(btn, ask, leave); else leave();
     return;
   }

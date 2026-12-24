@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setLanguage, missing } from "../src/i18n.js";
-import { GAMES } from "../src/games/index.js";
+import { GAMES, PROTOTYPES } from "../src/games/index.js";
 import { TRANSLATED } from "../tools/i18n.mjs";
 
 const dice = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), seed | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
@@ -38,7 +38,7 @@ function playOn(game, seed, steps, said) {
   say();
   return JSON.stringify(g);
 }
-for (const game of GAMES) test(`${game.id} plays the same in every language`, async () => {
+for (const game of [...GAMES, ...PROTOTYPES]) test(`${game.id} plays the same in every language`, async () => {
   for (const seed of [0, 1, 2]) {
     const text = [], english = play(game, seed, 400, (...x) => text.push(...x));
     for (const x of text) assert.ok(typeof x === "string" || typeof x === "number" || x == null, `not text: ${JSON.stringify(x)}`);

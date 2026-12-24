@@ -124,6 +124,7 @@ export default {
   "Remove player": "Retirar jogador",
   "Tap again to remove": "Toca outra vez para retirar",
   "Turn the screen toward whoever's turn it is": "Virar o ecrã para quem está a jogar",
+  "This device shows the game, and the players join with their phones": "Este dispositivo mostra o jogo, e os jogadores entram com os telemóveis",
   "Public: list this room under Open rooms, so anyone can join": "Pública: mostrar esta sala nas Salas abertas, para qualquer pessoa entrar",
   "Add a player on this device": "Juntar um jogador neste dispositivo",
   "Add": "Juntar",
