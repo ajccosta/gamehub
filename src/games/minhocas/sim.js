@@ -275,6 +275,20 @@ export function trace(w, b, a) {
   for (let n = 0; w.shots.length && n < MAX_STEPS; n++) fire(w);
   return w.dry;
 }
+// The way the first thing to fly would go, whether shot or worm knocked away, on a copy, so changing nothing:
+// `path` [[x, y], …] up to where it goes off or comes down (empty if nothing flies), and whether that's
+// `out`, off the map.
+export function flight(w, b, a) {
+  const c = { ...w, dry: [], shots: [], rec: { frames: [], events: [] }, worms: w.worms.map(o => ({ ...o })) }, path = [];
+  use(c, c.worms[w.worms.indexOf(b)], a);
+  const ray = c.rec.events.find(e => e.k === "ray"), shot = c.shots[0], hit = !ray && !shot && c.worms.find(o => o.air);
+  if (ray) path.push([ray.x, ray.y], [ray.x2, ray.y2]);
+  const keep = o => path.push([o.x, o.y]);
+  if (shot) for (keep(shot); c.shots.includes(shot) && path.length < MAX_STEPS; keep(shot)) fire(c);
+  if (hit) for (keep(hit); hit.air && path.length < MAX_STEPS; keep(hit)) fly(c, hit);
+  const [x, y] = path[path.length - 1] || [0, 0];
+  return { path, out: x <= -50 || x >= W + 50 || y <= -400 };
+}
 
 // Runs everything on until all is still. Worms out of health then go pop, one after another, which may
 // set off more.

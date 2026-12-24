@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import game from "../src/games/minhocas/index.js";
 import { GAMES } from "../src/games/index.js";
 import { THEMES } from "../src/games/minhocas/themes.js";
-import { WEAPONS, WEAPON_KEYS, FUSES } from "../src/games/minhocas/weapons.js";
+import { WEAPONS, WEAPON_KEYS, FUSES, charges } from "../src/games/minhocas/weapons.js";
 import { ITEMS } from "../src/games/minhocas/art.js";
 import { W, H, WATER, landOf, landKey, remember, solid, stands, addHole } from "../src/games/minhocas/land.js";
 import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, world, wormAt, trace } from "../src/games/minhocas/sim.js";
 import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
 import { flights, framing, CALLS } from "../src/games/minhocas/homerun.js";
+import { swingAt, guess, SWING_MS } from "../src/games/minhocas/swing.js";
 import { SOUNDS } from "../src/games/minhocas/sounds.js";
 import { MOMENTS, REEL_MS, BEAT, momentOf, moment, scene, cut } from "../src/games/minhocas/replays.js";
 
@@ -486,4 +487,88 @@ test("instant replays: the film runs forward, slows round the hit and fits the t
     assert.ok(slow || steps === 1);
     assert.ok(c.slow <= c.call && c.call < c.ms);
   }
+});
+
+// ---- The swinging aim -----------------------------------------------------------------------------
+
+test("swinging aim: off unless chosen, and only the view minds it", () => {
+  const of = st => game.newGame(players(2), { land: 0, ...st }, T0);
+  assert.equal(of({}).swing, 0);
+  assert.equal(of({ swing: 7 }).swing, 0);
+  const on = of({ swing: 1 });
+  assert.equal(on.swing, 1);
+  assert.deepEqual({ ...on, swing: 0 }, of({}), "the same game otherwise");
+  const s = game.settings.find(s => s.key === "swing");
+  assert.equal(s.summary(0), "");
+  assert.notEqual(s.summary(1), "");
+  // Turns play out the same, the computer's included, and a game begun before the setting carries on.
+  let g = on, old = of({});
+  delete old.swing;
+  for (let n = 1; n < 7 && !g.done; n++) {
+    const a = game.ai.decide(g, g.turn, "easy");
+    g = game.act(g, g.turn, a, T0 + n * 1e5); old = game.act(old, old.turn, a, T0 + n * 1e5);
+    const { swing, ...rest } = g;
+    assert.equal(swing, 1);
+    assert.deepEqual(rest, old);
+  }
+});
+
+test("swinging aim: smooth, up first, from straight up to straight down and back", () => {
+  assert.equal(swingAt(0), 0);
+  assert.ok(swingAt(200) > 0, "up first");
+  const all = Array.from({ length: SWING_MS + 1 }, (_, ms) => swingAt(ms));
+  assert.equal(Math.max(...all), UP);
+  assert.equal(Math.min(...all), -UP);
+  assert.ok(all.every(Number.isInteger), "directions the rules take");
+  for (let ms = 16; ms <= SWING_MS; ms++) assert.ok(Math.abs(all[ms] - all[ms - 16]) <= 6, "no jumps between frames");
+  for (const ms of [0, 700, 2900]) assert.equal(swingAt(ms + SWING_MS), swingAt(ms));
+});
+
+// The guess for worm 0 of seat 0, and where the real thing went.
+const guessed = (g, a, seed = 1) => {
+  const w = world(g, landOf(g)), b = wormAt(w, 0, 0), before = JSON.stringify([w.worms, w.shots, w.seed]);
+  const got = guess(w, b, shotOf(a), seed);
+  assert.equal(JSON.stringify([w.worms, w.shots, w.seed]), before, "guessing changes nothing");
+  return got;
+};
+
+test("swinging aim: the area holds the real landing, wind and all, without giving it away", () => {
+  let exact = 0, n = 0;
+  for (const w of WEAPON_KEYS.filter(charges)) for (const wind of [-MAX_WIND, 0, MAX_WIND]) for (const up of [40, 128, 200]) {
+    const g = arena([[600], [100]], { wind }), a = { a: up, p: 50, ...(WEAPONS[w].fuse && { f: 3 }) };
+    const next = fire(g, w, a), rec = { frames: [], events: [] };
+    assert.ok(next, w);
+    play(g, next.last, next.at, rec);
+    const boom = rec.events.find(e => e.k === "boom");
+    const { dots, area } = guessed(g, { w, ...a }, n++);
+    assert.ok(dots.length > 1 && dots.length <= 24, w + " " + dots.length);
+    if (!area || !boom) continue;
+    const off = Math.hypot(boom.x - area.x, boom.y - area.y);
+    assert.ok(off <= area.r, `${w} ${up} ${wind}: ${off} of ${area.r}`);
+    if (off < area.r * .2) exact++;
+    assert.ok(dots.every(([x, y]) => Math.hypot(x - boom.x, y - boom.y) > 0));
+  }
+  assert.ok(n > 9 && exact < n / 5, `${exact} of ${n} right on`);
+});
+
+test("swinging aim: guesses for the gun, the bat, off the map, and nothing to hit", () => {
+  const g = arena([[600], [900]]), gun = WEAPON_KEYS.find(k => WEAPONS[k].kind === "ray");
+  const hit = guessed(g, { w: gun, a: 0 });
+  assert.ok(Math.hypot(hit.area.x - 900, hit.area.y - FLOOR) < hit.area.r + 12);
+  const sky = guessed(g, { w: gun, a: UP });
+  assert.equal(sky.area, null);
+  assert.ok(sky.dots.length);
+  assert.equal(guessed(g, { w: "bat", a: 0 }), null, "nobody in reach");
+  const near = guessed(arena([[600], [618]]), { w: "bat", a: 60 });
+  assert.ok(near.area && near.area.x > 640, "where the one hit comes down");
+  // The same seed misses the same way, so the area glides with the aim.
+  const at = up => guessed(g, { w: "bazooka", a: up, p: 50 }).area, [p, q] = [at(100), at(101)];
+  assert.deepEqual(at(100), p);
+  assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 25);
+});
+
+test("swinging aim: a guess is cheap enough for every frame", () => {
+  const g = arena([[100], [1300]]), t = performance.now();
+  for (let i = 0; i < 100; i++) guessed(g, { w: "bazooka", a: 100 + i, p: 100 }, i);
+  assert.ok(performance.now() - t < 1000, "100 guesses in " + Math.round(performance.now() - t) + " ms");
 });

@@ -9,6 +9,8 @@
 .mn-front text { font: 800 11px var(--display); text-anchor: middle; paint-order: stroke; stroke: #fffc; stroke-width: 3px; stroke-linejoin: round; }
 .mn-front .mn-num { stroke: #0009; stroke-width: 2.5px; }
 .mn-cross { fill: none; stroke: #d6453d; stroke-width: 1.8; }
+.mn-dots { fill: #fff; stroke: #333a44; stroke-width: .8; }
+.mn-area { fill: #f2b63266; stroke: #fff; stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
 
 .mn-hud {
   position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 4px 10px; padding: 4px 10px; border-radius: 8px;
@@ -41,6 +43,15 @@
 .mn-fuse { display: flex; align-items: center; gap: 2px; }
 .mn-fuse button { min-width: 28px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; }
 .mn-fuse button.on { background: var(--accent); color: #fff; }
+.mn-power { display: flex; align-items: center; gap: 6px; }
+.mn-power i { width: 64px; height: 12px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(90deg, #f2b632, #d6453d); clip-path: inset(0 round 6px); position: relative; }
+.mn-power i::after { content: ""; position: absolute; inset: 0 0 0 var(--p); background: var(--panel); }
+.mn-power b { min-width: 1.8em; }
+@media (max-width: 600px) {              /* next to the fuses there's no room: on to a second line, with Skip */
+  .mn-tray:has(.mn-power) { flex-wrap: wrap; }
+  .mn-power { flex: 1 0 110px; }
+  .mn-power i { flex: 1; }
+}
 .mn-sheet {
   position: absolute; z-index: 2; left: 6px; right: 6px; bottom: 54px; max-width: 520px; padding: 8px; border-radius: 10px;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 18px #0004;
@@ -59,6 +70,7 @@
 .mn-pad span { display: flex; flex-direction: column; gap: 6px; }
 .mn-pad button { width: 56px; height: 72px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); touch-action: none; }
 .mn-pad span button { width: 54px; height: 44px; }
+.mn-set .mn-up, .mn-set .mn-down { opacity: .35; }
 .mn-pad button.on { background: var(--line); }
 .mn-pad .mn-fire { width: 80px; height: 80px; border: none; border-radius: 50%; background: #d6453d; color: #fff; }
 .mn-sign { width: 24px; height: 24px; display: block; }

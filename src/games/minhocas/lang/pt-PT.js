@@ -27,6 +27,8 @@ export default {
     "As explosões abrem <b>crateras</b>, magoam mais quanto mais perto estiverem e atiram as minhocas pelo ar. As grandes quedas também magoam, e na <b>água</b> as minhocas afogam-se. Depois da ronda 12, o mar começa a subir. Se não sobrar ninguém, há empate.",
   "Knock an earthworm off the map and it's a <b>home run</b>. A truly rare shot gets an <b>instant replay</b> once the turn is over. Tap it, or press <b>space</b>, to skip it; it can be turned off in the settings.":
     "Atirar uma minhoca para fora do mapa é um <b>home run</b>. Uma jogada rara tem direito a <b>repetição</b> no fim da vez. Toca nela, ou carrega no <b>espaço</b>, para a saltar; podes desligá-las nas definições.",
+  "With the <b>swinging aim</b> setting, the sight won't hold still: set the power with <b>↑ ↓</b> (or drag the sight), then hold <b>space</b> and the aim swings up and down. Let go to fire where it points. Dots and a circle show <b>more or less</b> where the shot will land. On a phone, hold the fire button.":
+    "Com a definição <b>mira oscilante</b>, a mira não fica quieta: escolhe a força com <b>↑ ↓</b> (ou arrasta a mira) e depois mantém premido o <b>espaço</b> para ela oscilar para cima e para baixo. Larga para disparar para onde aponta. Uns pontos e um círculo mostram <b>mais ou menos</b> onde o tiro vai cair. No telemóvel, mantém premido o botão de disparar.",
 
   // settings
   "Earthworms each": "Minhocas por equipa",
@@ -45,6 +47,8 @@ export default {
   "Medium": "Médio",
   "Instant replays": "Repetições",
   "no instant replays": "sem repetições",
+  "Swinging aim": "Mira oscilante",
+  "swinging aim": "mira oscilante",
 
   // status, notes and results
   "out": "fora",
@@ -126,6 +130,9 @@ export default {
   "Backflip": "Mortal para trás",
   "Aim up": "Apontar para cima",
   "Aim down": "Apontar para baixo",
+  "More power": "Mais força",
+  "Less power": "Menos força",
+  "Power": "Força",
   "Fire": "Disparar",
   "Choose a weapon": "Escolher uma arma",
   "{weapon} ({n} more)": "{weapon} (mais {n})",
