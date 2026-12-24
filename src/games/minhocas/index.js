@@ -28,6 +28,7 @@ export default {
     "Walk with <b>← →</b>, aim with <b>↑ ↓</b> (or drag the sight), jump with <b>Enter</b> and backflip with <b>Backspace</b>. Hold <b>space</b> for power and let go to fire. <b>Q</b>, <b>E</b> and <b>R</b> choose a weapon, <b>1–5</b> the fuse, <b>X</b> ends the turn. On a phone, use the buttons; drag the map to look round.",
     "Each team has: " + legend() + ". Those without a number never run out. The wind, new every turn, pushes the bazooka's rockets; the shotgun fires twice; dynamite goes off once you've run; for the air strike and the teleport, tap a spot and fire.",
     "Blasts dig <b>craters</b>, hurt more the nearer they are and throw earthworms about. Long falls hurt too, and the <b>water</b> drowns. After round " + SUDDEN + " the sea starts to rise. If nobody is left, it's a draw.",
+    "A shot to remember gets an <b>instant replay</b> once the turn is over. Tap it, or press <b>space</b>, to skip it; it can be turned off in the settings.",
   ],
   settings: SETTINGS,
   newGame: (players, settings, now) => newGame(players, settings, now),

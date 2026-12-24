@@ -46,6 +46,16 @@ export const worm = color => `<g fill="none" stroke-linecap="round" stroke-linej
 <circle cx="5.7" cy="-11.6" r="2.9" fill="${SKIN}"/><circle cx="7.1" cy="-12" r=".8" fill="#24160f"/>
 <path d="M5-14C1.6-13.6.6-15.6.4-17 3.4-17.6 5.6-16.4 5-14z" fill="${GREEN}"/>`;
 
+// The instant replay's own (broadcast.js): the umpire, its foam hand up, the ball of the wipe, and the
+// star behind the call, in the call's colour.
+const spikes = Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18, r = i % 2 ? 37 : i % 4 ? 50 : 46; return `${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`; }).join("L");
+export const props = {
+  umpire: `<svg viewBox="-16 -30 34 32" aria-hidden="true"><g class="mn-tv-hand"><path d="M-11-4V-16" stroke="${SKIN}" stroke-width="2.4" stroke-linecap="round"/><path d="M-15.4-21.6a1.3 1.3 0 0 1 2.6 0V-20.4H-12V-22.6A1.4 1.4 0 0 1-10.6-24H-9V-29.4a1.5 1.5 0 0 1 3 0V-17.5A2 2 0 0 1-8-15.5H-12.4A3 3 0 0 1-15.4-18.5z" fill="${YELLOW}" stroke="${DARK}" stroke-width=".6"/></g>
+${worm(DARK)}<path d="M2-13.2A3.8 3.8 0 0 1 9.2-13.6L12.4-13V-12.2H2z" fill="${DARK}"/><path d="M6.4-12.2H9.6V-8.4H6.4M8-12.2V-8.4M6.4-10.3H9.6" fill="none" stroke="${CREAM}" stroke-width=".55"/></svg>`,
+  ball: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="${CREAM}" stroke="${DARK}" stroke-width="2"/><path d="M20 12C40 34 40 66 20 88M80 12C60 34 60 66 80 88" fill="none" stroke="${RED}" stroke-width="2.6"/><path d="M20 12C40 34 40 66 20 88M80 12C60 34 60 66 80 88" fill="none" stroke="${RED}" stroke-width="11" stroke-dasharray="1.8 5"/></svg>`,
+  burst: `<svg class="mn-tv-burst" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${spikes}z" fill="${YELLOW}"/><path d="M${spikes}z" fill="var(--call)" transform="translate(50 50) scale(.88) translate(-50 -50)"/></svg>`,
+};
+
 const T = THEMES[0].colors;
 export const icon = `<svg viewBox="0 0 64 48" aria-hidden="true"><rect width="64" height="48" rx="4" fill="${T.sky}"/>
 <path d="M0 34C10 26 20 27 27 33A8 8 0 0 0 42 33C48 27 56 25 64 28V48H0z" fill="${T.soil}"/>

@@ -8,13 +8,13 @@ const MIN = .25, MAX = 3, SKY = 700;
 // tap(x, y): a press that didn't move
 export function look(front, svgs, canvas, { grab, tap }) {
   const c = { x: W / 2, y: H / 2, s: 0 };
-  let follow = true, jolt = 0, view = "";
+  let follow = true, jolt = 0, view = "", kept = null;
   const size = () => [front.clientWidth || 300, front.clientHeight || 300];
   // A phone sees a third of the land, a big screen most of it.
   const usual = () => { const [w, h] = size(); return Math.max(.75, Math.min(1.7, w / 1000, h / 480)); };
   const clamp = () => {
-    const [w, h] = size(), hw = w / 2 / c.s, hh = h / 2 / c.s, low = H + 30;
-    c.x = hw * 2 > W + 200 ? W / 2 : Math.max(hw - 100, Math.min(W + 100 - hw, c.x));
+    const [w, h] = size(), hw = w / 2 / c.s, hh = h / 2 / c.s, low = H + 30, side = kept ? 600 : 100;   // closing in, it goes after what flew off the land
+    c.x = hw * 2 > W + side * 2 ? W / 2 : Math.max(hw - side, Math.min(W + side - hw, c.x));
     c.y = hh * 2 > low + SKY ? low - hh : Math.max(hh - SKY, Math.min(low - hh, c.y));
   };
   function apply() {
@@ -67,14 +67,20 @@ export function look(front, svgs, canvas, { grab, tap }) {
   front.addEventListener("wheel", e => { e.preventDefault(); zoomAt(...toMap(e.clientX, e.clientY), Math.exp(-e.deltaY * .0015)); }, { passive: false });
 
   return {
-    follow() { follow = true; },
+    follow() { follow = true; if (kept) kept.follow = true; },
     scale: () => c.s,
     zoom(f) { zoomAt(c.x, c.y, f); },
     shake(n) { jolt = Math.max(jolt, n); },
-    // Each frame: toward `at` ([x, y], or null to stay), dt ms on.
-    move(at, dt) {
+    // Each frame: toward `at` ([x, y], or null to stay), dt ms on (Infinity: there at once). With `close`,
+    // so many times the usual size, whatever the player had chosen, which is back once it's left out.
+    move(at, dt, close = 0) {
       if (!c.s) { c.s = usual(); if (at) [c.x, c.y] = at; }
       jolt *= Math.exp(-dt / 90);
+      if (close) {
+        kept ||= { s: c.s, follow };
+        follow = true;
+        c.s += (Math.min(MAX, usual() * close) - c.s) * (1 - Math.exp(-dt / 220));
+      } else if (kept) { c.s = kept.s; follow = kept.follow; kept = null; if (at) [c.x, c.y] = at; }
       if (follow && at) { const k = 1 - Math.exp(-dt / 170); c.x += (at[0] - c.x) * k; c.y += (at[1] - c.y) * k; }
       apply();
     },

@@ -8,12 +8,16 @@
 // ended up and the action (`last`); a view replays it from the state it had before with the same play().
 // Everything a turn does comes from + - * / and Math.sqrt, so all devices see the same one.
 //
+// `reel` is the turn's moment worth an instant replay (replays.js), shown once the turn is over: only the
+// next turn's clock depends on it.
+//
 // The land is its seed, theme and craters (land.js), so the state stays at a few hundred bytes to some KB.
 import { clone, nextSeed } from "../bodies.js";
 import { THEMES } from "./themes.js";
 import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "./weapons.js";
 import { W, H, WATER, landOf, remember, dice, places } from "./land.js";
 import { world, wormAt, stroll, use, blast, settle, flood, fits, dirOf, DT, STEPS, DIRS, MAX_WIND, TURN } from "./sim.js";
+import { reelOf, REEL_MS } from "./replays.js";
 import { scope } from "../../i18n.js";
 
 const { t: tx, tr } = scope("minhocas");
@@ -30,6 +34,7 @@ export const SETTINGS = [
   pick("health", "Starting health", 100, [50, 100, 150, 200], v => String(v), n => tx("{n} health", { n })),
   pick("time", "Turn time", 40, [20, 30, 40, 60, 90], n => tx("{n} seconds", { n }), n => tx("{n} s a turn", { n })),
   pick("land", "Landscape", RANDOM, [RANDOM, ...THEMES.keys()], v => v === RANDOM ? tx("Surprise") : tr(THEMES[v].name), v => v === RANDOM ? "" : tr(THEMES[v].name)),
+  pick("replays", "Instant replays", 1, [1, 0], v => v ? tx("On") : tx("Off"), v => v ? "" : tx("no instant replays")),
 ];
 const setting = (st, key) => { const s = SETTINGS.find(s => s.key === key), v = Number(st && st[key]); return s.options().some(([o]) => o === v) ? v : s.def; };
 
@@ -38,7 +43,7 @@ export function newGame(players, settings, now) {
   const g = {
     players: players.map(p => ({ ...p })), seed, seed0: seed, theme: land === RANDOM ? Math.floor(rand() * RANDOM) : land, holes: [], water: WATER,
     worms: [], cur: players.map(() => n - 1), ammo: players.map(() => WEAPON_KEYS.map(k => WEAPONS[k].ammo)),
-    time: setting(settings, "time"), full: setting(settings, "health"),
+    time: setting(settings, "time"), full: setting(settings, "health"), replays: setting(settings, "replays"), reel: null, extra: 0,
     turn: 0, round: 1, wind: 0, phase: "aim", using: null, left: 0, walked: 0, charge: null,
     n: 0, last: null, at: now, dur: 0, until: 0, done: false, winner: null,
   };
@@ -54,10 +59,12 @@ export function newGame(players, settings, now) {
 export const alive = (g, seat) => g.worms[seat].some(b => b.hp > 0);
 export const health = (g, seat) => g.worms[seat].reduce((a, b) => a + b.hp, 0);
 export const turnOf = g => g.done ? -1 : g.turn;
+// Nothing has been fired yet: right after a turn has passed, until the shot.
+export const freshTurn = g => g.phase === "aim" && !g.using;
 export const active = g => g.worms[g.turn][g.cur[g.turn]];
 export const ammoOf = (g, seat, w) => g.ammo[seat][WEAPON_KEYS.indexOf(w)];
 // The most steps the worm on turn may still walk.
-export const legsLeft = g => g.phase === "aim" ? g.time * STEPS + STEPS - g.walked : WEAPONS[g.using].retreat / DT + STEPS;
+export const legsLeft = g => g.phase === "aim" ? g.time * STEPS + STEPS + (g.extra || 0) / DT - g.walked : WEAPONS[g.using].retreat / DT + STEPS;
 
 function startTurn(s, seat) {
   s.turn = seat;
@@ -66,7 +73,9 @@ function startTurn(s, seat) {
   s.seed = nextSeed(s.seed);
   s.wind = s.seed % (2 * MAX_WIND + 1) - MAX_WIND;
   s.phase = "aim"; s.using = null; s.left = 0; s.walked = 0; s.charge = null;
-  s.until = s.at + s.dur + LEAD + s.time * 1000;
+  // The clock waits for the replay of the turn before; whoever skips it may start walking sooner.
+  s.extra = s.reel ? REEL_MS : 0;
+  s.until = s.at + s.dur + s.extra + LEAD + s.time * 1000;
 }
 
 // Whether that left at most one team, and so ended the game.
@@ -126,6 +135,7 @@ export const shotOf = a => ({ w: a.w, dir: aims(a.w) ? dirOf(a.a) : null, power:
 // A turn's action (checked) worked out; `rec` {frames, events} collects how it went for the view, with
 // rec.walked the frames of the walk.
 export function play(g, a, now, rec = null) {
+  if (g.replays && !rec) rec = { frames: [], events: [] };
   const s = clone(g), w = world(g, landOf(g).slice(), rec), me = wormAt(w, g.turn, g.cur[g.turn]), hp = me.hp;
   const safe = stroll(w, me, a.walk), walked = w.step;
   if (rec) rec.walked = walked;
@@ -154,6 +164,8 @@ export function play(g, a, now, rec = null) {
   if (w.holes !== g.holes) { s.holes = w.holes; remember(s, w.m); }
   s.n++; s.last = a; s.at = now;
   s.dur = (w.step - (a.show ? 0 : walked)) * DT;
+  // The turn's best moment so far; the one of the turn before is over with this turn's first action.
+  if (g.replays) s.reel = reelOf(freshTurn(g) ? null : g.reel, g, a, rec, s.n);
   if (ends) passOn(s);
   else if (!over(s)) s.until = now + s.dur + (s.left ? Math.max(NEXT_SHOT, g.until - now) : WEAPONS[s.using].retreat);
   return s;
@@ -176,6 +188,7 @@ export function removePlayer(g, seat, now) {
   for (const b of s.worms[seat]) b.hp = 0;
   if (s.done) return s;
   s.n++; s.last = null;
+  if (s.reel) s.reel = null;
   if (g.turn === seat) { s.at = now; s.dur = 0; passOn(s); } else over(s);
   return s;
 }

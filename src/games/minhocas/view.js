@@ -4,12 +4,15 @@
 // On your turn the view walks and aims your worm on its own, with the rules' own steps (sim.js), keeping
 // the inputs; firing or running out of time hands them to the rules. The others see it over ctx.live.
 // What an action did is then played again from the game as it was before (rules.js play) and shown step
-// by step; busy() holds the hub's result and the computers until it's over.
+// by step; busy() holds the hub's result and the computers until it's over. When the rules say the turn
+// was worth it (`reel`), it's then shown once more as an instant replay (replays.js, broadcast.js).
 import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "./weapons.js";
 import { THEMES } from "./themes.js";
 import { W, H, landOf, landKey, baseOf, carve } from "./land.js";
 import { world, wormAt, stepWorm, dirOf, mirror, fits, DT, DIRS, BODY, MAX_WIND, IDLE, LEFT, RIGHT, HOP, BACKFLIP, TURN } from "./sim.js";
-import { play, turnOf, active, ammoOf, legsLeft, MAX_LEGS, SUDDEN } from "./rules.js";
+import { cut, scene, momentOf, WIPE } from "./replays.js";
+import { broadcast, chalk } from "./broadcast.js";
+import { play, turnOf, freshTurn, active, ammoOf, legsLeft, MAX_LEGS, SUDDEN } from "./rules.js";
 import { worm, item, itemSvg, buttonSvg } from "./art.js";
 import { paint } from "./paint.js";
 import { look } from "./look.js";
@@ -23,24 +26,25 @@ const CHARGE_MS = 1500;               // from no power to full
 const TURN_SPEED = .22;               // directions a ms, holding an aim key
 const REACH = 58;                     // how far from the worm its sight sits
 const GRAB = 34;                      // how near the sight or the worm a press takes hold of the aim
+const REEL_LATE = 3000;               // ms after a turn's end when its instant replay isn't worth starting any more
 const LIVE_MS = 90, RESEND_MS = 3000;
 const NS = "http://www.w3.org/2000/svg";
 
 let root, wrap, canvas, cx, front, back, L, cam, hud, tray, sheet, pad, msgEl, ctx, G, raf = 0;
-let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled;
+let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape;
 
 export const view = {
   keep: true,   // the walk not sent yet and the replay outlive a change of language: render changes the texts
   mount(stage, c) {
     ctx = c;
-    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = labelled = null; sea = H; lastNow = 0;
+    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = labelled = tape = null; sea = H; lastNow = 0;
     prefs = {};                       // each seat's last weapon, fuse and elevation, kept between turns
     theme = -1;
     root = el("div", "mn"); root.tabIndex = 0;
     wrap = el("div", "mn-wrap");
     back = svg("mn-back"); front = svg("mn-front");
     canvas = el("canvas", "mn-land"); canvas.width = W; canvas.height = H; cx = canvas.getContext("2d");
-    L = Object.fromEntries(["shots", "worms", "aim", "sea", "fx"].map(k => [k, group(front)]));
+    L = Object.fromEntries(["trail", "shots", "worms", "aim", "sea", "fx"].map(k => [k, group(front)]));
     hud = el("div", "mn-hud ui-scale"); msgEl = el("div", "mn-msg");
     const zoom = el("div", "mn-zoom ui-scale");
     wrap.append(back, canvas, front, hud, zoom, msgEl);
@@ -66,9 +70,10 @@ export const view = {
     if (g.theme !== theme || !was || was.seed0 !== g.seed0) scenery();
     if (seen !== g.n) {
       seen = g.n;
+      if (anim && anim.tv) anim.tv.close(true);
       // Only an action that follows on from the game this view last had can be played again.
       if (was && was.seed0 === g.seed0 && g.n === was.n + 1 && g.last && ctx.now() - g.at < g.dur + 1500) startReplay(was, g);
-      else { anim = null; showLand(g); sea = g.water; }
+      else { anim = tape = null; showLand(g); sea = g.water; }
       if (!was || was.at !== g.at) { ctl = null; remote = null; closeSheet(); }
     }
     if (labelled !== language()) label();
@@ -89,6 +94,8 @@ function svg(cls) {
   s.setAttribute("preserveAspectRatio", "none");
   return s;
 }
+
+const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const mySeat = () => { const s = G ? turnOf(G) : -1; return s >= 0 && ctx.mine.includes(s) ? s : -1; };
 const myTurn = () => mySeat() >= 0 && !anim;
@@ -133,7 +140,42 @@ function startReplay(was, g) {
   anim = { ...rec, first: g.last.show ? 0 : rec.walked, done: rec.events.length, next: 0, start: ctx.now(), seat: was.turn, worm: was.cur[was.turn], w: g.last.w, dir: g.last.a };
   while (anim.next < rec.events.length && rec.events[anim.next].at < anim.first) anim.next++;
   if (g.last.w) prefs[was.turn] = { ...prefs[was.turn], w: g.last.w };
+  // Kept for the instant replay, once the turn is over.
+  if (g.reel && g.reel.n === g.n) tape = { was, a: g.last, n: g.n, ...rec };
   cam.follow();
+}
+
+// The turn's instant replay, if it had one and this device saw it. It's part of `anim`, so the turn waits.
+function startReel(now) {
+  const m = tape && G.reel && G.reel.n === tape.n && (G.done || freshTurn(G)) && now - G.at - G.dur < REEL_LATE && momentOf(G.reel.k);
+  if (!m) return;
+  const { was, a, n, frames, events, walked } = tape, s = scene(was, a, tape), stars = m.who(s), star = stars[0], key = Math.max(0, star[m.from || "hit"]);
+  const c = cut(frames.length, key, DT), calm = reduced();
+  tape = null; words = null;
+  anim = { frames, events: events.filter(e => e.k !== "rise"), walked, first: walked, next: 0, start: now, seat: was.turn, worm: was.cur[was.turn], w: a.w, dir: a.a, was, c, star, calm, rolling: false, draw: chalk(frames, star) };
+  anim.tv = broadcast(wrap, { g: was, after: G, a, s, m, stars, c, frames, n, reduced: calm, skip: () => endReel(true) });
+  wrap.classList.add("mn-reel");
+  if (ctx.mine.length && (!document.activeElement || document.activeElement === document.body)) root.focus({ preventScroll: true });
+}
+// Behind the first wipe: the land as it was, less what went off before the film starts.
+function rollReel() {
+  anim.rolling = true;
+  shownKey = null; showLand(anim.was); sea = anim.was.water; fx = [];
+  for (; anim.next < anim.events.length && anim.events[anim.next].at <= anim.c.from; anim.next++) { const e = anim.events[anim.next]; if (e.k === "boom") dig(e.x, e.y, e.r); }
+}
+function endReel(skipped) {
+  if (!anim || !anim.tv) return;
+  anim.tv.close(skipped);
+  wrap.classList.remove("mn-reel");
+  anim = null; fx = []; shownKey = null; showLand(G); drawTray(); ctx.redraw();
+}
+// The picture between two steps, for the slow motion.
+function between(a, b, k) {
+  const mix = (p, q) => p + (q - p) * k;
+  return {
+    worms: a.worms.map((p, i) => { const q = b.worms[i]; return p[5] || q[5] ? p : [mix(p[0], q[0]), mix(p[1], q[1]), ...p.slice(2)]; }),
+    shots: a.shots.map((p, i) => { const q = b.shots[i]; return a.shots.length === b.shots.length && q.pic === p.pic ? { ...p, x: mix(p.x, q.x), y: mix(p.y, q.y) } : p; }),
+  };
 }
 
 // What each event of the simulation shows: how long, and its picture at k = 0..1 of that. `start` does
@@ -141,7 +183,7 @@ function startReplay(was, g) {
 const text = (x, y, s, fill, size) => `<text x="${x}" y="${y}" style="font-size:${size}px" fill="${fill}" class="mn-num">${s}</text>`;
 const FX = {
   boom: {
-    ms: 420, start: e => { dig(e.x, e.y, e.r); cam.shake(e.r / 9); },
+    ms: 420, start: e => { dig(e.x, e.y, e.r); if (!anim || !anim.calm) cam.shake(e.r / 9); },
     draw: (e, k) => `<circle cx="${e.x}" cy="${e.y}" r="${e.r * (.5 + .6 * k)}" fill="#f2b632" opacity="${1 - k}"/><circle cx="${e.x}" cy="${e.y}" r="${e.r * (.3 + .4 * k)}" fill="#fff3cf" opacity="${1 - k}"/>`,
   },
   hurt: { ms: 1300, draw: (e, k) => text(e.x, e.y - 34 - 22 * k, "−" + e.n, G.players[e.team].color, 15) },
@@ -157,7 +199,7 @@ function playEvents(i) {
   while (anim.next < anim.events.length && anim.events[anim.next].at <= i) {
     const e = anim.events[anim.next++];
     if (FX[e.k].start) FX[e.k].start(e);
-    fx.push({ e, at: ctx.now() });
+    fx.push({ e, age: 0 });
   }
 }
 
@@ -356,16 +398,31 @@ function frame() {
   if (!root.isConnected || !G) return;
   const now = ctx.now(), dt = Math.max(0, Math.min(250, now - (lastNow || now)));
   lastNow = now;
-  let shown = null;
-  if (anim) {
+  let shown = null, rate = 1;             // rate: how fast the film runs
+  if (anim && anim.tv) {
+    const ms = now - anim.start, c = anim.c;
+    anim.tv.at(ms);
+    if (ms >= c.ms) endReel(false);
+    else if (ms >= WIPE / 2) {
+      let i;
+      [i, rate] = c.at(ms);
+      const cutTo = !anim.rolling;
+      if (cutTo) rollReel();
+      playEvents(i);
+      const at = n => anim.frames[Math.max(0, Math.min(anim.frames.length - 1, n))];
+      anim.i = i; anim.cutTo = cutTo;
+      shown = between(at(Math.floor(i)), at(Math.floor(i) + 1), i - Math.floor(i));
+    }
+  } else if (anim) {
     const i = anim.first + Math.floor((now - anim.start) / DT);
+    anim.i = i;
     playEvents(Math.min(i, anim.frames.length));
-    if (i >= anim.frames.length) { playEvents(Infinity); anim = null; showLand(G); drawTray(); ctx.redraw(); }
+    if (i >= anim.frames.length) { playEvents(Infinity); anim = null; startReel(now); if (!anim) { showLand(G); drawTray(); ctx.redraw(); } }
     else shown = anim.frames[i];
   }
   if (myTurn()) control(now, dt);
   tell(now);
-  draw(shown, now, dt);
+  draw(shown, now, dt, rate);
   raf = requestAnimationFrame(frame);
 }
 
@@ -378,7 +435,7 @@ function tell(now) {
   ctx.live(d, ctl.seat);
 }
 
-function draw(shown, now, dt) {
+function draw(shown, now, dt, rate) {
   const g = G, on = turnOf(g);
   // The worms: from the replay, else where the game has them, the one on turn where it has walked to.
   const mine = !anim && ctl, out = !anim && !mine && remote;
@@ -409,18 +466,28 @@ function draw(shown, now, dt) {
     return `<g transform="translate(${s.x} ${s.y})"><g transform="rotate(${deg})">${item(s.pic, 13)}</g>${s.left ? text(0, -12, Math.ceil(s.left * DT / 1000), "#fff", 11) : ""}</g>`;
   }).join("") + (g.charge && !anim ? `<g transform="translate(${g.charge[0]} ${g.charge[1] - 6})">${item(g.using, 14)}</g>` : "");
 
-  L.aim.innerHTML = who && !anim ? sight(who, mine ? { a: ctl.p.up, w: ctl.p.w, p: ctl.power, spot: ctl.spot } : out, now) : anim && who && anim.w ? holding(who, anim) : "";
+  L.aim.innerHTML = who && !anim ? sight(who, mine ? { a: ctl.p.up, w: ctl.p.w, p: ctl.power, spot: ctl.spot } : out, now) : shown && who && anim.w ? holding(who, anim) : "";
 
   sea += (g.water - sea) * (anim ? 0 : Math.min(1, dt / 400));
   put(L.sea.children[0], now / 60 % 40, sea); put(L.sea.children[1], -now / 40 % 40, sea);
 
-  fx = fx.filter(f => now - f.at < FX[f.e.k].ms);
-  L.fx.innerHTML = fx.map(f => FX[f.e.k].draw(f.e, Math.max(0, (now - f.at) / FX[f.e.k].ms))).join("");
+  for (const f of fx) f.age += dt * rate;
+  fx = fx.filter(f => f.age < FX[f.e.k].ms);
+  L.fx.innerHTML = fx.map(f => FX[f.e.k].draw(f.e, f.age / FX[f.e.k].ms)).join("");
 
   // The camera goes with what's flying, then with where something went off, then with the worm.
   const boom = fx.findLast(f => f.e.k === "boom" || f.e.k === "hurt");
   const at = shots.length ? shots[Math.floor(shots.length / 2)] : boom ? boom.e : who;
-  cam.move(at && [at.x, at.y - 20], dt);
+  const reel = anim && anim.rolling && shown;
+  if (reel) {
+    // The instant replay closes in on its star.
+    const [x, y] = shown.worms[anim.star.k], ms = now - anim.start, { slow } = anim.c, near = ms > slow - 500;
+    cam.move(near || !at ? [x, y - 20] : [at.x, at.y - 20], anim.cutTo ? Infinity : dt, anim.calm ? 1 : ms > slow ? 1.9 : 1.15);
+    L.trail.innerHTML = anim.draw(anim.i, x, y - 7, ms > slow ? anim.calm ? 1 : (ms - slow) / 500 : 0);
+  } else {
+    cam.move(at && [at.x, at.y - 20], dt);
+    if (L.trail.firstChild) L.trail.innerHTML = "";
+  }
   drawHud(now);
 }
 
@@ -440,9 +507,9 @@ function sight(who, s, now) {
 }
 // During the replay: the weapon in hand for a moment, a bat swung through.
 function holding(who, a) {
-  const i = Math.floor((ctx.now() - a.start) / DT);
-  if (a.first + i > a.walked + 40 || WEAPONS[a.w].kind === "drop") return "";
-  if (WEAPONS[a.w].kind === "bat") return grip(who, a.w, 330 - 390 * Math.min(1, i / 10));
+  const i = a.i - a.walked;
+  if (i > 40 || WEAPONS[a.w].kind === "drop") return "";
+  if (WEAPONS[a.w].kind === "bat") return grip(who, a.w, 330 - 390 * Math.max(0, Math.min(1, i / 10)));
   const up = a.dir === undefined ? 0 : who.f < 0 ? mirror(a.dir) : a.dir;
   return grip(who, a.w, up > DIRS / 2 ? up - DIRS : up);
 }

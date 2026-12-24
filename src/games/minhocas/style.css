@@ -63,3 +63,83 @@
 .mn-pad .mn-fire { width: 80px; height: 80px; border: none; border-radius: 50%; background: #d6453d; color: #fff; }
 .mn-sign { width: 24px; height: 24px; display: block; }
 .mn-fire .mn-sign { width: 40px; height: 40px; }
+
+/* The instant replay (broadcast.js): sized by the map it lies over. */
+.mn-reel .mn-hud, .mn-reel .mn-zoom, .mn-reel .mn-msg { visibility: hidden; }
+.mn-ring { fill: none; stroke: #f2b632; stroke-width: 3; stroke-linecap: round; }
+.mn-tv {
+  --u: clamp(4px, 1cqmin, 9px);
+  position: absolute; inset: 0; z-index: 3; overflow: hidden; container-type: size; cursor: pointer; touch-action: manipulation;
+  color: #fff; font: 700 14px/1.2 var(--display);
+}
+.mn-tv.over { pointer-events: none; }
+.mn-tv-show { visibility: hidden; position: absolute; inset: 0; box-shadow: inset 0 0 0 calc(var(--u) * .8) #333a44; }
+.on .mn-tv-show { visibility: visible; }
+.mn-tv-live {
+  position: absolute; left: 0; top: calc(var(--u) * 3); display: flex; align-items: center; gap: .5em; padding: .35em 1.2em .35em .8em;
+  background: #d6453d; font-size: calc(var(--u) * 4.4); line-height: 1; font-style: italic; clip-path: polygon(0 0, 100% 0, calc(100% - .7em) 100%, 0 100%);
+}
+.mn-tv-live i { width: .6em; height: .6em; border-radius: 50%; background: #fff; animation: mn-blink 1s steps(2, jump-none) infinite; }
+.mn-tv-bug {
+  position: absolute; right: calc(var(--u) * 2.5); top: calc(var(--u) * 3); max-width: 40cqw; overflow: hidden; border-radius: 4px;
+  background: #1f262e; font-size: max(11px, calc(var(--u) * 2.1));
+}
+.mn-tv-bug > div { padding: .25em .6em; }
+.mn-tv-bug > div:first-child { background: #333a44; text-align: center; }
+.mn-tv-team { display: flex; align-items: center; gap: .5em; }
+.mn-tv-team i { flex: none; width: .7em; height: .7em; border-radius: 2px; outline: 1px solid #fff; }
+.mn-tv-team span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mn-tv-team.hit { background: #d6453d; }
+.mn-tv-card {
+  position: absolute; left: calc(var(--u) * 2.5); top: calc(var(--u) * 13); min-width: 11em; max-width: 48cqw; border-left: 4px solid #f2b632;
+  background: #1f262ee6; font-size: max(11px, calc(var(--u) * 2.1)); animation: mn-slide .5s 1s both;
+}
+.mn-tv-card div { display: flex; justify-content: space-between; gap: 1em; padding: .25em .7em; }
+.mn-tv-card div:nth-child(even) { background: #fff1; }
+.mn-tv-card b { color: #f2b632; white-space: nowrap; }
+
+.mn-tv-crowd { position: absolute; left: -2%; right: -2%; bottom: calc(max(12px, var(--u) * 2.4) * 1.7); display: flex; align-items: flex-end; }
+.mn-tv-crowd > div { position: relative; flex: 1 1 0; max-height: 14cqh; animation: mn-wave 1.35s infinite; }
+.mn-tv-crowd svg { display: block; width: 130%; margin: 0 -15% -10%; }
+.mn-tv-crowd > div > div {
+  position: absolute; bottom: 88%; left: 50%; transform: translateX(-50%) rotate(-5deg); padding: .2em .4em; white-space: nowrap;
+  background: #f6ecd2; color: #333a44; font-size: max(10px, calc(var(--u) * 2)); line-height: 1;
+}
+.mn-tv-ticker { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; background: #1f262e; font-size: max(12px, calc(var(--u) * 2.4)); line-height: 1.7; white-space: nowrap; }
+.mn-tv-ticker span { display: inline-block; animation: mn-ticker 9s linear both; }
+.mn-tv-skip {
+  position: absolute; right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 16); min-height: 32px; padding: 4px 12px; border: 1px solid #fff; border-radius: 16px;
+  background: #1f262ecc; color: #fff; font: 700 13px/1 var(--display);
+}
+
+.mn-tv-call { visibility: hidden; position: absolute; left: 50%; top: 53%; width: min(94cqw, 125cqh); transform: translate(-50%, -50%); text-align: center; }
+.called .mn-tv-call { visibility: visible; animation: mn-slam .45s cubic-bezier(.2, 1.6, .4, 1); }
+.mn-tv-burst { position: absolute; left: 0; top: -45%; width: 100%; height: 190%; }
+.mn-tv-shout {
+  position: relative; transform: rotate(-5deg); font: 900 italic min(9.6cqw, 13cqh)/1 var(--display); white-space: nowrap;
+  -webkit-text-stroke: .1em #1f262e; paint-order: stroke fill; text-shadow: .06em .08em 0 #1f262e;
+}
+.mn-tv-line { position: relative; display: inline-block; max-width: 74%; margin-top: .5em; padding: .3em .7em; transform: rotate(-2deg); background: #f6ecd2; color: #333a44; font-size: clamp(13px, 3.6cqmin, 26px); }
+.mn-tv-ump { position: absolute; right: 6%; bottom: 82%; width: min(24cqw, 30cqh); transform: scaleX(-1); }
+.mn-tv-ump svg, .mn-tv-wipe svg { display: block; width: 100%; overflow: visible; }
+.mn-tv-hand { transform-origin: -11px -4px; animation: mn-hand .35s ease-in-out infinite alternate; }
+.mn-tv-bits { display: none; position: absolute; inset: 0; pointer-events: none; }
+.called .mn-tv-bits { display: block; }
+.mn-tv-bits i { position: absolute; top: -8%; width: calc(var(--u) * 1.6); height: calc(var(--u) * 1.1); animation: mn-bits 1.5s linear infinite; }
+
+.mn-tv-wipe {
+  position: absolute; z-index: 1; left: 0; top: 0; width: 260cqw; height: 100%; transform: translateX(-100%) skewX(-12deg); pointer-events: none;
+  background: repeating-linear-gradient(#d6453d 0 9%, #f6ecd2 9% 14%, #333a44 14% 25%); animation: mn-wipe var(--wipe) linear both;
+}
+.mn-tv-wipe svg { position: absolute; right: -55cqh; top: -5cqh; width: 110cqh; height: 110cqh; animation: mn-spin .45s linear infinite; }
+
+@keyframes mn-blink { to { opacity: .2; } }
+@keyframes mn-slide { from { transform: translateX(-120%); } }
+@keyframes mn-wave { 0%, 40%, 100% { transform: none; } 18% { transform: translateY(-45%) rotate(6deg); } }
+@keyframes mn-ticker { from { transform: translateX(100cqw); } to { transform: translateX(-100%); } }
+@keyframes mn-slam { from { transform: translate(-50%, -50%) scale(3) rotate(8deg); opacity: 0; } }
+@keyframes mn-hand { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes mn-bits { from { transform: none; } to { transform: translateY(115cqh) rotate(720deg); } }
+@keyframes mn-wipe { from { transform: translateX(-120%) skewX(-12deg); } to { transform: translateX(calc(100cqw + 60cqh)) skewX(-12deg); } }
+@keyframes mn-spin { to { transform: rotate(360deg); } }
+.mn-calm *, .mn-calm .mn-tv-call { animation: none !important; }

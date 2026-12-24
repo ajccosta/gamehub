@@ -8,6 +8,7 @@ import { ITEMS } from "../src/games/minhocas/art.js";
 import { W, H, WATER, landOf, landKey, remember, solid, stands, addHole } from "../src/games/minhocas/land.js";
 import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, world, wormAt, trace } from "../src/games/minhocas/sim.js";
 import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
+import { MOMENTS, REEL_MS, momentOf, moment, scene, cut } from "../src/games/minhocas/replays.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const T0 = 1000;
@@ -81,7 +82,7 @@ test("directions are unit vectors made without sin or cos, and mirror left to ri
 
 test("the rules use nothing whose digits browsers may disagree on", async () => {
   const { readFile } = await import("node:fs/promises");
-  for (const f of ["sim", "land", "rules", "weapons", "themes"]) {
+  for (const f of ["sim", "land", "rules", "weapons", "themes", "replays"]) {
     const src = (await readFile(new URL(`../src/games/minhocas/${f}.js`, import.meta.url), "utf8")).replace(/\/\/.*/g, "");
     assert.doesNotMatch(src, /Math\.(sin|cos|tan|atan|atan2|asin|acos|hypot|pow|exp|log|random)\b|\*\*|Date\b/, f);
   }
@@ -369,4 +370,92 @@ test("computer players: legal moves, quick, and easy loses to hard", () => {
   assert.ok(wins[1] > wins[0], "easy–hard " + wins.join("–"));
   assert.ok(slowest < 2000, "slowest decision " + Math.round(slowest) + " ms");
   assert.equal(game.ai.decide({ done: true, turn: 0 }, 0, "hard"), null);
+});
+
+// ---- Instant replays ------------------------------------------------------------------------------
+
+const seenIn = (g, next) => { const rec = { frames: [], events: [] }; play(g, next.last, next.at, rec); return [scene(g, next.last, rec), rec]; };
+
+test("instant replays: what a shot did picks its moment", () => {
+  const at = more => fire(arena([[300, 100], [318, 1200]], more), "bat", { a: 0 });
+  const kill = g => { g.worms[1][0].hp = 10; return g; };
+  assert.equal(fire(kill(arena([[300, 100], [318, 1200]])), "bat", { a: 0 }).reel.k, "homer");
+  assert.equal(fire(kill(arena([[300, 100], [318, 1200]])), "bat", { a: 0 }).reel.n, 1);
+  assert.equal(at({}).reel, null, "an everyday blow isn't one");
+  assert.equal(fire(arena([[300], [900]]), "bazooka", { a: UP / 2, p: 50 }).reel, null, "nor a miss");
+  // Knocked into the water: past x 330 there's no land.
+  const pier = arena([[300, 100], [318, 200]], { top: x => x < 330 ? FLOOR : H });
+  const wet = fire(pier, "bat", { a: 0 });
+  assert.equal(wet.reel.k, "splash");
+  const [s, rec] = seenIn(pier, wet), star = momentOf("splash").who(s)[0];
+  assert.ok(star.drowned && star.hit < star.out && star.out < rec.frames.length);
+  // Its own worm, with nobody else near.
+  const own = arena([[300, 318], [900]]);
+  assert.equal(fire(own, "bat", { a: 0 }).reel.k, "foul");
+  own.worms[0][1].hp = 5;
+  assert.equal(fire(own, "bat", { a: 0 }).reel.k, "out");
+});
+
+test("instant replays: the table's order decides, and every entry can happen", () => {
+  const v = more => ({ k: 0, team: 1, dmg: 10, hit: 5, out: -1, gone: false, drowned: false, flew: 0, ...more });
+  const s = (foes, own = [], more = {}) => ({ foes, own, far: 100, thrown: true, ...more });
+  const gone = v({ gone: true, out: 9 });
+  const cases = {
+    grand: s([gone, gone]), splash: s([v({ gone: true, drowned: true, out: 9 })]), homer: s([gone, v()]), out: s([v()], [gone]), triple: s([v(), v(), v()]),
+    fly: s([v({ flew: 300 })]), moon: s([v({ dmg: 30 })], [], { far: 900 }), double: s([v({ dmg: 30 }), v({ dmg: 20 })]), heat: s([v({ dmg: 48 })]), foul: s([], [v({ dmg: 30 })]),
+  };
+  assert.deepEqual(Object.keys(cases), MOMENTS.map(m => m.k));
+  for (const [k, c] of Object.entries(cases)) assert.equal(moment(c).k, k);
+  assert.equal(moment(s([v()])), null);
+  assert.equal(moment(s([])), null);
+});
+
+test("instant replays change nothing but the clock", () => {
+  const rest = ({ replays, reel, extra, until, ...g }) => g;
+  let on = game.newGame(players(2), { worms: 2 }, T0), off = game.newGame(players(2), { worms: 2, replays: 0 }, T0), now = T0, reels = 0;
+  for (let k = 0; k < 60 && !on.done; k++) {
+    now += 30000;
+    const { seat, action } = game.demo(on, () => .5) || { seat: on.turn, action: { t: "end", walk: [] } };
+    on = game.act(on, seat, action, now); off = game.act(off, seat, action, now);
+    assert.deepEqual(rest(on), rest(off));
+    assert.equal(off.reel, null);
+    if (on.reel) reels++;
+    if (on.phase === "aim" && !on.using && !on.done) {
+      assert.equal(on.until - off.until, on.reel ? REEL_MS : 0);
+      assert.equal(legsLeft(on) - legsLeft(off), on.reel ? REEL_MS / 20 : 0);
+    }
+  }
+  assert.ok(reels > 0);
+  assert.equal(game.removePlayer({ ...on, done: false, reel: { k: "homer", n: on.n } }, 0, now).reel, null);
+  // A game begun before there were any goes on without.
+  const { replays, reel, extra, ...old } = arena([[300], [318]]);
+  old.worms[1][0].hp = 5;
+  assert.ok(!fire(old, "bat", { a: 0 }).reel && legsLeft(old) > 0);
+});
+
+test("instant replays: a turn's best is kept until the next turn's first action", () => {
+  const g = arena([[300, 100], [360, 1200]]);
+  g.worms[1][0].hp = 20;
+  const one = fire(g, "shotgun", { a: 0 }), two = fire(one, "shotgun", { a: 0 }), next = end(two);
+  assert.equal(one.reel.k, "homer");
+  assert.deepEqual(two.reel, one.reel);
+  assert.deepEqual(next.reel, one.reel);
+  assert.equal(next.extra, REEL_MS);
+  assert.equal(end(next, [], next.at + 20000).reel, null);
+});
+
+test("instant replays: the film runs forward, slows round the hit and fits the time the clock gives", () => {
+  for (const steps of [1, 20, 120, 2600]) for (const key of [0, 3, 80, 2599]) if (key < steps) {
+    const c = cut(steps, key, 20);
+    assert.ok(c.ms <= REEL_MS, `${steps}/${key}: ${c.ms}`);
+    let last = -Infinity, slow = false;
+    for (let t = 0; t <= c.ms; t += 16) {
+      const [i, rate] = c.at(t);
+      assert.ok(i >= last - 1e-9 && i <= steps);
+      if (Math.abs(i - key) < 1 && rate < 1) slow = true;
+      last = i;
+    }
+    assert.ok(slow || steps === 1);
+    assert.ok(c.slow <= c.call && c.call < c.ms);
+  }
 });
