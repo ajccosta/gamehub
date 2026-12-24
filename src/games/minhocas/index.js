@@ -30,7 +30,7 @@ export default {
     "On a keyboard: " + keyList() + ". Hold " + keysOf("fire") + " for power and let go to fire. On a phone, use the buttons. Drag the sight to aim and the map to look round.",
     "Each team has: " + legend() + ". Those without a number never run out. The wind, new every turn, pushes the bazooka's rockets; the shotgun fires twice; dynamite goes off once you've run; for the air strike and the teleport, tap a spot and fire.",
     "Blasts dig <b>craters</b>, hurt more the nearer they are and throw earthworms about. Long falls hurt too, and the <b>water</b> drowns. After round " + SUDDEN + " the sea starts to rise. If nobody is left, it's a draw.",
-    "Knock an earthworm off the map and it's a <b>home run</b>. A truly rare shot gets an <b>instant replay</b> once the turn is over. Tap it, or press " + keysOf("fire") + ", to skip it; it can be turned off in the settings.",
+    "A <b>home run</b> is called for the best kills: an earthworm sent flying a long way into the water, or the one that wins the game. A truly rare shot gets an <b>instant replay</b> once the turn is over. Tap it, or press " + keysOf("fire") + ", to skip it; it can be turned off in the settings.",
     "With the <b>swinging aim</b> setting, the sight won't hold still: set the power with " + keysOf("aim") + " (or drag the sight), then hold " + keysOf("fire") + " and the aim swings up and down. Let go to fire where it points. Dots and a circle show <b>more or less</b> where the shot will land. On a phone, hold the fire button.",
   ],
   settings: SETTINGS,

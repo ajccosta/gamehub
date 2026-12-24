@@ -3,7 +3,7 @@
 // same one and the next turn's clock waits for it; the view (view.js, broadcast.js) shows it.
 //
 // MOMENTS is the one table, the best first: a new moment is one more entry. Keep them rare, one or two a
-// game: a plain kill or a big hit isn't one, and an earthworm knocked off the map is called live (homerun.js).
+// game: a plain kill or a big hit isn't one, and a home run is called live (cool.js).
 //   k       kept in the state
 //   who     the earthworms it's about, the star first, given what happened (scene); none: not that moment
 //   color   behind the call

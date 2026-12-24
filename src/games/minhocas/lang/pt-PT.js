@@ -46,8 +46,8 @@ export default {
     "Cada equipa tem: " + legend(x => WEAPONS[x.k]) + ". As que não têm número nunca se esgotam. O vento, que muda a cada vez, empurra os projéteis da bazuca; a caçadeira dispara duas vezes; a dinamite rebenta depois de fugires; para o ataque aéreo e o teleporte, toca num sítio e dispara.",
   "Blasts dig <b>craters</b>, hurt more the nearer they are and throw earthworms about. Long falls hurt too, and the <b>water</b> drowns. After round 12 the sea starts to rise. If nobody is left, it's a draw.":
     "As explosões abrem <b>crateras</b>, magoam mais quanto mais perto estiverem e atiram as minhocas pelo ar. As grandes quedas também magoam, e na <b>água</b> as minhocas afogam-se. Depois da ronda 12, o mar começa a subir. Se não sobrar ninguém, há empate.",
-  ["Knock an earthworm off the map and it's a <b>home run</b>. A truly rare shot gets an <b>instant replay</b> once the turn is over. Tap it, or press " + keysOf("fire") + ", to skip it; it can be turned off in the settings."]:
-    "Atirar uma minhoca para fora do mapa é um <b>home run</b>. Uma jogada rara tem direito a <b>repetição</b> no fim da vez. Toca nela, ou carrega em " + keysOf("fire", pt) + ", para a saltar; podes desligá-las nas definições.",
+  ["A <b>home run</b> is called for the best kills: an earthworm sent flying a long way into the water, or the one that wins the game. A truly rare shot gets an <b>instant replay</b> once the turn is over. Tap it, or press " + keysOf("fire") + ", to skip it; it can be turned off in the settings."]:
+    "Só as melhores têm direito a <b>home run</b>: uma minhoca atirada para bem longe na água, ou a última, que dá a vitória. Uma jogada rara tem direito a <b>repetição</b> no fim da vez. Toca nela, ou carrega em " + keysOf("fire", pt) + ", para a saltar; podes desligá-las nas definições.",
   ["With the <b>swinging aim</b> setting, the sight won't hold still: set the power with " + keysOf("aim") + " (or drag the sight), then hold " + keysOf("fire") + " and the aim swings up and down. Let go to fire where it points. Dots and a circle show <b>more or less</b> where the shot will land. On a phone, hold the fire button."]:
     "Com a definição <b>mira oscilante</b>, a mira não fica quieta: escolhe a força com " + keysOf("aim", pt) + " (ou arrasta a mira) e depois mantém premido " + keysOf("fire", pt) + " para ela oscilar para cima e para baixo. Larga para disparar para onde aponta. Uns pontos e um círculo mostram <b>mais ou menos</b> onde o tiro vai cair. No telemóvel, mantém premido o botão de disparar.",
 
@@ -135,6 +135,11 @@ export default {
   "CRACK!": "PUMBA!",
   "GOING…": "LÁ VAI…",
   "GOING…##again": "LÁ VAI…",
+  "WALK-OFF HOME RUN!": "HOME RUN DA VITÓRIA!",
+  "{name} sends everybody home!": "{name} manda toda a gente para casa!",
+  "Out of the park, and that's the game!": "Fora do estádio, e acabou o jogo!",
+  "THAT'S THE GAME!": "ACABOU O JOGO!",
+  "The last earthworm is out!": "A última minhoca está fora!",
   "HOME RUNS!": "HOME RUNS!",
   "{n} earthworms out of the park!": "{n} minhocas fora do estádio!",
   "It's raining earthworms!": "Chovem minhocas!",

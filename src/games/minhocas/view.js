@@ -13,7 +13,8 @@ import { world, wormAt, stepWorm, dirOf, mirror, fits, DT, DIRS, BODY, MAX_WIND,
 import { cut, scene, momentOf, WIPE, BEAT } from "./replays.js";
 import { broadcast, chalk } from "./broadcast.js";
 import { swingAt, guess, reachOf } from "./swing.js";
-import { flights, homeRun, trail, flier } from "./homerun.js";
+import { cool } from "./cool.js";
+import { homeRun, trail, flier, NEAR } from "./homerun.js";
 import { play, turnOf, freshTurn, active, ammoOf, legsLeft, shotOf, MAX_LEGS, SUDDEN } from "./rules.js";
 import { KEYS, keyOf, guideHtml } from "./keys.js";
 import { worm, item, itemSvg, buttonSvg } from "./art.js";
@@ -147,7 +148,7 @@ function startReplay(was, g) {
   // The walk was seen as it happened, unless a computer took it.
   anim = { ...rec, first: g.last.show ? 0 : rec.walked, done: rec.events.length, next: 0, start: ctx.now(), seat: was.turn, worm: was.cur[was.turn], w: g.last.w, dir: g.last.a };
   while (anim.next < rec.events.length && rec.events[anim.next].at < anim.first) anim.next++;
-  anim.was = was; anim.off = flights(was, rec);
+  anim.was = was; anim.cool = cool(was, rec);
   if (g.last.w) prefs[was.turn] = { ...prefs[was.turn], w: g.last.w };
   // Kept for the instant replay, once the turn is over.
   if (g.reel && g.reel.n === g.n) tape = { was, a: g.last, n: g.n, ...rec };
@@ -169,14 +170,15 @@ function startReel(now) {
   wrap.classList.add("mn-reel");
   if (ctx.mine.length && (!document.activeElement || document.activeElement === document.body)) root.focus({ preventScroll: true });
 }
-// An earthworm on its way off the map (homerun.js), from the step the first one takes off.
+// A cool kill (cool.js), from the step its first earthworm is hit.
 function startHomer(i) {
-  const { off, was, start, first } = anim, from = Math.min(...off.map(f => f.from));
+  const { cool: c, was, start, first } = anim, from = Math.min(...c.list.map(f => f.from));
   if (i < from) return;
-  anim.off = [];
-  if (i > Math.max(...off.map(f => f.out))) return;
-  homer = homeRun(wrap, { g: was, list: off, n: G.n, t0: start + (from - first) * DT, reduced: reduced(), quiet: ctx.quiet });
-  const [x, y] = off[0].at[0];
+  anim.cool = null;
+  if (i > Math.max(...c.list.map(f => f.out))) return;
+  homer = homeRun(wrap, { g: was, c, n: G.n, t0: start + (from - first) * DT, reduced: reduced(), quiet: ctx.quiet });
+  if (!c.flies) return;
+  const [x, y] = c.list[0].at[0];
   fx.push({ e: { k: "crack", x, y: y - BODY }, age: 0 });
   if (!reduced()) cam.shake(7);
 }
@@ -502,7 +504,7 @@ function frame() {
     const i = anim.first + Math.floor((now - anim.start) / DT);
     anim.i = i;
     playEvents(Math.min(i, anim.frames.length));
-    if (anim.off.length) startHomer(i);
+    if (anim.cool) startHomer(i);
     // A home run has its call to itself for a beat before a replay or the result.
     if (i >= anim.frames.length && homer && (G.done || reelDue()) && (i - homer.out) * DT < BEAT) { playEvents(Infinity); shown = anim.frames[anim.frames.length - 1]; }
     else if (i >= anim.frames.length) { playEvents(Infinity); anim = null; startReel(now); if (!anim) { showLand(G); drawTray(); ctx.redraw(); } }
@@ -528,8 +530,9 @@ function draw(shown, now, dt, rate) {
   const g = G, on = turnOf(g);
   // The worms: from the replay, else where the game has them, the one on turn where it has walked to.
   const mine = !anim && ctl, out = !anim && !mine && remote;
-  // A home run is seen from the stand: the whole flight in the picture, until a moment after it ends.
-  const wide = homer && anim && !anim.tv && shown && (anim.i - homer.out) * DT < BEAT;
+  // A home run is seen from the stand, the whole flight in the picture, or from close by if nothing flies,
+  // until a moment after it ends.
+  const live = homer && anim && !anim.tv && shown && (anim.i - homer.out) * DT < BEAT, wide = live && homer.flies;
   let who = null, k = 0;
   g.worms.forEach((team, t) => team.forEach((b, i) => {
     const flown = wide && homer.list.find(f => f.k === k && anim.i >= f.from), e = wormEls[k] ||= group(L.worms), acting = anim ? anim.seat === t && anim.worm === i : on === t && g.cur[t] === i;
@@ -581,6 +584,9 @@ function draw(shown, now, dt, rate) {
     const [x, y, ...box] = homer.box;
     cam.move([x, y], reduced() ? Infinity : dt, box);
     L.trail.innerHTML = trail(homer.list, anim.i, cam.scale());
+  } else if (live) {
+    const [{ from, at }] = homer.list, [x, y] = at[Math.max(0, Math.min(at.length - 1, anim.i - from))];
+    cam.move([x, Math.min(y, g.water) - 20], reduced() ? Infinity : dt, NEAR);
   } else {
     if (mine && ctl.power && ctl.box) cam.move(ctl.box[0], reduced() ? Infinity : dt, ctl.box[1]);
     else cam.move(at && [at.x, at.y - 20], dt);

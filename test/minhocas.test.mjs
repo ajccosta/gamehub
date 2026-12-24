@@ -8,11 +8,12 @@ import { ITEMS } from "../src/games/minhocas/art.js";
 import { W, H, WATER, landOf, landKey, remember, solid, stands, addHole } from "../src/games/minhocas/land.js";
 import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, world, wormAt, trace } from "../src/games/minhocas/sim.js";
 import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
-import { flights, framing, CALLS } from "../src/games/minhocas/homerun.js";
+import { cool, kills, COOL, FAR } from "../src/games/minhocas/cool.js";
+import { framing } from "../src/games/minhocas/homerun.js";
 import { swingAt, guess, SWING_MS } from "../src/games/minhocas/swing.js";
 import { CONTROLS, KEYS, SKIP, guide, guideHtml, keyList } from "../src/games/minhocas/keys.js";
 import { DO } from "../src/games/minhocas/view.js";
-import { SOUNDS } from "../src/games/minhocas/sounds.js";
+import { SOUNDS, CHARGE } from "../src/games/minhocas/sounds.js";
 import { MOMENTS, REEL_MS, BEAT, momentOf, moment, scene, cut } from "../src/games/minhocas/replays.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
@@ -415,24 +416,100 @@ test("instant replays: the table's order decides, and every entry can happen", (
   for (const c of [[], [v()], [gone], [v({ ...gone, drowned: true })], [v({ dmg: 60 })], [v({ dmg: 30 }), v({ dmg: 30 })]]) assert.equal(moment(s(c)), null);
 });
 
-test("home runs: an earthworm knocked off the map is one, with its whole flight", () => {
-  const flown = (g, w, more) => { const next = fire(g, w, more); return [flights(g, seenIn(g, next)[1]), seenIn(g, next)[1]]; };
-  const g = pier(), [list, rec] = flown(g, "bat", { a: 0 });
-  assert.equal(list.length, 1);
-  const [f] = list;
-  assert.deepEqual([f.k, f.team], [2, 1]);
-  assert.ok(f.from >= rec.walked && f.from < f.out && rec.frames[f.out].worms[f.k][5] && !rec.frames[f.out - 1].worms[f.k][5]);
-  assert.equal(f.at.length, f.out - f.from + 1);
-  // The camera's box holds all of it.
-  const [x, y, w, h] = framing(list);
-  for (const [px, py] of f.at) assert.ok(Math.abs(px - x) < w / 2 && Math.abs(py - y) < h / 2);
-  // Dying on land, or staying on it, isn't one.
-  const dry = arena([[300, 100], [318, 1200]]);
-  assert.equal(flown(dry, "bat", { a: 0 })[0].length, 0);
-  dry.worms[1][0].hp = 5;
-  assert.equal(flown(dry, "bat", { a: 0 })[0].length, 0);
-  const one = CALLS.findIndex(c => c.is(list, 0)), own = CALLS.findIndex(c => c.is(list, 1)), many = CALLS.findIndex(c => c.is([f, f], 0));
-  assert.deepEqual([many, own, one], [0, 1, 2]);
+// Shots with every weapon at neighbours, on level ground, a hill and a pier, some of them near death: what
+// became of the earthworms at every step, in one number for each piece of ground.
+function flown() {
+  const tops = [() => FLOOR, x => FLOOR - Math.round(60 * Math.max(0, 1 - Math.abs(x - 340) / 200)), x => x < 360 ? FLOOR : H];
+  return tops.map((top, t) => {
+    let sum = 2166136261, dead = 0;
+    const add = v => { for (const c of JSON.stringify(v)) sum = Math.imul(sum ^ c.charCodeAt(0), 16777619) >>> 0; };
+    for (const w of WEAPON_KEYS) for (const a of [0, 40, 90]) for (const hp of [100, 8]) {
+      const g = arena([[300, 60], [318, 345], [280, 200]], { top, wind: a === 40 ? 30 : 0 });
+      g.worms[1][0].hp = g.worms[1][1].hp = g.worms[2][0].hp = hp;
+      g.ammo = g.ammo.map(l => l.map(() => -1));
+      const next = game.act(g, 0, { t: "fire", walk: [], w, a, p: 40, f: 2, x: 330, y: top(330) - 1 }, T0 + 5000);
+      if (!next) { add(w); continue; }
+      const rec = { frames: [], events: [] };
+      play(g, next.last, next.at, rec);
+      add(rec.frames.map(f => f.worms)); add([next.worms, next.water, next.holes, next.done, next.winner]);
+      dead += next.worms.flat().filter(b => b.hp <= 0).length;
+    }
+    return [sum, dead];
+  });
+}
+test("home runs change no kill: earthworms fly, land and die as they did before there were any", () => {
+  // From the rules at 4f9b124, before home runs and replays. Only a change of physics made on purpose
+  // may change these.
+  assert.deepEqual(flown(), [[1798695302, 23], [603297552, 26], [1041264099, 41]]);
+});
+
+test("home runs: a long flight into the water is one, with all of it to show", () => {
+  const g = pier(), rec = seenIn(g, fire(g, "bat", { a: 0 }))[1], [v] = kills(g, rec).all;
+  assert.deepEqual([v.k, v.team, v.own], [2, 1, false]);
+  assert.ok(v.from >= rec.walked && rec.frames[v.out].worms[v.k][5] && !rec.frames[v.out - 1].worms[v.k][5]);
+  assert.equal(v.at.length, v.out - v.from + 1);
+  const [x, y, w, h] = framing([v]);
+  for (const [px, py] of v.at) assert.ok(Math.abs(px - x) < w / 2 && Math.abs(py - y) < h / 2, "in the picture");
+  assert.equal(cool(g, rec)?.k, v.across >= FAR ? "yeet" : undefined);
+});
+
+// A recording made by hand: earthworm 0 is the player's, 1 and 2 are a foe's; `ways` has where each goes,
+// [x, y, in the air, gone] a step, and `hits` [earthworm, step].
+const taped = (ways, hits, events = []) => {
+  const n = Math.max(...ways.map(w => w.length)), at = (w, i) => w[Math.min(i, w.length - 1)];
+  const g = arena([[300], [318, 900]]);
+  const seat = [[0, 0], [1, 0], [1, 1]];
+  return [g, { walked: 0, frames: Array.from({ length: n }, (_, i) => ({ worms: ways.map(w => { const [x, y, air, gone] = at(w, i); return [x, y, 50, 1, !!air, !!gone]; }), shots: [] })),
+    events: [...hits.map(([k, i]) => ({ k: "hurt", team: seat[k][0], i: seat[k][1], at: i, n: 10, x: 0, y: 0 })), ...events] }];
+};
+const still = x => [[x, 399]];
+const flight = (x0, x1) => [[x0, 399], [x0, 390, 1], [(x0 + x1) / 2, 300, 1], [x1, WATER, 1], [x1, WATER, 1, 1]];
+
+test("home runs: which kills are cool, and that only the best reason counts", () => {
+  const is = (...a) => cool(...taped(...a))?.k ?? null, long = FAR + 20, me = still(300), other = still(900);
+  assert.equal(is([me, flight(318, 318 + long), other], [[1, 1]]), "yeet");
+  assert.equal(is([flight(318, 318 + long), still(318), other], [[0, 1]]), "own");
+  assert.equal(is([me, flight(318, 318 + long), flight(900, 900 - long)], [[1, 1], [2, 1]]), "walkoff");
+  assert.equal(is([me, flight(318, 330), [...still(900), [900, 399, 0, 1]]], [[1, 1], [2, 0]]), "win");
+  const three = taped([me, flight(318, 318 + long), flight(900, 900 - long)], [[1, 1], [2, 1]]);
+  three[0].worms.push([{ x: 1000, y: 399, hp: 50, f: 1 }]);
+  for (const f of three[1].frames) f.worms.push([1000, 399, 50, 1, false, false]);
+  assert.equal(cool(...three).k, "many");
+  assert.equal(cool(...three).list.length, 2, "both in the one show");
+  assert.deepEqual(COOL.map(c => c.k), ["walkoff", "win", "many", "own", "yeet"]);
+  // Not cool: a plop by the shore, dying where it stood, going under without a hit, sliding in after one,
+  // the rising sea, and losing the last of one's own.
+  assert.equal(is([me, flight(318, 360), other], [[1, 1]]), null);
+  assert.equal(is([me, [...still(318), [318, 399, 0, 1]], other], [[1, 0]]), null);
+  assert.equal(is([me, flight(318, 318 + long), other], []), null);
+  assert.equal(is([me, [[318, 399], ...flight(318, 318 + long)], other], [[1, 0]]), null);
+  assert.equal(is([me, flight(318, 330), flight(900, 910)], [[1, 1], [2, 1]], [{ k: "rise", at: 1 }]), null);
+  assert.equal(is([[...still(300), [300, 399, 0, 1]], still(318), other], [[0, 0]]), null);
+  // Everybody gone is a draw, not a win.
+  const all = x => [...still(x), [x, 399, 0, 1]];
+  assert.equal(is([all(300), all(318), all(900)], [[0, 0], [1, 0], [2, 0]]), null);
+});
+
+test("home runs: a real win gets one where the earthworm went, and an ordinary kill none", () => {
+  const near = more => { const g = arena([[300], [318, 1200]], more); g.worms[1][0].hp = 5; return g; };
+  const plain = near(), one = fire(plain, "bat", { a: 0 });
+  assert.equal(one.worms[1][0].hp, 0);
+  assert.equal(cool(plain, seenIn(plain, one)[1]), null);
+  const last = near(); last.worms[1][1].hp = 0;
+  const won = fire(last, "bat", { a: 0 }), c = cool(last, seenIn(last, won)[1]);
+  assert.deepEqual([won.done, won.winner, c.k, c.flies, c.list.length], [true, 0, "win", false, 1]);
+});
+
+test("home runs: the organ plays Charge!, ta da da da, ta daa", () => {
+  const G = 0, C = 5, E = 9;
+  assert.deepEqual(CHARGE.map(n => n[1]), [G, C, E, G + 12, E, G + 12]);
+  const [a, b, c, d, e, f] = CHARGE.map(n => n[2]);
+  assert.ok(a === b && b === c && c === e && d > c && f > 3 * d);
+  CHARGE.slice(1).forEach(([at], i) => assert.ok(Math.abs(at - CHARGE[i][0] - CHARGE[i][2]) < 1e-9, "one after the other"));
+  const heard = [];
+  SOUNDS.charge({ tone: o => heard.push(o), noise: assert.fail });
+  assert.ok(CHARGE.every(([at, up]) => heard.some(o => Math.abs(o.at - .1 - at) < 1e-9 && Math.abs(o.f - 392 * 2 ** (up / 12)) < .01)));
+  assert.ok(heard.every(o => o.hold > .1 && o.hold < o.len), "held like an organ's keys");
 });
 
 test("home runs: every sound asks the kit for something it can play", () => {
