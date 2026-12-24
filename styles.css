@@ -93,6 +93,8 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 .game-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .gc-category { grid-column: 1 / -1; margin: 8px 0 -2px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .gc-category:first-child { margin-top: 0; }
+.gc-sub { grid-column: 1 / -1; margin: 4px 0 -4px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.gc-category + .gc-sub { margin-top: 0; }
 .game-card {
   position: relative;
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 2px;
@@ -308,7 +310,7 @@ body:not(.in-game) #app > *, body.in-game :is(header, .banner, .chips, #info, .s
 .hdr-right { display: flex; align-items: center; gap: 10px; }
 button.icon { padding: 6px; width: 36px; height: 36px; display: grid; place-items: center; }
 button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* A phone's header holds up to seven buttons (with a voice call on): a smaller logo, no room code (the
+/* A phone's header holds up to eight buttons (with a voice call on): a smaller logo, no room code (the
    lobby shows it), an icon for signing in, and the buttons a little closer. */
 @media (max-width: 480px) {
   header { gap: 8px; }

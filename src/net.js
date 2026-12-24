@@ -21,6 +21,13 @@ export function serverURL(route, socket) {
   const { secure, host, port, path } = MATCHMAKER;
   return `${socket ? (secure ? "wss" : "ws") : (secure ? "https" : "http")}://${host}:${port}${path}${route}`;
 }
+// A page served from this computer or the local network is someone trying out a copy of the hub, not a
+// player. Such a page doesn't register new players on the public server (profile.js), or every fresh test
+// browser would leave one there; `?players=live` in its address lets it.
+const LOCAL = /^(localhost|.+\.(localhost|local|test)|127\.[\d.]+|0\.0\.0\.0|10\.[\d.]+|192\.168\.[\d.]+|172\.(1[6-9]|2\d|3[01])\.[\d.]+|\[::1\])$/;
+export function mayRegister(page = globalThis.location, server = MATCHMAKER.host) {
+  return !page || !LOCAL.test(page.hostname) || LOCAL.test(server) || new URLSearchParams(page.search).get("players") === "live";
+}
 // The secret PeerJS shares with the server for this peer: proves to it that we hold the peer's id.
 export const peerToken = p => (p.options || p._options || {}).token;
 

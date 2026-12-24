@@ -12,6 +12,7 @@ export default {
   id: "highway",
   name: "The High Way",
   category: "action",
+  sub: "3d",
   emoji: "🏎️",
   icon,
   tagline: "Race down the motorway against your friends.",

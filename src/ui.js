@@ -1,6 +1,6 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
-import { GAMES, CATEGORIES, gameById, isNew } from "./games/index.js";
+import { GAMES, byCategory, gameById, isNew } from "./games/index.js";
 import { PRIVATE } from "./private/games.js";
 import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
@@ -98,10 +98,8 @@ export function render() {
 // One card per game. On the home screen they pick what "Create room" makes; in the lobby the host
 // switches the room's game with them.
 function gameCards(box, selected, onPick, interactive = true, preview = false) {
-  box.replaceChildren(...CATEGORIES.flatMap(c => {
-    const games = [...GAMES, ...PRIVATE].filter(g => g.category === c.id);
-    return games.length ? [el("h3", "gc-category", t(c.name)), ...games.map(card)] : [];
-  }));
+  box.replaceChildren(...byCategory([...GAMES, ...PRIVATE]).flatMap(c => [el("h3", "gc-category", t(c.name)),
+    ...c.groups.flatMap(s => [...(s.name ? [el("h4", "gc-sub", t(s.name))] : []), ...s.games.map(card)])]));
   function card(g) {
     const b = el(interactive ? "button" : "div", "game-card" + (g.id === selected ? " on" : ""));
     if (interactive) { b.type = "button"; b.addEventListener("click", () => onPick(g.id, b)); b.setAttribute("aria-pressed", g.id === selected); }
@@ -123,7 +121,8 @@ onLanguage(() => {
   for (const id in said) say(id, said[id]);
   const room = state.room, game = room && room.phase === "game" && gameById(room.gameId);
   if (!game || !game.view.keep) forgetView();
-  if (room) render(); else { renderHome(); watchRooms(); }
+  renderHome(); // in a room too: it's what they come back to
+  if (room) render(); else watchRooms();
 });
 
 export function pickHome(id) { state.pickedGame = id; store.set("gh-game", id); renderHome(); refreshClub(); }
