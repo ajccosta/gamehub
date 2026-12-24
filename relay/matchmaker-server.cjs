@@ -42,6 +42,7 @@ const crypto = require("node:crypto");
 const express = require("express");
 const { WebSocketServer } = require("ws");
 const { ExpressPeerServer } = require("peer");
+const { limiter } = require("./network.cjs");
 
 const PORT = Number(process.env.PORT) || 9000;
 const BASE = process.env.BASE || "/gh";
@@ -50,8 +51,10 @@ const TTL = 15 * 60e3;                  // hosts refresh every minute
 // PeerJS clients ping every 5 s, but a background tab may only manage one a minute: allow three.
 const ALIVE_TIMEOUT = 180e3;
 const MAX_ROOMS = 1000;
-const REPORTS_PER_MINUTE = 20;          // per address
-const SIGNUPS_PER_MINUTE = 5;           // per address
+// For limiter() in network.cjs: in each `per`, `each` from one network and `all` from everyone.
+const REPORTS = [{ per: 60e3, each: 20, all: 600 }];
+const SIGNUPS = [{ per: 60e3, each: 5, all: 200 }, { per: 864e5, each: 100, all: 1000 }];
+const MAX_PLAYERS = 50000;              // the file is rewritten whole, so it can't grow for ever
 const DATA = process.env.DATA || `${__dirname}/data.json`;
 const MAX_TOURNAMENTS = 500, MAX_RESULTS = 5000;
 const OPEN_FOR = 7 * 864e5, KEPT_FOR = 30 * 864e5;   // unstarted / finished tournaments, then forgotten
@@ -63,6 +66,11 @@ const peers = new Map();   // peer id -> its connected PeerJS client
 const rooms = new Map();   // host peer id -> {room, at}
 
 const text = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
+// What an object holds under a name someone sent: "toString" or "__proto__" finds nothing.
+const own = (o, k) => Object.hasOwn(o, k) ? o[k] : undefined;
+// Express 4 doesn't catch what an async handler throws, and that would end the process: every async
+// route goes through this, so it answers an error like the others.
+const safely = handler => async (req, res, next) => { try { await handler(req, res, next); } catch (e) { next(e); } };
 const count = v => Math.max(0, Math.min(99, Math.floor(Number(v) || 0)));
 function tidy(room, id) {
   if (!room || typeof room !== "object") return null;
@@ -104,12 +112,9 @@ function flat(o) {
   }
   return out;
 }
-let sent = new Map();   // address -> reports this minute
-setInterval(() => { sent = new Map(); }, 60e3).unref();
+const mayReport = limiter(REPORTS);
 app.post(`${BASE}/report`, (req, res) => {
-  const n = (sent.get(req.ip) || 0) + 1;
-  sent.set(req.ip, n);
-  if (n <= REPORTS_PER_MINUTE) console.log("report " + JSON.stringify(flat(req.body)));
+  if (mayReport(req)) console.log("report " + JSON.stringify(flat(req.body)));
   res.sendStatus(204);
 });
 
@@ -129,7 +134,7 @@ function save() {
 const hash = s => crypto.createHash("sha256").update(String(s)).digest("hex");
 const newId = n => crypto.randomBytes(n).toString("base64url").slice(0, n);
 const MAX_SECRETS = 8;   // browsers per player; the oldest is dropped
-const secretsOf = id => [db.secrets[id] || []].flat();
+const secretsOf = id => [own(db.secrets, id) || []].flat();
 const owns = (id, secret) => typeof id === "string" && typeof secret === "string" && secretsOf(id).includes(hash(secret));
 const who = b => b && owns(b.pid, b.secret) ? b.pid : null;
 const ready = (req, res, next) => league ? next() : res.sendStatus(503);
@@ -140,9 +145,9 @@ function forget(now = Date.now()) {
     if (now - t.created > (t.phase === "open" ? OPEN_FOR : KEPT_FOR) && t.phase !== "play") delete db.tournaments[code];
 }
 
-let signups = new Map();   // address -> sign-ups this minute
-setInterval(() => { signups = new Map(); }, 60e3).unref();
-const tooMany = req => { const n = (signups.get(req.ip) || 0) + 1; signups.set(req.ip, n); return n > SIGNUPS_PER_MINUTE; };
+// Why this request can't have a new player: the status to answer, or 0 if it can.
+const maySignUp = limiter(SIGNUPS);
+const refused = req => Object.keys(db.players).length >= MAX_PLAYERS ? 503 : maySignUp(req) ? 0 : 429;
 function newPlayer(name) {
   const id = newId(10);
   db.players[id] = league.newPlayer(name, Date.now());
@@ -157,7 +162,8 @@ app.post(`${BASE}/players`, ready, (req, res) => {
   const b = req.body || {}, name = text(b.name, 16).trim() || "Player";
   let id = owns(b.id, b.secret) ? b.id : null, secret = id ? b.secret : null;
   if (!id) {
-    if (tooMany(req)) return res.sendStatus(429);
+    const no = refused(req);
+    if (no) return res.sendStatus(no);
     id = newPlayer(name); secret = addSecret(id);
   }
   db.players[id].name = name;
@@ -178,7 +184,7 @@ const PROVIDERS = {
     keys: process.env.GOOGLE_KEYS_URL || "https://www.googleapis.com/oauth2/v3/certs" },
 };
 const SKEW = 300;   // seconds of clock difference allowed
-const keyCache = {};   // provider -> {at, keys: {kid: KeyObject}}
+const keyCache = {};   // provider -> {at, keys: Map(kid -> KeyObject)}
 const getJSON = url => new Promise((ok, fail) => {
   (url.startsWith("https:") ? require("node:https") : http).get(url, r => {
     let s = "";
@@ -187,24 +193,24 @@ const getJSON = url => new Promise((ok, fail) => {
 });
 async function keysOf(via, kid) {
   const c = keyCache[via];
-  if (c && c.keys[kid] && Date.now() - c.at < 6 * 3600e3) return c.keys[kid];
-  if (c && Date.now() - c.at < 60e3) return c.keys[kid];   // fetched just now: an unknown kid stays unknown
+  if (c && c.keys.has(kid) && Date.now() - c.at < 6 * 3600e3) return c.keys.get(kid);
+  if (c && Date.now() - c.at < 60e3) return c.keys.get(kid);   // fetched just now: an unknown kid stays unknown
   const { keys = [] } = await getJSON(PROVIDERS[via].keys);
-  const out = {};
-  for (const k of keys) try { if (k.kty === "RSA" && k.kid) out[k.kid] = crypto.createPublicKey({ key: k, format: "jwk" }); } catch {}
+  const out = new Map();
+  for (const k of keys) try { if (k.kty === "RSA" && k.kid) out.set(k.kid, crypto.createPublicKey({ key: k, format: "jwk" })); } catch {}
   keyCache[via] = { at: Date.now(), keys: out };
-  return out[kid];
+  return out.get(kid);
 }
 const seen = new Map();   // hash of a token already used -> its expiry, so each token signs in once
 // The provider's user id when the token is good, else null.
 async function verify(via, token, nonce) {
-  const p = PROVIDERS[via];
+  const p = own(PROVIDERS, via);
   if (!p || !p.audience || typeof token !== "string" || typeof nonce !== "string" || !nonce) return null;
   const [h, b, sig] = token.split(".");
   if (!sig) return null;
   let head, claims;
   try { head = JSON.parse(Buffer.from(h, "base64url")); claims = JSON.parse(Buffer.from(b, "base64url")); } catch { return null; }
-  if (head.alg !== "RS256") return null;
+  if (!head || !claims || head.alg !== "RS256") return null;
   const key = await keysOf(via, head.kid).catch(() => null);
   if (!key || !crypto.verify("sha256", Buffer.from(h + "." + b), key, Buffer.from(sig, "base64url"))) return null;
   const now = Date.now() / 1000, aud = [claims.aud].flat();
@@ -216,20 +222,21 @@ async function verify(via, token, nonce) {
   seen.set(th, claims.exp);
   return claims.sub;
 }
-app.post(`${BASE}/players/signin`, ready, async (req, res) => {
+app.post(`${BASE}/players/signin`, ready, safely(async (req, res) => {
   const b = req.body || {}, via = text(b.via, 16), name = text(b.name, 16).trim() || "Player";
-  if (!PROVIDERS[via]) return res.sendStatus(400);
+  if (!own(PROVIDERS, via)) return res.sendStatus(400);
   const sub = await verify(via, b.token, b.nonce);
   if (!sub) return res.sendStatus(403);
   const account = via + ":" + sub, linked = new Set(Object.values(db.accounts));
-  let id = db.players[db.accounts[account]] ? db.accounts[account] : null;
+  const known = own(db.accounts, account);
+  let id = own(db.players, known) ? known : null;
   if (!id && owns(b.id, b.secret) && !linked.has(b.id)) id = b.id;
-  if (!id) { if (tooMany(req)) return res.sendStatus(429); id = newPlayer(name); }
+  if (!id) { const no = refused(req); if (no) return res.sendStatus(no); id = newPlayer(name); }
   db.accounts[account] = id;
   const secret = addSecret(id);
   save();
   res.json({ id, secret, name: db.players[id].name });
-});
+}));
 app.post(`${BASE}/players/signout`, (req, res) => {
   const b = req.body || {};
   if (!who(b)) return res.sendStatus(403);
@@ -238,7 +245,7 @@ app.post(`${BASE}/players/signout`, (req, res) => {
   res.sendStatus(204);
 });
 app.get(`${BASE}/players/:id`, (req, res) => {
-  const p = db.players[req.params.id];
+  const p = own(db.players, req.params.id);
   p ? res.json({ id: req.params.id, ...p, account: Object.values(db.accounts).includes(req.params.id) }) : res.sendStatus(404);
 });
 app.get(`${BASE}/ratings`, ready, (req, res) => res.json(league.leaderboard(db.players, text(req.query.game, 24))));
@@ -246,7 +253,7 @@ app.get(`${BASE}/ratings`, ready, (req, res) => res.json(league.leaderboard(db.p
 app.post(`${BASE}/results`, ready, (req, res) => {
   const b = req.body || {}, host = peers.get(b.id), pid = who(b);
   if (!host || host.getToken() !== b.token || !pid) return res.sendStatus(403);
-  const ids = Array.isArray(b.seats) ? b.seats.slice(0, 12).map(x => typeof x === "string" && db.players[x] ? x : null) : [];
+  const ids = Array.isArray(b.seats) ? b.seats.slice(0, 12).map(x => typeof x === "string" && own(db.players, x) ? x : null) : [];
   const winners = Array.isArray(b.winners) ? b.winners.filter(i => Number.isInteger(i) && i >= 0 && i < ids.length) : [];
   const key = text(b.id, 40) + ":" + text(b.key, 20), game = text(b.game, 24);
   if (!game || game === league.ALL) return res.sendStatus(400);
@@ -256,7 +263,7 @@ app.post(`${BASE}/results`, ready, (req, res) => {
   if (seats.length < 2) return res.sendStatus(204);
   const at = Date.now(), wins = seats.flatMap((s, i) => s.won ? [i] : []);
   // A tournament match: whoever of its two players won it, or a draw.
-  let m = b.match && typeof b.match === "object" && db.tournaments[b.match.t], match = m && m.matches.find(x => x.id === b.match.m);
+  let m = b.match && typeof b.match === "object" && own(db.tournaments, b.match.t), match = m && m.matches.find(x => x.id === b.match.m);
   if (!(match && league.matchGame(m, match) === game && match.players.every(id => seats.some(s => s.id === id)) && match.players.includes(pid))) m = match = null;
   league.recordGame(db.players, { game, at, ids: seats.map(s => s.id), winners: wins, t: m ? m.code : undefined });
   db.results = [...db.results, { key, game, at, ids: seats.map(s => s.id), winners: wins }].slice(-MAX_RESULTS);
@@ -273,7 +280,7 @@ app.get(`${BASE}/tournaments`, (req, res) => {
   res.json(Object.values(db.tournaments).sort((a, b) => b.created - a.created).slice(0, 100).map(summary));
 });
 app.get(`${BASE}/tournaments/:code`, (req, res) => {
-  const t = db.tournaments[String(req.params.code).toUpperCase()];
+  const t = own(db.tournaments, req.params.code.toUpperCase());
   t ? res.json(t) : res.sendStatus(404);
 });
 app.post(`${BASE}/tournaments`, ready, (req, res) => {
@@ -301,9 +308,9 @@ const TOURNAMENT_ACTIONS = {
   room: (t, pid, b) => /^[A-Z0-9]{5}$/.test(String(b.room)) ? league.setMatchRoom(t, String(b.match), pid, b.room) : null,
 };
 app.post(`${BASE}/tournaments/:code`, ready, (req, res) => {
-  const b = req.body || {}, pid = who(b), t = db.tournaments[String(req.params.code).toUpperCase()], act = TOURNAMENT_ACTIONS[b.do];
+  const b = req.body || {}, pid = who(b), t = own(db.tournaments, req.params.code.toUpperCase()), act = own(TOURNAMENT_ACTIONS, b.do);
   if (!pid) return res.sendStatus(403);
-  if (!t || !Object.hasOwn(TOURNAMENT_ACTIONS, b.do)) return res.sendStatus(404);
+  if (!t || !act) return res.sendStatus(404);
   const next = act(t, pid, b);
   if (!next) return res.sendStatus(409);
   if (next === "gone") delete db.tournaments[t.code]; else db.tournaments[t.code] = next;
@@ -334,6 +341,9 @@ app.use((err, req, res, next) => res.sendStatus(err.status || 400));
 let peerSockets = null;
 const createWebSocketServer = () => (peerSockets = new WebSocketServer({ noServer: true }));
 const peerServer = ExpressPeerServer(server, { path: "/", proxied: true, concurrent_limit: 5000, alive_timeout: ALIVE_TIMEOUT, createWebSocketServer });
+// A peer that sends something that isn't PeerJS's (bad JSON, a broken frame) is an "error" event here,
+// which ends the process when nobody listens. It says nothing worth keeping, and anyone can cause it.
+peerServer.on("error", () => {});
 peerServer.on("connection", client => peers.set(client.getId(), client));
 // A peer that reconnects gets a new client before the old socket's goodbye arrives: keep the new one.
 peerServer.on("disconnect", client => {
