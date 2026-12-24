@@ -26,6 +26,7 @@ export default {
   id: "realpool",
   lang: "pool",
   name: "Real Pool",
+  sub: "3d",
   added: "2026-12-24",
   icon,
   tagline: "Walk round the table, get down behind the cue and aim by eye.",
