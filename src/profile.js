@@ -1,7 +1,7 @@
 // This browser's player on the matchmaking server (relay/matchmaker-server.cjs): an id, and the secret
 // that lets it act as that player, kept in IndexedDB. Ratings, results and tournaments hang off it.
 // Where the server has no players (an older one), there's no player and none of that shows.
-import { serverURL, peerToken } from "./net.js";
+import { serverURL, peerToken, mayRegister } from "./net.js";
 import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
 import { SIGN_INS } from "./accounts.js";
@@ -26,7 +26,12 @@ export async function api(route, body) {
 
 export async function loadPlayer() { me = await idbGet(KEY, null); }
 // Registers this browser's player the first time, and tells the server its name when it changes.
+// A test page keeps a player it already has but doesn't register a new one (net.js, mayRegister).
 export async function signIn(name) {
+  if (!me && !mayRegister()) {
+    console.info("Test page: not registering a player on the live server. Add ?players=live to the address to do it.");
+    return null;
+  }
   try {
     const r = await api("/players", { ...(me && { id: me.id, secret: me.secret }), name });
     me = me && me.id === r.id ? { ...me, ...r } : r;   // a new player isn't signed in to anything
