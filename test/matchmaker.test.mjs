@@ -236,13 +236,13 @@ attacked("junk on the sockets doesn't end the server", async t => {
 attacked("new players are limited per network, an IPv6 /64 counting as one, and in all", async t => {
   const { ask, alive } = await running(t), join = async from => (await ask("/players", { name: "x" }, from)).status;
   const many = async (n, from) => { const got = {}; for (const s of await Promise.all(Array.from({ length: n }, (_, i) => join(from(i))))) got[s] = (got[s] || 0) + 1; return got; };
-  assert.deepEqual(await many(100, i => `2001:db8:0:1::${i.toString(16)}`), { 200: 5, 429: 95 });
+  assert.deepEqual(await many(100, i => `2001:db8:0:1::${i.toString(16)}`), { 200: 40, 429: 60 });
   assert.deepEqual(await many(100, i => `2001:db8:0:1:${i.toString(16)}::1`), { 429: 100 });
   assert.equal(await join("2001:db8:0:2::1"), 200);   // the network next door
-  assert.deepEqual(await many(10, () => "8.8.8.8"), { 200: 5, 429: 5 });
+  assert.deepEqual(await many(50, () => "8.8.8.8"), { 200: 40, 429: 10 });
   assert.equal(await join("8.8.4.4"), 200);
-  // Someone with networks to spare meets the limit for everyone: 200 a minute, 12 of them used above.
-  assert.deepEqual(await many(400, i => `2001:db8:1:${i.toString(16)}::1`), { 200: 188, 429: 212 });
+  // Someone with networks to spare meets the limit for everyone: 200 a minute, 82 of them used above.
+  assert.deepEqual(await many(400, i => `2001:db8:1:${i.toString(16)}::1`), { 200: 118, 429: 282 });
   assert.ok(await alive());
 });
 

@@ -52,8 +52,10 @@ const TTL = 15 * 60e3;                  // hosts refresh every minute
 const ALIVE_TIMEOUT = 180e3;
 const MAX_ROOMS = 1000;
 // For limiter() in network.cjs: in each `per`, `each` from one network and `all` from everyone.
+// Every new visitor is a sign-up, and a school or a mobile operator is one network, so a whole class
+// arriving at once must fit.
 const REPORTS = [{ per: 60e3, each: 20, all: 600 }];
-const SIGNUPS = [{ per: 60e3, each: 5, all: 200 }, { per: 864e5, each: 100, all: 1000 }];
+const SIGNUPS = [{ per: 60e3, each: 40, all: 200 }, { per: 864e5, each: 500, all: 3000 }];
 const MAX_PLAYERS = 50000;              // the file is rewritten whole, so it can't grow for ever
 const DATA = process.env.DATA || `${__dirname}/data.json`;
 const MAX_TOURNAMENTS = 500, MAX_RESULTS = 5000;
