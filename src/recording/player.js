@@ -84,7 +84,6 @@ export function closePlayer() {
 const say = text => { $("player-note").textContent = text; $("player-note").hidden = !text; };
 function ready(on) {
   for (const b of $("player-bar").querySelectorAll("button, input")) b.disabled = !on;
-  if (on) $("player-seek").max = open.stage.length;
   draw();
 }
 function draw() {
@@ -94,6 +93,7 @@ function draw() {
     play.innerHTML = playing ? ICONS.pause : ICONS.play;
     play.setAttribute("aria-label", playing ? t("Pause") : t("Play"));
   }
+  if (stage) $("player-seek").max = stage.length;   // it may grow while the last move plays out
   $("player-seek").value = pos;
   $("player-seek").setAttribute("aria-valuetext", clockText(pos));
   $("player-time").textContent = stage ? `${clockText(pos)} / ${clockText(stage.length)}` : "";

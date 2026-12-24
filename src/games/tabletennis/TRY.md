@@ -5,35 +5,13 @@ A prototype, to answer one question: does swinging a phone feel like hitting a b
 
 ## What it needs
 
-- A tablet or laptop for the table, and one or two phones for paddles.
-- **An https page.** Browsers give a page the phone's motion only over https (`localhost` counts, but only
-  on the machine itself). All the devices have to open the same address: the live hub doesn't have this game
-  until the branch is published.
-
-## The https page, without publishing
-
-Tailscale can give this Mac's copy an https address that only your own devices on Tailscale reach. The tablet
-and the phones need the Tailscale app, signed in and switched on. In this folder's repository, start the hub:
-
-```bash
-python3 -m http.server 8511 --bind 127.0.0.1
-```
-
-and in another terminal give it an address (this adds one entry to Tailscale's settings):
-
-```bash
-tailscale serve --bg --https=8511 http://127.0.0.1:8511
-```
-
-`tailscale serve status` shows the address, `https://<mac>.<tailnet>.ts.net:8511`. To take it away again:
-
-```bash
-tailscale serve --https=8511 off
-```
+- A tablet or laptop for the table, and one or two phones for paddles. One phone plays against the computer.
+- An https page, because browsers give a page the phone's motion only over https. The live hub is one, so open
+  the same address on every device: <https://ajccosta.github.io/gamehub/?try=tabletennis>
 
 ## The trial
 
-1. Tablet: open `<address>/?try=tabletennis` and press **Create room** (not *Play the computer*: with nobody
+1. Tablet: open the address above and press **Create room** (not *Play the computer*: with nobody
    joined, two computers play each other). Leave "This device shows the game" ticked.
 2. Phone: open the same address and join with the room's code.
 3. Tablet: **Start**. With one phone the computer plays the other side; with two they play each other.

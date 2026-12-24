@@ -51,9 +51,9 @@ export async function film(frame, { shape, speed = 1, signal, onprogress = () =>
     await picture.prepare();
     await picture.shoot(g, { scale: shape.scale });   // the first may come before its fonts are ready
     picture.stale = true;
-    const step = 1000 / FPS, count = Math.ceil(stage.length / speed / step);
-    let sent = -Infinity, key = -Infinity, breath = performance.now();
-    for (let n = 0; n < count; n++) {
+    const step = 1000 / FPS, count = Math.ceil(stage.length / speed / step);   // or more, when moves outlast a wait that was cut
+    let n = 0, sent = -Infinity, key = -Infinity, breath = performance.now();
+    for (; n < count || stage.pos < stage.length; n++) {
       if (signal && signal.aborted) return null;
       if (failed) throw failed;
       const at = n * step, moving = n ? await stage.step(step * speed) : true;
@@ -66,11 +66,11 @@ export async function film(frame, { shape, speed = 1, signal, onprogress = () =>
         if (whole) key = at;
       }
       while (encoder.encodeQueueSize > 6 && !failed) await breathe();
-      if (performance.now() - breath > 30) { onprogress(n / count); await breathe(); breath = performance.now(); }
+      if (performance.now() - breath > 30) { onprogress(stage.pos / stage.length); await breathe(); breath = performance.now(); }
     }
     await encoder.flush();
     if (failed) throw failed;
-    return new Blob(mp4({ codec: config.codec, description, ...size(shape), frames, length: count * step }), { type: "video/mp4" });
+    return new Blob(mp4({ codec: config.codec, description, ...size(shape), frames, length: n * step }), { type: "video/mp4" });
   } finally {
     picture.close();
     if (encoder.state !== "closed") encoder.close();

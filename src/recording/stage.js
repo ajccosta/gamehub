@@ -2,19 +2,21 @@
 // hub (player.js, video.js) drives it through window.stage and draws the buttons around it.
 import { gameById, GAMES } from "../games/index.js";
 import { describeSettings } from "../settings.js";
-import { setLanguage } from "../i18n.js";
+import { t, setLanguage } from "../i18n.js";
 import { swatch, playerChip, showClocks, resultTitle } from "../chips.js";
-import { tell, wallAt, posAt, runAt, stepAt, sceneAt } from "./story.js";
+import { TAIL, tell, endAt, wallAt, posAt, runAt, stepAt, sceneAt } from "./story.js";
 
 const { clock } = window, $ = id => document.getElementById(id);
 const LEAD = 1500;        // a real-time view gets going this long before the moment asked for (ms),
 const ROLL = 10000;       // and a move this long to play out before it
+const LONGEST = 60000;    // or, while its view says it's still moving, this long
 const STRIDE = 50;        // time between the frames nobody sees, on the way there
 const FRAME = 1000 / 30;  // the longest step while something is drawn
 
 let story, game, ctx, scene, i = 0, run = 0, pos = 0, at = 0, playing = 0, wanted = null, job = Promise.resolve(), broken = null, errors = 0;
 clock.onerror = e => { console.warn("replay:", e); if (++errors > 20) broken ||= e; };
 
+const busy = () => !!(game.view.busy && game.view.busy());
 // How the game is played back: `recording` in games/index.js.
 const how = g => ({ mine: !g.view.live, waits: !!g.view.live, ...(g.recording || {}) });
 
@@ -37,8 +39,10 @@ function render() {
   const chip = $("chips").children[turn];
   if (chip) $("chips").scrollLeft = Math.max(0, chip.offsetLeft - 8);
   $("info").textContent = [game.name, describeSettings(game.settings, room.settings, room.seats.length, g)].filter(Boolean).join(" · ");
-  $("status").replaceChildren(...(turn >= 0 && !res && room.seats[turn] ? [swatch(room.seats[turn].color)] : []), res ? resultTitle(res, room.seats, ctx.you) : game.status(g, ctx));
+  if (!res) $("status").replaceChildren(...(turn >= 0 && room.seats[turn] ? [swatch(room.seats[turn].color)] : []), game.status(g, ctx));
   game.view.render(g, ctx);
+  // Who won is told once the last move has played out, as in the hub.
+  if (res) $("status").replaceChildren(busy() ? t("Game over") : resultTitle(res, room.seats, ctx.you));
 }
 
 // What happened at step `k`.
@@ -50,15 +54,23 @@ function happen(k) {
   render();
 }
 
+// The recording ends when its last move has been seen to its end, however long that takes (a shot in the
+// air, then its instant replay): until then the end stays ahead.
+function holdEnd() {
+  const last = posAt(story, story.steps[story.steps.length - 1].at), end = Math.min(at, last + LONGEST) + TAIL;
+  if (end > story.length) endAt(story, end);
+}
+
 // Goes `ms` further into the playback, ending with a frame drawn. A move still being animated when its
 // wait is cut short gets to finish first, for as long as there really was.
 async function advance(ms) {
   for (let left = ms; left > 0;) {
+    if (i === story.steps.length - 1 && busy()) holdEnd();
     const now = story.runs[run], next = story.steps[i + 1], after = story.runs[run + 1], end = now.wall + now.ms;
     if (next && clock.wall >= next.at) { happen(i + 1); continue; }
     if (clock.wall >= end) {
       if (!after) break;
-      if (clock.wall < after.wall && game.view.busy && game.view.busy()) { const d = Math.min(left, FRAME); await clock.pass(d); left -= d; continue; }
+      if (clock.wall < after.wall && busy()) { const d = Math.min(left, FRAME); await clock.pass(d); left -= d; continue; }
       clock.wall = after.wall; run++; at = after.pos;
       continue;
     }
@@ -105,11 +117,17 @@ async function go(to) {
     if (seen.size >= scene.room.seats.length) seen.add("all");
   }
   await clock.frame();
-  for (let rolled = 0; at < to && rolled < ROLL; rolled += STRIDE) await advance(Math.min(STRIDE, to - at));
+  for (let rolled = 0; at < to && rolled < (busy() ? LONGEST : ROLL); rolled += STRIDE) await advance(Math.min(STRIDE, to - at));
   if (at < to) {   // too far to play it all: nothing happened in between
     run = runAt(story, to); at = to; clock.wall = wall;
   }
   await advance(1e-3);
+}
+
+// How long the last move takes is known once it has been played, unseen.
+async function findEnd() {
+  await go(story.length - TAIL);
+  while (busy()) { const was = at; await advance(STRIDE); if (at === was) break; }
 }
 
 const next = f => (job = job.then(async () => {
@@ -135,7 +153,7 @@ const stage = window.stage = {
     await Promise.all(links.filter(l => !l.disabled).map(l => l.sheet || new Promise(r => { l.onload = l.onerror = r; })));
     await document.fonts.ready;
     story = tell(parts, how(game));
-    await next(() => go(0));
+    await next(async () => { if (game.view.busy) await findEnd(); await go(0); });
     return { length: story.length };
   },
   get pos() { return pos; },

@@ -11,7 +11,7 @@ import { geometry } from "./physics.js";
 import { paint, shine, stickParts, UPRIGHT } from "./art.js";
 import { onDrag, svgEl, clamp } from "./controls.js";
 import { camera, way, leaves, lift } from "./eye.js";
-import { room, table, person, ring, top, deep } from "./room.js";
+import { room, table, ring, top, deep } from "./room.js";
 import { makeView, unit } from "./play.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
@@ -24,10 +24,9 @@ const DOWN = 95, LOW = 27, LOWS = [15, 65]; // down on the shot: behind the whit
 const OVER = 13;                           // the eye above the cue, at least
 const STRIDE = .5;                         // cm/ms, walking round to a shot
 const EASE = 90, KNEEL = 380;              // ms: to follow the finger, and to get down or up
-const HURRY = 110;                         // ms: the other player's last steps to a shot already being played
 const TURN = .5;                           // how much of a finger's way the picture turns, down on the shot
 const TAP = 7, THUMB = 16;                 // pixels: a finger that hasn't moved, and how near one has to be
-const LAYERS = ["room", "across", "legs", "body", "farrail", "cloth", "shadows", "guide", "farcushion", "balls", "nearcushion", "nearrail", "nearhole", "calls", "cue", "beside"];
+const LAYERS = ["room", "legs", "body", "farrail", "cloth", "shadows", "guide", "farcushion", "balls", "nearcushion", "nearrail", "nearhole", "calls", "cue"];
 
 const f = v => v.toFixed(1);
 const path = (pts, open) => pts.length < 2 ? "" : `M${pts.map(p => `${f(p.x)} ${f(p.y)}`).join("L")}${open ? "" : "Z"}`;
@@ -56,7 +55,7 @@ export const view = makeView(P => {
   let round, size = { w: 0, h: 0 }, cam = null, raf = 0, then = 0;
   let here = null, goal, focus;            // where I stand {u, z, out} and where I'm going, and the point I look at
   let isDown = false, knelt = 0, low = LOW, line = null;   // down on the shot (knelt: 0..1 of the way), over the line {w, a}
-  let other = null, figure = null, drag = null;
+  let drag = null;
   knee.type = "button"; knee.tabIndex = -1;
   box.append(knee);
 
@@ -64,7 +63,7 @@ export const view = makeView(P => {
 
   function build(root) {
     root.classList.add("walk");
-    balls = new Map(); order = ""; here = null; isDown = false; knelt = 0; line = null; other = null; held = null; shown = [];
+    balls = new Map(); order = ""; here = null; isDown = false; knelt = 0; line = null; held = null; shown = [];
     round = way(P.T);
     for (const k of LAYERS) layers[k].replaceChildren();
     faces = [...room(P.T), ...table(P.T, P.variant)].map(face => {
@@ -171,19 +170,6 @@ export const view = makeView(P => {
     layers.guide.innerHTML = say(false, 0); layers.calls.innerHTML = say(true, top(P.T));
   }
 
-  // Whoever else is at the table: on the far side of it, or on mine.
-  function drawPerson() {
-    layers.across.replaceChildren(); layers.beside.replaceChildren();
-    if (!other || !cam) return;
-    const p = round.at(other.u, 32), s = cam.see([p.x, p.y, 0]);
-    if (!s || s.far < 110) return;
-    const m = P.T.rail, inside = k => { const x = cam.x + (p.x - cam.x) * k, y = cam.y + (p.y - cam.y) * k; return x > -m && x < P.T.L + m && y > -m && y < P.T.W + m; };
-    figure = figure || svgEl(null, "g");
-    if (figure.color !== other.color) { figure.color = other.color; figure.innerHTML = person(other.color); }
-    figure.setAttribute("transform", `translate(${f(s.x)} ${f(s.y)}) scale(${s.k.toFixed(3)})`);
-    layers[[...Array(40).keys()].some(i => inside(i / 40)) ? "across" : "beside"].append(figure);
-  }
-
   // ---- Standing, walking, getting down --------------------------------------------------------------
 
   const spot = () => P.white() || { x: P.T.L / 4, y: P.T.W / 2 };
@@ -241,26 +227,10 @@ export const view = makeView(P => {
       for (const b of balls.values()) drawBall(b);
       drawCue(); sort(); drawMarks();
     }
-    const strolls = stroll(dt);
-    if (!still || strolls) drawPerson();
     knee.hidden = !P.myShot();
     knee.textContent = isDown ? t("Stand up") : t("Get down");
     // A frame can be stamped before what woke it: with no time gone by, standing still says nothing.
-    if (dt < 1 || !still || strolls || isDown && P.anim || Math.abs(d) > .1) wake();
-  }
-
-  // The other player waits across the table from me, then walks round to where they're shooting from; true
-  // while there's something to see.
-  function stroll(dt) {
-    const o = P.other();
-    if (!o) { const was = other; other = null; return !!was; }
-    const to = o.from ? round.near(o.from, 32) : o.a && o.w ? round.behind(o.w, o.a, 32) : other ? other.to : here.u + round.length / 2;
-    if (!other || other.seat !== o.seat) { other = { seat: o.seat, color: o.color, u: to, to }; return true; }
-    const d = round.between(other.u, to);
-    // Their shot is already being played: be there with the cue.
-    const pace = Math.max(STRIDE * dt, P.anim ? Math.abs(d) * (1 - Math.exp(-dt / HURRY)) : 0);
-    other.to = to; other.u += clamp(d, -pace, pace);
-    return Math.abs(d) > .1;
+    if (dt < 1 || !still || isDown && P.anim || Math.abs(d) > .1) wake();
   }
 
   // ---- Fingers and keys -----------------------------------------------------------------------------
@@ -342,6 +312,5 @@ export const view = makeView(P => {
     reset() { drag = null; wake(); },
     down: () => isDown,
     first() { arrive(); return isDown && line ? line.a : sight(); },
-    from: () => cam && { x: Math.round(cam.x), y: Math.round(cam.y) },
   };
 });

@@ -51,10 +51,10 @@ export const backShapes = `<rect x=".3" y=".3" width="9.4" height="13.4" rx="1.4
   <path d="M${HEPTAGON}Z" fill="${GOLD}"/><text x="5" y="8.4" font-size="3.6" font-weight="800" text-anchor="middle" fill="#243b6b">7</text>`;
 
 const svg = (inner, cls) => `<svg class="${cls}" viewBox="0 0 10 14" aria-hidden="true">${inner}</svg>`;
-export const card = (c, cls = "st-card") => svg(cardShapes(c), cls);
-export const back = (cls = "st-card") => svg(backShapes, cls);
+export const card = (c, cls = "sb-card") => svg(cardShapes(c), cls);
+export const back = (cls = "sb-card") => svg(backShapes, cls);
 // A few cards in a line of the rules (index.js) and its translations (lang/).
-export const row = cards => `<span class="st-rule-cards">${cards.map(c => card(c, "st-card small")).join("")}</span>`;
+export const row = cards => `<span class="sb-rule-cards">${cards.map(c => card(c, "sb-card small")).join("")}</span>`;
 
 // The card icon: a hand of four cards fanned out, the deck behind.
 export const icon = `<svg viewBox="0 0 30 22" aria-hidden="true">
