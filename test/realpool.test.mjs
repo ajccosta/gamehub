@@ -80,8 +80,6 @@ test("the way round the table closes, stays off it, and takes the shorter side",
     assert.ok(p.x < -TABLE.rail - 1 || p.x > TABLE.L + TABLE.rail + 1 || p.y < -TABLE.rail - 1 || p.y > TABLE.W + TABLE.rail + 1, `on the table at ${i}`);
     last = p;
   }
-  const u = w.length * .37;
-  near(w.between(u, w.near(w.at(u, out), out)), 0, .1, "nearest place");
   near(w.between(5, w.length - 5), -10, 1e-9, "over the start");
 });
 

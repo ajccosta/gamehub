@@ -115,7 +115,3 @@ export function table(t, variant) {
   }
   return list;
 }
-
-// Someone at the table, seen from anywhere: cm across, and down from the height of the table. Drawn in
-// the colour they play in.
-export const person = color => `<path d="M-15 0H15L13 80H3L0 20L-3 80H-13Z" fill="${ROOM.dark}"/><path d="M-17 -58Q0 -68 17 -58L25 -14H18L15 -36V4H-15V-36L-18 -14H-25Z" fill="${color}"/><circle cy="-78" r="12.5" fill="#e3bb94"/><path d="M-12.5 -78A12.5 12.5 0 0 1 12.5 -78Q0 -84 -12.5 -78Z" fill="${ROOM.dark}"/>`;

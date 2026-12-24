@@ -17,8 +17,7 @@
 //   marks(list)               what's drawn on the cloth: {cls, line: [x, y, x, y]} or {cls, ring: [x, y, r]}
 //   reset()                   the last shot's aim is forgotten
 // and, if it needs them, down() (is the player at the table down on the shot? only then can they strike),
-// first() (where the cue points before anyone aims), key(e) (true if it took it) and from() (where the
-// player stands, for the others to see).
+// first() (where the cue points before anyone aims) and key(e) (true if it took it).
 import { start, step, firstBall, toCushion, geometry, DT } from "./physics.js";
 import { tableOf, canPlace, onBalls, targetOf, mustCall, sideOf, membersOf, tray, clock, STRIKE_MS, RATE } from "./rules.js";
 import { ball } from "./art.js";
@@ -67,13 +66,6 @@ export function makeView(scene) {
     call(k) { called = k; aimed(); },
     // Whether a shot of mine is being lined up or has only just been struck.
     shooting: () => me() && !anim || !!anim && ctx.mine.includes(anim.seat) && !G.players[anim.seat].computer && performance.now() < anim.t0 + STRIKE_MS + FOLLOW_MS,
-    // Who else is at the table: {color, from: where they stand if they've said, w, a: the white and their aim}.
-    other() {
-      const seat = anim ? anim.seat : G.turn, p = G.players[seat];
-      if (!p || G.done && !anim || ctx.mine.includes(seat) && !p.computer) return null;
-      const a = anim ? anim.shot : remote;
-      return { seat, color: p.color, from: !anim && remote && remote.from, a, w: anim ? anim.from : a && a.at || white() };
-    },
     playing: () => ctx.mine.some(i => G.players[i] && !G.players[i].computer),
   };
 
@@ -130,7 +122,7 @@ export function makeView(scene) {
       if (!G || seat !== G.turn || ctx.mine.includes(seat) || !data || ![data.dx, data.dy, data.power, data.side, data.spin].every(Number.isFinite)) return;
       const a = unit(data.dx, data.dy);
       if (!a) return;
-      remote = { ...a, power: clamp(data.power, 0, 1), side: clamp(data.side, -1, 1), spin: clamp(data.spin, -1, 1), at: spot(data.at), from: spot(data.from), call: data.call };
+      remote = { ...a, power: clamp(data.power, 0, 1), side: clamp(data.side, -1, 1), spin: clamp(data.spin, -1, 1), at: spot(data.at), call: data.call };
       draw();
     },
   };
@@ -335,7 +327,7 @@ export function makeView(scene) {
     sending = setTimeout(() => {
       sending = 0; sent = performance.now();
       if (!aim || !myShot()) return;
-      ctx.live({ dx: round(aim.dx, 5), dy: round(aim.dy, 5), power: round(pull, 2), side, spin, ...(calling() && { call: called }), ...(sc.from && { from: sc.from() }), at: cueAt && { x: round(cueAt.x, 1), y: round(cueAt.y, 1) } });
+      ctx.live({ dx: round(aim.dx, 5), dy: round(aim.dy, 5), power: round(pull, 2), side, spin, ...(calling() && { call: called }), at: cueAt && { x: round(cueAt.x, 1), y: round(cueAt.y, 1) } });
     }, Math.max(0, sent + SEND_MS - performance.now()));
   }
 
