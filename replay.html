@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A recorded game, played again inside the hub (src/recording/): never opened on its own. A recording
+     may come from somebody else's file, so nothing in one may run as script or reach another site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Hub</title>
+<script src="src/recording/clock.js"></script>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="src/recording/stage.js"></script>
+</head>
+<body class="in-game replay">
+<div id="app">
+  <section id="game">
+    <div class="game-col">
+      <div class="chips" id="chips"></div>
+      <p class="info" id="info"></p>
+      <div class="status" id="status"></div>
+      <div id="stage"><div id="turner" inert></div></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

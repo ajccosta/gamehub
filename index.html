@@ -94,6 +94,7 @@
       <ol class="rules" id="home-rules"></ol>
     </details>
     <div class="app-card" id="app-card" hidden></div>
+    <button class="ghost small feedback-btn" type="button" data-sheet="recordings" aria-controls="recordings" aria-expanded="false" data-t>Recorded games</button>
     <button class="ghost small feedback-btn" type="button" data-sheet="feedback" aria-controls="feedback" aria-expanded="false" data-t>Send feedback</button>
   </div>
     <div class="field picker">
@@ -143,7 +144,7 @@
       <summary id="lobby-rules-title" data-t>How to play</summary>
       <ol class="rules" id="lobby-rules"></ol>
     </details>
-    <div class="row end"><button class="ghost small" id="review-last" hidden data-t>Review the last game</button></div>
+    <div class="row end"><button class="ghost small" id="review-last" hidden data-t>Review the last game</button><button class="ghost small" type="button" id="watch-last" hidden data-t>Watch the last game</button></div>
     <div class="row end"><button class="ghost small danger" id="leave-lobby" data-t>Leave</button></div>
   </div>
     <div id="lobby-setup" hidden></div>
@@ -188,10 +189,32 @@
       <button id="again" hidden data-t>Back to lobby</button>
       <p class="note" id="again-note" hidden data-t>The room goes back to the lobby when a player is ready.</p>
       <button class="ghost small" id="review-game" hidden data-t>Review the game</button>
+      <div class="row" id="result-recording" hidden>
+        <button class="ghost small" type="button" id="watch-game" data-t>Watch again</button>
+        <button class="ghost small" type="button" id="save-game" data-t>Save a recording</button>
+      </div>
       <button class="ghost small" id="close-result" data-t>View board</button>
     </div>
   </div>
 </div>
+
+<!-- Watching a recorded game, and making a video of it (recording/player.js) -->
+<section class="player" id="player-view" role="dialog" aria-labelledby="player-title" tabindex="-1" hidden>
+  <div class="player-head">
+    <h2 id="player-title"></h2>
+    <span class="note" id="player-when"></span>
+    <button class="ghost small icon" id="player-close" type="button" aria-label="Close" data-t="attrs">✕</button>
+  </div>
+  <div class="player-main"><div class="player-stage" id="player-stage"></div><p class="player-note" id="player-note" role="status" hidden></p></div>
+  <div class="player-save" id="player-save" hidden></div>
+  <div class="player-bar" id="player-bar">
+    <button class="small icon" id="player-play" type="button"></button>
+    <input type="range" id="player-seek" min="0" max="1" step="1" value="0" aria-label="Position" data-t="attrs">
+    <span id="player-time"></span>
+    <button class="ghost small" id="player-speed" type="button" title="Speed" data-t="attrs"></button>
+    <button class="ghost small" id="player-save-open" type="button" aria-controls="player-save" aria-expanded="false" data-t>Save</button>
+  </div>
+</section>
 
 <!-- Reviewing a finished game move by move (review.js) -->
 <section class="review" id="review" role="dialog" aria-label="Game review" hidden data-t="attrs">
@@ -266,6 +289,20 @@
     <div class="prefs-list" id="prefs-list"></div>
     <p class="note" data-t>Saved on this device.</p>
     <button class="ghost small" type="button" data-sheet="feedback" aria-controls="feedback" aria-expanded="false" data-t>Send feedback</button>
+  </div>
+</section>
+<section class="sheet" id="recordings" role="dialog" aria-label="Recorded games" hidden data-t="attrs">
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 data-t>Recorded games</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
+    <p class="note" id="recordings-note"></p>
+    <p id="recordings-problem" role="status" hidden></p>
+    <p id="recordings-empty" hidden data-t>No games kept yet. Play one and it will be here.</p>
+    <ul class="recs" id="recordings-list"></ul>
+    <div class="row">
+      <button class="ghost small" type="button" id="recordings-open" data-t>Open a file</button>
+      <button class="ghost small" type="button" id="recordings-clear" hidden data-t>Delete all</button>
+    </div>
+    <input type="file" id="recordings-file" hidden>
   </div>
 </section>
 <section class="sheet" id="feedback" role="dialog" aria-label="Feedback" hidden data-t="attrs">

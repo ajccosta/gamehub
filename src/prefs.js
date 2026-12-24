@@ -14,6 +14,7 @@ import { sync as syncVoice, setVolumes } from "./voice.js";
 import { RANGE as VOLUME } from "./voice-volume.js";
 import { setSoundVolume } from "./sound.js";
 import { closeSheet } from "./sheets.js";
+import { setRecording } from "./recording/recorder.js";
 import { t, tr, language, LANGUAGES, flagSvg, setLanguage, onLanguage } from "./i18n.js";
 
 const root = document.documentElement;
@@ -35,6 +36,8 @@ export const PREFS = [
     range: VOLUME, def: 1, apply: v => setVolumes({ hear: v }) },
   { key: "micgain", label: "Your microphone", hint: "How loud you are to the others.",
     range: { ...VOLUME, min: 0.25, max: 3 }, def: 1, apply: v => setVolumes({ micgain: v }) },
+  { key: "record", label: "Recordings", hint: "The last few games you play are kept on this device, so you can watch one again or save it as a video. Nothing is sent anywhere, and chat and calls are never part of it.",
+    choices: [[true, "Keep them"], [false, "Off"]], def: true, apply: setRecording },
   { key: "voices", def: {}, valid: v => !!v && typeof v === "object" && !Array.isArray(v), apply: () => setVolumes() },
 ];
 

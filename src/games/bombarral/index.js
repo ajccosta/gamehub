@@ -47,6 +47,7 @@ export default {
     };
   },
   view,
+  recording: { mine: false, waits: true },
   demo,
   ai,
 };

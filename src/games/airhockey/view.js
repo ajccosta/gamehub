@@ -84,7 +84,7 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
   // Table units to the screen: standing or lying, turned so this device's goal is nearest.
   function orient() {
     if (!G || !root) return;
-    const sides = mySides();
+    const sides = ctx.from === undefined ? mySides() : [ctx.from];
     const wide = root.clientWidth > root.clientHeight * 1.1;
     flip = sides.includes(1) && !sides.includes(0);
     const m = wide ? (flip ? [0, -1, 1, 0, 0, W] : [0, 1, -1, 0, H, 0]) : (flip ? [-1, 0, 0, -1, W, H] : [1, 0, 0, 1, 0, 0]);
@@ -191,7 +191,7 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
     const near = flip ? 1 : 0, far = 1 - near, col = i => G.players[i].color || "#888";
     const score = `<b style="color:${col(far)}">${s.score[far]}</b><b style="color:${col(near)}">${s.score[near]}</b>`;
     if (scoreEl.innerHTML !== score) scoreEl.innerHTML = score;
-    const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) ? tx("Goal!") : mine.length ? tx("Conceded") : tx("{name} scores", { name: G.players[l.side].name })) : "";
+    const l = s.last, msg = l && l.type === "goal" && s.t - l.at < GOAL_MS ? (mine.includes(l.side) || l.side === ctx.from ? tx("Goal!") : mine.length || ctx.from !== undefined ? tx("Conceded") : tx("{name} scores", { name: G.players[l.side].name })) : "";
     if (msgEl.textContent !== msg) msgEl.textContent = msg;
   }
 

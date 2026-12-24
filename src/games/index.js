@@ -67,6 +67,16 @@
 //     own controls.
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
+//   recording: how the game is recorded and watched again (src/recording/). Without it a game is covered
+//     as long as its view draws from the state and ctx.now(). `false`: it can't be, so nothing is kept.
+//     Else {v?, mine?, waits?}:
+//       v: raise it (from 1) when the state changes shape, so that recordings made before can't be
+//         drawn any more: those are then refused with a message
+//       mine: true plays it back as the player who recorded it, false as somebody watching (default:
+//         watching for a view with live data, whose own pieces follow the player's hand and not the
+//         state; the view may read ctx.from, the seat it was recorded from, to face the same way)
+//       waits: true keeps the stretches where nothing arrives (default: with live data), which are
+//         otherwise cut short
 //   stillBoard: true when the board reads the same from every side; in pass-and-play the hub then
 //     turns only its UI toward the player, not the board (facing.js)
 //   demo(game, rand) -> {seat, action} or null: a move an automatic player could make now (rand() is

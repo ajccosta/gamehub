@@ -10,6 +10,7 @@ export const inRooms = entry => {
     settings: [],
     css: new URL("./style.css", import.meta.url).href,
     onePerDevice: true,
+    recording: false,   // it plays in a frame of its own, not in the state
     stageFullscreen: {},
     newGame: players => ({ players }),
     act: () => null,
