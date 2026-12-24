@@ -93,6 +93,7 @@ export default {
   "playing now": "a jogar",
   "Watch": "Assistir",
   "Pick a game": "Escolhe um jogo",
+  "New!": "Novo!",
   "{n} players": "{n} jogadores",
   "{min}–{max} players": "{min}–{max} jogadores",
   "How to play": "Como se joga",

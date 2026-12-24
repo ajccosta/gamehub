@@ -3,7 +3,8 @@
 // both and sends what's new (see ink.js). The game keeps {turn, phase, drawer, done, ops, rev}, is being
 // drawn on while its phase is "draw", and takes a `draw` action through ink.js's redraw().
 //
-//   const paper = makePaper();       paper.el and paper.tools go where the view wants them; paper.sheet
+//   const paper = makePaper(word);   word(g) is the drawing's word once it's over and no secret, else "":
+//                                    the drawing can then be saved (album.js). paper.el and paper.tools go where the view wants them; paper.sheet
 //                                    is the sheet itself, to lay notes over
 //   paper.render(g, ctx)             each render; true when it's a new turn's paper
 //   paper.live(seat, data)           from the view's live()
@@ -12,6 +13,7 @@
 //   paper.say()                      the tools' names, at first and after a change of language
 import { W, H, BW, BH, PALETTE, PAPER, RADII, OP_CHARS, THIN, makeBoard, carriesOn, validOp, validOps, penOp, fillOp, point, pointAt } from "./ink.js";
 import { TOOLS, tool, dot } from "./art.js";
+import { makeAlbum } from "./album.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
@@ -23,7 +25,7 @@ const LIVE_CHARS = 240;               // letters in one live message, which the 
 // The palette as the canvas wants it: a 32-bit colour per entry (red in the lowest byte).
 const RGBA = PALETTE.map(c => { const n = parseInt(c.slice(1), 16); return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; });
 
-export function makePaper() {
+export function makePaper(word) {
   let G = null, ctx = null, painting = false;
   let ink = null;    // the drawing on this device: {turn, rev, ops}; the op and letter to send live next; when it last had news to keep
   const pen = { tool: "pen", color: 1, width: 1, id: null };   // and the finger or mouse drawing now
@@ -40,7 +42,8 @@ export function makePaper() {
   // however the hub has turned the screen toward the player (facing.js).
   const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   layer.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  sheet.append(canvas, layer);
+  const album = makeAlbum();
+  sheet.append(canvas, layer, album.el);
   box.append(sheet);
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
@@ -63,6 +66,7 @@ export function makePaper() {
     sheet.classList.toggle("drawing", drawing());
     tools.hidden = !drawing();
     drawTools();
+    album.show(g, ctx, word(g), ink.ops);
     return !same;
   }
 
@@ -213,5 +217,5 @@ export function makePaper() {
     for (const [b, on] of buttons) { b.classList.toggle("on", on()); b.setAttribute("aria-pressed", on()); }
   }
 
-  return { el: box, sheet, tools, render, live, beat, keep, say: () => texts.forEach(f => f()) };
+  return { el: box, sheet, tools, render, live, beat, keep, say: () => { texts.forEach(f => f()); album.say(); } };
 }

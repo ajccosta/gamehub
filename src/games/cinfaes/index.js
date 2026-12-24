@@ -15,6 +15,7 @@ export default {
   id: "cinfaes",
   name: "Cinfães",
   category: "dice",
+  added: "2026-12-22",
   emoji: "🎲",
   icon: ICON,
   tagline: "Five dice, three rolls, thirteen boxes: fill them well.",

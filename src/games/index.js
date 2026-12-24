@@ -4,6 +4,7 @@
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
 //   category: an id from CATEGORIES (below), the heading its card sits under
+//   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
 //   css: URL of the game's stylesheet (optional)
 //   rules: [html string]                      shown on the home screen and in the lobby
@@ -134,10 +135,11 @@ import highway from "./highway/index.js";
 import mortagua from "./mortagua/index.js";
 import bombarral from "./bombarral/index.js";
 import minhocas from "./minhocas/index.js";
+import parque from "./parque/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, rabisco, desenrasca, highway];
 for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
 if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");
@@ -152,4 +154,7 @@ export const CATEGORIES = [
   { id: "action", name: "Action" },
   { id: "together", name: "Together and hidden roles" },
 ];
+// How many days a game's card says "New!", from the day in its `added`.
+export const NEW_DAYS = 5;
+export const isNew = (g, now = Date.now()) => !!g.added && now < Date.parse(g.added) + NEW_DAYS * 864e5;
 export const gameById = id => GAMES.find(g => g.id === id) || privateById(id) || GAMES[0];

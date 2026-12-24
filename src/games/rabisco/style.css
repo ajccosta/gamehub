@@ -30,10 +30,10 @@ body.in-game:has(.rb.typing) :is(header, #info, .status, .game-foot) { display: 
 
 .rb-sheet { position: absolute; inset: 0; margin: auto; width: min(100cqw, 133.33cqh); aspect-ratio: 4 / 3; }
 .rb-paper { position: relative; }
-.rb-sheet canvas { display: block; width: 100%; height: 100%; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px var(--line);
+.rb-sheet > canvas { display: block; width: 100%; height: 100%; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px var(--line);
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.rb-sheet.drawing canvas { touch-action: none; cursor: crosshair; }
-.rb-sheet svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }   /* paper.js measures with it */
+.rb-sheet.drawing > canvas { touch-action: none; cursor: crosshair; }
+.rb-sheet > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }   /* paper.js measures with it */
 .rb-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 92%; max-height: 100%; overflow-y: auto;
   background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
 .rb-note b { font: 800 18px/1.2 var(--display); }
@@ -52,3 +52,20 @@ body.in-game:has(.rb.typing) :is(header, #info, .status, .game-foot) { display: 
 .rb-log li { overflow-wrap: anywhere; }
 .rb-log .right { color: #23924f; font-weight: 700; }
 .rb-log .close em { font-style: normal; font-weight: 700; color: var(--accent); }
+
+/* On a finished drawing: save it, or see them all (album.js). */
+.rb-keep { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 6px; }
+.rb-keep .rb-tool { width: 40px; padding: 0; }
+.rb-told:not(:empty) { padding: 4px 10px; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; font: 700 14px/1.3 var(--display); }
+.rb-album { width: min(720px, 94vw); max-height: 88dvh; padding: 16px; border: 0; border-radius: 18px; background: var(--panel); color: var(--ink); }
+.rb-album[open] { display: flex; flex-direction: column; gap: 10px; }
+.rb-album::backdrop { background: rgb(0 0 0 / .5); }
+.rb-album-top { display: flex; justify-content: space-between; align-items: center; }
+.rb-album p { margin: 0; }
+.rb-album-list { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.rb-shot { position: relative; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: var(--bg); color: var(--ink); border: 2px solid var(--line); border-radius: 12px; }
+.rb-shot canvas { display: block; flex: none; width: 100%; background: #fff; border-radius: 8px; }
+.rb-shot span { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
+.rb-shot b { min-width: 0; overflow-wrap: anywhere; }
+.rb-shot svg { flex: none; width: 20px; height: 20px; }
+.rb-shot em:not(:empty) { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 4px 10px; background: var(--panel); border-radius: 10px; font-style: normal; }

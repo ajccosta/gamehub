@@ -17,6 +17,7 @@ export default {
   id: "minhocas",
   name: "Minhocas",
   category: "action",
+  added: "2026-12-22",
   emoji: "🪱",
   icon,
   tagline: "Earthworms with bazookas take turns blowing up the garden.",

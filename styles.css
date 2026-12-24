@@ -86,6 +86,7 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 .gc-category { grid-column: 1 / -1; margin: 8px 0 -2px; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .gc-category:first-child { margin-top: 0; }
 .game-card {
+  position: relative;
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; row-gap: 2px;
   text-align: left; padding: 12px; border-radius: 14px; background: var(--bg); color: var(--ink);
   border: 2px solid var(--line); font: 400 14px/1.3 var(--body);
@@ -93,6 +94,8 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 }
 button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .game-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.gc-new { position: absolute; top: -9px; right: 10px; padding: 3px 8px; border-radius: 8px; background: #cf3a30; color: #fff;
+  font: 800 13px/1 var(--display); transform: rotate(4deg); }
 .gc-emoji { grid-row: 1 / 4; font-size: 30px; line-height: 1; }
 .gc-emoji svg { width: 1em; height: 1em; display: block; }
 .gc-name { font: 800 18px/1.1 var(--display); }

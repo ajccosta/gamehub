@@ -14,6 +14,7 @@ export default {
   id: "rabisco",
   name: "Rabisco",
   category: "together",
+  added: "2026-12-22",
   emoji: "✏️",
   icon,
   tagline: "One draws, the rest race to guess the word.",

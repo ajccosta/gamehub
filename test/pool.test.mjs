@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newGame, act, canPlace, tableOf, snookerValue } from "../src/games/pool/rules.js";
+import { newGame, act, canPlace, tableOf, snookerValue, clock, tick, tray, showMs } from "../src/games/pool/rules.js";
 import { ai, shots } from "../src/games/pool/ai.js";
 import { search } from "../src/ai/search.js";
 import pool from "../src/games/pool/index.js";
 import { scope } from "../src/i18n.js";
+import { readSettings } from "../src/settings.js";
 
 const { tr } = scope("pool");
 
@@ -28,8 +29,16 @@ test("every variant racks its balls apart, the white in hand behind the line", (
   }
   const nine = newGame(players(2), { variant: "nine" }, 3), apex = nine.balls.slice(1).reduce((a, b) => a.x < b.x ? a : b);
   assert.equal(apex.id, 1);
-  const eight = newGame(players(2), { variant: "eight" }, 3).balls.slice(1).sort((a, b) => a.x - b.x || a.y - b.y);
+  const eight = newGame(players(2), { variant: "eight" }, 3).balls.slice(1).sort((a, b) => Math.round(a.x) - Math.round(b.x) || a.y - b.y);
   assert.equal(eight[4].id, 8, "the 8 in the middle of the rack");
+});
+
+test("no two racks break alike, nor the top half of one like its bottom half", () => {
+  const broken = now => { const g = newGame(players(2), { variant: "eight" }, now), cue = g.balls[0]; return act(g, g.turn, { ...shot(1, 0, 1), at: { x: cue.x, y: cue.y } }, 0); };
+  const at = s => s.balls.filter(b => b.id).map(b => b.x.toFixed(1) + "," + b.y.toFixed(1)).sort().join(" ");
+  const a = broken(7), W = tableOf(a).W;
+  assert.notEqual(at(a), at(broken(8)));
+  assert.notEqual(at(a), at({ balls: a.balls.map(b => ({ ...b, y: W - b.y })) }));
 });
 
 test("a shot plays out the same every time", () => {
@@ -135,4 +144,90 @@ test("the computer pots the easy ball rather than play safe", () => {
   assert.ok(!s.balls.some(b => b.id === 1), "the 1 went in");
   assert.equal(s.turn, 0);
   assert.ok(shots(g).length <= 40, "a short list of shots");
+});
+
+test("side spin is part of the shot, and refused past the edge of the ball", () => {
+  const t = tableOf(at("nine", [])), g = at("nine", [[0, 60, 60], [1, t.L - 40, 30], [9, 200, 100]]);
+  const plain = act(g, 0, shot(0, 1, .5), 0), side = act(g, 0, { ...shot(0, 1, .5), side: 1 }, 0);
+  assert.equal(plain.last.shot.side, 0);
+  assert.notEqual(plain.balls[0].x, side.balls[0].x);
+  for (const bad of [1.1, NaN, "1", null]) assert.equal(act(g, 0, { ...shot(0, 1, .5), side: bad }, 0), null);
+});
+
+test("the shot clock starts once the last shot has been seen, and running out is a foul", () => {
+  const g = newGame(players(2), { variant: "eight", clock: 15 }, 1000), turn = g.turn;
+  assert.equal(clock(g, turn, g.until - 4000), 4000);
+  assert.equal(clock(g, turn, 0), 15000, "never more than the limit");
+  assert.equal(clock(g, 1 - turn, 5000), null);
+  assert.equal(tick(g, g.until), null, "a moment's grace for a shot on its way");
+  // On the break: the other player breaks instead, from behind the line.
+  const late = tick(g, g.until + 1000);
+  assert.equal(late.turn, 1 - turn);
+  assert.equal(late.inHand, "kitchen");
+  assert.equal(late.shots, 0);
+  assert.equal(late.last.shot, undefined);
+  assert.ok(late.last.n > g.n);
+  assert.match(tr(late.last.text), /out of time/);
+  assert.equal(late.until, g.until + 1000 + 15000);
+  // Later on: ball in hand anywhere.
+  const mid = act(at("nine", [[0, 60, 60], [1, 200, 30], [9, 200, 100]], { limit: 15000 }), 0, shot(0, 1, .5), 5000);
+  assert.ok(mid.until > 5000 + 15000 && mid.until < 5000 + 15000 + 20000);
+  assert.equal(tick({ ...mid, inHand: null }, mid.until + 1000).inHand, "table");
+  assert.ok(showMs(1000) > 1000);
+});
+
+test("snooker's clock gives 4 away; no clock never runs out", () => {
+  const g = at("snooker", [[0, 60, 60], [1, 200, 30], [21, 300, 88]], { limit: 30000, until: 0 }), s = tick(g, 9999);
+  assert.equal(s.scores[1], 4);
+  assert.equal(s.turn, 1);
+  assert.equal(s.inHand, null, "the white stays where it lies");
+  const off = newGame(players(2), { variant: "eight", clock: 0 }, 1);
+  assert.equal(clock(off, off.turn, 1e9), null);
+  assert.equal(tick(off, 1e9), null);
+});
+
+test("a break that barely touches the rack is a foul", () => {
+  for (const variant of ["eight", "nine"]) {
+    const g = newGame(players(2), { variant }, 3), w = g.balls[0], s = act(g, g.turn, { ...shot(1, 0, .45), at: { x: w.x, y: w.y } }, 0);
+    assert.match(tr(s.last.text), /too soft/);
+    assert.equal(s.turn, 1 - g.turn);
+    assert.equal(s.inHand, "table");
+  }
+});
+
+test("the balls by each name: a group with what's gone, what was potted, how many reds", () => {
+  const t = tableOf(at("eight", []));
+  const e = at("eight", [[0, 60, 60], [8, 100, 60], [2, 40, 40], [10, 50, 90]], { groups: ["solids", "stripes"] });
+  assert.deepEqual(tray(e, 0).filter(b => !b.done).map(b => b.id), [2, 8]);
+  assert.equal(tray(e, 1).length, 8);
+  assert.deepEqual(tray(at("eight", []), 0), [], "nothing while the table is open");
+  const n = act(at("nine", [[0, t.L - 80, t.W - 80], [1, t.L - 30, t.W - 30], [9, 60, 30]]), 0, shot(1, 1), 0);
+  assert.deepEqual(tray(n, 0).map(b => b.id), [1]);
+  assert.deepEqual(tray(at("snooker", [], { pots: [[3, 21, 5, 21, 4], []] }), 0).map(b => [b.id, b.n]), [[1, 3], [21, 2]]);
+});
+
+test("every game and clock can be picked in the lobby, whose dropdowns hold text", () => {
+  for (const d of pool.settings) for (const [v] of d.options(2)) assert.equal(readSettings(pool.settings, { [d.key]: String(v) })[d.key], v);
+  assert.equal(readSettings(pool.settings, { variant: "nope" }).variant, "eight");
+});
+
+test("a computer's shots are legal, the same for the same table, and steadier at each level", () => {
+  const { ai } = pool, ids = ai.levels.map(l => l.id);
+  for (const variant of ["eight", "nine", "snooker"]) for (const id of ids) {
+    const g = newGame(players(2), { variant }, 11), a = ai.decide(g, g.turn, id);
+    assert.ok(act(g, g.turn, a, 0), `${id} can break in ${variant}`);
+    assert.deepEqual(ai.decide(g, g.turn, id), a);
+    assert.equal(ai.decide(g, 1 - g.turn, id), null);
+  }
+  // A plain pot from forty places: the steadier the hand, the more go in.
+  const t = tableOf(at("nine", [])), made = ids.map(id => {
+    let n = 0;
+    for (let i = 0; i < 40; i++) {
+      const g = at("nine", [[0, 125 + i * .5, 50 + i * .3], [1, t.L - 70, t.W - 45], [9, 30, 100]]);
+      n += act(g, 0, ai.decide(g, 0, id), 0).last.potted.some(p => (p.id ?? p) === 1);
+    }
+    return n;
+  });
+  assert.ok(made[0] < made[1] && made[1] < made[2] && made[2] <= made[3], made.join(" "));
+  assert.ok(made[3] >= 34, `strongest pots ${made[3]} of 40`);
 });

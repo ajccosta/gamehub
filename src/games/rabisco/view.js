@@ -20,7 +20,7 @@ export const view = {
   keep: true,   // the drawer's stroke and the guess being typed outlive a change of language: render changes the texts
   mount(stage, c) {
     ctx = c; G = null; drawnFor = {};
-    paper = makePaper();
+    paper = makePaper(g => g.phase === "reveal" || g.done ? g.word : "");
     root = el("div", "rb");
     ui = { top: el("div", "rb-top ui-scale"), time: el("b", "rb-time"), word: el("div", "rb-word"), round: el("span", "rb-round"), texts: [] };
     ui.top.append(ui.time, ui.word, ui.round);

@@ -69,6 +69,17 @@ if (native && !("wakeLock" in navigator)) Object.defineProperty(navigator, "wake
   },
 } });
 
+// Puts a picture file in the phone's gallery (save.js): a web view has no downloads. False if it couldn't.
+export async function savePicture(file) {
+  if (!native || !native.picture) return false;
+  const url = await new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(r.result); r.onerror = fail;
+    r.readAsDataURL(file);
+  });
+  return native.picture(file.name, url.slice(url.indexOf(",") + 1));
+}
+
 // Whether the player is in a room (keepAwake in net.js). The app keeps it connected while it's off the screen.
 let room = false;
 export function inRoom(on) {

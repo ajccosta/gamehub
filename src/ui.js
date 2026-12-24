@@ -1,10 +1,10 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
-import { GAMES, CATEGORIES, gameById } from "./games/index.js";
+import { GAMES, CATEGORIES, gameById, isNew } from "./games/index.js";
 import { PRIVATE } from "./private/games.js";
 import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
-import { describeSettings } from "./settings.js";
+import { describeSettings, optionOf } from "./settings.js";
 import { state } from "./state.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
@@ -100,6 +100,7 @@ function gameCards(box, selected, onPick, interactive = true, preview = false) {
     const players = g.minPlayers === g.maxPlayers ? t("{n} players", { n: g.minPlayers }) : t("{min}–{max} players", { min: g.minPlayers, max: g.maxPlayers });
     b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", gameText(g).t(g.tagline)),
       el("span", "gc-players", g.lock ? `${players} · ${t("Password")}` : players));
+    if (isNew(g)) b.append(el("span", "gc-new", t("New!")));
     if (preview) previewOn(b, g);
     return b;
   }
@@ -296,7 +297,7 @@ function renderSettings(game, st) {
       field = el("div", "field"); field.id = "setf-" + d.key;
       const lb = el("label", null, text(d.label)); lb.htmlFor = "set-" + d.key;
       const sel = el("select"); sel.id = "set-" + d.key;
-      sel.addEventListener("change", () => setSetting(d.key, Number(sel.value)));
+      sel.addEventListener("change", () => setSetting(d.key, optionOf(d.options(state.room.seats.length), sel.value)));
       field.append(lb, sel);
       box.append(field);
     }

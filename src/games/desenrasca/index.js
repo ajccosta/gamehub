@@ -13,6 +13,7 @@ export default {
   id: "desenrasca",
   name: "Desenrasca",
   category: "together",
+  added: "2026-12-24",
   emoji: "🎨",
   icon,
   tagline: "Draw and guess in teams on one screen: the others look away while you read the word.",
