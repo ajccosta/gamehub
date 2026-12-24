@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -141,4 +141,136 @@ test("signing in links a player to an account, on any browser", { skip: !WebSock
   const saved = readFileSync(data, "utf8");
   assert.deepEqual(JSON.parse(saved).accounts, { "google:s1": ana.id, "google:s2": bo.id });
   assert.ok(!saved.includes("example.com"));
+});
+
+// What anyone on the internet can send. `saved` is what the data file holds at the start; `from` is the
+// address a request comes from, as Caddy tells the server.
+const attacked = (name, run) => test(name, { skip: !WebSocket && "the server's packages aren't installed" }, run);
+async function running(t, { env, saved } = {}) {
+  const http = await import("node:http");
+  const port = 10300 + Math.floor(Math.random() * 3000), data = join(mkdtempSync(join(tmpdir(), "gh-")), "data.json"), log = { text: "" };
+  if (saved) writeFileSync(data, JSON.stringify(saved));
+  const child = spawn(process.execPath, ["relay/matchmaker-server.cjs"], { env: { ...process.env, PORT: port, DATA: data, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  t.after(() => child.kill());
+  for (const s of [child.stdout, child.stderr]) s.on("data", d => log.text += d);
+  await new Promise((ok, no) => { child.stdout.once("data", ok); child.once("exit", () => no(new Error("didn't start: " + log.text))); });
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 20 });
+  t.after(() => agent.destroy());
+  const ask = (path, body, from = "9.9.9.9") => new Promise((ok, no) => {
+    const r = http.request({ agent, port, host: "127.0.0.1", path: "/gh" + path, method: body === undefined ? "GET" : "POST", headers: { "X-Forwarded-For": from } }, res => {
+      let s = "";
+      res.on("data", d => s += d).on("end", () => ok({ status: res.statusCode, json: () => JSON.parse(s) }));
+    });
+    r.on("error", no).end(body === undefined ? undefined : JSON.stringify(body));
+  });
+  for (let i = 0; i < 100 && (await ask("/ratings?game=ur")).status === 503; i++) await new Promise(r => setTimeout(r, 50));
+  return { port, log, ask, alive: async () => child.exitCode === null && (await ask("/lobbies")).status === 200 };
+}
+const UNPRINTABLE = { toString: null, valueOf: null };   // String() of it throws
+const NAMES = ["__proto__", "toString", "constructor", "hasOwnProperty"];   // what every plain object has
+
+attacked("a broken sign-in is refused and the server stays up", async t => {
+  const http = await import("node:http"), { generateKeyPairSync } = await import("node:crypto");
+  const jwk = generateKeyPairSync("rsa", { modulusLength: 2048 }).publicKey.export({ format: "jwk" });
+  const certs = http.createServer((req, res) => res.end(JSON.stringify({ keys: [{ ...jwk, kid: "k1" }] })));
+  await new Promise(r => certs.listen(0, "127.0.0.1", r));
+  t.after(() => certs.close());
+  const { ask, alive } = await running(t, { env: { GOOGLE_CLIENT_ID: "hub", GOOGLE_KEYS_URL: `http://127.0.0.1:${certs.address().port}/` } });
+  const b64 = v => Buffer.from(JSON.stringify(v)).toString("base64url"), signin = b => ask("/players/signin", { via: "google", nonce: "n", ...b });
+  const heads = [null, 1, "x", [], {}, ...["k1", null, UNPRINTABLE, ...NAMES].map(kid => ({ alg: "RS256", kid }))];
+  for (const h of heads) for (const c of [null, 1, {}]) {
+    assert.equal((await signin({ token: `${b64(h)}.${b64(c)}.x` })).status, 403, JSON.stringify([h, c]));
+    assert.ok(await alive());
+  }
+  for (const token of ["", "..", "a.b.c", null, {}, UNPRINTABLE]) assert.equal((await signin({ token })).status, 403);
+  for (const via of NAMES) assert.equal((await signin({ via, token: "a.b.c" })).status, 400, via);
+  // This one throws inside the async handler itself.
+  for (const b of [{ via: UNPRINTABLE }, { name: UNPRINTABLE }]) assert.equal((await signin(b)).status, 400);
+  assert.ok(await alive());
+});
+
+attacked("names every object has aren't players, tournaments or games", async t => {
+  const { ask, alive } = await running(t);
+  const ana = await (await ask("/players", { name: "Ana" })).json(), auth = { pid: ana.id, secret: ana.secret };
+  const tour = await (await ask("/tournaments", { ...auth, name: "T", game: "ur", format: "knockout" })).json();
+  for (const name of NAMES) {
+    assert.equal((await ask(`/players/${name}`)).status, 404, name);
+    assert.equal((await ask(`/tournaments/${name}`)).status, 404, name);
+    assert.deepEqual(await (await ask(`/ratings?game=${name}`)).json(), [], name);
+    assert.equal((await ask("/players/signout", { pid: name, secret: "x" })).status, 403, name);
+    assert.equal((await ask(`/tournaments/${name}`, { ...auth, do: "join" })).status, 404, name);
+    assert.equal((await ask(`/tournaments/${tour.code}`, { ...auth, do: name })).status, 404, name);
+  }
+  assert.ok(await alive());
+});
+
+attacked("junk on the sockets doesn't end the server", async t => {
+  const { port, ask, alive } = await running(t);
+  const open = path => new Promise(ok => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/gh/${path}`);
+    t.after(() => ws.terminate());
+    ws.on("error", () => {}).once("message", () => ok(ws)).once("close", () => ok(ws));
+  });
+  const bad = Buffer.from([0xff, 0xff, 0xff]), peer = i => `peerjs?key=peerjs&id=p${i}&token=t`;
+  for (const [i, junk] of ["{", "null", "1", '"x"'].entries()) (await open(peer(i))).send(junk);
+  (await open(peer("bad")))._socket.write(bad);
+  await open("peerjs");
+  const host = await open(peer("host"));
+  const pipe = new WebSocket(`ws://127.0.0.1:${port}/gh/pipe?id=phost&token=t`);
+  await new Promise(r => pipe.once("open", r));
+  for (const junk of ["{", "null", "1", '{"x":{}}', '{"t":"__proto__","d":"x"}']) pipe.send(junk);
+  pipe.on("error", () => {})._socket.write(bad);
+  await new Promise(r => setTimeout(r, 200));
+  assert.ok(await alive());
+  // The peer connected through all that is still there, and can report a room and a result.
+  assert.equal(host.readyState, WebSocket.OPEN);
+  assert.equal((await ask("/lobbies", { id: "phost", token: "t", room: null })).status, 204);
+  const ana = await (await ask("/players", { name: "Ana" })).json(), bo = await (await ask("/players", { name: "Bo" })).json();
+  const result = { id: "phost", token: "t", pid: ana.id, secret: ana.secret, game: "ur", winners: [0] };
+  // In a result, names every object has are empty seats, and no tournament's match.
+  for (const [i, name] of NAMES.entries())
+    assert.equal((await ask("/results", { ...result, key: "n" + i, seats: [ana.id, name, bo.id], match: { t: name, m: "1" } })).status, 204, name);
+  assert.deepEqual((await (await ask("/ratings?game=ur")).json()).map(p => [p.name, p.n]), [["Ana", 4], ["Bo", 4]]);
+});
+
+attacked("new players are limited per network, an IPv6 /64 counting as one, and in all", async t => {
+  const { ask, alive } = await running(t), join = async from => (await ask("/players", { name: "x" }, from)).status;
+  const many = async (n, from) => { const got = {}; for (const s of await Promise.all(Array.from({ length: n }, (_, i) => join(from(i))))) got[s] = (got[s] || 0) + 1; return got; };
+  assert.deepEqual(await many(100, i => `2001:db8:0:1::${i.toString(16)}`), { 200: 40, 429: 60 });
+  assert.deepEqual(await many(100, i => `2001:db8:0:1:${i.toString(16)}::1`), { 429: 100 });
+  assert.equal(await join("2001:db8:0:2::1"), 200);   // the network next door
+  assert.deepEqual(await many(50, () => "8.8.8.8"), { 200: 40, 429: 10 });
+  assert.equal(await join("8.8.4.4"), 200);
+  // Someone with networks to spare meets the limit for everyone: 200 a minute, 82 of them used above.
+  assert.deepEqual(await many(400, i => `2001:db8:1:${i.toString(16)}::1`), { 200: 118, 429: 282 });
+  assert.ok(await alive());
+});
+
+attacked("a player already there isn't held up by the limits, and a full server takes no new ones", async t => {
+  const { createHash } = await import("node:crypto"), one = { name: "Old", since: 1, ratings: {}, history: [] };
+  const players = Object.fromEntries(Array.from({ length: 50000 }, (_, i) => ["p" + i, one]));
+  const { ask } = await running(t, { saved: { players, secrets: { p7: [createHash("sha256").update("s").digest("hex")] } } });
+  assert.equal((await ask("/players", { name: "New" })).status, 503);
+  for (let i = 0; i < 10; i++) assert.equal((await ask("/players", { id: "p7", secret: "s", name: "Ana" })).status, 200);
+  assert.equal((await (await ask("/players/p7")).json()).name, "Ana");
+});
+
+test("a limit holds over the minute and the day, for a network and for everyone", t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const may = require("./network.cjs").limiter([{ per: 60e3, each: 2, all: 4 }, { per: 864e5, each: 3, all: 6 }]), go = ip => may({ ip });
+  assert.deepEqual(["1::1", "1::2", "1::3", "2::1", "3::1", "4::1"].map(go), [true, true, false, true, true, false]);
+  t.mock.timers.tick(60e3);
+  assert.deepEqual(["1::1", "1::2", "2::1", "5::1"].map(go), [true, false, true, false]);   // three today; six in all
+  t.mock.timers.tick(864e5);
+  assert.equal(go("1::1"), true);
+});
+
+attacked("reports are limited per network too", async t => {
+  const { ask, log } = await running(t);
+  const all = await Promise.all(Array.from({ length: 60 }, (_, i) => ask("/report", { ok: true, i }, `2001:db8:0:1::${i.toString(16)}`)));
+  assert.ok(all.every(r => r.status === 204));
+  await ask("/report", { ok: true, via: "next door" }, "2001:db8:0:2::1");
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(log.text.match(/^report /gm).length, 21);
+  assert.ok(log.text.includes("next door"));
 });

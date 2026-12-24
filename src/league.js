@@ -72,7 +72,7 @@ export function recordGame(players, { game, at, ids, winners, t }) {
 export const gamesIn = (p, pool) => p.history.filter(g => pool === ALL || g.game === pool);
 export const ratingSeries = (p, pool) => p.history.filter(g => g.ratings && g.ratings[pool]).map(g => g.ratings[pool][0]).reverse();
 export function leaderboard(players, game, max = 50) {
-  return Object.entries(players).filter(([, p]) => p.ratings[game])
+  return Object.entries(players).filter(([, p]) => Object.hasOwn(p.ratings, game))
     .map(([id, p]) => ({ id, name: p.name, r: p.ratings[game].r, n: p.ratings[game].n }))
     .sort((a, b) => b.r - a.r || b.n - a.n).slice(0, max);
 }
