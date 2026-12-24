@@ -11,6 +11,7 @@ import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer, answerSignIn } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
 import "./tournaments.js";
+import "./feedback.js";
 import { onSheet, openSheet, closeSheet, sheetOpen } from "./sheets.js";
 import { startApp, offerApp } from "./app.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
