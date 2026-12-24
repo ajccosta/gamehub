@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { GAMES, gameById } from "../src/games/index.js";
 import { diff, patch } from "../src/recording/patch.js";
 import { GameLog, LIMITS, readPart, readRoom } from "../src/recording/log.js";
-import { tell, wallAt, posAt, stepAt, sceneAt, TAIL } from "../src/recording/story.js";
+import { tell, wallAt, posAt, stepAt, sceneAt, TAIL, endAt } from "../src/recording/story.js";
 import { Shelf, KEEP } from "../src/recording/shelf.js";
 import { shelf, recordable, versionOf, setRecording, recordRoom, recordLive, stopRecording, lastRecording, hasRecording } from "../src/recording/recorder.js";
 import { pack, unpack, playable } from "../src/recording/file.js";
@@ -96,6 +96,19 @@ test("long waits are cut, and the two times agree", () => {
   for (const ms of at) assert.equal(wallAt(story, posAt(story, ms)), ms);
   for (let i = 0; i < at.length; i++) assert.equal(sceneAt(story, stepAt(story, at[i])).state.i, i);
   assert.ok(tell(log.filter(Boolean), { waits: true }).length > story.length);
+});
+
+test("the end moves with the last thing's own time, and nothing before it does", () => {
+  const log = [], l = new GameLog({ out: (n, text) => { log[n] = text; } });
+  [0, 1000, 30000].forEach((ms, i) => l.update({ seats: SEATS(2), game: { i } }, [0], {}, ms));
+  l.end(30000);
+  const story = tell(log.filter(Boolean)), last = posAt(story, 30000), end = last + 14000 + TAIL;
+  endAt(story, end);
+  assert.equal(story.length, end);
+  assert.equal(posAt(story, 30000), last);
+  assert.equal(wallAt(story, end), 30000 + 14000 + TAIL);
+  assert.equal(posAt(story, 30000 + 14000), last + 14000);
+  assert.equal(wallAt(story, posAt(story, 1000)), 1000);
 });
 
 test("the shelf keeps the last few games, each up to a size, and forgets on demand", async () => {

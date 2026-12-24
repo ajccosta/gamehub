@@ -4,7 +4,7 @@
 import { readPart } from "./log.js";
 
 const LEAD = 400, REST = 2200;   // of a wait that's cut, what's left before and after what happens (ms)
-export const TAIL = 2500;        // and after the last thing
+export const TAIL = 2500;        // and after the last thing, once it has played out
 
 // `waits`: keep them (a real-time game, where things move by themselves in between).
 export function tell(parts, { waits = false } = {}) {
@@ -23,6 +23,14 @@ export function tell(parts, { waits = false } = {}) {
   }
   const length = close(steps[steps.length - 1].at + TAIL);
   return { steps, runs, length };
+}
+
+// Moves the end to `pos`, somewhere in the last run: only the game's view knows how long its last move
+// takes to play out (stage.js).
+export function endAt(story, pos) {
+  const run = story.runs[story.runs.length - 1];
+  run.ms = pos - run.pos;
+  story.length = pos;
 }
 
 const last = (list, ok) => { let lo = 0, hi = list.length; while (lo < hi) { const m = lo + hi >> 1; if (ok(list[m])) lo = m + 1; else hi = m; } return lo - 1; };
