@@ -117,13 +117,14 @@ export function makePaddle(stage, seat) {
   function plan(s) {
     if (s.dead || s.by === seat || s.t < planned) return;
     const a = JSON.parse(JSON.stringify(s));
-    for (let i = 0; i < 80; i++) {
+    let top = false;
+    for (let i = 0; i < 150 && !top; i++) {
       stepTo(a, a.t + 10);
       if (a.by === seat || a.dead) return;
-      if (a.up === 1 && a.ball.x * dirOf(seat) < 0 && a.ball.vz < GRAVITY * .02) break;
+      top = a.up === 1 && a.ball.x * dirOf(seat) < 0 && a.ball.vz < GRAVITY * .02;
     }
     const ms = a.t - FOLLOW - s.t;
-    if (a.up === 1 && ms > 540 && source.swing(ms)) planned = a.t;
+    if (top && ms > 540 && source.swing(ms)) planned = a.t;
   }
 
   const SAID = {

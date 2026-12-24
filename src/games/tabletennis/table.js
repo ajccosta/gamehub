@@ -21,6 +21,7 @@ const ROBOT = { n: [1, 0, 0], u: [0, .75, .66] };
 const WHY = { net: () => t("Net"), out: () => t("Out"), missed: () => t("Missed") };
 
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const usual = l => l.length < 3 ? 0 : [...l].sort((a, b) => a - b)[l.length - 3];      // the worst but two
 const median = l => l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0;
 
 // Where and when the ball now coming to `seat` is best met: the top of its bounce there. null if it won't be.
@@ -42,7 +43,7 @@ export function makeTable(stage) {
   stage.append(root);
   const pen = canvas.getContext("2d"), slip = new Fade(120);
   let height = 0;                       // what is left (m) of a jump up or down, beside slip's x and y
-  let G, ctx, raf = 0, last = 0, late = 0, heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
+  let G, ctx, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
   const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: null, swing: null }));
   const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), shown: [], off: [] }));
   sound.ready();
@@ -203,7 +204,6 @@ export function makeTable(stage) {
     if (w !== wide || h !== high) { canvas.width = wide = w; canvas.height = high = h; }
     line.open(Math.max(last, to - MAX_FRAME), now);
     last = to;
-    late = Math.max(0, late - .01);
     const s = line.show(now, late), ms = drawnAt ? Math.min(100, Math.max(0, now - drawnAt)) : 16;
     drawnAt = now;
     if (trail.length && (s.t < trail[trail.length - 1].t || s.t <= s.serveAt)) trail = [];
@@ -236,8 +236,9 @@ export function makeTable(stage) {
       if (Number.isFinite(data.f)) m.find = Math.round(data.f);
       if (G && !G.robot[seat]) for (const a of acts) {
         const h = net.hit(seat, a);
-        // A swing heard after its moment with the ball: show things that much later for a while.
-        if (line.add(h, now)) late = Math.min(150, Math.max(late, now - h.at - FOLLOW + 10));
+        // Swings mostly heard after their moment with the ball: show things that much later. One slow
+        // message among the last few doesn't count, or a single hiccup would slow the whole game.
+        if (line.add(h, now)) { waits = [...waits, now - h.at - FOLLOW + 10].slice(-8); late = Math.max(0, Math.min(150, usual(waits))); }
       }
     },
     close() { G = null; root.remove(); },
