@@ -97,8 +97,8 @@ export async function tableText(dir) {
     ...g.settings.flatMap(s => [s.label, s.hint, s.group]), ...((g.ai && g.ai.levels) || []).map(l => l.name), ...((g.ai && g.ai.nets) || []).map(b => b.name)]).filter(Boolean);
   const { LEVELS, brainsOf } = await import("../src/ai/levels.js"), { CLASSES, FORCED } = await import("../src/ai/review.js");
   const { PRIVATE } = await import("../src/private/games.js");
-  const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES } = await import("../src/facing.js");
-  return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...LEVELS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
+  const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES } = await import("../src/facing.js"), { SPEEDS } = await import("../src/watch.js");
+  return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...LEVELS, ...SPEEDS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
     .concat(SIDES.flatMap(s => [s.label, s.sits]), prefText(), htmlText(), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
 }
 // prefs.js needs a page, so its table is read from the source.

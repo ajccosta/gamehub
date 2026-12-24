@@ -4,6 +4,7 @@
 // new melds wait (dashed) until together they reach the minimum, then "Lay them down"; to take the
 // pile then, pick the cards that go with its top card, stage what else the minimum needs, and tap the
 // pile. Tapping the pile with nothing picked takes it the first way that works.
+import { allAutomatic } from "../../watch.js";
 import {
   act, rank, isWild, isNatural, isBlack3, points, top, blocked, meldOf, melded, frozenFor, needs,
   isCanasta, isNaturalCanasta, hasCanasta, mates, sortKey, RANK_NAMES,
@@ -41,7 +42,7 @@ export const view = {
 
 // The player this device shows: whoever's turn it is if it's one of ours, else our first seat. The
 // home screen's preview (every seat automatic) shows whoever is on turn, hand and all.
-const preview = () => ctx.seats.length && ctx.seats.every(s => s.ctrl === "demo");
+const preview = () => allAutomatic(ctx.seats);
 function me() {
   const g = cur;
   if (preview()) return g.turn >= 0 ? g.turn : g.order[0];

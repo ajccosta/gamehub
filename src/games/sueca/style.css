@@ -31,6 +31,12 @@
 .sc-seat.out .sc-name { opacity: .55; border-style: dashed; }
 .sc-fan { display: flex; }
 .sc-fan .sc-card + .sc-card { margin-left: calc(max(18px, var(--cw) * .4) * -.75); }
+/* Face up: bigger, and overlapped so each card's rank and suit show; upright piles at the sides. */
+.sc-fan.open { --ow: max(30px, calc(var(--cw) * .5)); }
+.sc-fan.open .sc-card { width: var(--ow); }
+.sc-fan.open .sc-card + .sc-card { margin-left: calc(var(--ow) * -.62); }
+.sc-seat:is(.left, .right) .sc-fan.open { flex-direction: column; }
+.sc-seat:is(.left, .right) .sc-fan.open .sc-card + .sc-card { margin: calc(var(--ow) * -.82) 0 0; }
 
 .sc-trick { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .sc-card.played { position: absolute; left: calc(var(--cw) * -.5); top: calc(var(--cw) * -.7); transition: transform .2s; }

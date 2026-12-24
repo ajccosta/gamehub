@@ -75,6 +75,9 @@
 //     own controls.
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
+//   watch: people can "Just watch" any game with `ai`, computers in every seat (src/watch.js). `false`: not
+//     this one. "own": the game has no `ai` seats but plays the places nobody took itself, so it is watched
+//     by starting it with no players at all (newGame([], …) must work, and turnOf then stays -1)
 //   recording: how the game is recorded and watched again (src/recording/). Without it a game is covered
 //     as long as its view draws from the state and ctx.now(). `false`: it can't be, so nothing is kept.
 //     Else {v?, mine?, waits?}:
