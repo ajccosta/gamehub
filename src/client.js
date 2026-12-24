@@ -6,6 +6,7 @@
 // Anything else (a closed or silent connection, a lost signalling socket, a reload) reconnects on
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
+import { deaf } from "./hear.js";
 import { $, TOKEN, peerId } from "./utils.js";
 import { hostAct, hostLive, chatFrom, closeRoom, backToLobby, takeRoom, renameSeat, hostVoice } from "./host.js";
 import { dial } from "./link.js";
@@ -72,6 +73,7 @@ function connectToHost() {
     clearTimeout(opening);
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
+    deaf(state.room && state.room.game);  // what happened while away isn't news
     conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true });
     state.clock.relink();
     for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);

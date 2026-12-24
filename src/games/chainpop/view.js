@@ -3,7 +3,10 @@
 import { play, canPlay, waveDelays, ring, openersFor, dropsFor } from "./rules.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
+import { noisy } from "../noisy.js";
+import { SOUNDS } from "./sounds.js";
 const { t: tx, tr } = scope("chainpop");
+const sound = noisy(SOUNDS);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -40,12 +43,17 @@ async function pump() {
         animated = true;
         const delays = waveDelays(r.waves, reduced());
         for (let k = 0; k < r.waves.length; k++) {
+          const w = r.waves[k];
+          if (!k) sound(ctx, "drop");
+          if (w.burst.length) sound(ctx, "pop", k);
+          if (w.boom && w.boom.length) sound(ctx, "boom");
           draw(shown, r.waves[k].cells, r.waves[k], r.waves[k].mark ?? g.last, false);
           await sleep(delays[k]);
           if (mount !== board) return; // a new game was mounted meanwhile
         }
       }
     }
+    if (shown && g.players.some((p, i) => p.out && shown.players[i] && !shown.players[i].out)) sound(ctx, "out");
     shown = g;
     draw(g, g.cells, {}, g.mark ?? g.last, true);
   }

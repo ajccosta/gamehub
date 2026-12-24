@@ -3,6 +3,7 @@
 import { SETTINGS, newGame, act, tick, removePlayer, turnOf, hasGot, isGuesser, teamOf, winners, TEAMS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { scope, who } from "../../i18n.js";
 
@@ -61,5 +62,6 @@ export default {
     }) };
   },
   view,
+  sounds: SOUNDS,
   demo,
 };

@@ -7,7 +7,7 @@
 // the middle after a goal. The table stands up on a tall stage and lies down on a wide one, always with
 // this device's goal nearest.
 //
-// makeView(rules, art) builds it for any table game with air hockey's rules interface (W, H, PR, MR,
+// makeView(rules, art, sounds) builds it for any table game with air hockey's rules interface (W, H, PR, MR,
 // DT, net, keepIn, home, moveMallet) and pictures (table(g), puck(r, g),
 // mallet(r, color, g, side)); Touch Hockey shares it with its own. A rules `lead(side, y)` draws a
 // finger's mallet that far ahead of it, towards the other end, so the finger doesn't hide it.
@@ -17,12 +17,15 @@ import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 import { Fade, Track } from "../../smooth.js";
 import { Timeline } from "../../shared.js";
+import { frames } from "../noisy.js";
+import { SOUNDS, snap as heard } from "./sounds.js";
 
 const { t: tx } = scope("airhockey");
 
-export const view = makeView(rules, art);
+export const view = makeView(rules, art, SOUNDS);
 
-export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead }, { table, puck, mallet }) {
+export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead }, { table, puck, mallet }, sounds) {
+  const ears = frames(sounds, heard);
 
   const SEND_MS = 14, HIT_GAP = 50, GOAL_MS = 1100, MAX_FRAME = 50;
   // How often a mallet at rest says so, for the others to know its player hasn't hit: often while the puck is coming.
@@ -41,7 +44,7 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
   const view = {
     latest: true,
     mount(stage, c) {
-      ctx = c; G = null; last = 0; drawn = null;
+      ctx = c; G = null; last = 0; drawn = null; ears.reset();
       mal = [0, 1].map(side => ({ ...home(side), tx: home(side).x, ty: home(side).y, sent: 0, hit: 0 }));
       remote = [0, 1].map(side => new Track(home(side).x, home(side).y));
       slip = new Fade();
@@ -146,6 +149,7 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
     const s = line.show(now, late, sure);
     if (goals(s) !== before) slip.clear();
     for (const side of mine) tell(side, now);
+    ears.hear(ctx, s);
     draw(s, now);
     raf = requestAnimationFrame(frame);
   }

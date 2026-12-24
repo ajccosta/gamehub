@@ -24,6 +24,7 @@ import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
 import { voiceBadge } from "./voice.js";
 import { holdStage } from "./screen.js";
+import { hear, deaf } from "./hear.js";
 import { swatch, playerChip, showClocks, resultTitle } from "./chips.js";
 import { recordRoom, recordLive, hasRecording } from "./recording/recorder.js";
 import { t, tr, who, language, gameText, onLanguage } from "./i18n.js";
@@ -45,6 +46,7 @@ export function show(screen) {
     holdStage(null);
     // Take the board away, so a game stopped halfway doesn't play on (or make noise) out of sight.
     if (mounted) { mounted = null; $("turner").replaceChildren(); }
+    deaf();
   }
 }
 // The game that may have the screen to itself now (its `stageFullscreen`), or null when there's no
@@ -404,7 +406,7 @@ function renderGame() {
   const offline = turn >= 0 && !res && room.seats[turn] && !room.seats[turn].online;
   st.append(game.status(g, ctx) + (offline ? t(" (offline)") : ""));
   // The review screen has the game's view meanwhile (views keep one board each): resume after it.
-  if (reviewing()) { mounted = null; renderResult(game, g, res); return; }
+  if (reviewing()) { mounted = null; deaf(); renderResult(game, g, res); return; }
   if (!mounted || mounted.id !== game.id) {
     const stage = $("turner");
     stage.replaceChildren();
@@ -428,8 +430,10 @@ function renderGame() {
   rt.textContent = offline ? t("Remove {name}", { name: room.seats[turn].name }) : t("Remove player");
   rt.onclick = () => confirmTap(rt, t("Tap again to remove"), () => knockOut(turn));
   renderEnd(!!res);
+  const busy = !!(game.view.busy && game.view.busy());
+  hear(game, g, { raw: room.game, mine, turn, res, busy });
   // Let the board finish animating the last move before covering it with the result.
-  renderResult(game, g, res && !(game.view.busy && game.view.busy()) ? res : null);
+  renderResult(game, g, res && !busy ? res : null);
 }
 
 // Back to the lobby without leaving the room: "Stop game" for the host, or for anyone once it's over.

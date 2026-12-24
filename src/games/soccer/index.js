@@ -4,6 +4,7 @@ import * as live from "./rules.js";
 import * as flick from "./flick.js";
 import { icon, flickIcon } from "./art.js";
 import { view } from "./view.js";
+import { SOUNDS, BUTTON_SOUNDS } from "./sounds.js";
 import { view as flickView } from "./flickview.js";
 import { demo, flickDemo } from "./demo.js";
 import { scope, many } from "../../i18n.js";
@@ -58,6 +59,7 @@ export default {
   },
   result: g => result(g, liveMembers),
   view,
+  sounds: SOUNDS,
   demo,
 };
 
@@ -95,5 +97,6 @@ export const buttonSoccer = {
   },
   result: g => result(g, (g, team) => g.members[team]),
   view: flickView,
+  sounds: BUTTON_SOUNDS,
   demo: flickDemo,
 };

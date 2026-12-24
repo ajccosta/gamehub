@@ -16,6 +16,8 @@ import { COLORS, ITEMS, SHOTS, itemSvg, wallTile, standing } from "./art.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { scope } from "../../i18n.js";
+import { frames } from "../noisy.js";
+import { SOUNDS, heard } from "./sounds.js";
 
 const { t: tx, tr } = scope("mortagua");
 
@@ -33,6 +35,7 @@ const ALL = Object.fromEntries(["move", "fire", "prev", "next"].map(k => [k, k =
 let root, svg, floorEl, layer, hud, msgEl, touch, ctx, G, raf = 0, mapId = null;
 // sim: the arena as last run, to run again from G when `stale`; pending: control changes G lacks, this
 // device's and others'; glides: body key -> Fade.
+const ears = frames(SOUNDS, heard);
 let sim = null, stale = false, pending = [], glides = new Map(), asked = 0, ctl = new Map(), lastId = 0, banner = { text: "", until: 0 };
 
 const mySeats = () => G ? ctx.mine.filter(i => G.p[i] && !G.robot[i] && !G.players[i].out) : [];
@@ -52,7 +55,7 @@ export const view = {
     }
   },
   mount(stage, c) {
-    ctx = c; G = null; sim = null; pending = []; glides = new Map(); ctl = new Map(); mapId = null;
+    ctx = c; G = null; sim = null; pending = []; glides = new Map(); ctl = new Map(); mapId = null; ears.reset();
     root = el("div", "mt");
     root.tabIndex = 0;
     hud = el("div", "mt-hud");
@@ -214,6 +217,7 @@ function frame() {
     stale = false;
     if (was) glide(was, bodies(sim.s), now);
   }
+  ears.hear(ctx, sim.s);
   draw(sim.s, now);
   raf = requestAnimationFrame(frame);
 }

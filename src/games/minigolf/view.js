@@ -8,6 +8,8 @@ import { turnOf, holeOf, computerTurn, total } from "./rules.js";
 import { hole, cup, ball, bar, COLORS } from "./art.js";
 import { makeBoard, orient, group, put } from "../board.js";
 import { slingshot, replay } from "../slingshot.js";
+import { noisy, turns, along } from "../noisy.js";
+import { SOUNDS } from "./sounds.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 
@@ -18,6 +20,7 @@ const MSG_MS = 1600;
 
 let root, B, courseEl, cupEl, barEls, ballEls, ringEl, shot, hudEl, msgEl, ctx, G, raf = 0;
 let seen, shown, anim, msg;
+const sound = noisy(SOUNDS);
 
 export const view = {
   mount(stage, c) {
@@ -78,6 +81,12 @@ function startReplay(g) {
   const r = g.replay;
   anim = replay(each => roll(r.h, r.from, r.vx, r.vy, r.t0, (b, t) => each(() => [b.x, b.y, t])).ms, { dt: DT, start: ctx.now() });
   anim.from = r;
+  const l = g.last || {}, end = l.type === "in" && l.n === 1 ? "ace" : l.type;
+  anim.heard = along([
+    { at: 0, id: "putt", v: Math.hypot(r.vx, r.vy) / MAX_PUTT },
+    ...turns(anim.frames, f => f, 4 * DT, MAX_PUTT).map(k => ({ ...k, id: "wall" })),
+    ...(end in SOUNDS && end !== "putt" ? [{ at: anim.ms, id: end }] : []),
+  ]);
 }
 
 // Draws hole h's fixed parts when it changes.
@@ -97,6 +106,7 @@ function frame() {
   const now = ctx.now();
   let at = null;
   if (anim) {
+    anim.heard(now - anim.start, k => sound(ctx, k.id, k.v));
     at = anim.at(now);
     if (!at) { anim = null; ctx.redraw(); }
   }

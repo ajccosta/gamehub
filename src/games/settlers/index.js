@@ -1,6 +1,7 @@
 // The Settlers of Charlatan: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, newGame, act, removePlayer, turnOf, publicVP, totalVP, handSize } from "./rules.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope } from "../../i18n.js";
@@ -67,6 +68,7 @@ export default {
     return { winners: [g.winner], lines: ranked.map(i => t("{name}: {n} {n|point|points}", { name: g.players[i].name, n: totalVP(g, i) }) + (g.players[i].out ? t(" (left)") : "")) };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };

@@ -3,6 +3,7 @@ import { newGame, act, removePlayer, teamOf, SETTINGS } from "./rules.js";
 import { ai, choose } from "./ai.js";
 import { icon } from "./art.js";
 import { view, teamName, handLine, freshLines } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { scope } from "../../i18n.js";
 
@@ -53,6 +54,7 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };

@@ -1,6 +1,7 @@
 // Agricoula: the hub-facing module (see games/index.js for the shape).
 import { SETTINGS, SPACES, ROUNDS, HARVESTS, newGame, act, removePlayer, turnOf, scoreSheet, need, low } from "./rules.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope, many } from "../../i18n.js";
@@ -60,6 +61,7 @@ export default {
     return { winners: g.winners, lines: ranked.map(i => t("{name}: {n} {n|point|points}", { name: g.players[i].name, n: scoreSheet(g.players[i]).total })) };
   },
   view,
+  sounds: SOUNDS,
   demo,
   ai,
 };
