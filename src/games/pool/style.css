@@ -37,6 +37,10 @@
 .pl-tray svg { flex: 0 1 22px; min-width: 0; height: 22px; }
 .pl-tray svg.done { opacity: .18; }
 .pl-tray span i { font: 700 12px var(--body); margin-right: 3px; }
+.pl-trays.teams .pl-tray { grid-template: "name balls" 22px "team team" 17px "bar bar" 4px / auto 1fr; row-gap: 2px; }
+.pl-tray em { grid-area: team; display: flex; gap: 10px; min-width: 0; overflow: hidden; font: 12px/17px var(--body); color: var(--muted); white-space: nowrap; }
+.pl-tray em span { display: block; flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.pl-tray em span:first-child { font-weight: 700; color: var(--ink); }
 .pl-tray u { grid-area: bar; height: 4px; border-radius: 2px; background: var(--cell); overflow: hidden; text-decoration: none; }
 .pl-tray u i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .25s linear; }
 .pl-tray u.low i { background: var(--danger); }
@@ -55,3 +59,5 @@
 .pl-guide { fill: none; stroke: #fff; stroke-width: .55; stroke-opacity: .85; stroke-linecap: round; }
 .pl-guide .bad { stroke: #ff5a4d; stroke-width: .9; stroke-opacity: 1; }
 .pl-hand { stroke-dasharray: 1.6 1.6; stroke-opacity: .7; }
+.pl-call { stroke-width: .7; stroke-opacity: .4; stroke-dasharray: 2 2; }
+.pl-call.on { stroke: #ffd34d; stroke-width: 1.1; stroke-opacity: 1; stroke-dasharray: none; }

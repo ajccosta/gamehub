@@ -28,13 +28,16 @@ export const accuracy = loss => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0
 export const positions = history => [history.start, ...history.steps.map(s => s.state)];
 
 // One move of a game, k counting steps from 0: {k, seat, played, best, legal, value (best play, for
-// the mover), playedValue, loss, depth}, or null for a step that wasn't a move (a player removed).
+// the mover), playedValue, loss, depth}, or null for a step the engine can't judge (a player removed,
+// the clock running out, a game given up, luck).
 export function reviewMove(ai, history, k, opts = {}) {
   if (ai.rate) return ai.rate(history, k, opts);
   const step = history.steps[k], before = positions(history)[k];
   if (!step || !step.action) return null;
-  const pos = ai.encode(before), seat = step.seat, legal = ai.moves(pos), played = ai.moveOf(step.action, pos);
-  if (played === null) return null;
+  // moveOf first: where moves are endless (a pool shot), it adds the one played to the position's list.
+  const pos = ai.encode(before), seat = step.seat, played = ai.moveOf(step.action, pos);
+  if (played === null || ai.luck && ai.luck(pos)) return null;
+  const legal = ai.moves(pos);
   if (ai.turn(pos) !== seat || !legal.includes(played)) return null;
   const engine = opts.engine || jsEngine(ai), net = opts.net;
   const table = opts.table || engine.newTable(opts.mb || 16);
