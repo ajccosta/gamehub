@@ -35,6 +35,8 @@ export const SETTINGS = [
   pick("time", "Turn time", 40, [20, 30, 40, 60, 90], n => tx("{n} seconds", { n }), n => tx("{n} s a turn", { n })),
   pick("land", "Landscape", RANDOM, [RANDOM, ...THEMES.keys()], v => v === RANDOM ? tx("Surprise") : tr(THEMES[v].name), v => v === RANDOM ? "" : tr(THEMES[v].name)),
   pick("replays", "Instant replays", 1, [1, 0], v => v ? tx("On") : tx("Off"), v => v ? "" : tx("no instant replays")),
+  // Only the view minds it (swing.js): the rules take any aim.
+  pick("swing", "Swinging aim", 0, [1, 0], v => v ? tx("On") : tx("Off"), v => v ? tx("swinging aim") : ""),
 ];
 const setting = (st, key) => { const s = SETTINGS.find(s => s.key === key), v = Number(st && st[key]); return s.options().some(([o]) => o === v) ? v : s.def; };
 
@@ -43,7 +45,7 @@ export function newGame(players, settings, now) {
   const g = {
     players: players.map(p => ({ ...p })), seed, seed0: seed, theme: land === RANDOM ? Math.floor(rand() * RANDOM) : land, holes: [], water: WATER,
     worms: [], cur: players.map(() => n - 1), ammo: players.map(() => WEAPON_KEYS.map(k => WEAPONS[k].ammo)),
-    time: setting(settings, "time"), full: setting(settings, "health"), replays: setting(settings, "replays"), reel: null, extra: 0,
+    time: setting(settings, "time"), full: setting(settings, "health"), replays: setting(settings, "replays"), swing: setting(settings, "swing"), reel: null, extra: 0,
     turn: 0, round: 1, wind: 0, phase: "aim", using: null, left: 0, walked: 0, charge: null,
     n: 0, last: null, at: now, dur: 0, until: 0, done: false, winner: null,
   };

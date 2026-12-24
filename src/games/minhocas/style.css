@@ -9,6 +9,8 @@
 .mn-front text { font: 800 11px var(--display); text-anchor: middle; paint-order: stroke; stroke: #fffc; stroke-width: 3px; stroke-linejoin: round; }
 .mn-front .mn-num { stroke: #0009; stroke-width: 2.5px; }
 .mn-cross { fill: none; stroke: #d6453d; stroke-width: 1.8; }
+.mn-dots { fill: #fff; stroke: #333a44; stroke-width: .8; }
+.mn-area { fill: #f2b63266; stroke: #fff; stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
 
 .mn-hud {
   position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 4px 10px; padding: 4px 10px; border-radius: 8px;
@@ -41,6 +43,33 @@
 .mn-fuse { display: flex; align-items: center; gap: 2px; }
 .mn-fuse button { min-width: 28px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; }
 .mn-fuse button.on { background: var(--accent); color: #fff; }
+.mn-power { display: flex; align-items: center; gap: 6px; }
+.mn-power i { width: 64px; height: 12px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(90deg, #f2b632, #d6453d); clip-path: inset(0 round 6px); position: relative; }
+.mn-power i::after { content: ""; position: absolute; inset: 0 0 0 var(--p); background: var(--panel); }
+.mn-power b { min-width: 1.8em; }
+.mn-sets { display: contents; }
+@media (min-width: 601px) and (max-width: 1100px) {      /* one above the other, for the key guide to have the room */
+  .mn-sets:has(.mn-power) { display: flex; flex-direction: column; gap: 4px; }
+}
+@media (max-width: 600px) {              /* next to the fuses there's no room: on to a second line, with Skip */
+  .mn-tray:has(.mn-power) { flex-wrap: wrap; }
+  .mn-power { flex: 1 0 110px; }
+  .mn-power i { flex: 1; }
+  .mn-tray .mn-guide { order: 1; flex: 1 0 100%; margin-left: 0; }     /* no room beside the weapon: right under it */
+  .mn-typing .mn-tray { flex-wrap: wrap; }
+}
+@media (max-width: 600px) and (hover: hover) and (pointer: fine) { .mn-tray { flex-wrap: wrap; } }
+/* The key guide (keys.js), beside the weapon: only where there's a mouse, or once a key has been used. */
+.mn-keys { display: none; }
+.mn-typing .mn-keys { display: inline-flex; }
+@media (hover: hover) and (pointer: fine) { .mn-keys { display: inline-flex; } }
+.mn-guide { flex: 1; min-width: 0; flex-wrap: wrap; gap: 5px 12px; margin-left: 8px; font: 500 12px/1 var(--body); }
+.mn-guide > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.mn-guide > .off { opacity: .4; }
+.mn-guide > .on kbd { background: var(--accent); border-color: var(--accent); color: var(--panel); transform: translateY(1px); box-shadow: none; }
+.mn-keys kbd { display: inline-flex; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; margin-right: 1px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); box-shadow: 0 2px 0 var(--line); font: 600 11px/1 var(--display); }
+.mn-key { width: 10px; height: 10px; display: block; }
+.mn-mouse { width: 18px; height: 18px; display: block; }
 .mn-sheet {
   position: absolute; z-index: 2; left: 6px; right: 6px; bottom: 54px; max-width: 520px; padding: 8px; border-radius: 10px;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 18px #0004;
@@ -59,6 +88,7 @@
 .mn-pad span { display: flex; flex-direction: column; gap: 6px; }
 .mn-pad button { width: 56px; height: 72px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); touch-action: none; }
 .mn-pad span button { width: 54px; height: 44px; }
+.mn-set .mn-up, .mn-set .mn-down { opacity: .35; }
 .mn-pad button.on { background: var(--line); }
 .mn-pad .mn-fire { width: 80px; height: 80px; border: none; border-radius: 50%; background: #d6453d; color: #fff; }
 .mn-sign { width: 24px; height: 24px; display: block; }
@@ -111,12 +141,13 @@
   position: absolute; right: calc(var(--u) * 2.5); bottom: calc(var(--u) * 16); min-height: 32px; padding: 4px 12px; border: 1px solid #fff; border-radius: 16px;
   background: #1f262ecc; color: #fff; font: 700 13px/1 var(--display);
 }
+.mn-tv-skip .mn-keys { margin-right: 6px; }
 
 .mn-tv-call { visibility: hidden; position: absolute; left: 50%; top: 53%; width: min(94cqw, 125cqh); transform: translate(-50%, -50%); text-align: center; }
 .called .mn-tv-call { visibility: visible; animation: mn-slam .45s cubic-bezier(.2, 1.6, .4, 1); }
 .mn-tv-burst { position: absolute; left: 0; top: -45%; width: 100%; height: 190%; }
 .mn-tv-shout {
-  position: relative; transform: rotate(-5deg); font: 900 italic min(9.6cqw, 13cqh)/1 var(--display); white-space: nowrap;
+  position: relative; transform: rotate(-5deg); font: 900 italic calc(min(9.6cqw, 13cqh) * var(--fit, 1))/1 var(--display); white-space: nowrap;
   -webkit-text-stroke: .1em #1f262e; paint-order: stroke fill; text-shadow: .06em .08em 0 #1f262e;
 }
 .mn-tv-line { position: relative; display: inline-block; max-width: 74%; margin-top: .5em; padding: .3em .7em; transform: rotate(-2deg); background: #f6ecd2; color: #333a44; font-size: clamp(13px, 3.6cqmin, 26px); }

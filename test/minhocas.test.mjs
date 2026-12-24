@@ -3,13 +3,17 @@ import assert from "node:assert/strict";
 import game from "../src/games/minhocas/index.js";
 import { GAMES } from "../src/games/index.js";
 import { THEMES } from "../src/games/minhocas/themes.js";
-import { WEAPONS, WEAPON_KEYS, FUSES } from "../src/games/minhocas/weapons.js";
+import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "../src/games/minhocas/weapons.js";
 import { ITEMS } from "../src/games/minhocas/art.js";
 import { W, H, WATER, landOf, landKey, remember, solid, stands, addHole } from "../src/games/minhocas/land.js";
 import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, world, wormAt, trace } from "../src/games/minhocas/sim.js";
 import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
-import { flights, framing, CALLS } from "../src/games/minhocas/homerun.js";
-import { SOUNDS } from "../src/games/minhocas/sounds.js";
+import { cool, kills, COOL, FAR } from "../src/games/minhocas/cool.js";
+import { framing } from "../src/games/minhocas/homerun.js";
+import { swingAt, guess, SWING_MS } from "../src/games/minhocas/swing.js";
+import { CONTROLS, KEYS, SKIP, guide, guideHtml, keyList } from "../src/games/minhocas/keys.js";
+import { DO } from "../src/games/minhocas/view.js";
+import { SOUNDS, CHARGE } from "../src/games/minhocas/sounds.js";
 import { MOMENTS, REEL_MS, BEAT, momentOf, moment, scene, cut } from "../src/games/minhocas/replays.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
@@ -412,24 +416,100 @@ test("instant replays: the table's order decides, and every entry can happen", (
   for (const c of [[], [v()], [gone], [v({ ...gone, drowned: true })], [v({ dmg: 60 })], [v({ dmg: 30 }), v({ dmg: 30 })]]) assert.equal(moment(s(c)), null);
 });
 
-test("home runs: an earthworm knocked off the map is one, with its whole flight", () => {
-  const flown = (g, w, more) => { const next = fire(g, w, more); return [flights(g, seenIn(g, next)[1]), seenIn(g, next)[1]]; };
-  const g = pier(), [list, rec] = flown(g, "bat", { a: 0 });
-  assert.equal(list.length, 1);
-  const [f] = list;
-  assert.deepEqual([f.k, f.team], [2, 1]);
-  assert.ok(f.from >= rec.walked && f.from < f.out && rec.frames[f.out].worms[f.k][5] && !rec.frames[f.out - 1].worms[f.k][5]);
-  assert.equal(f.at.length, f.out - f.from + 1);
-  // The camera's box holds all of it.
-  const [x, y, w, h] = framing(list);
-  for (const [px, py] of f.at) assert.ok(Math.abs(px - x) < w / 2 && Math.abs(py - y) < h / 2);
-  // Dying on land, or staying on it, isn't one.
-  const dry = arena([[300, 100], [318, 1200]]);
-  assert.equal(flown(dry, "bat", { a: 0 })[0].length, 0);
-  dry.worms[1][0].hp = 5;
-  assert.equal(flown(dry, "bat", { a: 0 })[0].length, 0);
-  const one = CALLS.findIndex(c => c.is(list, 0)), own = CALLS.findIndex(c => c.is(list, 1)), many = CALLS.findIndex(c => c.is([f, f], 0));
-  assert.deepEqual([many, own, one], [0, 1, 2]);
+// Shots with every weapon at neighbours, on level ground, a hill and a pier, some of them near death: what
+// became of the earthworms at every step, in one number for each piece of ground.
+function flown() {
+  const tops = [() => FLOOR, x => FLOOR - Math.round(60 * Math.max(0, 1 - Math.abs(x - 340) / 200)), x => x < 360 ? FLOOR : H];
+  return tops.map((top, t) => {
+    let sum = 2166136261, dead = 0;
+    const add = v => { for (const c of JSON.stringify(v)) sum = Math.imul(sum ^ c.charCodeAt(0), 16777619) >>> 0; };
+    for (const w of WEAPON_KEYS) for (const a of [0, 40, 90]) for (const hp of [100, 8]) {
+      const g = arena([[300, 60], [318, 345], [280, 200]], { top, wind: a === 40 ? 30 : 0 });
+      g.worms[1][0].hp = g.worms[1][1].hp = g.worms[2][0].hp = hp;
+      g.ammo = g.ammo.map(l => l.map(() => -1));
+      const next = game.act(g, 0, { t: "fire", walk: [], w, a, p: 40, f: 2, x: 330, y: top(330) - 1 }, T0 + 5000);
+      if (!next) { add(w); continue; }
+      const rec = { frames: [], events: [] };
+      play(g, next.last, next.at, rec);
+      add(rec.frames.map(f => f.worms)); add([next.worms, next.water, next.holes, next.done, next.winner]);
+      dead += next.worms.flat().filter(b => b.hp <= 0).length;
+    }
+    return [sum, dead];
+  });
+}
+test("home runs change no kill: earthworms fly, land and die as they did before there were any", () => {
+  // From the rules at 4f9b124, before home runs and replays. Only a change of physics made on purpose
+  // may change these.
+  assert.deepEqual(flown(), [[1798695302, 23], [603297552, 26], [1041264099, 41]]);
+});
+
+test("home runs: a long flight into the water is one, with all of it to show", () => {
+  const g = pier(), rec = seenIn(g, fire(g, "bat", { a: 0 }))[1], [v] = kills(g, rec).all;
+  assert.deepEqual([v.k, v.team, v.own], [2, 1, false]);
+  assert.ok(v.from >= rec.walked && rec.frames[v.out].worms[v.k][5] && !rec.frames[v.out - 1].worms[v.k][5]);
+  assert.equal(v.at.length, v.out - v.from + 1);
+  const [x, y, w, h] = framing([v]);
+  for (const [px, py] of v.at) assert.ok(Math.abs(px - x) < w / 2 && Math.abs(py - y) < h / 2, "in the picture");
+  assert.equal(cool(g, rec)?.k, v.across >= FAR ? "yeet" : undefined);
+});
+
+// A recording made by hand: earthworm 0 is the player's, 1 and 2 are a foe's; `ways` has where each goes,
+// [x, y, in the air, gone] a step, and `hits` [earthworm, step].
+const taped = (ways, hits, events = []) => {
+  const n = Math.max(...ways.map(w => w.length)), at = (w, i) => w[Math.min(i, w.length - 1)];
+  const g = arena([[300], [318, 900]]);
+  const seat = [[0, 0], [1, 0], [1, 1]];
+  return [g, { walked: 0, frames: Array.from({ length: n }, (_, i) => ({ worms: ways.map(w => { const [x, y, air, gone] = at(w, i); return [x, y, 50, 1, !!air, !!gone]; }), shots: [] })),
+    events: [...hits.map(([k, i]) => ({ k: "hurt", team: seat[k][0], i: seat[k][1], at: i, n: 10, x: 0, y: 0 })), ...events] }];
+};
+const still = x => [[x, 399]];
+const flight = (x0, x1) => [[x0, 399], [x0, 390, 1], [(x0 + x1) / 2, 300, 1], [x1, WATER, 1], [x1, WATER, 1, 1]];
+
+test("home runs: which kills are cool, and that only the best reason counts", () => {
+  const is = (...a) => cool(...taped(...a))?.k ?? null, long = FAR + 20, me = still(300), other = still(900);
+  assert.equal(is([me, flight(318, 318 + long), other], [[1, 1]]), "yeet");
+  assert.equal(is([flight(318, 318 + long), still(318), other], [[0, 1]]), "own");
+  assert.equal(is([me, flight(318, 318 + long), flight(900, 900 - long)], [[1, 1], [2, 1]]), "walkoff");
+  assert.equal(is([me, flight(318, 330), [...still(900), [900, 399, 0, 1]]], [[1, 1], [2, 0]]), "win");
+  const three = taped([me, flight(318, 318 + long), flight(900, 900 - long)], [[1, 1], [2, 1]]);
+  three[0].worms.push([{ x: 1000, y: 399, hp: 50, f: 1 }]);
+  for (const f of three[1].frames) f.worms.push([1000, 399, 50, 1, false, false]);
+  assert.equal(cool(...three).k, "many");
+  assert.equal(cool(...three).list.length, 2, "both in the one show");
+  assert.deepEqual(COOL.map(c => c.k), ["walkoff", "win", "many", "own", "yeet"]);
+  // Not cool: a plop by the shore, dying where it stood, going under without a hit, sliding in after one,
+  // the rising sea, and losing the last of one's own.
+  assert.equal(is([me, flight(318, 360), other], [[1, 1]]), null);
+  assert.equal(is([me, [...still(318), [318, 399, 0, 1]], other], [[1, 0]]), null);
+  assert.equal(is([me, flight(318, 318 + long), other], []), null);
+  assert.equal(is([me, [[318, 399], ...flight(318, 318 + long)], other], [[1, 0]]), null);
+  assert.equal(is([me, flight(318, 330), flight(900, 910)], [[1, 1], [2, 1]], [{ k: "rise", at: 1 }]), null);
+  assert.equal(is([[...still(300), [300, 399, 0, 1]], still(318), other], [[0, 0]]), null);
+  // Everybody gone is a draw, not a win.
+  const all = x => [...still(x), [x, 399, 0, 1]];
+  assert.equal(is([all(300), all(318), all(900)], [[0, 0], [1, 0], [2, 0]]), null);
+});
+
+test("home runs: a real win gets one where the earthworm went, and an ordinary kill none", () => {
+  const near = more => { const g = arena([[300], [318, 1200]], more); g.worms[1][0].hp = 5; return g; };
+  const plain = near(), one = fire(plain, "bat", { a: 0 });
+  assert.equal(one.worms[1][0].hp, 0);
+  assert.equal(cool(plain, seenIn(plain, one)[1]), null);
+  const last = near(); last.worms[1][1].hp = 0;
+  const won = fire(last, "bat", { a: 0 }), c = cool(last, seenIn(last, won)[1]);
+  assert.deepEqual([won.done, won.winner, c.k, c.flies, c.list.length], [true, 0, "win", false, 1]);
+});
+
+test("home runs: the organ plays Charge!, ta da da da, ta daa", () => {
+  const G = 0, C = 5, E = 9;
+  assert.deepEqual(CHARGE.map(n => n[1]), [G, C, E, G + 12, E, G + 12]);
+  const [a, b, c, d, e, f] = CHARGE.map(n => n[2]);
+  assert.ok(a === b && b === c && c === e && d > c && f > 3 * d);
+  CHARGE.slice(1).forEach(([at], i) => assert.ok(Math.abs(at - CHARGE[i][0] - CHARGE[i][2]) < 1e-9, "one after the other"));
+  const heard = [];
+  SOUNDS.charge({ tone: o => heard.push(o), noise: assert.fail });
+  assert.ok(CHARGE.every(([at, up]) => heard.some(o => Math.abs(o.at - .1 - at) < 1e-9 && Math.abs(o.f - 392 * 2 ** (up / 12)) < .01)));
+  assert.ok(heard.every(o => o.hold > .1 && o.hold < o.len), "held like an organ's keys");
 });
 
 test("home runs: every sound asks the kit for something it can play", () => {
@@ -486,4 +566,141 @@ test("instant replays: the film runs forward, slows round the hit and fits the t
     assert.ok(slow || steps === 1);
     assert.ok(c.slow <= c.call && c.call < c.ms);
   }
+});
+
+// ---- The swinging aim -----------------------------------------------------------------------------
+
+test("swinging aim: off unless chosen, and only the view minds it", () => {
+  const of = st => game.newGame(players(2), { land: 0, ...st }, T0);
+  assert.equal(of({}).swing, 0);
+  assert.equal(of({ swing: 7 }).swing, 0);
+  const on = of({ swing: 1 });
+  assert.equal(on.swing, 1);
+  assert.deepEqual({ ...on, swing: 0 }, of({}), "the same game otherwise");
+  const s = game.settings.find(s => s.key === "swing");
+  assert.equal(s.summary(0), "");
+  assert.notEqual(s.summary(1), "");
+  // Turns play out the same, the computer's included, and a game begun before the setting carries on.
+  let g = on, old = of({});
+  delete old.swing;
+  for (let n = 1; n < 7 && !g.done; n++) {
+    const a = game.ai.decide(g, g.turn, "easy");
+    g = game.act(g, g.turn, a, T0 + n * 1e5); old = game.act(old, old.turn, a, T0 + n * 1e5);
+    const { swing, ...rest } = g;
+    assert.equal(swing, 1);
+    assert.deepEqual(rest, old);
+  }
+});
+
+test("swinging aim: smooth, up first, from straight up to straight down and back", () => {
+  assert.equal(swingAt(0), 0);
+  assert.ok(swingAt(200) > 0, "up first");
+  const all = Array.from({ length: SWING_MS + 1 }, (_, ms) => swingAt(ms));
+  assert.equal(Math.max(...all), UP);
+  assert.equal(Math.min(...all), -UP);
+  assert.ok(all.every(Number.isInteger), "directions the rules take");
+  for (let ms = 16; ms <= SWING_MS; ms++) assert.ok(Math.abs(all[ms] - all[ms - 16]) <= 6, "no jumps between frames");
+  for (const ms of [0, 700, 2900]) assert.equal(swingAt(ms + SWING_MS), swingAt(ms));
+});
+
+// The guess for worm 0 of seat 0, and where the real thing went.
+const guessed = (g, a, seed = 1) => {
+  const w = world(g, landOf(g)), b = wormAt(w, 0, 0), before = JSON.stringify([w.worms, w.shots, w.seed]);
+  const got = guess(w, b, shotOf(a), seed);
+  assert.equal(JSON.stringify([w.worms, w.shots, w.seed]), before, "guessing changes nothing");
+  return got;
+};
+
+test("swinging aim: the area holds the real landing, wind and all, without giving it away", () => {
+  let exact = 0, n = 0;
+  for (const w of WEAPON_KEYS.filter(charges)) for (const wind of [-MAX_WIND, 0, MAX_WIND]) for (const up of [40, 128, 200]) {
+    const g = arena([[600], [100]], { wind }), a = { a: up, p: 50, ...(WEAPONS[w].fuse && { f: 3 }) };
+    const next = fire(g, w, a), rec = { frames: [], events: [] };
+    assert.ok(next, w);
+    play(g, next.last, next.at, rec);
+    const boom = rec.events.find(e => e.k === "boom");
+    const { dots, area } = guessed(g, { w, ...a }, n++);
+    assert.ok(dots.length > 1 && dots.length <= 24, w + " " + dots.length);
+    if (!area || !boom) continue;
+    const off = Math.hypot(boom.x - area.x, boom.y - area.y);
+    assert.ok(off <= area.r, `${w} ${up} ${wind}: ${off} of ${area.r}`);
+    if (off < area.r * .2) exact++;
+    assert.ok(dots.every(([x, y]) => Math.hypot(x - boom.x, y - boom.y) > 0));
+  }
+  assert.ok(n > 9 && exact < n / 5, `${exact} of ${n} right on`);
+});
+
+test("swinging aim: guesses for the gun, the bat, off the map, and nothing to hit", () => {
+  const g = arena([[600], [900]]), gun = WEAPON_KEYS.find(k => WEAPONS[k].kind === "ray");
+  const hit = guessed(g, { w: gun, a: 0 });
+  assert.ok(Math.hypot(hit.area.x - 900, hit.area.y - FLOOR) < hit.area.r + 12);
+  const sky = guessed(g, { w: gun, a: UP });
+  assert.equal(sky.area, null);
+  assert.ok(sky.dots.length);
+  assert.equal(guessed(g, { w: "bat", a: 0 }), null, "nobody in reach");
+  const near = guessed(arena([[600], [618]]), { w: "bat", a: 60 });
+  assert.ok(near.area && near.area.x > 640, "where the one hit comes down");
+  // The same seed misses the same way, so the area glides with the aim.
+  const at = up => guessed(g, { w: "bazooka", a: up, p: 50 }).area, [p, q] = [at(100), at(101)];
+  assert.deepEqual(at(100), p);
+  assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 25);
+});
+
+test("swinging aim: a guess is cheap enough for every frame", () => {
+  const g = arena([[100], [1300]]), t = performance.now();
+  for (let i = 0; i < 100; i++) guessed(g, { w: "bazooka", a: 100 + i, p: 100 }, i);
+  assert.ok(performance.now() - t < 1000, "100 guesses in " + Math.round(performance.now() - t) + " ms");
+});
+
+// ---- The keyboard and its guide ---------------------------------------------------------------------
+
+const at = (w, more = {}) => ({ w, aiming: true, using: false, swing: false, firing: false, spot: false, ...more });
+const lines = s => Object.fromEntries(guide(s).map(l => [l.id, l]));
+
+test("every key does something, has a name and is in the guide or the how-to-play text", () => {
+  const all = CONTROLS.flatMap(c => Object.entries({ ...c.keys, ...c.also }));
+  assert.equal(all.length, Object.keys(KEYS).length, "no key is in two entries");
+  for (const [k, what] of all) { assert.equal(KEYS[k], what); assert.equal(typeof DO[what], "function", `${k}: ${what}`); }
+  for (const what of Object.keys(DO)) assert.ok(Object.values(KEYS).includes(what), `${what} has a key`);
+  for (const c of [...CONTROLS, SKIP]) assert.ok(c.name.k, c.id);
+  // Each entry turns up beside some weapon.
+  const seen = new Set(WEAPON_KEYS.flatMap(w => guide(at(w)).map(l => l.id)));
+  assert.deepEqual(CONTROLS.map(c => c.id).filter(id => !seen.has(id)), []);
+  // ...and in the rules, other keys for the same thing too.
+  for (const c of CONTROLS) if (c.keys) assert.ok(keyList().includes(c.name.k.toLowerCase()), c.id);
+  assert.match(keyList(), /<b>A D<\/b>/);
+  assert.ok(game.rules.some(r => r.includes(keyList())));
+});
+
+test("the key guide follows the weapon", () => {
+  for (const w of WEAPON_KEYS) {
+    const l = lines(at(w)), W = WEAPONS[w];
+    assert.equal(!!l.fuse, !!W.fuse, w);
+    assert.equal(!!l.aim, aims(w), w);
+    assert.equal(!!l.spot, targets(w), w);
+    assert.equal(l.fire.off, targets(w), `${w}: nothing to fire at yet`);
+    assert.equal(lines(at(w, { spot: true })).fire.off, false, w);
+    assert.equal(/Hold/.test(l.fire.label.k), charges(w), w);
+  }
+  assert.ok(!lines(at("shotgun", { using: true })).switch, "the second shot is with the same weapon");
+  assert.deepEqual(Object.keys(lines(at("bazooka", { aiming: false }))), ["walk", "jump", "flip", "end"], "getting away");
+});
+
+test("the key guide follows the swinging aim", () => {
+  const off = lines(at("bazooka")), on = lines(at("bazooka", { swing: true }));
+  assert.equal(off.aim.label.k, "Aim");
+  assert.equal(on.aim.label.k, "Power");
+  assert.notEqual(off.fire.label.k, on.fire.label.k);
+  assert.ok(!lines(at("shotgun", { swing: true })).aim, "no power to set, and the aim swings by itself");
+  const now = lines(at("bazooka", { swing: true, firing: true }));
+  assert.ok(now.fire.on && now.walk.off && now.aim.off);
+  assert.ok(!lines(at("bazooka", { firing: true })).aim.off, "without it the sight still moves as the power builds");
+});
+
+test("the guide draws every key as a cap, as a Mac names them on a Mac", () => {
+  const html = guideHtml(at("grenade"));
+  assert.match(html, /<kbd>1<\/kbd>–<kbd>5<\/kbd>/);
+  assert.match(html, /Backspace/);
+  assert.match(guideHtml(at("grenade"), true), /Delete/);
+  assert.doesNotMatch(html, /undefined/);
 });

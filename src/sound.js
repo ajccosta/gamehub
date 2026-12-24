@@ -38,11 +38,12 @@ const slide = (param, f, t, len) => {
   param.setValueAtTime(f[0][1], t);
   for (const [k, hz] of f.slice(1)) param.exponentialRampToValueAtTime(hz, t + k * len);
 };
-// Up to `gain` in `attack` seconds, then down to nothing at the end.
-function voice(source, node, t0, { at = 0, len, gain = .3, attack = .005 }) {
+// Up to `gain` in `attack` seconds, kept there until `hold`, then down to nothing at the end.
+function voice(source, node, t0, { at = 0, len, gain = .3, attack = .005, hold = 0 }) {
   const g = ac.createGain(), t = t0 + at;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + attack);
+  if (hold > attack) g.gain.setValueAtTime(gain, t + hold);
   g.gain.exponentialRampToValueAtTime(.0005, t + len);
   node.connect(g).connect(out);
   source.start(t); source.stop(t + len + .02);

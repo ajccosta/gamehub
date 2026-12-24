@@ -12,8 +12,11 @@ import { W, H, landOf, landKey, baseOf, carve } from "./land.js";
 import { world, wormAt, stepWorm, dirOf, mirror, fits, DT, DIRS, BODY, MAX_WIND, IDLE, LEFT, RIGHT, HOP, BACKFLIP, TURN } from "./sim.js";
 import { cut, scene, momentOf, WIPE, BEAT } from "./replays.js";
 import { broadcast, chalk } from "./broadcast.js";
-import { flights, homeRun, trail, flier } from "./homerun.js";
-import { play, turnOf, freshTurn, active, ammoOf, legsLeft, MAX_LEGS, SUDDEN } from "./rules.js";
+import { swingAt, guess, reachOf } from "./swing.js";
+import { cool } from "./cool.js";
+import { homeRun, trail, flier, NEAR } from "./homerun.js";
+import { play, turnOf, freshTurn, active, ammoOf, legsLeft, shotOf, MAX_LEGS, SUDDEN } from "./rules.js";
+import { KEYS, keyOf, guideHtml } from "./keys.js";
 import { worm, item, itemSvg, buttonSvg } from "./art.js";
 import { paint } from "./paint.js";
 import { look } from "./look.js";
@@ -26,6 +29,7 @@ const { t: tx, tr } = scope("minhocas");
 
 const CHARGE_MS = 1500;               // from no power to full
 const TURN_SPEED = .22;               // directions a ms, holding an aim key
+const POWER_SPEED = .06;              // the same for the power, when the aim swings
 const REACH = 58;                     // how far from the worm its sight sits
 const GRAB = 34;                      // how near the sight or the worm a press takes hold of the aim
 const REEL_LATE = 3000;               // ms after a turn's end when its instant replay isn't worth starting any more
@@ -33,14 +37,14 @@ const LIVE_MS = 90, RESEND_MS = 3000;
 const NS = "http://www.w3.org/2000/svg";
 
 let root, wrap, canvas, cx, front, back, L, cam, hud, tray, sheet, pad, msgEl, ctx, G, raf = 0;
-let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape, homer;
+let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape, homer, drawn;
 
 export const view = {
   keep: true,   // the walk not sent yet and the replay outlive a change of language: render changes the texts
   mount(stage, c) {
     ctx = c;
     G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = labelled = tape = homer = null; sea = H; lastNow = 0;
-    prefs = {};                       // each seat's last weapon, fuse and elevation, kept between turns
+    prefs = {};                       // each seat's last weapon, fuse, elevation and power set, kept between turns
     theme = -1;
     root = el("div", "mn"); root.tabIndex = 0;
     wrap = el("div", "mn-wrap");
@@ -80,7 +84,7 @@ export const view = {
       else { anim = tape = null; showLand(g); sea = g.water; }
       if (!was || was.at !== g.at) { ctl = null; remote = null; closeSheet(); }
     }
-    if (labelled !== language()) label();
+    if (labelled !== language() + !!g.swing) label();
     drawTray();
     if (myTurn() && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
     if (!raf) raf = requestAnimationFrame(frame);
@@ -88,6 +92,7 @@ export const view = {
   live(seat, d) {
     if (!G || seat !== G.turn || !d || ![d.x, d.y, d.a].every(Number.isFinite) || d.n !== G.n) return;
     remote = { x: d.x, y: d.y, f: d.f < 0 ? -1 : 1, a: Math.round(d.a), w: WEAPONS[d.w] ? d.w : null, p: Number(d.p) || 0 };
+    if (G.swing && d.h >= 0 && Number.isFinite(d.h)) { remote.h = d.h; remote.at = ctx.now(); }
   },
   busy: () => !!anim,
 };
@@ -143,7 +148,7 @@ function startReplay(was, g) {
   // The walk was seen as it happened, unless a computer took it.
   anim = { ...rec, first: g.last.show ? 0 : rec.walked, done: rec.events.length, next: 0, start: ctx.now(), seat: was.turn, worm: was.cur[was.turn], w: g.last.w, dir: g.last.a };
   while (anim.next < rec.events.length && rec.events[anim.next].at < anim.first) anim.next++;
-  anim.was = was; anim.off = flights(was, rec);
+  anim.was = was; anim.cool = cool(was, rec);
   if (g.last.w) prefs[was.turn] = { ...prefs[was.turn], w: g.last.w };
   // Kept for the instant replay, once the turn is over.
   if (g.reel && g.reel.n === g.n) tape = { was, a: g.last, n: g.n, ...rec };
@@ -165,14 +170,15 @@ function startReel(now) {
   wrap.classList.add("mn-reel");
   if (ctx.mine.length && (!document.activeElement || document.activeElement === document.body)) root.focus({ preventScroll: true });
 }
-// An earthworm on its way off the map (homerun.js), from the step the first one takes off.
+// A cool kill (cool.js), from the step its first earthworm is hit.
 function startHomer(i) {
-  const { off, was, start, first } = anim, from = Math.min(...off.map(f => f.from));
+  const { cool: c, was, start, first } = anim, from = Math.min(...c.list.map(f => f.from));
   if (i < from) return;
-  anim.off = [];
-  if (i > Math.max(...off.map(f => f.out))) return;
-  homer = homeRun(wrap, { g: was, list: off, n: G.n, t0: start + (from - first) * DT, reduced: reduced(), quiet: ctx.quiet });
-  const [x, y] = off[0].at[0];
+  anim.cool = null;
+  if (i > Math.max(...c.list.map(f => f.out))) return;
+  homer = homeRun(wrap, { g: was, c, n: G.n, t0: start + (from - first) * DT, reduced: reduced(), quiet: ctx.quiet });
+  if (!c.flies) return;
+  const [x, y] = c.list[0].at[0];
   fx.push({ e: { k: "crack", x, y: y - BODY }, age: 0 });
   if (!reduced()) cam.shake(7);
 }
@@ -227,9 +233,10 @@ function playEvents(i) {
 
 function takeControl() {
   const seat = mySeat(), p = prefs[seat] ||= { w: "bazooka", f: 3, up: 100 };
-  p.f ||= 3; p.up ??= 100;
+  p.f ||= 3; p.up ??= 100; p.pow ??= 60;
+  if (G.swing) p.up = swingAt(0);
   const w = world(G, landOf(G)), me = wormAt(w, seat, G.cur[seat]);
-  ctl = { seat, p, w, me, hp: me.hp, walk: [], steps: 0, late: 0, power: 0, spot: null, sent: 0, told: 0 };
+  ctl = { seat, p, w, me, hp: me.hp, walk: [], steps: 0, late: 0, power: 0, held: 0, spot: null, sent: 0, told: 0 };
   if (G.using) p.w = G.using;
   if (!ammoOf(G, seat, p.w) && !G.using) p.w = "bazooka";
   hold = {};
@@ -268,11 +275,29 @@ function control(now, dt) {
     if (c.me.gone || c.me.hp < c.hp && !c.me.air) return end();
   }
   const turn = (hold.up ? 1 : 0) - (hold.down ? 1 : 0);
-  if (turn) { hold.turned = (hold.turned || 0) + dt; aimBy(turn * dt * TURN_SPEED * Math.min(1, .2 + hold.turned / 600)); } else hold.turned = 0;
-  if (c.power) { c.power = Math.min(100, c.power + dt * 100 / CHARGE_MS); if (c.power >= 100) fire(); }
+  if (turn) { hold.turned = (hold.turned || 0) + dt; aimBy(turn * dt * Math.min(1, .2 + hold.turned / 600)); } else hold.turned = 0;
+  if (c.power && G.swing) c.p.up = swingAt(c.held += dt);
+  else if (c.power) { c.power = Math.min(100, c.power + dt * 100 / CHARGE_MS); if (c.power >= 100) fire(); }
 }
-// Elevation runs from straight down (−quarter) to straight up.
-function aimBy(d) { ctl.p.up = Math.max(-DIRS / 4, Math.min(DIRS / 4, ctl.p.up + d)); }
+// Turns the sight for so many ms: elevation runs from straight down (−quarter) to straight up. An aim that
+// swings gets its power set instead, until it's swinging.
+function aimBy(ms) {
+  if (G.swing) setPower(ctl.p.pow + ms * POWER_SPEED);
+  else ctl.p.up = Math.max(-DIRS / 4, Math.min(DIRS / 4, ctl.p.up + ms * TURN_SPEED));
+}
+function setPower(v) {
+  if (ctl.power || !charges(ctl.p.w)) return;
+  ctl.p.pow = Math.max(1, Math.min(100, v));
+  drawTray();
+}
+// The power to show: what it has charged to, or, set beforehand, always.
+const powerNow = () => !G.swing ? ctl.power : charges(ctl.p.w) ? Math.round(ctl.p.pow) : 0;
+// Not firing after all.
+function calm() {
+  if (!ctl) return;
+  ctl.power = 0;
+  if (G.swing && !ctl.sent) ctl.p.up = swingAt(0);
+}
 
 function send(a) {
   ctl.sent = ctx.now(); ctl.power = 0;
@@ -285,7 +310,35 @@ function press() {
   if (!myTurn() || !legal() || ctl.power) return;
   const { p, spot } = ctl;
   if (targets(p.w) && !spot) return say(tx("Tap a spot on the map first"));
-  if (charges(p.w)) ctl.power = 1; else fire();
+  if (G.swing && aims(p.w)) startSwing(); else if (charges(p.w)) ctl.power = 1; else fire();
+}
+function startSwing() {
+  const { p, me } = ctl, far = charges(p.w) ? reachOf(p.pow / 100) + 90 : 0;
+  ctl.held = 0; p.up = swingAt(0);
+  ctl.power = charges(p.w) ? Math.round(p.pow) : 100;
+  // Where it's likely to land has to be in the picture, a little behind the worm included, if it isn't.
+  const back = 60 + far * .15, ends = [me.x - me.f * back, me.x + me.f * far];
+  ctl.box = null; ctl.span = [Math.min(...ends), Math.max(...ends)];
+  if (!cam.reaches(far)) ctl.box = framed();
+}
+// The camera's [middle, width and height] to take in all that a swing spans, and any landing further off.
+const framed = ([l, r] = ctl.span) => [[(l + r) / 2, ctl.me.y - 60], [r - l, 420]];
+function widen({ x, r }) {
+  const [a, b] = ctl.span;
+  if (x - r >= a && x + r <= b) return;
+  ctl.span = [Math.min(a, x - r - 20), Math.max(b, x + r + 20)];
+  ctl.box = framed();
+}
+// The rough idea of where the shot would land, worked out again only when the aim has moved.
+function idea() {
+  const { w, me, p, power } = ctl, key = `${G.n}/${p.up}/${power}/${p.w}/${p.f}/${me.x}/${me.y}/${me.f}`;
+  if (!G.swing || !power) return null;
+  if (ctl.ideaKey !== key) {
+    ctl.ideaKey = key;
+    ctl.idea = guess(w, me, shotOf({ w: p.w, a: direction(p.up, me.f), p: power, f: p.f }), G.seed + G.n);
+    if (ctl.idea && ctl.idea.area) widen(ctl.idea.area);
+  }
+  return ctl.idea;
 }
 function release() { if (ctl && ctl.power) fire(); }
 function fire() {
@@ -302,13 +355,14 @@ function fire() {
 function grabAim(x, y) {
   if (!myTurn() || !ctl || !legal() || !aims(ctl.p.w)) return null;
   const { me, p } = ctl, [dx, dy] = dirOf(direction(Math.round(p.up), me.f)), near = (a, b) => Math.hypot(a - x, b - y) < GRAB / Math.min(1, cam.scale());
-  if (!near(me.x, me.y - BODY) && !near(me.x + dx * REACH, me.y - 9 + dy * REACH)) return null;
+  if (!near(me.x, me.y - BODY) && !near(me.x + dx * sightAt(p.w, powerNow()), me.y - 9 + dy * sightAt(p.w, powerNow()))) return null;
   return (x, y) => {
-    if (!ctl || !legal()) return;
+    if (!ctl || !legal() || G.swing && ctl.power) return;
     const vx = x - ctl.me.x, vy = ctl.me.y - 9 - y;
     if (Math.hypot(vx, vy) < 12) return;
     if (vx * ctl.me.f < 0) step(TURN);
-    ctl.p.up = Math.atan2(vy, Math.abs(vx)) / 2 / Math.PI * DIRS;
+    if (G.swing) setPower((Math.hypot(vx, vy) - NEAREST) / PER_POWER);
+    else ctl.p.up = Math.atan2(vy, Math.abs(vx)) / 2 / Math.PI * DIRS;
   };
 }
 
@@ -329,30 +383,27 @@ function tap(x, y) {
 
 const leap = code => on => { if (on) hold.leap = code; };
 const held = k => on => { hold[k] = on; };
-// Everything a key or a button does, with whether it's down: one entry per control.
-const DO = {
+// Everything a key (keys.js) or a button does, with whether it's down: one entry per control.
+export const DO = {
   left: held("left"), right: held("right"), up: held("up"), down: held("down"),
   jump: leap(HOP), flip: leap(BACKFLIP),
   fire: on => on ? press() : release(),
   end: on => on && ctl && !ctl.me.air && myTurn() && end(),
   next: on => on && cycle(1), prev: on => on && cycle(-1),
   picker: on => on && toggleSheet(),
-};
-const KEYS = {
-  ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right", ArrowUp: "up", w: "up", ArrowDown: "down", s: "down",
-  Enter: "jump", Backspace: "flip", " ": "fire", x: "end", e: "next", q: "prev", r: "picker",
+  ...Object.fromEntries(FUSES.map(f => ["fuse" + f, on => { if (on && ctl && myTurn()) { ctl.p.f = f; drawTray(); } }])),
 };
 function key(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   // A focused button keeps its own space and enter.
   if (e.target !== root && (e.key === " " || e.key === "Enter")) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, down = e.type === "keydown";
-  if (down && FUSES.includes(Number(k)) && myTurn() && ctl) { ctl.p.f = Number(k); drawTray(); return; }
+  const k = keyOf(e), down = e.type === "keydown";
   if (!KEYS[k] || mySeat() < 0) return;
+  root.classList.add("mn-typing");         // there is a keyboard, whatever the screen: show the guide
   e.preventDefault();
   if (!down || !e.repeat) DO[KEYS[k]](down);
 }
-function letGo() { hold = {}; if (ctl) ctl.power = 0; }
+function letGo() { hold = {}; calm(); }
 
 function buildPad() {
   const b = k => `<button type="button" data-do="${k}" class="mn-${k}">${buttonSvg(k, "mn-sign")}</button>`;
@@ -360,17 +411,21 @@ function buildPad() {
   for (const n of pad.querySelectorAll("button")) {
     const f = DO[n.dataset.do];
     n.addEventListener("pointerdown", e => { e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add("on"); f(true); });
-    for (const t of ["pointerup", "pointercancel"]) n.addEventListener(t, () => { n.classList.remove("on"); f(false); });
+    for (const t of ["pointerup", "pointercancel"]) n.addEventListener(t, () => {
+      n.classList.remove("on");
+      // The phone took the touch away: no reason to let a swing go.
+      if (t === "pointercancel" && n.dataset.do === "fire" && G && G.swing) calm(); else f(false);
+    });
     n.addEventListener("contextmenu", e => e.preventDefault());
   }
 }
 // What each button is called, by its data-do or, for the map's, its data-k.
 const NAMES = {
-  left: () => tx("Walk left"), right: () => tx("Walk right"), jump: () => tx("Jump"), flip: () => tx("Backflip"), up: () => tx("Aim up"), down: () => tx("Aim down"), fire: () => tx("Fire"),
+  left: () => tx("Walk left"), right: () => tx("Walk right"), jump: () => tx("Jump"), flip: () => tx("Backflip"), up: () => G.swing ? tx("More power") : tx("Aim up"), down: () => G.swing ? tx("Less power") : tx("Aim down"), fire: () => tx("Fire"),
   "−": () => tx("Zoom out"), "+": () => tx("Zoom in"), c: () => tx("Follow the action"),
 };
 function label() {
-  labelled = language();
+  labelled = language() + !!G.swing;
   closeSheet();
   for (const b of root.querySelectorAll(".mn-pad button, .mn-zoom button")) {
     b.title = NAMES[b.dataset.do || b.dataset.k]();
@@ -390,7 +445,6 @@ function chosen(e) {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.w) { choose(b.dataset.w); closeSheet(); }
-  else if (b.dataset.f && ctl) { ctl.p.f = Number(b.dataset.f); drawTray(); }
   else if (b.dataset.do) DO[b.dataset.do](true);
   root.focus({ preventScroll: true });
 }
@@ -398,17 +452,30 @@ const closeSheet = () => { sheet.hidden = true; };
 function toggleSheet() {
   if (!ctl || G.phase !== "aim" || G.using) return closeSheet();
   sheet.hidden = !sheet.hidden;
+  sheet.style.bottom = root.clientHeight - wrap.offsetHeight + 4 + "px";   // clear of the tray, however tall
   const left = k => { const n = ammoOf(G, ctl.seat, k); return n < 0 ? "∞" : n; };
   sheet.innerHTML = WEAPON_KEYS.map(k => `<button type="button" data-w="${k}" class="mn-w${k === ctl.p.w ? " on" : ""}" ${can(k) ? "" : "disabled"}>${itemSvg(k, "mn-big")}<span>${tr(WEAPONS[k].name)}</span><small>${left(k)}</small></button>`).join("");
 }
+// What the key guide depends on (keys.js), and the part of it that changes without anything else redrawing the tray.
+const situation = () => ({ w: ctl.p.w, aiming: G.phase === "aim", using: !!G.using, swing: !!G.swing, firing: !!ctl.power, spot: !!ctl.spot });
+const passing = () => !ctl ? "" : `${!!ctl.power}/${!!ctl.spot}`;
+const MAC = typeof navigator !== "undefined" && /^Mac/.test(navigator.platform);
 function drawTray() {
+  drawn = passing();
+  const keys = () => `<div class="mn-keys mn-guide">${guideHtml(situation(), MAC)}</div>`;
   const on = myTurn() && ctl, html = !on ? "" : G.phase === "aim"
-    ? `<button type="button" data-do="picker" class="mn-w on" title="${tx("Choose a weapon")}">${itemSvg(ctl.p.w, "mn-ico")}<span>${G.using ? tx("{weapon} ({n} more)", { weapon: tr(WEAPONS[ctl.p.w].name), n: G.left }) : tr(WEAPONS[ctl.p.w].name)}</span></button>`
-      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-f="${f}" class="${f === ctl.p.f ? "on" : ""}" title="${tx("{n} second fuse", { n: f })}">${f}</button>`).join("")}<small>s</small></span>` : "")
-      + `<button type="button" data-do="end" class="ghost small mn-end">${tx("Skip")}</button>`
-    : `<b>${tx("Get away!")}</b><button type="button" data-do="end" class="ghost small mn-end">${tx("Done")}</button>`;
+    ? `<button type="button" data-do="picker" class="mn-w on" title="${tx("Choose a weapon")}">${itemSvg(ctl.p.w, "mn-ico")}<span>${G.using ? tx("{weapon} ({n} more)", { weapon: tr(WEAPONS[ctl.p.w].name), n: G.left }) : tr(WEAPONS[ctl.p.w].name)}</span></button>${keys()}<span class="mn-sets">`
+      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-do="fuse${f}" class="${f === ctl.p.f ? "on" : ""}" title="${tx("{n} second fuse", { n: f })}">${f}</button>`).join("")}<small>s</small></span>` : "")
+      + (G.swing && charges(ctl.p.w) ? `<span class="mn-power" title="${tx("Power")}"><small>${tx("Power")}</small><i style="--p:${powerNow()}%"></i><b>${powerNow()}</b></span>` : "")
+      + `</span><button type="button" data-do="end" class="ghost small mn-end">${tx("Skip")}</button>`
+    : `<b>${tx("Get away!")}</b>${keys()}<button type="button" data-do="end" class="ghost small mn-end">${tx("Done")}</button>`;
   if (tray.dataset.html !== html) { tray.dataset.html = html; tray.innerHTML = html; }
+  // The tray keeps the most lines it has needed at this width, so the map doesn't change size with each weapon and turn.
+  const room = tray.clientWidth + language();
+  if (tray.clientWidth && tray.dataset.room !== room) { tray.dataset.room = room; tray.style.minHeight = ""; }
+  if (tray.offsetHeight) tray.style.minHeight = tray.offsetHeight + "px";
   root.classList.toggle("mn-mine", mySeat() >= 0);
+  root.classList.toggle("mn-set", !!(on && G.swing && !charges(ctl.p.w)));   // no power to set
 }
 
 // ---- Drawing --------------------------------------------------------------------------------------
@@ -437,14 +504,14 @@ function frame() {
     const i = anim.first + Math.floor((now - anim.start) / DT);
     anim.i = i;
     playEvents(Math.min(i, anim.frames.length));
-    if (anim.off.length) startHomer(i);
+    if (anim.cool) startHomer(i);
     // A home run has its call to itself for a beat before a replay or the result.
     if (i >= anim.frames.length && homer && (G.done || reelDue()) && (i - homer.out) * DT < BEAT) { playEvents(Infinity); shown = anim.frames[anim.frames.length - 1]; }
     else if (i >= anim.frames.length) { playEvents(Infinity); anim = null; startReel(now); if (!anim) { showLand(G); drawTray(); ctx.redraw(); } }
     else shown = anim.frames[i];
   }
   if (homer && !homer.at(now)) homer = null;
-  if (myTurn()) control(now, dt);
+  if (myTurn()) { control(now, dt); if (drawn !== passing()) drawTray(); }
   tell(now);
   draw(shown, now, dt, rate);
   raf = requestAnimationFrame(frame);
@@ -453,7 +520,7 @@ function frame() {
 // Where my worm is and what it's up to, for the other devices.
 function tell(now) {
   if (!ctl || ctl.sent || anim || now - ctl.told < LIVE_MS) return;
-  const { me, p, power } = ctl, d = { n: G.n, x: Math.round(me.x), y: Math.round(me.y), f: me.f, a: Math.round(p.up), w: p.w, p: Math.round(power) }, key = JSON.stringify(d);
+  const { me, p, power, held } = ctl, d = { n: G.n, x: Math.round(me.x), y: Math.round(me.y), f: me.f, a: Math.round(p.up), w: p.w, p: Math.round(powerNow()), ...(G.swing && power && { h: Math.round(held) }) }, key = JSON.stringify(d);
   if (key === ctl.last) return;
   ctl.last = key; ctl.told = now;
   ctx.live(d, ctl.seat);
@@ -463,8 +530,9 @@ function draw(shown, now, dt, rate) {
   const g = G, on = turnOf(g);
   // The worms: from the replay, else where the game has them, the one on turn where it has walked to.
   const mine = !anim && ctl, out = !anim && !mine && remote;
-  // A home run is seen from the stand: the whole flight in the picture, until a moment after it ends.
-  const wide = homer && anim && !anim.tv && shown && (anim.i - homer.out) * DT < BEAT;
+  // A home run is seen from the stand, the whole flight in the picture, or from close by if nothing flies,
+  // until a moment after it ends.
+  const live = homer && anim && !anim.tv && shown && (anim.i - homer.out) * DT < BEAT, wide = live && homer.flies;
   let who = null, k = 0;
   g.worms.forEach((team, t) => team.forEach((b, i) => {
     const flown = wide && homer.list.find(f => f.k === k && anim.i >= f.from), e = wormEls[k] ||= group(L.worms), acting = anim ? anim.seat === t && anim.worm === i : on === t && g.cur[t] === i;
@@ -494,7 +562,7 @@ function draw(shown, now, dt, rate) {
     return `<g transform="translate(${s.x} ${s.y})"><g transform="rotate(${deg})">${item(s.pic, 13)}</g>${s.left ? text(0, -12, Math.ceil(s.left * DT / 1000), "#fff", 11) : ""}</g>`;
   }).join("") + (g.charge && !anim ? `<g transform="translate(${g.charge[0]} ${g.charge[1] - 6})">${item(g.using, 14)}</g>` : "");
 
-  L.aim.innerHTML = who && !anim ? sight(who, mine ? { a: ctl.p.up, w: ctl.p.w, p: ctl.power, spot: ctl.spot } : out, now) : shown && who && anim.w ? holding(who, anim) : "";
+  L.aim.innerHTML = who && !anim ? sight(who, mine ? { a: ctl.p.up, w: ctl.p.w, p: powerNow(), spot: ctl.spot, idea: idea() } : out && theirs(out, now), now) : shown && who && anim.w ? holding(who, anim) : "";
 
   sea += (g.water - sea) * (anim ? 0 : Math.min(1, dt / 400));
   put(L.sea.children[0], now / 60 % 40, sea); put(L.sea.children[1], -now / 40 % 40, sea);
@@ -516,8 +584,12 @@ function draw(shown, now, dt, rate) {
     const [x, y, ...box] = homer.box;
     cam.move([x, y], reduced() ? Infinity : dt, box);
     L.trail.innerHTML = trail(homer.list, anim.i, cam.scale());
+  } else if (live) {
+    const [{ from, at }] = homer.list, [x, y] = at[Math.max(0, Math.min(at.length - 1, anim.i - from))];
+    cam.move([x, Math.min(y, g.water) - 20], reduced() ? Infinity : dt, NEAR);
   } else {
-    cam.move(at && [at.x, at.y - 20], dt);
+    if (mine && ctl.power && ctl.box) cam.move(ctl.box[0], reduced() ? Infinity : dt, ctl.box[1]);
+    else cam.move(at && [at.x, at.y - 20], dt);
     if (L.trail.firstChild) L.trail.innerHTML = "";
   }
   drawHud(now);
@@ -525,6 +597,17 @@ function draw(shown, now, dt, rate) {
 
 // The worm's weapon in its grip, turned where it aims (a: elevation).
 const grip = (who, w, a, k = 1) => `<g transform="translate(${who.x} ${who.y - 7}) scale(${who.f < 0 ? -1 : 1} 1) rotate(${-a / DIRS * 360 * k}) translate(7 0)">${item(w, 15)}</g>`;
+// How far from the worm the sight sits: further out for more power, when that is set beforehand.
+const NEAREST = 20, PER_POWER = .55;
+const sightAt = (w, p) => G.swing && charges(w) ? NEAREST + p * PER_POWER : REACH;
+// Someone else's sight; between messages it swings on by itself, though not for long.
+const theirs = (s, now) => s.h === undefined ? s : { ...s, a: swingAt(s.h + Math.max(0, Math.min(4 * LIVE_MS, now - s.at))) };
+// More or less where a shot would land.
+function rough({ dots, area }) {
+  const k = 1 / Math.min(1, cam.scale());
+  return (area ? `<circle cx="${area.x}" cy="${area.y}" r="${area.r}" class="mn-area"/>` : "")
+    + dots.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${2.4 * k}" class="mn-dots" opacity="${1 - i / dots.length * .8}"/>`).join("");
+}
 function sight(who, s, now) {
   const arrow = `<path d="M-6-44h12l-6 8z" transform="translate(${who.x} ${who.y - 2 + Math.sin(now / 160) * 3})" fill="${G.players[G.turn].color}" stroke="#fff" stroke-width="1"/>`;
   if (G.phase !== "aim" || !s || !s.w) return arrow;
@@ -534,8 +617,8 @@ function sight(who, s, now) {
   }
   const [dx, dy] = dirOf(direction(Math.round(s.a), who.f)), x = who.x, y = who.y - 9;
   const dots = s.p ? Array.from({ length: Math.ceil(s.p / 9) }, (_, i) => `<circle cx="${x + dx * (12 + i * 5)}" cy="${y + dy * (12 + i * 5)}" r="${2 + i * .45}" fill="${i > 7 ? "#d6453d" : "#f2b632"}"/>`).join("") : "";
-  const X = x + dx * REACH, Y = y + dy * REACH;
-  return arrow + dots + grip(who, s.w, s.a) + `<circle cx="${X}" cy="${Y}" r="6" class="mn-cross"/><path d="M${X - 9} ${Y}h5M${X + 4} ${Y}h5M${X} ${Y - 9}v5M${X} ${Y + 4}v5" class="mn-cross"/>`;
+  const far = sightAt(s.w, s.p), X = x + dx * far, Y = y + dy * far;
+  return arrow + (s.idea ? rough(s.idea) : "") + dots + grip(who, s.w, s.a) + `<circle cx="${X}" cy="${Y}" r="6" class="mn-cross"/><path d="M${X - 9} ${Y}h5M${X + 4} ${Y}h5M${X} ${Y - 9}v5M${X} ${Y + 4}v5" class="mn-cross"/>`;
 }
 // During the replay: the weapon in hand for a moment, a bat swung through.
 function holding(who, a) {

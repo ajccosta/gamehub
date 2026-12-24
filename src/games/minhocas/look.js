@@ -73,6 +73,8 @@ export function look(front, svgs, canvas, { grab, tap }) {
   return {
     follow() { follow = true; if (kept) kept.follow = true; },
     scale: () => c.s,
+    // Whether what's this far to the side of the middle is in the picture.
+    reaches: n => front.clientWidth / 2 / c.s >= n,
     zoom(f) { zoomAt(c.x, c.y, f); },
     shake(n) { jolt = Math.max(jolt, n); },
     // Each frame: toward `at` ([x, y], or null to stay), dt ms on (Infinity: there at once). With `close`,
