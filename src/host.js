@@ -8,6 +8,7 @@ import { gameById } from "./games/index.js";
 import { readSettings } from "./settings.js";
 import { state } from "./state.js";
 import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
+import { dealTeams, emptyTeam } from "./teams.js";
 import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
@@ -296,17 +297,28 @@ export function setSetting(key, value) {
   broadcast();
 }
 
+// The host puts seat i on the next team, round and round. The others keep the ones shown for them.
+export function changeTeam(i) {
+  const room = state.room, n = teamsIn(room);
+  if (room.phase !== "lobby" || !n || !room.seats[i]) return;
+  dealTeams(room.seats, n).forEach((team, k) => { room.seats[k].team = k === i ? (team + 1) % n : team; });
+  broadcast();
+}
+// How many teams the room's game makes of its players (0: none), and whether one of them has nobody.
+export const teamsIn = room => { const game = gameById(room.gameId); return game.teams ? game.teams(room.seats.length) : 0; };
+export const lacksTeam = room => { const n = teamsIn(room); return n > 0 && emptyTeam(dealTeams(room.seats, n), n); };
+
 // True when a game that wants a device per player has extra players on the host's.
 export const sharesDevice = (room, game) => !!game.onePerDevice && room.seats.some(s => s.ctrl.startsWith("local-"));
 
 export function startGame() {
   const room = state.room, game = gameById(room.gameId);
-  if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers || sharesDevice(room, game)) return;
+  if (room.seats.length < game.minPlayers || room.seats.length > game.maxPlayers || sharesDevice(room, game) || lacksTeam(room)) return;
   room.phase = "game";
   // Games that need every seat taken fill the empty ones with computers, until back in the lobby.
   if (game.fillSeats && game.ai) while (room.seats.length < game.maxPlayers) pushAISeat("hard", "heuristic", true);
   recolor();
-  room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color, ...(s.ai && { ai: s.ai }) })), room.settings[game.id], Date.now());
+  room.game = game.newGame(room.seats.map(s => ({ name: s.name, color: s.color, ...(s.ai && { ai: s.ai }), ...(Number.isInteger(s.team) && { team: s.team }) })), room.settings[game.id], Date.now());
   room.history = reviewable(game) ? { start: room.game, steps: [] } : null;
   room.startedAt = Date.now();
   room.reported = false;
