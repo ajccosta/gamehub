@@ -189,6 +189,7 @@ export const NOT_TEXT = [
   ["games/parque/rules.js", "Computer"],
   ["games/bombarral/view.js", "Enter"],            // keys on the keyboard
   ["games/mortagua/view.js", "Enter"],
+  ["games/corroios/view.js", /^(Space|Enter)$/],
 ];
 
 // The hub's catalogue may also hold words several games share.
