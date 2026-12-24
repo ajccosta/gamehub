@@ -1,0 +1,56 @@
+/* Telhado. Scoped under .tlh: the scene fills the stage, with the score over its sky and a word in the
+   middle between rounds. The buttons sit small at its foot with a mouse; under thumbs they are big, below
+   the scene on a tall screen and over its sides on a wide one. */
+.tlh { position: relative; height: 100%; display: flex; flex-direction: column; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tlh-scene { position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; }
+.tlh-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.tlh-top { position: absolute; inset: 8px 10px auto; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; }
+.tlh-who { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 5px 10px 7px; border-radius: 10px; background: rgb(251 244 230 / .9); color: #2b2a33; }
+.tlh-who:last-child { align-items: flex-end; }
+.tlh-who b { max-width: 34cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1 var(--display); }
+.tlh-pips { display: flex; gap: 4px; }
+.tlh-who:last-child .tlh-pips { flex-direction: row-reverse; }
+.tlh-pips i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--c); }
+.tlh-pips i.on { background: var(--c); }
+.tlh-banner { position: absolute; inset: 24% 0 auto; margin: auto; width: fit-content; max-width: 90%; padding: 8px 18px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: rgb(43 42 51 / .86); color: #fbf4e6; text-align: center; pointer-events: none; font: 600 15px/1.2 var(--display); }
+.tlh-banner:empty { display: none; }
+.tlh-banner b { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800; }
+.tlh-banner svg { width: 58px; height: 42px; padding: 2px 4px; border-radius: 8px; background: #fbf4e6; }
+.tlh-banner em { font-style: normal; color: #f2c14e; }
+
+.tlh-pads { position: absolute; inset: auto 12px 10px; display: flex; justify-content: center; gap: 12px; pointer-events: none; }
+.tlh-n0 { display: none; }
+.tlh-n2 { justify-content: space-between; }
+.tlh-pad { display: flex; gap: 8px; pointer-events: auto; }
+.tlh-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; min-width: 84px; padding: 0 12px; border: 3px solid var(--c); border-radius: 14px;
+  background: rgb(251 244 230 / .92); color: #2b2a33; touch-action: none; cursor: pointer; }
+.tlh-btn.on { background: var(--c); color: #fbf4e6; transform: translateY(2px); }
+.tlh-pic { display: flex; }
+.tlh-pic svg { width: 44px; height: 31px; }
+.tlh-btn kbd { font: 700 14px/1 var(--display); padding: 4px 7px; border-radius: 6px; background: #2b2a33; color: #fbf4e6; }
+@media (pointer: coarse) {
+  .tlh-btn { width: 104px; height: 88px; border-width: 4px; border-radius: 22px; }
+  .tlh-btn kbd { display: none; }
+  .tlh-pic svg { width: 68px; height: 50px; }
+  .tlh-pads, .tlh-n1 .tlh-pad { justify-content: space-between; }
+  .tlh-n1 .tlh-pad { flex: 1; pointer-events: none; }
+  .tlh-n1 .tlh-btn { pointer-events: auto; }
+  .tlh-n2 .tlh-pad { flex-direction: column-reverse; }
+  .tlh-n2 .tlh-btn { height: 76px; }
+}
+@container (max-aspect-ratio: 1/1) {
+  @media (pointer: coarse) {
+    .tlh-pads { position: static; flex: none; padding: 10px 0 4px; }
+    .tlh-n1 .tlh-pad { gap: 10px; }
+    .tlh-n1 .tlh-btn { flex: 1; height: 118px; }
+    .tlh-n2 .tlh-pad { flex-direction: row; }
+    .tlh-n2 .tlh-btn { width: 78px; min-width: 0; padding: 0; height: 88px; }
+  }
+}
+/* Too little height for the word between rounds to sit above the players: it goes up between the scores. */
+@container (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .tlh-banner { top: 8px; max-width: 44%; padding: 5px 14px; gap: 2px; font-size: 13px; }
+  .tlh-banner b { font-size: 18px; }
+  .tlh-banner svg { width: 40px; height: 29px; }
+}
