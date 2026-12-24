@@ -1,6 +1,6 @@
 // Minhocas' pictures. ITEMS holds one drawing per weapon (the keys of weapons.js) and per thing in
 // flight, each on a 10×10 tile and facing right; the picker, the rules, the worm's grip, the shots on the
-// board and the card icon all draw from it. BUTTONS are the touch controls' signs, on the same tile.
+// board and the card icon all draw from it. BUTTONS are the signs of the touch controls and the keys, on the same tile.
 import { THEMES } from "./themes.js";
 
 const STEEL = "#5b6470", DARK = "#333a44", WOOD = "#b9793f", RED = "#d6453d", GREEN = "#4f7d3a", CREAM = "#f6ecd2", YELLOW = "#f2b632";
@@ -27,6 +27,9 @@ export const BUTTONS = {
   jump: line("M1.4 8.4C2.4 3.4 5.4 1.8 8 4.6M8.4 1.8V5H5.4"),
   flip: line("M8 8.6C9 2 3 .6 2.6 4.6M.9 3 2.6 5 4.6 3.4"),
   fire: `<circle cx="5" cy="5" r="2" fill="currentColor"/>` + line("M5 .9v1.6M5 7.5v1.6M.9 5h1.6M7.5 5h1.6"),
+  enter: line("M8.6 1.8V5.6H1.8M4 3.4 1.8 5.6 4 7.8"),
+  erase: line("M3.4 1.8H9.2V8.2H3.4L.8 5zM4.6 3.8 7 6.2M7 3.8 4.6 6.2"),
+  mouse: `<path d="M2.2 4.8V4A2.8 2.8 0 0 1 5 1.2V4.8z" fill="currentColor"/><rect x="2.2" y="1.2" width="5.6" height="7.8" rx="2.8" fill="none" stroke="currentColor" stroke-width=".9"/>`,
   end: line("M2 5.2 4.2 7.6 8.2 2.6"),
   center: `<circle cx="5" cy="5" r="1.4" fill="currentColor"/>` + line("M1 3.2V1h2.2M6.8 1H9v2.2M9 6.8V9H6.8M3.2 9H1V6.8"),
 };

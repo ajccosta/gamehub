@@ -6,13 +6,13 @@
 import { WEAPONS } from "./weapons.js";
 import { WIPE } from "./replays.js";
 import { worm, props } from "./art.js";
+import { SKIP, keyOf, capSvg } from "./keys.js";
 import { el } from "../../utils.js";
 import { scope, who, num } from "../../i18n.js";
 
 const { t: tx, msg, tr } = scope("minhocas");
 
 const EARLY = 600;                    // ms before it can be skipped, so nobody does with their last shot's key
-const SKIPS = { " ": true, Enter: true, Escape: true };
 const FANS = 15, BITS = 36;
 const pick = (list, n) => list[n % list.length];
 
@@ -111,7 +111,8 @@ export function broadcast(wrap, { g, after, a, s, m, stars, c, frames, n, reduce
   shout(show, { call: m.call, line: tr({ ...pick(m.lines, n), v: { name, n: stars.length } }) });
   if (!reduced) confetti(show, g, m.color);
 
-  const x = el("button", "mn-tv-skip", tx("Skip replay")); x.type = "button";
+  const x = el("button", "mn-tv-skip"); x.type = "button";
+  x.innerHTML = `<span class="mn-keys">${capSvg(Object.keys(SKIP.keys)[0])}</span>${tr(SKIP.name)}`;
   show.append(x);
   // A giant ball crosses the screen, and the picture changes behind its stripes.
   const wipe = () => { if (!reduced) add("mn-tv-wipe", null, tv).innerHTML = props.ball; };
@@ -120,7 +121,7 @@ export function broadcast(wrap, { g, after, a, s, m, stars, c, frames, n, reduce
 
   const enough = () => { if (performance.now() - t0 > EARLY) skip(); };
   const key = e => {
-    if (!SKIPS[e.key] || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!SKIP.keys[keyOf(e)] || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest && e.target.closest("input, textarea, select, button, a, [contenteditable]")) return;
     e.preventDefault();
     enough();

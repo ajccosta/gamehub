@@ -15,6 +15,7 @@ import { broadcast, chalk } from "./broadcast.js";
 import { swingAt, guess, reachOf } from "./swing.js";
 import { flights, homeRun, trail, flier } from "./homerun.js";
 import { play, turnOf, freshTurn, active, ammoOf, legsLeft, shotOf, MAX_LEGS, SUDDEN } from "./rules.js";
+import { KEYS, keyOf, guideHtml } from "./keys.js";
 import { worm, item, itemSvg, buttonSvg } from "./art.js";
 import { paint } from "./paint.js";
 import { look } from "./look.js";
@@ -35,7 +36,7 @@ const LIVE_MS = 90, RESEND_MS = 3000;
 const NS = "http://www.w3.org/2000/svg";
 
 let root, wrap, canvas, cx, front, back, L, cam, hud, tray, sheet, pad, msgEl, ctx, G, raf = 0;
-let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape, homer;
+let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape, homer, drawn;
 
 export const view = {
   keep: true,   // the walk not sent yet and the replay outlive a change of language: render changes the texts
@@ -380,26 +381,23 @@ function tap(x, y) {
 
 const leap = code => on => { if (on) hold.leap = code; };
 const held = k => on => { hold[k] = on; };
-// Everything a key or a button does, with whether it's down: one entry per control.
-const DO = {
+// Everything a key (keys.js) or a button does, with whether it's down: one entry per control.
+export const DO = {
   left: held("left"), right: held("right"), up: held("up"), down: held("down"),
   jump: leap(HOP), flip: leap(BACKFLIP),
   fire: on => on ? press() : release(),
   end: on => on && ctl && !ctl.me.air && myTurn() && end(),
   next: on => on && cycle(1), prev: on => on && cycle(-1),
   picker: on => on && toggleSheet(),
-};
-const KEYS = {
-  ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right", ArrowUp: "up", w: "up", ArrowDown: "down", s: "down",
-  Enter: "jump", Backspace: "flip", " ": "fire", x: "end", e: "next", q: "prev", r: "picker",
+  ...Object.fromEntries(FUSES.map(f => ["fuse" + f, on => { if (on && ctl && myTurn()) { ctl.p.f = f; drawTray(); } }])),
 };
 function key(e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   // A focused button keeps its own space and enter.
   if (e.target !== root && (e.key === " " || e.key === "Enter")) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, down = e.type === "keydown";
-  if (down && FUSES.includes(Number(k)) && myTurn() && ctl) { ctl.p.f = Number(k); drawTray(); return; }
+  const k = keyOf(e), down = e.type === "keydown";
   if (!KEYS[k] || mySeat() < 0) return;
+  root.classList.add("mn-typing");         // there is a keyboard, whatever the screen: show the guide
   e.preventDefault();
   if (!down || !e.repeat) DO[KEYS[k]](down);
 }
@@ -445,7 +443,6 @@ function chosen(e) {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.w) { choose(b.dataset.w); closeSheet(); }
-  else if (b.dataset.f && ctl) { ctl.p.f = Number(b.dataset.f); drawTray(); }
   else if (b.dataset.do) DO[b.dataset.do](true);
   root.focus({ preventScroll: true });
 }
@@ -453,17 +450,28 @@ const closeSheet = () => { sheet.hidden = true; };
 function toggleSheet() {
   if (!ctl || G.phase !== "aim" || G.using) return closeSheet();
   sheet.hidden = !sheet.hidden;
+  sheet.style.bottom = root.clientHeight - wrap.offsetHeight + 4 + "px";   // clear of the tray, however tall
   const left = k => { const n = ammoOf(G, ctl.seat, k); return n < 0 ? "∞" : n; };
   sheet.innerHTML = WEAPON_KEYS.map(k => `<button type="button" data-w="${k}" class="mn-w${k === ctl.p.w ? " on" : ""}" ${can(k) ? "" : "disabled"}>${itemSvg(k, "mn-big")}<span>${tr(WEAPONS[k].name)}</span><small>${left(k)}</small></button>`).join("");
 }
+// What the key guide depends on (keys.js), and the part of it that changes without anything else redrawing the tray.
+const situation = () => ({ w: ctl.p.w, aiming: G.phase === "aim", using: !!G.using, swing: !!G.swing, firing: !!ctl.power, spot: !!ctl.spot });
+const passing = () => !ctl ? "" : `${!!ctl.power}/${!!ctl.spot}`;
+const MAC = typeof navigator !== "undefined" && /^Mac/.test(navigator.platform);
 function drawTray() {
+  drawn = passing();
+  const keys = () => `<div class="mn-keys mn-guide">${guideHtml(situation(), MAC)}</div>`;
   const on = myTurn() && ctl, html = !on ? "" : G.phase === "aim"
-    ? `<button type="button" data-do="picker" class="mn-w on" title="${tx("Choose a weapon")}">${itemSvg(ctl.p.w, "mn-ico")}<span>${G.using ? tx("{weapon} ({n} more)", { weapon: tr(WEAPONS[ctl.p.w].name), n: G.left }) : tr(WEAPONS[ctl.p.w].name)}</span></button>`
-      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-f="${f}" class="${f === ctl.p.f ? "on" : ""}" title="${tx("{n} second fuse", { n: f })}">${f}</button>`).join("")}<small>s</small></span>` : "")
+    ? `<button type="button" data-do="picker" class="mn-w on" title="${tx("Choose a weapon")}">${itemSvg(ctl.p.w, "mn-ico")}<span>${G.using ? tx("{weapon} ({n} more)", { weapon: tr(WEAPONS[ctl.p.w].name), n: G.left }) : tr(WEAPONS[ctl.p.w].name)}</span></button>${keys()}<span class="mn-sets">`
+      + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-do="fuse${f}" class="${f === ctl.p.f ? "on" : ""}" title="${tx("{n} second fuse", { n: f })}">${f}</button>`).join("")}<small>s</small></span>` : "")
       + (G.swing && charges(ctl.p.w) ? `<span class="mn-power" title="${tx("Power")}"><small>${tx("Power")}</small><i style="--p:${powerNow()}%"></i><b>${powerNow()}</b></span>` : "")
-      + `<button type="button" data-do="end" class="ghost small mn-end">${tx("Skip")}</button>`
-    : `<b>${tx("Get away!")}</b><button type="button" data-do="end" class="ghost small mn-end">${tx("Done")}</button>`;
+      + `</span><button type="button" data-do="end" class="ghost small mn-end">${tx("Skip")}</button>`
+    : `<b>${tx("Get away!")}</b>${keys()}<button type="button" data-do="end" class="ghost small mn-end">${tx("Done")}</button>`;
   if (tray.dataset.html !== html) { tray.dataset.html = html; tray.innerHTML = html; }
+  // The tray keeps the most lines it has needed at this width, so the map doesn't change size with each weapon and turn.
+  const room = tray.clientWidth + language();
+  if (tray.clientWidth && tray.dataset.room !== room) { tray.dataset.room = room; tray.style.minHeight = ""; }
+  if (tray.offsetHeight) tray.style.minHeight = tray.offsetHeight + "px";
   root.classList.toggle("mn-mine", mySeat() >= 0);
   root.classList.toggle("mn-set", !!(on && G.swing && !charges(ctl.p.w)));   // no power to set
 }
@@ -501,7 +509,7 @@ function frame() {
     else shown = anim.frames[i];
   }
   if (homer && !homer.at(now)) homer = null;
-  if (myTurn()) control(now, dt);
+  if (myTurn()) { control(now, dt); if (drawn !== passing()) drawTray(); }
   tell(now);
   draw(shown, now, dt, rate);
   raf = requestAnimationFrame(frame);

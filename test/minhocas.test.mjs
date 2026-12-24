@@ -3,13 +3,15 @@ import assert from "node:assert/strict";
 import game from "../src/games/minhocas/index.js";
 import { GAMES } from "../src/games/index.js";
 import { THEMES } from "../src/games/minhocas/themes.js";
-import { WEAPONS, WEAPON_KEYS, FUSES, charges } from "../src/games/minhocas/weapons.js";
+import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "../src/games/minhocas/weapons.js";
 import { ITEMS } from "../src/games/minhocas/art.js";
 import { W, H, WATER, landOf, landKey, remember, solid, stands, addHole } from "../src/games/minhocas/land.js";
 import { DIRS, LEFT, RIGHT, HOP, BACKFLIP, TURN, IDLE, MAX_WIND, dirOf, mirror, world, wormAt, trace } from "../src/games/minhocas/sim.js";
 import { play, shotOf, legsLeft, ammoOf, active, SUDDEN, RISE, MAX_LEGS } from "../src/games/minhocas/rules.js";
 import { flights, framing, CALLS } from "../src/games/minhocas/homerun.js";
 import { swingAt, guess, SWING_MS } from "../src/games/minhocas/swing.js";
+import { CONTROLS, KEYS, SKIP, guide, guideHtml, keyList } from "../src/games/minhocas/keys.js";
+import { DO } from "../src/games/minhocas/view.js";
 import { SOUNDS } from "../src/games/minhocas/sounds.js";
 import { MOMENTS, REEL_MS, BEAT, momentOf, moment, scene, cut } from "../src/games/minhocas/replays.js";
 
@@ -571,4 +573,57 @@ test("swinging aim: a guess is cheap enough for every frame", () => {
   const g = arena([[100], [1300]]), t = performance.now();
   for (let i = 0; i < 100; i++) guessed(g, { w: "bazooka", a: 100 + i, p: 100 }, i);
   assert.ok(performance.now() - t < 1000, "100 guesses in " + Math.round(performance.now() - t) + " ms");
+});
+
+// ---- The keyboard and its guide ---------------------------------------------------------------------
+
+const at = (w, more = {}) => ({ w, aiming: true, using: false, swing: false, firing: false, spot: false, ...more });
+const lines = s => Object.fromEntries(guide(s).map(l => [l.id, l]));
+
+test("every key does something, has a name and is in the guide or the how-to-play text", () => {
+  const all = CONTROLS.flatMap(c => Object.entries({ ...c.keys, ...c.also }));
+  assert.equal(all.length, Object.keys(KEYS).length, "no key is in two entries");
+  for (const [k, what] of all) { assert.equal(KEYS[k], what); assert.equal(typeof DO[what], "function", `${k}: ${what}`); }
+  for (const what of Object.keys(DO)) assert.ok(Object.values(KEYS).includes(what), `${what} has a key`);
+  for (const c of [...CONTROLS, SKIP]) assert.ok(c.name.k, c.id);
+  // Each entry turns up beside some weapon.
+  const seen = new Set(WEAPON_KEYS.flatMap(w => guide(at(w)).map(l => l.id)));
+  assert.deepEqual(CONTROLS.map(c => c.id).filter(id => !seen.has(id)), []);
+  // ...and in the rules, other keys for the same thing too.
+  for (const c of CONTROLS) if (c.keys) assert.ok(keyList().includes(c.name.k.toLowerCase()), c.id);
+  assert.match(keyList(), /<b>A D<\/b>/);
+  assert.ok(game.rules.some(r => r.includes(keyList())));
+});
+
+test("the key guide follows the weapon", () => {
+  for (const w of WEAPON_KEYS) {
+    const l = lines(at(w)), W = WEAPONS[w];
+    assert.equal(!!l.fuse, !!W.fuse, w);
+    assert.equal(!!l.aim, aims(w), w);
+    assert.equal(!!l.spot, targets(w), w);
+    assert.equal(l.fire.off, targets(w), `${w}: nothing to fire at yet`);
+    assert.equal(lines(at(w, { spot: true })).fire.off, false, w);
+    assert.equal(/Hold/.test(l.fire.label.k), charges(w), w);
+  }
+  assert.ok(!lines(at("shotgun", { using: true })).switch, "the second shot is with the same weapon");
+  assert.deepEqual(Object.keys(lines(at("bazooka", { aiming: false }))), ["walk", "jump", "flip", "end"], "getting away");
+});
+
+test("the key guide follows the swinging aim", () => {
+  const off = lines(at("bazooka")), on = lines(at("bazooka", { swing: true }));
+  assert.equal(off.aim.label.k, "Aim");
+  assert.equal(on.aim.label.k, "Power");
+  assert.notEqual(off.fire.label.k, on.fire.label.k);
+  assert.ok(!lines(at("shotgun", { swing: true })).aim, "no power to set, and the aim swings by itself");
+  const now = lines(at("bazooka", { swing: true, firing: true }));
+  assert.ok(now.fire.on && now.walk.off && now.aim.off);
+  assert.ok(!lines(at("bazooka", { firing: true })).aim.off, "without it the sight still moves as the power builds");
+});
+
+test("the guide draws every key as a cap, as a Mac names them on a Mac", () => {
+  const html = guideHtml(at("grenade"));
+  assert.match(html, /<kbd>1<\/kbd>–<kbd>5<\/kbd>/);
+  assert.match(html, /Backspace/);
+  assert.match(guideHtml(at("grenade"), true), /Delete/);
+  assert.doesNotMatch(html, /undefined/);
 });
