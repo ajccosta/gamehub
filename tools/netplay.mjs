@@ -1,6 +1,6 @@
 // How smooth a real-time game looks between two devices over a bad connection, measured in virtual time.
 //
-//   node tools/netplay.mjs [--ref <git ref>] [--game touchhockey|airhockey|mortagua] [--seconds 120] [--seeds 3] [--net <name>]
+//   node tools/netplay.mjs [--ref <git ref>] [--game touchhockey|airhockey|mortagua|espinho] [--seconds 120] [--seeds 3] [--net <name>]
 //
 // It plays a host and a guest against each other with the game's real view and rules (over a stand-in
 // for the page), through a simulated link with delay, jitter and loss, and reports what the guest and
@@ -29,6 +29,10 @@
 //   back     times a minute one of the dead appeared out of nowhere (mostly shot here, but not really)
 //   behind   how far the other player is behind the real one (ms, best fit), and what's left after that (rms)
 //   work     real time a frame took on this computer, ms (mean and 99th percentile)
+//
+// Espinho, per device, in court units (a puppet is 100 tall): self, other and ball (snaps a minute, past the
+// fastest anything there goes), behind and work as above, of the puppets' heads and hips, and
+//   shake    how much the other puppet's step changes from frame to frame, rms, over the real one's
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,6 +79,7 @@ class Node_ {
   get firstElementChild() { return new Node_(); }
   contains() { return true; }
   focus() {}
+  replaceChildren(...n) { this.kids = n; }
   addEventListener(type, f) { this.on[type] = f; }
   getScreenCTM() { return { inverse: () => null }; }
 }
@@ -221,7 +226,52 @@ async function arena(gameId) {
   };
 }
 
-const GAMES = { touchhockey: hockey, airhockey: hockey, mortagua: arena };
+async function court(gameId) {
+  const views = [];
+  for (const seat of [0, 1]) views.push((await import(`${pathToFileURL(join(src, `games/${gameId}/view.js`))}?copy=${++copies}`)).view);
+  const TOP = .82, SNAP = 6;   // the fastest anything goes (units a ms), and how far past it counts
+  const press = (d, type, key) => d.root.on[type]({ type, key, preventDefault() {} });
+  // A player: runs under the ball they see (a moment late), jumps at it when it's near, serves when they can.
+  function steer(d, T, rand) {
+    if (T < d.next) return;
+    const s = d.seen[d.seen.length - 12], keys = [];
+    if (s && s.ball && s.players[d.seat]) {
+      const me = s.players[d.seat], far = d.seat ? s.ball.x > 300 : s.ball.x < 340, x = far ? s.ball.x + (d.seat ? 22 : -22) : [100, 520][d.seat];
+      if (Math.abs(x - me.x) > 12) keys.push(x < me.x ? "a" : "d");
+      if (far && Math.abs(s.ball.x - me.x) < 70 && s.ball.y > 40) keys.push("w");
+      if (rand() < .1) keys.push("s");
+      if (rand() < .3) keys.push(" ");
+    }
+    for (const k of d.held) if (!keys.includes(k)) press(d, "keyup", k);
+    for (const k of keys) if (!d.held.includes(k)) press(d, "keydown", k);
+    Object.assign(d, { held: keys, next: T + 70 + rand() * 160 });
+  }
+  function record(d, t) {
+    const html = d.layer.innerHTML, players = [];
+    for (const m of html.matchAll(/<g transform="translate\((\S+) (\S+)\) scale\((-?1) 1\)">/g)) players[m[3] === "1" ? 0 : 1] = { t, x: +m[1], y: +m[2] };
+    const b = /<g transform="translate\((\S+) (\S+)\)[^>]*><circle r="15"/.exec(html);
+    d.seen.push({ t, players, ball: b && { t, x: +b[1], y: +b[2] } });
+  }
+  function report(d, o) {
+    const seen = d.seen.filter(s => s.t > SETTLED && s.ball && s.players.length === 2), who = { self: s => s.players[d.seat], other: s => s.players[1 - d.seat], ball: s => s.ball }, out = {};
+    // Everyone goes back to their place for a new rally: a snap that is in the match itself.
+    const restart = s => Math.abs(s.players[0].y - 252) < 3 && Math.abs(s.players[1].y - 252) < 3 && Math.abs(s.players[0].x - 100) < 25 && Math.abs(s.players[1].x - 500) < 25;
+    for (const [k, of] of Object.entries(who)) {
+      const over = seen.slice(1).map((b, i) => restart(b) || restart(seen[i]) ? 0 : Math.hypot(of(b).x - of(seen[i]).x, of(b).y - of(seen[i]).y) - TOP * (b.t - seen[i].t + 20)).filter(x => x > SNAP);
+      out[k] = perMinute(over.length); out[k + "Top"] = Math.max(0, ...over);
+    }
+    const path = (dev, from) => dev.seen.filter(s => s.t > from && s.players.length === 2).map(s => s.players[1 - d.seat]);
+    const shake = p => rms(p.slice(2).map((c, i) => { const a = p[i], b = p[i + 1], u = 16.7 / (b.t - a.t), v = 16.7 / (c.t - b.t); return Math.hypot((c.x - b.x) * v - (b.x - a.x) * u, (c.y - b.y) * v - (b.y - a.y) * u); }).filter(x => x < 60));
+    return { ...out, ...trail(path(d, SETTLED), path(o, START)), shake: shake(path(d, SETTLED)) / shake(path(o, SETTLED)), work: mean(d.work), workTop: quantile(d.work, .99) };
+  }
+  return {
+    settings: { target: 15 }, views, steer, record, report,
+    mounted(d, [, , layer]) { Object.assign(d, { layer, root: d.stage.kids[0], seen: [], work: [], held: [], next: START + 500 }); },
+    print: d => `snaps/min (biggest): self ${n(d.self)} (${n(d.selfTop)}), other ${n(d.other)} (${n(d.otherTop)}), ball ${n(d.ball)} (${n(d.ballTop)})   behind ${n(d.lag, 0)} ms, ${n(d.left, 2)} off, shake ×${n(d.shake, 2)}   work ${n(d.work, 2)} (${n(d.workTop, 2)}) ms`,
+  };
+}
+
+const GAMES = { touchhockey: hockey, airhockey: hockey, mortagua: arena, espinho: court };
 
 async function play(gameId, net, seed) {
   const { views, settings, ...kind } = await GAMES[gameId](gameId);
@@ -274,7 +324,7 @@ async function play(gameId, net, seed) {
       if (d === host) later(T, () => hostLive(seat, data));
     };
     const outbox = liveMod && new liveMod.LiveOutbox(ship, (f, ms) => { let on = true; later(T + ms, () => on && f()); return () => { on = false; }; });
-    d.ctx = { mine: [d.seat], seats: [{}, {}], you: () => false, viewing: null, now: d.now, redraw() {},
+    d.ctx = { quiet: true, mine: [d.seat], seats: [{}, {}], you: () => false, viewing: null, now: d.now, redraw() {},
       act: (a, seat) => { const copy = { ...a }; if (d === host) later(T, () => hostAct(seat, copy)); else toHost(() => hostAct(seat, copy), true); },
       live: (data, seat) => outbox ? outbox.send(seat, data, d.now(), fast) : ship(seat, { ...data }) };
     made.length = 0;
