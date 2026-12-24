@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Puts the hub's matchmaking server (relay/matchmaker-server.cjs, with src/league.js: a PeerJS
-# server, the home screen's list of open rooms, and pipes for players who
-# can't link up any other way) on the same Linux VM as the TURN relay.
+# Puts the hub's matchmaking server (relay/matchmaker-server.cjs, with the files in FILES below: a
+# PeerJS server, the home screen's list of open rooms, pipes for players who
+# can't link up any other way, and players' notes) on the same Linux VM as the TURN relay.
 # Players' browsers meet there to find each other's rooms before they link
 # up directly. PeerJS's free server is blocked on some networks (eduroam), so
 # the hub runs its own.
@@ -14,6 +14,7 @@
 #   relay/deploy-matchmaker.sh             deploy to MATCHMAKER.host from src/ice.js
 #   relay/deploy-matchmaker.sh --status    is it up? recent log
 #   relay/deploy-matchmaker.sh --reports [days]  how players got through (src/link.js), last 7 days
+#   relay/deploy-matchmaker.sh --feedback [days]  players' notes, last 180 days (all that are kept)
 #   relay/deploy-matchmaker.sh --dry-run   print what it would run
 #   relay/deploy-matchmaker.sh --key file  SSH key (default ~/.ssh/thehighway-oracle.key)
 #   relay/deploy-matchmaker.sh --user name SSH user (default ubuntu)
@@ -30,6 +31,14 @@ MODE="deploy"
 LOCAL_PORT=9000
 PEER_VERSION=1.0.2
 DAYS=7
+NOTE_DAYS=180
+# What the server is made of: a file here, and its name on the VM (known.json, made below, joins them).
+FILES=(
+  "relay/matchmaker-server.cjs server.cjs"
+  "relay/feedback.cjs feedback.cjs"
+  "src/league.js league.mjs"
+  "src/feedback-rules.js feedback-rules.mjs"
+)
 
 while [ $# -gt 0 ]; do
   arg="$1"; shift
@@ -38,6 +47,7 @@ while [ $# -gt 0 ]; do
     --user) USER_NAME="${1:?--user needs a name}"; shift ;;
     --status) MODE="status" ;;
     --reports) MODE="reports"; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then DAYS="$1"; shift; fi ;;
+    --feedback) MODE="feedback"; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then NOTE_DAYS="$1"; shift; fi ;;
     --dry-run) MODE="dry-run" ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -74,6 +84,19 @@ if [ "$MODE" = "reports" ]; then
   exit 0
 fi
 
+# Players' notes are a file only root and the service can read, not a link someone put in its place
+# (nofollow). show-feedback.mjs makes them safe to print.
+if [ "$MODE" = "feedback" ]; then
+  NOTES=/var/lib/private/gamehub-peer/feedback.jsonl
+  "${SSH[@]}" "if sudo test -e $NOTES; then sudo dd if=$NOTES iflag=nofollow bs=64K status=none; fi" | node "$HUB/relay/show-feedback.mjs" "$NOTE_DAYS"
+  exit 0
+fi
+
+MOVES=""
+for f in "${FILES[@]}" "- known.json"; do
+  MOVES+="sudo mv /tmp/gamehub-${f#* } /opt/gamehub-peer/${f#* }"$'\n'
+done
+
 REMOTE=$(cat <<EOF
 set -euo pipefail
 if ! command -v node >/dev/null 2>&1; then
@@ -88,8 +111,7 @@ if [ "\$(node -p "require('./node_modules/peer/package.json').version" 2>/dev/nu
   sudo npm install --silent --no-audit --no-fund peer@$PEER_VERSION >/dev/null
 fi
 # express comes with peer.
-sudo mv /tmp/gamehub-matchmaker.cjs /opt/gamehub-peer/server.cjs
-sudo mv /tmp/gamehub-league.mjs /opt/gamehub-peer/league.mjs
+$MOVES
 
 sudo tee /etc/systemd/system/gamehub-peer.service >/dev/null <<UNIT
 [Unit]
@@ -100,7 +122,7 @@ After=network-online.target
 DynamicUser=yes
 WorkingDirectory=/opt/gamehub-peer
 ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
-# Players, ratings and tournaments are kept in /var/lib/gamehub-peer.
+# Players, ratings and tournaments are kept in /var/lib/gamehub-peer, and players' notes beside them.
 StateDirectory=gamehub-peer
 Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_ DATA=/var/lib/gamehub-peer/data.json GOOGLE_CLIENT_ID=$GOOGLE_ID
 Restart=always
@@ -140,8 +162,10 @@ if [ "$MODE" = "dry-run" ]; then
 fi
 
 echo "Setting up the matchmaking server on $HOST..."
-"${SSH[@]}" "cat > /tmp/gamehub-matchmaker.cjs" < "$HUB/relay/matchmaker-server.cjs"
-"${SSH[@]}" "cat > /tmp/gamehub-league.mjs" < "$HUB/src/league.js"
+# The games and languages a note may name, worked out here: the server doesn't get the games.
+KNOWN="$(node "$HUB/relay/known.mjs")"
+for f in "${FILES[@]}"; do "${SSH[@]}" "cat > /tmp/gamehub-${f#* }" < "$HUB/${f%% *}"; done
+"${SSH[@]}" "cat > /tmp/gamehub-known.json" <<<"$KNOWN"
 state="$("${SSH[@]}" "bash -s" <<<"$REMOTE" | tail -1)"
 if [ "$state" != "active" ]; then
   echo "The matchmaking server didn't stay up. Its log:" >&2

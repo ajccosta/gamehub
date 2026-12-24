@@ -8,7 +8,8 @@
 //   journal for relay/deploy-matchmaker.sh --reports;
 // - players, their ratings and recent games, and tournaments, kept in a file (DATA) so they outlive a
 //   restart. Games themselves still run in their host's tab: a host only tells the server how one
-//   ended. The rules for ratings and brackets are src/league.js, which the hub draws them with too.
+//   ended. The rules for ratings and brackets are src/league.js, which the hub draws them with too;
+// - players' notes to the hub's owner, kept in a file of their own (relay/feedback.cjs).
 //
 //   GET  BASE/lobbies   -> [{code, game, host, players, max, phase}]
 //   POST BASE/lobbies   {id, token, room}  lists or refreshes that host's room; room: null unlists it
@@ -23,6 +24,7 @@
 //   POST BASE/results   {id, token, pid, secret, key, game, seats: [pid], winners: [seat], match?: {t, m}}
 //   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
 //   POST BASE/tournaments {pid, secret, name, game, games?, format}    creates one -> the tournament
+//   POST BASE/feedback  {kind, text, lang, game?, name?}  keeps a note; nothing gives them back
 //   POST BASE/tournaments/:code {pid, secret, do, match?, room?, games?}  join, leave, start, cancel, room, games
 //
 // A player's secret (only its hash is kept) is what lets a browser act as that player. A result comes
@@ -35,6 +37,7 @@
 // catches a page that stopped updating its listing without leaving.
 const http = require("node:http");
 const fs = require("node:fs");
+const path = require("node:path");
 const crypto = require("node:crypto");
 const express = require("express");
 const { WebSocketServer } = require("ws");
@@ -312,6 +315,18 @@ const newCode = n => Array.from(crypto.randomBytes(n), b => CODE_CHARS[b % CODE_
 // Deployed beside this file; in the repository it's the hub's own copy.
 import(`${__dirname}/league.mjs`).catch(() => import(`${__dirname}/../src/league.js`))
   .then(m => { league = m; Object.values(db.players).forEach(league.upgradePlayer); }, e => console.error("league: " + e.message));
+
+// Players' notes. If anything here can't start, the rest of the server carries on without it.
+// Deployed, the rules and the ids there are lie beside this file; in the repository they're the hub's own.
+const loadFeedback = async () => {
+  try { return { rules: await import(`${__dirname}/feedback-rules.mjs`), known: JSON.parse(fs.readFileSync(`${__dirname}/known.json`, "utf8")) }; } catch {}
+  const [rules, { known }] = await Promise.all([import(`${__dirname}/../src/feedback-rules.js`), import(`${__dirname}/known.mjs`)]);
+  return { rules, known };
+};
+try {
+  require("./feedback.cjs").feedback(app, `${BASE}/feedback`, { file: process.env.FEEDBACK || path.join(path.dirname(DATA), "feedback.jsonl"),
+    origins: (process.env.ORIGINS || "https://ajccosta.github.io").split(" "), load: loadFeedback });
+} catch (e) { console.error("feedback: off: " + e.message); }
 
 app.use((err, req, res, next) => res.sendStatus(err.status || 400));
 
