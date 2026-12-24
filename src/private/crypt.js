@@ -22,8 +22,8 @@ export function newPassword() {
     if (b < 256 - 256 % CHARS.length && s.length < LENGTH) s += CHARS[b % CHARS.length];
   return s.match(new RegExp(`.{${GROUP}}`, "g")).join("-");
 }
-// As typed: capitals, spaces and dashes don't matter. The key can't be read back out of the browser, so
-// it can be kept on the device in place of the password.
+// As typed: capitals, spaces and dashes don't matter. The key can't be read back out of the browser. What a
+// device keeps for later is the token, and only once GitHub has taken it (keep.js).
 export const keyFor = password => crypto.subtle.importKey("raw", bytes(password.toLowerCase().replace(/[\s-]/g, "")), "PBKDF2", false, ["deriveBits"]);
 
 // Moves each character along DIGITS by an amount that depends on the key: way 1 scrambles, -1 undoes it.
