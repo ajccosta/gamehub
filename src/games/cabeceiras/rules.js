@@ -390,7 +390,12 @@ function powers(s) {
   const every = RATES[s.rate].every, b = s.b;
   if (every && s.played >= s.nextPower) {
     s.nextPower = s.played + every;
-    const x = 220 + draw(s.seed, s.t, 11) * 360, y = GROUND - 60 - draw(s.seed, s.t, 12) * 220;
+    // A few tries at a spot clear of the ones already up.
+    let x, y;
+    for (let i = 0; i < 6; i++) {
+      x = 220 + draw(s.seed, s.t, 11 + 10 * i) * 360; y = GROUND - 60 - draw(s.seed, s.t, 12 + 10 * i) * 220;
+      if (!s.bubbles.some(o => (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < 5 * BUBBLE_R * BUBBLE_R)) break;
+    }
     s.bubbles.push({ id: s.id++, k: pickOf(POWERS, draw(s.seed, s.t, 13)).id, x, y, until: s.t + BUBBLE_MS });
   }
   s.bubbles = s.bubbles.filter(o => s.t < o.until);
