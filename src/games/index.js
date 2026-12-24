@@ -15,6 +15,7 @@
 //     from a random r in [0, 1), instead of `def`.
 //   newGame(players [{name, color, ai?}], settings, now) -> game state (plain JSON); `ai` ({level,
 //     brain}) marks a computer seat
+//     A player may also carry `team` (0, 1...), when it was picked in the lobby (see `teams`).
 //   act(game, seat, action, now) -> next state, or null if the action isn't allowed
 //   turnOf(game) -> seat index whose move it is, or -1
 //   score(game, seat) -> short text for the player strip ("" for none)
@@ -45,6 +46,9 @@
 //   setup: {mount(el, ctx), render(settings, ctx)}: the game's own lobby panel, in place of the
 //     dropdowns, when choosing needs pictures. Everyone in the room sees it; ctx = {host, set(key,
 //     value)}, and only the host may set. It still works from `settings`. Another language mounts it again.
+//   teams(n): how many teams n players make, 0 for none, for a game whose teams can be any size. The
+//     lobby then shows everyone's team and the host changes them; newGame gets the picks as the players'
+//     `team` and fills in the rest with dealTeams (src/teams.js).
 //   lang: the folder with the translations, for a game whose id isn't its folder's name
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
 //   shared: the table a real-time game builds with shared() (src/shared.js), whose rules keep a log of
@@ -87,8 +91,9 @@
 //       order?(pos, moves) -> promising first   chance?(pos) -> [[p, pos]] for dice and the like
 //       noisy?(pos) -> [move] the moves that change the position a lot (captures), searched past the depth limit
 //       features(pos, seat) -> Float32Array, FEATURES (a version: bump it when they change), FEATURE_NAMES
-//       action(move, pos) -> the hub action   moveOf(action, pos) -> move or null   describe?(move, pos) -> "C4"
+//       action(move, pos) -> the hub action   moveOf(action, pos) -> move or null (with endless moves, one added to pos)   describe?(move, pos) -> "C4"
 //         (pos is the position the move is played in, for moves that aren't a square)
+//       luck?(pos) -> true where luck decides more than the move does, so the review doesn't rate it
 //       temperature?: scales the levels' random pick, for moves whose values sit close together
 //       nets: [{id, name, url}] trained networks (tools/train.mjs) offered besides the heuristic
 //       training.newGame(rand, players?) -> a varied game for self-play and the arena (tools/)
@@ -100,6 +105,8 @@
 //       coop?: true for a co-operative game: every seat in the search plays for the same side, so a
 //         computer seat is a teammate planning the team's best line (result and evaluate the same
 //         for every seat)
+//       side?(pos, seat): which team a seat is on, for a game in teams: the search then counts on
+//         team-mates to play for the player thinking, not against them
 //       respond?(game, seat) -> an action or null: what a computer seat off its turn does now (answer
 //         a trade offer, say). The driver plays it after a moment; the search never sees it.
 //     A real-time game plays its computer seats inside its own rules (newGame sees their `ai`) and gives
@@ -109,7 +116,8 @@
 //         computer's move for any seat at a level id, in the worker; the driver asks it for the seat
 //         on turn and for those respond names
 //       rate?(history, k, opts) -> what reviewMove returns: such a game's own rating of a move
-//     view.hint?(action | null) marks a suggested move on the board (the review's best move).
+//     view.hint?(action | null, game) marks a suggested move on the board (the review's best move, for a
+//       position the board may be a move past: `game` is the one it's played in).
 //
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
 // The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS

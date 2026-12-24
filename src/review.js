@@ -42,7 +42,7 @@ export function openReview(data) {
   const states = replay(game, data.history), steps = data.history.steps.slice(0, states.length - 1);
   const key = data.gameId + JSON.stringify(data.history.steps);
   const known = data.entries && data.entries.length === steps.length ? data.entries : kept && kept.key === key ? kept.entries : null;
-  rv = { game, gameId: data.gameId, history: data.history, seats: data.seats, states, steps, entries: known ? known.slice() : steps.map(() => undefined), at: states.length - 1, best: false };
+  rv = { game, gameId: data.gameId, history: data.history, seats: data.seats, states, steps, entries: known ? known.slice() : steps.map(() => undefined), at: states.length - 1, best: false, names: new Map() };
   $("rv-title").textContent = tx("Review: {game}", { game: game.name });
   $("review").hidden = false;
   const stage = $("rv-stage");
@@ -69,6 +69,7 @@ onLanguage(() => {
   $("rv-title").textContent = tx("Review: {game}", { game: game.name });
   if (!game.view.keep) { stage.replaceChildren(); game.view.mount(stage, ctx()); }
   $("rv-moves").replaceChildren();
+  rv.names.clear();
   show(rv.at);
 });
 
@@ -89,14 +90,23 @@ export function closeReview(quiet) {
 const ctx = () => ({ mine: [], seats: rv.seats, you: () => false, viewing: null, now: Date.now, redraw() {}, act() {} });
 
 // The engine's move was really better than the one played: two moves that both win are both "Best".
-const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED && e.bestName !== e.playedName;
+const missed = e => !!e && classify(e) !== CLASSES[0] && classify(e) !== FORCED && moveName(e.k, "best") !== moveName(e.k, "played");
 
 const seatName = seat => shownName((rv.seats[seat] || {}).name || "");
 // What the move of step k, "played" or "best", is called. The entry has a name from the computer's worker
-// (or from whoever shared the game), in English, so it's named again here for this reader's language.
+// (or from whoever shared the game), in English (and cut short in a shared game), so it's named again here for this reader's language, once: a
+// name can take working out.
 function moveName(k, which) {
-  const e = rv.entries[k], ai = rv.game.ai;
-  if (ai.describe) try { return ai.describe(e[which], ai.encode(rv.states[k])); } catch {}
+  const e = rv.entries[k], key = `${k} ${which}`;
+  if (!rv.names.has(key)) rv.names.set(key, named(k, which, e));
+  return rv.names.get(key);
+}
+function named(k, which, e) {
+  const { ai } = rv.game;
+  if (ai.describe) try {
+    const pos = ai.encode(rv.states[k]), m = which === "played" && !ai.rate ? ai.moveOf(rv.steps[k].action, pos) : e[which];
+    return ai.describe(m, pos);
+  } catch {}
   return String(e[which + "Name"]);
 }
 
@@ -109,11 +119,12 @@ function show(at) {
   if (!rv.ex || rv.ex.at !== rv.at) explore();
   const e = rv.entries[rv.at - 1], best = rv.best && missed(e), ex = rv.ex;
   if (ex && ex.pick !== null) {
-    const next = ex.line[ex.shown + 1];
-    if (rv.game.view.hint) rv.game.view.hint(next ? next.action : null);
-    rv.game.view.render(ex.shown < 0 ? rv.states[rv.at] : ex.line[ex.shown].state, ctx());
+    const next = ex.line[ex.shown + 1], line = ex.shown < 0 ? rv.states[rv.at] : ex.line[ex.shown].state;
+    if (rv.game.view.hint) rv.game.view.hint(next ? next.action : null, line);
+    rv.game.view.render(line, ctx());
   } else {
-    if (rv.game.view.hint) rv.game.view.hint(missed(e) ? rv.game.ai.action(e.best, rv.game.ai.encode(rv.states[rv.at - 1])) : null);
+    const before = rv.states[rv.at - 1];
+    if (rv.game.view.hint) rv.game.view.hint(missed(e) ? rv.game.ai.action(e.best, rv.game.ai.encode(before)) : null, before);
     rv.game.view.render(rv.states[best ? rv.at - 1 : rv.at], ctx());
   }
   draw(true);
@@ -126,7 +137,7 @@ function turnIn(state) {
 }
 function nameIn(state, action) {
   const ai = rv.game.ai, pos = ai.encode(state), m = ai.moveOf(action, pos);
-  return ai.describe && m !== null ? ai.describe(m, pos) : String(m);
+  return m === null ? "…" : ai.describe ? ai.describe(m, pos) : String(m);
 }
 
 // The computer's picks where the game stands at rv.at: rv.ex = {at, seat, top, pick, line, shown,
@@ -158,7 +169,7 @@ async function playOut(k) {
     if (ex.line.length === 1) show(rv.at); else drawExplore();
     state = next; seat = turnIn(state);
     if (seat < 0 || ex.line.length === EXPLORE.plies) break;
-    const r = await think(rv.gameId, state, { ms: EXPLORE.lineMs }).catch(() => null);
+    const r = await think(rv.gameId, state, { ms: EXPLORE.lineMs }, undefined, seat).catch(() => null);
     if (!rv || rv.ex !== ex || ex.run !== run) return;
     if (!r || !r.action) break;
     action = r.action;
@@ -188,10 +199,11 @@ function drawMove(step, e) {
   box.replaceChildren(who, best, chance);
   if (!step) { who.append(el("span", "note", tx("Step through the game with the arrows, or pick a move."))); return; }
   const seat = rv.seats[step.seat] || { name: "", color: "" }, name = seatName(step.seat);
+  if (!step.action && step.seat < 0) { who.append(tx("Time ran out.")); return; }
   who.append(swatch(seat.color));
   if (!step.action) { who.append(tx("{name} left the game.", { name: name || tx("A player") })); return; }
   if (e === undefined) { who.append(tx("{name} played.", { name }) + " ", el("span", "note", tx("Analysing…"))); return; }
-  if (!e) { who.append(tx("{name} played.", { name })); return; }
+  if (!e) { who.append(tx("{name} played.", { name }) + " ", el("span", "note", tx("The computer can't judge this move."))); return; }
   const c = classify(e);
   who.append(tx("{name} played {move}", { name, move: moveName(rv.at - 1, "played") }) + " ", badge(c), el("b", null, tr(c.name)));
   if (missed(e)) {
@@ -307,10 +319,12 @@ function drawList(moved) {
     if (b.dataset.k === key) return;
     b.dataset.k = key;
     b.classList.toggle("on", k === rv.at - 1);
-    b.replaceChildren(swatch(seat.color), el("span", "rv-n", String(k + 1)), s.action ? (e ? moveName(k, "played") : "…") : tx("left##the game"));
+    b.replaceChildren(swatch(seat.color), el("span", "rv-n", String(k + 1)), s.action ? (e ? moveName(k, "played") : e === null ? nameIn(rv.states[k], s.action) : "…") : tx("left##the game"));
     if (missed(e)) b.append(el("span", "rv-alt", tx("best {move}", { move: moveName(k, "best") })));
     if (c) b.append(badge(c));
   });
+  // Games that name their moves in words get a row for each.
+  list.classList.toggle("wide", [...rv.names.values()].some(n => n.length > 14));
   const on = list.children[rv.at - 1];
   // Scrolls the list alone: scrollIntoView would scroll the whole review too, away from the board.
   if (moved && on) {

@@ -11,6 +11,7 @@
 // - whatever goes wrong with the file, only feedback stops: rooms and ratings don't touch it.
 const fs = require("node:fs/promises");
 const express = require("express");
+const { network } = require("./network.cjs");
 
 const LIMITS = {
   body: 4096,            // bytes; a note of the longest text fits
@@ -24,19 +25,6 @@ const LIMITS = {
   waiting: 20,           // notes waiting for the disk
 };
 const TIDY_EVERY = 6 * 3600e3;
-
-// The addresses one person can easily switch between count as one: an IPv6 network is a /64.
-function network(ip) {
-  const s = String(ip || "").toLowerCase().replace(/^::ffff:(?=\d+\.)/, "").slice(0, 45);
-  if (!s.includes(":")) return s;
-  const [head, tail] = s.split("::"), groups = head ? head.split(":") : [];
-  if (tail !== undefined) {
-    const end = tail ? tail.split(":") : [];
-    while (groups.length + end.length < 8) groups.push("0");
-    groups.push(...end);
-  }
-  return groups.slice(0, 4).map(g => g.replace(/^0+(?=.)/, "")).join(":");
-}
 
 // The file, held to its limits. rules: src/feedback-rules.js. now: for tests.
 function openStore(file, rules, limits, now = Date.now) {

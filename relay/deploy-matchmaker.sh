@@ -35,6 +35,7 @@ NOTE_DAYS=180
 # What the server is made of: a file here, and its name on the VM (known.json, made below, joins them).
 FILES=(
   "relay/matchmaker-server.cjs server.cjs"
+  "relay/network.cjs network.cjs"
   "relay/feedback.cjs feedback.cjs"
   "src/league.js league.mjs"
   "src/feedback-rules.js feedback-rules.mjs"

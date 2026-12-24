@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newGame, act, canPlace, tableOf, snookerValue, clock, tick, tray, showMs } from "../src/games/pool/rules.js";
+import { newGame, act, canPlace, tableOf, snookerValue, clock, tick, tray, showMs, removePlayer, mustCall, sideOf } from "../src/games/pool/rules.js";
 import { ai, shots } from "../src/games/pool/ai.js";
+import { dealTeams, emptyTeam } from "../src/teams.js";
 import { search } from "../src/ai/search.js";
 import pool from "../src/games/pool/index.js";
 import { scope } from "../src/i18n.js";
@@ -230,4 +231,147 @@ test("a computer's shots are legal, the same for the same table, and steadier at
   });
   assert.ok(made[0] < made[1] && made[1] < made[2] && made[2] <= made[3], made.join(" "));
   assert.ok(made[3] >= 34, `strongest pots ${made[3]} of 40`);
+});
+
+// ---- Teams ---
+
+// A team game after the break: players of `sides`, `turn` to shoot, with these balls.
+function teams(variant, sides, turn, balls, extra = {}) {
+  const g = newGame(sides.map((team, i) => ({ name: "P" + i, color: "#000", team })), { variant, ...extra.settings }, 1), { settings, ...rest } = extra;
+  const up = [0, 1].map(k => sides[turn] === k ? turn : sides.indexOf(k));
+  return Object.assign(g, { turn, up, shots: 1, inHand: null, balls: balls.map(([id, x, y]) => ({ id, x, y })) }, rest);
+}
+const MISS = [[0, 60, 60], [1, 100, 90], [9, 200, 100]];
+const miss = (g, now = 0) => act(g, g.turn, { ...shot(-1, 0, .05), ...(g.inHand && { at: { x: 60, y: 60 } }) }, now);
+
+test("teams are picked, or dealt to keep them even", () => {
+  assert.deepEqual(dealTeams([{}, {}, {}, {}, {}], 2), [0, 1, 0, 1, 0]);
+  assert.deepEqual(dealTeams([{ team: 1 }, {}, {}, { team: 1 }], 2), [1, 0, 0, 1]);
+  assert.deepEqual(dealTeams([{ team: 7 }, { team: "0" }, { team: 0 }], 2), [1, 0, 0]);
+  assert.ok(emptyTeam([0, 0], 2) && !emptyTeam([0, 1, 0], 2));
+  assert.deepEqual(newGame(players(3).map(p => ({ ...p, team: 1 })), { variant: "eight" }, 1).sides, [0, 1, 0], "a team can't be empty");
+});
+
+test("two players play exactly as before teams, whatever teams the lobby last had", () => {
+  const plain = newGame(players(2), { variant: "eight" }, 9);
+  assert.deepEqual(newGame(players(2).map(p => ({ ...p, team: 0 })), { variant: "eight", aim: "full", call: "off" }, 9), plain);
+  for (const key of ["sides", "up", "aim", "call"]) assert.ok(!(key in plain), key);
+});
+
+test("each visit goes to the next player of the side, one against two", () => {
+  let g = teams("nine", [0, 1, 1], 0, MISS);
+  const order = [];
+  for (let k = 0; k < 8; k++) { order.push(g.turn); g = miss(g); }
+  assert.deepEqual(order, [0, 1, 0, 2, 0, 1, 0, 2]);
+});
+
+test("two against three, seated any way", () => {
+  let g = teams("nine", [1, 1, 0, 1, 0], 2, MISS);
+  const order = [];
+  for (let k = 0; k < 12; k++) { order.push(g.turn); g = miss(g); }
+  assert.deepEqual(order, [2, 0, 4, 1, 2, 3, 4, 0, 2, 1, 4, 3]);
+});
+
+test("a pot keeps the same player at the table, and the group is the team's", () => {
+  const t = tableOf(at("eight", [])), g = teams("eight", [0, 1, 0, 1], 2, [[0, t.L - 80, t.W - 80], [3, t.L - 30, t.W - 30], [8, 60, 30], [10, 40, 90]]);
+  const s = act(g, 2, shot(1, 1), 0);
+  assert.equal(s.turn, 2);
+  assert.deepEqual(s.groups, ["solids", "stripes"]);
+  assert.match(tr(s.last.text), /Team 1 has solids/);
+  assert.equal(act(s, 0, shot(1, 0), 0), null, "a team-mate can't shoot for you");
+  assert.equal(pool.score(s, 0), pool.score(s, 2));
+});
+
+test("a team wins and loses together", () => {
+  const t = tableOf(at("nine", [])), g = teams("nine", [0, 1, 1], 1, [[0, t.L - 80, t.W - 80], [9, t.L - 30, t.W - 30]]);
+  const r = pool.result(act(g, 1, shot(1, 1), 0));
+  assert.deepEqual(r.winners, [1, 2]);
+  assert.match(r.title, /Team 2 won/);
+  assert.match(r.lines[0], /P1, P2/);
+  assert.deepEqual(pool.result(act(g, 2, { t: "concede" }, 0)).winners, [0]);
+});
+
+test("snooker's points, and a foul's, are the team's", () => {
+  const g = teams("snooker", [0, 1, 1], 0, [[0, 60, 60], [1, 200, 20], [21, 300, 100]]);
+  const s = miss(g);
+  assert.ok(pool.score(s, 1) !== pool.score(s, 0));
+  assert.equal(pool.score(s, 1), pool.score(s, 2));
+  assert.match(tr(s.last.text), /to Team 2/);
+});
+
+test("someone leaving: their team plays on, and loses only when nobody is left", () => {
+  const g = teams("nine", [0, 1, 1], 1, MISS, { limit: 30000 });
+  const s = removePlayer(g, 1, 5000);
+  assert.ok(!s.done);
+  assert.equal(s.turn, 2);
+  assert.equal(s.until, 35000, "with a full clock");
+  let n = miss(s);
+  assert.equal(n.turn, 0);
+  n = miss(n);
+  assert.equal(n.turn, 2, "the one who left is skipped");
+  assert.equal(act(n, 1, { t: "concede" }, 0), null);
+  const waiting = removePlayer({ ...g, turn: 0, up: [0, 1] }, 1, 0);
+  assert.equal(waiting.turn, 0);
+  assert.equal(miss(waiting).turn, 2);
+  const over = removePlayer(s, 2, 0);
+  assert.ok(over.done);
+  assert.deepEqual(pool.result(over).winners, [0]);
+});
+
+test("the computer counts on its team-mates", () => {
+  const p = ai.encode(teams("nine", [0, 1, 1], 1, MISS)), same = ai.encode(teams("nine", [0, 1, 1], 2, MISS));
+  assert.equal(ai.side(p, 1), ai.side(p, 2));
+  assert.notEqual(ai.side(p, 0), ai.side(p, 1));
+  assert.equal(ai.evaluate(p, 2), ai.evaluate(p, 1));
+  assert.notDeepEqual(ai.hash(p), ai.hash(same));
+  const won = { ...p, g: { ...p.g, done: true, winner: 1 } };
+  assert.deepEqual([0, 1, 2].map(i => ai.result(won, i)), [-1, 1, 1]);
+});
+
+test("the search takes a team-mate's move for the team's best, not its worst", () => {
+  // Seat 0 picks a door, then its partner, seat 2, picks a prize behind it.
+  const doors = [[.1, .9], [.4, .5]];
+  const game = { moves: p => [0, 1], play: (p, m) => [...p, m], turn: p => p.length === 2 ? -1 : p.length * 2, hash: p => [p.length * 4 + (p[0] || 0) * 2 + (p[1] || 0), 1],
+    result: (p, me) => p.length < 2 ? null : (doors[p[0]][p[1]] * 2 - 1) * (me % 2 ? -1 : 1), evaluate: () => 0, eval: () => 0 };
+  const pick = ai => search(ai, [], { ms: 50, depth: 4, rand: () => .5 }).move;
+  assert.equal(pick(game), 1);
+  assert.equal(pick({ ...game, side: (p, i) => i % 2 }), 0);
+});
+
+// ---- Options ---
+
+const EIGHT = extra => { const t = tableOf(at("eight", [])); return at("eight", [[0, t.L - 80, t.W - 80], [8, t.L - 30, t.W - 30], [10, 40, 40]], { groups: ["solids", "stripes"], ...extra }); };
+
+test("calling the 8: the right pocket wins, another one loses", () => {
+  const g = EIGHT({ call: "eight" });
+  assert.ok(mustCall(g));
+  assert.equal(act(g, 0, shot(1, 1), 0), null, "a pocket has to be called");
+  for (const call of [-1, 6, 1.5, "3"]) assert.equal(act(g, 0, { ...shot(1, 1), call }, 0), null);
+  assert.equal(act(g, 0, { ...shot(1, 1), call: 3 }, 0).winner, 0);
+  const wrong = act(g, 0, { ...shot(1, 1), call: 0 }, 0);
+  assert.equal(wrong.winner, 1);
+  assert.match(tr(wrong.last.text), /wrong pocket/);
+  assert.ok(!mustCall({ ...g, turn: 1 }), "not while there are others to pot");
+  assert.ok(!mustCall(EIGHT({})));
+});
+
+test("calling every shot: a ball in another pocket stays down but ends the turn", () => {
+  const t = tableOf(at("eight", [])), g = at("eight", [[0, t.L - 80, t.W - 80], [3, t.L - 30, t.W - 30], [8, 40, 40], [10, 40, 90]], { call: "all" });
+  const good = act(g, 0, { ...shot(1, 1), call: 3 }, 0), bad = act(g, 0, { ...shot(1, 1), call: 4 }, 0);
+  assert.equal(good.turn, 0); assert.equal(good.groups[0], "solids");
+  assert.equal(bad.turn, 1); assert.equal(bad.groups[0], null);
+  assert.ok(!bad.balls.some(b => b.id === 3));
+  assert.match(tr(bad.last.text), /Not in the pocket called/);
+  assert.equal(bad.last.call, 4);
+  assert.ok(!mustCall({ ...g, shots: 0 }), "the break needs none");
+  for (const a of shots(g)) assert.ok(act(g, 0, a, 0), "the computer calls one with every shot");
+  assert.equal(shots(g)[0].call, 3);
+});
+
+test("the options are in the lobby, off by default, and only 8-ball calls pockets", () => {
+  const st = readSettings(pool.settings, {});
+  assert.equal(st.aim, "full"); assert.equal(st.call, "off");
+  assert.equal(newGame(players(2), { variant: "eight", aim: "off" }, 1).aim, "off");
+  assert.ok(!("call" in newGame(players(2), { variant: "nine", call: "all" }, 1)));
+  assert.ok(pool.settings.find(s => s.key === "call").hidden({ variant: "nine" }));
 });

@@ -5,13 +5,13 @@
 // of candidate shots worked out by geometry (pots by the ghost-ball method into each pocket with a
 // clear path, at a few powers and spins, plus safe hits when nothing goes), each played out with the
 // rules' own act(), so the computer sees exactly where the balls will stop.
-import { act, newGame, tableOf, onBalls, canPlace, VARIANTS } from "./rules.js";
+import { act, newGame, tableOf, onBalls, canPlace, sideOf, mustCall, VARIANTS } from "./rules.js";
 import { pockets, firstBall, start, step } from "./physics.js";
 import { tanh } from "../../ai/net.js";
 import { LEVELS } from "../../ai/levels.js";
 import { scope } from "../../i18n.js";
 
-const { t } = scope("pool");
+const { t, tr } = scope("pool");
 
 const POTS = 6, SAFE = 4;
 const STROKES = [[.45, 0], [.6, 0], [.8, 0], [.6, -.7], [.6, .7]];
@@ -65,7 +65,7 @@ function pots(g, w, seat = g.turn) {
       if (!hit || hit.id !== b.id || hit.t < d1 - R * .3) return;
       const block = firstBall(t, others, b.x, b.y, ux, uy, b.id);
       if (block && block.t < d2) return;
-      out.push({ dx, dy, b, u: { x: ux, y: uy }, ease: cut * cut * 100 / (d1 + 1.6 * d2 + 40) });
+      out.push({ dx, dy, b, k, u: { x: ux, y: uy }, ease: cut * cut * 100 / (d1 + 1.6 * d2 + 40) });
     });
   }
   return out.sort((a, b) => b.ease - a.ease);
@@ -90,16 +90,23 @@ function places(g) {
   return list;
 }
 
+// The pocket most nearly straight ahead: the one to call with a shot that isn't meant to pot.
+function ahead(t, w, dx, dy) {
+  const cos = pockets(t).map(p => ((p.x - w.x) * dx + (p.y - w.y) * dy) / hyp(p.x - w.x, p.y - w.y));
+  return cos.indexOf(Math.max(...cos));
+}
+
 // The candidate shots, as hub actions.
 export function shots(g) {
   if (g.done) return [];
   const t = tableOf(g), at = g.inHand ? places(g) : [g.balls.find(b => b.id === 0)].filter(Boolean);
   const out = [], key = new Set();
-  const add = (w, dx, dy, power, spin) => {
+  const calls = mustCall(g);
+  const add = (w, dx, dy, power, spin, pocket) => {
     const k = `${w.x.toFixed(1)},${w.y.toFixed(1)},${dx.toFixed(4)},${dy.toFixed(4)},${power},${spin}`;
     if (key.has(k)) return;
     key.add(k);
-    out.push({ t: "shot", dx, dy, power, spin, side: 0, ...(g.inHand && { at: { x: w.x, y: w.y } }) });
+    out.push({ t: "shot", dx, dy, power, spin, side: 0, ...(g.inHand && { at: { x: w.x, y: w.y } }), ...(calls && { call: pocket ?? ahead(t, w, dx, dy) }) });
   };
   // Pool's break: hard at the head ball.
   if (g.shots === 0 && g.variant !== "snooker") {
@@ -109,11 +116,15 @@ export function shots(g) {
     return out;
   }
   const all = at.flatMap(w => pots(g, w).map(p => ({ ...p, w }))).sort((a, b) => b.ease - a.ease);
-  for (const p of all.slice(0, POTS)) for (const [power, spin] of STROKES) { const a = sight(t, p.w, p.b, p.u, power, spin); add(p.w, a.dx, a.dy, power, spin); }
+  for (const p of all.slice(0, POTS)) for (const [power, spin] of STROKES) { const a = sight(t, p.w, p.b, p.u, power, spin); add(p.w, a.dx, a.dy, power, spin, p.k); }
   // Safe hits: full on the nearest balls on, soft and firm, from the first place.
   const w = at[0];
   if (w) {
-    const near = g.balls.filter(b => onBalls(g, g.turn).includes(b.id)).sort((a, b) => hyp(a.x - w.x, a.y - w.y) - hyp(b.x - w.x, b.y - w.y));
+    const on = onBalls(g, g.turn), others = g.balls.filter(b => b.id !== 0);
+    const legal = b => { const d = hyp(b.x - w.x, b.y - w.y), hit = firstBall(t, others, w.x, w.y, (b.x - w.x) / d, (b.y - w.y) / d); return !!hit && on.includes(hit.id); };
+    const list = g.balls.filter(b => on.includes(b.id)), open = list.filter(legal);
+    // Balls behind another that isn't on only do when there is nothing better: hitting that one is a foul.
+    const near = (open.length ? open : list).sort((a, b) => hyp(a.x - w.x, a.y - w.y) - hyp(b.x - w.x, b.y - w.y));
     for (const b of near.slice(0, SAFE)) {
       const d = hyp(b.x - w.x, b.y - w.y);
       for (const power of [.3, .5]) add(w, (b.x - w.x) / d, (b.y - w.y) / d, power, 0);
@@ -132,15 +143,41 @@ export function encode(g) {
 }
 const listOf = p => p.list || (p.list = shots(p.g));
 
+// A player may aim anywhere, so the list seldom holds the shot they played: it joins the list, to be
+// weighed against the computer's own.
+const same = (a, b) => ["dx", "dy", "power", "spin"].every(k => a[k] === b[k]) && (a.side || 0) === (b.side || 0) && a.call === b.call &&
+  (a.at ? !!b.at && a.at.x === b.at.x && a.at.y === b.at.y : !b.at);
+function moveOf(a, p) {
+  if (!a || a.t !== "shot" || p.g.done) return null;
+  const list = listOf(p), i = list.findIndex(b => same(a, b));
+  return i < 0 ? list.push(a) - 1 : i;
+}
+
+// A shot by what it does: "the 3 into a corner pocket, 60%, topspin".
+const TOUCH = .2;             // off the middle of the white before the spin is worth a word
+function describe(m, p) {
+  const g = p.g, a = listOf(p)[m], after = a && act(g, g.turn, a, 0);
+  if (!after) return "?";
+  const V = VARIANTS[g.variant], name = id => tr(V.ballName(id)), on = onBalls(g, g.turn), n = Math.round(a.power * 100);
+  const { potted, before, shot } = after.last, w = before.find(b => b.id === 0);
+  const pot = potted.find(b => on.includes(b.id)) || potted[0], hit = firstBall(V.table, before.filter(b => b.id !== 0), w.x, w.y, shot.dx, shot.dy);
+  const what = g.shots === 0 ? t("the break, {n}%", { n })
+    : pot ? pot.pocket >= 4 ? t("{ball} into a middle pocket, {n}%", { ball: name(pot.id), n }) : t("{ball} into a corner pocket, {n}%", { ball: name(pot.id), n })
+    : hit ? t("a hit on {ball}, {n}%", { ball: name(hit.id), n }) : t("off the cushion, {n}%", { n });
+  const spun = a.spin > TOUCH ? t("{shot}, topspin", { shot: what }) : a.spin < -TOUCH ? t("{shot}, backspin", { shot: what }) : what;
+  return after.last.foul ? t("{shot}, a foul", { shot: spun }) : spun;
+}
+
 export const turn = p => p.g.done ? -1 : p.g.turn;
+export const side = (p, seat) => sideOf(p.g, seat);
 export function result(p, me) {
   if (!p.g.done) return null;
-  return p.g.winner === me ? 1 : -1;
+  return p.g.winner === sideOf(p.g, me) ? 1 : -1;
 }
 export const moves = p => listOf(p).map((_, i) => i);
 export function play(p, m) {
   const next = act(p.g, p.g.turn, listOf(p)[m], 0);
-  if (!next) return { g: { ...p.g, done: true, winner: 1 - p.g.turn }, list: [] };
+  if (!next) return { g: { ...p.g, done: true, winner: 1 - sideOf(p.g, p.g.turn) }, list: [] };
   delete next.last;
   return { g: next, list: null };
 }
@@ -151,6 +188,7 @@ export function hash(p) {
   const mix = x => { a = Math.imul(a ^ x, 16777619); b = Math.imul(b ^ (x + 0x3c6ef372), 0x5bd1e995); b ^= b >>> 13; };
   for (const ball of g.balls) { mix(ball.id); mix(Math.round(ball.x * 10)); mix(Math.round(ball.y * 10)); }
   mix(g.inHand ? g.inHand.length : 0); mix(g.scores[0] * 1000 + g.scores[1]); mix(typeof g.on === "number" ? g.on : g.on.length);
+  if (g.up) { mix(g.up[0]); mix(g.up[1]); }
   return [a >>> 0, (b ^ (b >>> 15)) >>> 0];
 }
 
@@ -159,8 +197,8 @@ export function hash(p) {
 export function evaluate(p, me) {
   const g = p.g, V = VARIANTS[g.variant], w = g.balls.find(b => b.id === 0);
   const best = g.inHand ? 1.2 : w ? (pots(g, w)[0] || { ease: 0 }).ease : 0;
-  const edge = (Math.min(best, 1.2) + (g.inHand ? .3 : 0)) * (g.turn === me ? 1 : -1);
-  return 0.95 * tanh(V.value(g, me) * 3 + edge * .6);
+  const edge = (Math.min(best, 1.2) + (g.inHand ? .3 : 0)) * (side(p, g.turn) === side(p, me) ? 1 : -1);
+  return 0.95 * tanh(V.value(g, side(p, me)) * 3 + edge * .6);
 }
 
 export function order(p, list) {
@@ -188,9 +226,10 @@ function wobble(shot, level, off) {
   return { ...shot, dx: dx / d, dy: dy / d, power: Math.max(.03, Math.min(1, shot.power * (1 + level.pace * off()))) };
 }
 
+// `id` is a level, or a budget from the review, which wants the steadiest hand.
 export function decide(g, seat, id) {
   if (g.done || g.turn !== seat) return null;
-  const level = levels.find(l => l.id === id) || levels.find(l => l.def), p = encode(g), off = wobbler(hash(p)[0]);
+  const level = levels.find(l => id && id.ms ? l.id === "max" : l.id === id) || levels.find(l => l.def), p = encode(g), off = wobbler(hash(p)[0]);
   let best = null, most = -Infinity;
   for (const shot of listOf(p)) {
     let sum = 0;
@@ -205,10 +244,11 @@ export function decide(g, seat, id) {
 }
 
 export const ai = {
-  encode, moves, play, turn, result, hash, evaluate, order, decide, levels,
+  encode, moves, play, turn, side, result, hash, evaluate, order, decide, levels,
   action: (m, p) => listOf(p)[m],
-  moveOf: () => null,
-  describe: (m, p) => { const a = listOf(p)[m]; return a ? t("shot at {n}%", { n: Math.round(a.power * 100) }) : "?"; },
+  moveOf, describe,
+  // How the pack bursts turns on a hair's breadth, which no player controls.
+  luck: p => p.g.shots === 0 && p.g.variant !== "snooker",
   nets: [],
   training: {
     newGame(rand) {

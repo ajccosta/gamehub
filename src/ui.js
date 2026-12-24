@@ -6,9 +6,10 @@ import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
 import { describeSettings, optionOf } from "./settings.js";
 import { state } from "./state.js";
+import { dealTeams } from "./teams.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam } from "./host.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
@@ -196,6 +197,7 @@ function renderLobby() {
   $("lobby-rules-title").textContent = t("How to play {game}", { game: game.name });
   rulesList($("lobby-rules"), game);
   $("seat-count").textContent = t("Players ({n}/{max})", { n: room.seats.length, max: game.maxPlayers });
+  const nTeams = teamsIn(room), teams = nTeams ? dealTeams(room.seats, nTeams) : [];
   // Redrawing the seats mustn't lose a name someone is halfway through typing.
   const typing = document.activeElement && document.activeElement.dataset.rename;
   const typed = typing && { value: document.activeElement.value, at: document.activeElement.selectionStart };
@@ -204,6 +206,11 @@ function renderLobby() {
     const host_ = s.ctrl === "host";
     const tag = s.ai ? computerTag(game, s.ai) : !s.online ? t("offline") : !mine.includes(i) ? (host_ ? t("host") : "") : s.ctrl.startsWith("local-") ? t("this device") : host_ ? t("you · host") : t("you");
     li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", who(s.name)), el("span", "tag" + (s.online ? "" : " off"), tag));
+    if (nTeams) {
+      const team = el(host ? "button" : "span", host ? "ghost small" : "tag", t("Team {n}", { n: teams[i] + 1 }));
+      if (host) { team.title = t("Change team"); team.addEventListener("click", () => changeTeam(i)); }
+      li.append(team);
+    }
     const voice = voiceBadge(s);
     if (voice) li.append(voice);
     if (host && canHost(s)) {
@@ -241,10 +248,11 @@ function renderLobby() {
     $("add-ai-row").hidden = full || !game.ai;
     if (game.ai) aiChoices(game);
     const shared = sharesDevice(room, game);
-    $("start").disabled = n < game.minPlayers || n > game.maxPlayers || shared;
+    $("start").disabled = n < game.minPlayers || n > game.maxPlayers || shared || lacksTeam(room);
     $("start").textContent = n < game.minPlayers ? t("Need at least {n} {n|player|players}", { n: game.minPlayers })
       : shared ? t("{game} needs a device per player: remove the extra players here", { game: game.name })
       : n > game.maxPlayers ? t("{game} takes at most {n}", { game: game.name, n: game.maxPlayers })
+      : lacksTeam(room) ? t("Each team needs a player")
       : t("Start {game} · {n} {n|player|players}", { game: game.name, n })
         + (game.fillSeats && game.ai && n < game.maxPlayers ? t(" + {n} {n|computer|computers}", { n: game.maxPlayers - n }) : "");
   }

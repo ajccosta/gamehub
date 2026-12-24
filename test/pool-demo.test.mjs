@@ -19,3 +19,18 @@ test("demo plays every variant to the end", () => {
     assert.equal(pool.demo(g, Math.random), null);
   }
 });
+
+test("demo plays teams of every size and called pockets to the end", () => {
+  const cases = [[3, {}], [5, { variant: "nine" }], [4, { variant: "snooker" }], [8, { call: "all" }], [2, { call: "eight", aim: "off" }]];
+  cases.forEach(([n, settings], k) => {
+    let g = pool.newGame(players(n), { variant: "eight", ...settings }, k * 7919 + 5), shots = 0;
+    while (!g.done) {
+      assert.ok(++shots < 900, `${n} players never ended`);
+      const m = pool.demo(g, Math.random), next = pool.act(g, m.seat, m.action, 0);
+      assert.ok(next, `demo's ${JSON.stringify(m.action)} was refused`);
+      g = next;
+    }
+    const { winners } = pool.result(g);
+    assert.deepEqual(winners, g.players.map((_, i) => i).filter(i => (g.sides ? g.sides[i] : i) === g.winner));
+  });
+});
