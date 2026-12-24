@@ -100,3 +100,20 @@ test("the speed changes how long a move stays, only for a watched game", () => {
   H.setWatching(false);
   assert.equal(new Set(SPEEDS.map(s => { H.setSpeed(s.id); return moveWait(room); })).size, 1);
 });
+
+test("a game shown on this device is watched without a seat kept aside, and gets it back", () => {
+  if (state.room) H.closeRoom();
+  H.createGame("tabletennis");
+  const room = state.room, host = room.screen;
+  assert.equal(host.ctrl, "host");
+  H.setWatching(true);
+  H.setScreen(true);   // means nothing while everyone watches
+  assert.ok(!room.screen && room.seats.length === 2 && allAutomatic(room.seats));
+  assert.deepEqual(room.parked, [host]);
+  H.setWatching(false);
+  assert.ok(!isWatched(room) && room.screen === host && !room.seats.length);
+  H.setWatching(true);
+  H.pickGame("hive");   // nothing to watch, and no big screen either
+  assert.ok(!isWatched(room) && !room.screen);
+  assert.deepEqual(room.seats, [host]);
+});

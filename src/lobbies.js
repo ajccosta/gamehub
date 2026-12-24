@@ -5,7 +5,7 @@ import { people } from "./watch.js";
 import { serverURL, peerToken } from "./net.js";
 import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
-import { gameById } from "./games/index.js";
+import { gameById, PROTOTYPES } from "./games/index.js";
 
 const URL_ = serverURL("/lobbies");
 // The listing lasts while this peer is connected to the server; refreshing is only a safety net (the
@@ -21,12 +21,13 @@ export const loadPublic = async () => { isPublic = await idbGet(PUBLIC_KEY, true
 export const roomsPublic = () => isPublic;
 export function setPublic(on) { isPublic = on; idbSet(PUBLIC_KEY, on); advertise(true); }
 
-// What the list shows about a room, or null when it shouldn't be listed: private, idle, or showing
+// What the list shows about a room, or null when it shouldn't be listed: private, idle, a prototype, or showing
 // the result of a game that's over (until it's back in the lobby).
 function listing(now) {
   const room = state.room;
   if (!isPublic || state.role !== "host" || !room || state.handover || now - activeAt > IDLE) return null;
   const game = gameById(room.gameId);
+  if (PROTOTYPES.includes(game)) return null;   // other devices may run a hub that doesn't have it
   if (room.phase === "game" && room.game && game.result(room.game)) return null;
   const here = people(room), hostSeat = here.find(s => s.ctrl === "host");
   return { code: room.code, game: game.id, host: hostSeat ? hostSeat.name : "", players: here.filter(s => !s.left).length,

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { t, msg, tr, many, who, num, scope, language, setLanguage, browserLanguage, missing, onLanguage, LANGUAGES } from "../src/i18n.js";
-import { GAMES } from "../src/games/index.js";
+import { GAMES, PROTOTYPES } from "../src/games/index.js";
 import { TRANSLATED, folders, check, stray, literals } from "../tools/i18n.mjs";
 
 const inPt = async f => { await setLanguage("pt-PT"); try { await f(); } finally { await setLanguage("en"); } };
@@ -63,7 +63,7 @@ test("switching tells who listens, once per change", async () => {
 
 test("every game's folder is where its translations are looked for", () => {
   const all = folders();
-  for (const g of GAMES) assert.ok(all.includes(g.lang || g.id), `${g.id}: set lang to its folder's name`);
+  for (const g of [...GAMES, ...PROTOTYPES]) assert.ok(all.includes(g.lang || g.id), `${g.id}: set lang to its folder's name`);
 });
 
 test("the check itself reads code right", () => {

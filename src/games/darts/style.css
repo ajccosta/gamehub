@@ -1,0 +1,65 @@
+/* Darts. Scoped under .dt: the room, with this visit's darts over it, the players beside it (above it on a
+   tall stage) and a line of words below. */
+.dt { height: 100%; box-sizing: border-box; padding: 4px 6px; display: grid; gap: 6px 8px; grid-template: "room trays" minmax(0, 1fr) "msg trays" auto / minmax(0, 1fr) clamp(170px, 21cqw, 240px); }
+.dt-room { grid-area: room; position: relative; overflow: hidden; border-radius: 10px; background: #46596b; min-height: 0; }
+.dt-room svg { touch-action: none; user-select: none; -webkit-user-select: none; }
+.dt-room > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; stroke-width: .7; stroke-linejoin: round; outline: none; }
+.dt.mine .dt-room > svg { cursor: grab; }
+.dt.mine .dt-room > svg:active { cursor: grabbing; }
+.dt-room > svg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.dt-bed { stroke: #aeb3b6; stroke-width: .6; }
+.dt-lit { fill: #f2c12e; fill-opacity: .3; stroke: #f2c12e; stroke-width: 2; pointer-events: none; }
+.dt-number { fill: #f7f4ea; font-family: var(--display); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dt-flight { stroke: #000; stroke-opacity: .3; stroke-width: .6; }
+.dt-mark { fill: none; stroke: #f2c12e; stroke-width: 2.2; pointer-events: none; }
+.dt-mark .dot { fill: #f2c12e; stroke: none; }
+.dt-front, .dt-stuck { pointer-events: none; }
+.dt-gauge { fill: #d63a2f; stroke: #1d1a18; }
+.dt-right { fill: #2e8b4f; }
+.dt-needle { fill: #f7f4ea; stroke: #1d1a18; }
+
+/* This visit */
+.dt-visit { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; pointer-events: none; color: #f7f4ea; font: 700 14px var(--body); }
+.dt-visit > * { height: 26px; padding: 0 8px; display: grid; place-items: center; border-radius: 6px; background: rgb(20 24 28 / .62); }
+.dt-visit span { min-width: 30px; }
+.dt-visit span.in { background: #f7f4ea; color: #26211d; }
+.dt-visit span svg { width: 32px; height: 12px; }
+.dt-visit em { font-style: normal; color: #ffd75e; }
+.dt-pop { position: absolute; left: 0; right: 0; top: 66%; text-align: center; font: 700 clamp(40px, 13cqmin, 96px)/1 var(--display); color: #f7f4ea; opacity: 0; pointer-events: none;
+  paint-order: stroke; -webkit-text-stroke: 6px #26211d; }
+.dt-pop.small { font-size: clamp(26px, 8cqmin, 50px); top: 2%; }
+.dt-pop.on { animation: dt-pop 1.15s ease-out both; }
+@keyframes dt-pop { 0% { opacity: 0; transform: scale(.6); } 14% { opacity: 1; transform: scale(1.06); } 22%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* The players */
+.dt-trays { grid-area: trays; display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; }
+.dt-tray { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--panel); border-left: 4px solid var(--who); opacity: .75; }
+.dt-tray.on { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--who); }
+.dt-tray.out { opacity: .35; }
+.dt-tray b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-tray i { font: 12px var(--body); color: var(--muted); }
+.dt-tray strong { font: 700 34px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.dt-tray strong.bust { color: var(--danger); }
+.dt-tray em { font: 12px var(--body); color: var(--muted); text-align: right; }
+.dt-tray em.marks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 3px; }
+.dt-tray .marks span { display: grid; justify-items: center; color: var(--ink); }
+.dt-tray .marks u { font-size: 11px; text-decoration: none; color: var(--muted); }
+.dt-tray .marks svg { width: 16px; height: 16px; }
+.dt-tray .marks .shut { opacity: .45; }
+.dt.many .dt-tray { padding: 3px 8px; }
+.dt.many .dt-tray strong { font-size: 24px; }
+.dt-msg { grid-area: msg; min-height: 20px; font-size: 14px; line-height: 20px; text-align: center; color: var(--ink); }
+
+@container (max-aspect-ratio: 1/1) {
+  .dt { padding: 2px; gap: 5px; grid-template: "trays" auto "room" minmax(0, 1fr) "msg" auto / minmax(0, 1fr); }
+  .dt-trays { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 44cqw), 1fr)); gap: 5px; max-height: 32cqh; }
+  .dt-tray { padding: 3px 8px; }
+  .dt-tray strong { font-size: 26px; }
+  .dt.many .dt-trays { grid-template-columns: repeat(auto-fit, minmax(min(84px, 23cqw), 1fr)); }
+  .dt.many .dt-tray { grid-template-columns: 1fr; padding: 2px 6px; }
+  .dt.many .dt-tray strong { font-size: 20px; }
+  .dt.many .dt-tray em, .dt.many .dt-tray i { text-align: left; font-size: 11px; }
+  .dt.many .dt-tray em.marks { grid-template-columns: repeat(4, 1fr); }
+  .dt-msg { font-size: 13px; line-height: 17px; min-height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .dt-pop.on { animation-timing-function: steps(1); } }

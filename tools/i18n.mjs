@@ -92,8 +92,8 @@ export function askedFor(dir) {
 }
 // The texts of the tables, which stay in English there and are translated where they're shown.
 export async function tableText(dir) {
-  const { GAMES, CATEGORIES } = await import("../src/games/index.js");
-  if (dir) return GAMES.filter(g => (g.lang || g.id) === dir).flatMap(g => [g.tagline, ...g.rules,
+  const { GAMES, PROTOTYPES, CATEGORIES } = await import("../src/games/index.js");
+  if (dir) return [...GAMES, ...PROTOTYPES].filter(g => (g.lang || g.id) === dir).flatMap(g => [g.tagline, ...g.rules,
     ...g.settings.flatMap(s => [s.label, s.hint, s.group]), ...((g.ai && g.ai.levels) || []).map(l => l.name), ...((g.ai && g.ai.nets) || []).map(b => b.name)]).filter(Boolean);
   const { LEVELS, brainsOf } = await import("../src/ai/levels.js"), { CLASSES, FORCED } = await import("../src/ai/review.js");
   const { PRIVATE } = await import("../src/private/games.js");
@@ -136,8 +136,8 @@ const code = (s, before) =>
 const className = (s, before) => /\b(el|h|svg|make|div|span)\([^()]*,\s*$/.test(before) && /^[a-z][\w -]*$/.test(s);
 export async function stray(dir) {
   const { PRIVATE } = await import("../src/private/games.js");
-  const { GAMES } = await import("../src/games/index.js");
-  const known = new Set([...askedFor(dir).keys(), ...await tableText(dir), ...GAMES.map(g => g.name), ...PRIVATE.map(g => g.name)]), out = [];
+  const { GAMES, PROTOTYPES } = await import("../src/games/index.js");
+  const known = new Set([...askedFor(dir).keys(), ...await tableText(dir), ...GAMES.map(g => g.name), ...PROTOTYPES.map(g => g.name), ...PRIVATE.map(g => g.name)]), out = [];
   for (const p of sources(dir)) {
     const src = readFileSync(p, "utf8"), file = relative(SRC, p);
     for (const l of literals(src)) {
@@ -183,6 +183,8 @@ export const NOT_TEXT = [
   ["games/rabisco/view.js", "(pointer: fine)"],
   ["games/rabisco/words.js", /^\s*(cat|gato|gravity|gravidade), /],
   ["games/bombarral/rules.js", "Computer"],
+  ["games/tabletennis/rules.js", "Computer"],
+  ["games/tabletennis/paddle.js", "(pointer: coarse)"],
   ["games/mortagua/rules.js", "Computer"],
   ["games/parque/rules.js", "Computer"],
   ["games/bombarral/view.js", "Enter"],            // keys on the keyboard
