@@ -42,14 +42,14 @@ function drawRoutes(g, me) {
     const o = g.routes[r], G2 = geometry(r), span = G2.d - 2 * CITY_R - 2, w = (span - GAP * (R.len - 1)) / R.len;
     const fill = o >= 0 ? g.players[o].color : R.color === "grey" ? GREY : CARD[R.color].fill;
     const can = mine && o < 0 && payOptions(g, me, r).length > 0;
-    const cls = ["rb-route", o >= 0 ? "owned" : "", can ? "can" : "", r === picked ? "picked" : "", g.last && g.last.r === r ? "last" : ""].join(" ");
+    const cls = ["rj-route", o >= 0 ? "owned" : "", can ? "can" : "", r === picked ? "picked" : "", g.last && g.last.r === r ? "last" : ""].join(" ");
     let spaces = "";
     for (let k = 0; k < R.len; k++) {
       const t = CITY_R + 1 + w / 2 + k * (w + GAP);
       spaces += `<g transform="translate(${(G2.x + G2.ux * t).toFixed(1)} ${(G2.y + G2.uy * t).toFixed(1)}) rotate(${G2.deg.toFixed(1)})">${slot(w, SLOT_H, fill, o >= 0)}</g>`;
     }
     const B = CITIES[R.b];
-    return `<g class="${cls}" data-r="${r}"><line class="rb-hit" x1="${G2.x}" y1="${G2.y}" x2="${B.x + G2.x - CITIES[R.a].x}" y2="${B.y + G2.y - CITIES[R.a].y}"/>${spaces}</g>`;
+    return `<g class="${cls}" data-r="${r}"><line class="rj-hit" x1="${G2.x}" y1="${G2.y}" x2="${B.x + G2.x - CITIES[R.a].x}" y2="${B.y + G2.y - CITIES[R.a].y}"/>${spaces}</g>`;
   }).join("");
 }
 function drawCities(g, me) {
@@ -64,26 +64,26 @@ function drawCities(g, me) {
   }
   citiesEl.innerHTML = CITIES.map((c, i) => {
     const anchor = c.x < 60 ? "start" : c.x > 290 ? "end" : "middle", tx = anchor === "start" ? c.x - 5 : anchor === "end" ? c.x + 5 : c.x;
-    return `<g class="rb-city ${ring.get(i) || ""}"><circle cx="${c.x}" cy="${c.y}" r="${CITY_R}"/><text x="${tx}" y="${c.y + 14}" text-anchor="${anchor}">${tr(c.name)}</text></g>`;
+    return `<g class="rj-city ${ring.get(i) || ""}"><circle cx="${c.x}" cy="${c.y}" r="${CITY_R}"/><text x="${tx}" y="${c.y + 14}" text-anchor="${anchor}">${tr(c.name)}</text></g>`;
   }).join("");
 }
 
 // ---- The panel ----------------------------------------------------------------------------------
 function section(title, ...kids) {
-  const s = el("section", "rb-box");
+  const s = el("section", "rj-box");
   if (title) s.append(el("h3", "", title));
   s.append(...kids);
   return s;
 }
 const cardChip = (c, n) => {
-  const b = el("span", "rb-card");
+  const b = el("span", "rj-card");
   b.innerHTML = cardSvg(c);
   if (n !== undefined) b.append(el("b", "", String(n)));
   b.title = tr(CARD[c].name);
   return b;
 };
 const ticketRow = (t, state) => {
-  const T = TICKETS[t], row = el("div", "rb-ticket " + (state || ""));
+  const T = TICKETS[t], row = el("div", "rj-ticket " + (state || ""));
   row.append(svgOf(ticketPic), el("span", "", `${tr(CITIES[T.a].name)} – ${tr(CITIES[T.b].name)}`), el("b", "", String(T.value)));
   row.querySelector("svg").setAttribute("viewBox", "-1 -1 42 28");
   row.onpointerenter = () => { focus = t; drawCities(G, whose(G)); };
@@ -93,16 +93,16 @@ const ticketRow = (t, state) => {
 
 function market(g, me) {
   const can = myMove(g) && turnOf(g) === me && !g.players[me].offer;
-  const row = el("div", "rb-market");
+  const row = el("div", "rj-market");
   g.faceup.forEach((c, i) => {
-    const b = el("button", "rb-take");
-    if (c) b.innerHTML = cardSvg(c); else b.append(el("span", "rb-empty"));
+    const b = el("button", "rj-take");
+    if (c) b.innerHTML = cardSvg(c); else b.append(el("span", "rj-empty"));
     b.title = c ? say("Take {card}", { card: tr(CARD[c].name).toLowerCase() }) : "";
     b.disabled = !can || !c || (c === "loco" && g.drew > 0);
     b.onclick = () => ctx.act({ t: "draw", i });
     row.append(b);
   });
-  const deck = el("button", "rb-take rb-deck");
+  const deck = el("button", "rj-take rj-deck");
   deck.innerHTML = `<svg viewBox="-1 -1 42 28" aria-hidden="true"><rect width="40" height="26" rx="4" fill="#4b5363" stroke="#000" stroke-opacity=".2"/>
     <rect x="4" y="4" width="32" height="18" rx="2.5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-dasharray="3 2"/></svg>`;
   deck.append(el("b", "", String(g.deck.length + g.discard.length)));
@@ -113,7 +113,7 @@ function market(g, me) {
   const box = section(g.drew ? say("Take one more card") : say("Cards"), row);
   if (can && !g.drew) {
     const tk = button(say("Draw tickets ({n})", { n: g.tdeck.length }), () => ctx.act({ t: "tickets" }), "ghost small", !g.tdeck.length);
-    const btns = el("div", "rb-btns");
+    const btns = el("div", "rj-btns");
     btns.append(tk);
     if (stuck(g, me)) btns.append(button(say("Pass"), () => ctx.act({ t: "pass" }), "ghost small"));
     box.append(btns);
@@ -126,9 +126,9 @@ function claimBox(g, me) {
   if (picked < 0 || !myMove(g) || g.drew || g.routes[picked] >= 0) { picked = -1; return null; }
   const R = ROUTES[picked], opts = payOptions(g, me, picked);
   const box = section(say("{a} – {b}: {n} {n|carriage|carriages}", { a: CITIES[R.a].name, b: CITIES[R.b].name, n: R.len }));
-  const btns = el("div", "rb-btns");
+  const btns = el("div", "rj-btns");
   for (const c of opts) {
-    const b = button("", () => { const r = picked; picked = -1; ctx.act({ t: "claim", r, color: c }); }, "small rb-pay");
+    const b = button("", () => { const r = picked; picked = -1; ctx.act({ t: "claim", r, color: c }); }, "small rj-pay");
     b.append(cardChip(c), c === "loco" ? say("Pay locomotives") : say("Pay {card}", { card: tr(CARD[c].name).toLowerCase() }));
     btns.append(b);
   }
@@ -142,7 +142,7 @@ function offerBox(g, s) {
   if (!p.offer || hidden(s)) return null;
   if (keepFor !== s + ":" + p.offer.join()) { keepFor = s + ":" + p.offer.join(); keep = new Set(p.offer); }
   const min = Math.min(p.offer.length, g.phase === "setup" ? 2 : 1);
-  const list = el("div", "rb-tickets");
+  const list = el("div", "rj-tickets");
   for (const t of p.offer) {
     const row = ticketRow(t, keep.has(t) ? "keep" : "drop");
     row.classList.add("pick");
@@ -157,10 +157,10 @@ function offerBox(g, s) {
 function handBox(g, s) {
   const p = g.players[s];
   if (hidden(s)) return section(say("{name}'s cards", { name: p.name }), button(say("Show {name}'s cards and tickets", { name: p.name }), () => { shownTo = s; render(); }, "ghost"));
-  const cards = el("div", "rb-hand");
+  const cards = el("div", "rj-hand");
   for (const c of CARDS) if (p.hand[c]) cards.append(cardChip(c, p.hand[c]));
-  if (!cards.childElementCount) cards.append(el("span", "rb-note", say("No cards")));
-  const net = network(g, s), tickets = el("div", "rb-tickets");
+  if (!cards.childElementCount) cards.append(el("span", "rj-note", say("No cards")));
+  const net = network(g, s), tickets = el("div", "rj-tickets");
   for (const t of p.tickets) tickets.append(ticketRow(t, joined(g, s, t, net) ? "done" : ""));
   const title = ctx.mine.length > 1 || !ctx.you(s) ? say("{name}'s hand", { name: p.name }) : say("Your hand");
   const box = section(title, cards);
@@ -170,16 +170,16 @@ function handBox(g, s) {
 }
 
 function playersBox(g) {
-  const list = el("div", "rb-players");
+  const list = el("div", "rj-players");
   g.players.forEach((p, s) => {
-    const row = el("div", "rb-player" + (turnOf(g) === s ? " on" : "") + (p.out ? " out" : ""));
+    const row = el("div", "rj-player" + (turnOf(g) === s ? " on" : "") + (p.out ? " out" : ""));
     const dot = el("i");
     dot.style.background = p.color;
     const e = g.end && g.end[s];
-    row.append(dot, el("span", "rb-name", who(p.name)),
-      el("span", "rb-stat", e ? `${e.total}` : `${p.points}`),
-      el("span", "rb-stat small", say("{a} {a|carriage|carriages} · {b} {b|card|cards} · {c} {c|ticket|tickets}", { a: p.trains, b: handSize(p), c: p.tickets.length })));
-    if (e) row.append(el("div", "rb-sum", say("routes {routes}, tickets {made} ({ok}/{of}), line {line}", { routes: e.routes, made: `${e.made >= 0 ? "+" : ""}${e.made}`,
+    row.append(dot, el("span", "rj-name", who(p.name)),
+      el("span", "rj-stat", e ? `${e.total}` : `${p.points}`),
+      el("span", "rj-stat small", say("{a} {a|carriage|carriages} · {b} {b|card|cards} · {c} {c|ticket|tickets}", { a: p.trains, b: handSize(p), c: p.tickets.length })));
+    if (e) row.append(el("div", "rj-sum", say("routes {routes}, tickets {made} ({ok}/{of}), line {line}", { routes: e.routes, made: `${e.made >= 0 ? "+" : ""}${e.made}`,
       ok: e.tickets.filter(x => x.ok).length, of: e.tickets.length, line: `${e.line}${e.bonus ? ` +${e.bonus}` : ""}` })));
     list.append(row);
   });
@@ -188,7 +188,7 @@ function playersBox(g) {
     // Every player's tickets, now that they can be shown.
     for (const [s, e] of g.end.entries()) {
       if (!e.tickets.length) continue;
-      const t = el("div", "rb-tickets");
+      const t = el("div", "rj-tickets");
       for (const x of e.tickets) t.append(ticketRow(x.t, x.ok ? "done" : "missed"));
       box.append(el("h4", "", who(g.players[s].name)), t);
     }
@@ -197,7 +197,7 @@ function playersBox(g) {
 }
 
 function logBox(g) {
-  const list = el("ol", "rb-log");
+  const list = el("ol", "rj-log");
   for (const e of g.log.slice(-6).reverse()) list.append(el("li", "", typeof e.text === "string" ? `${who(g.players[e.s].name)} ${e.text}` : tr(e.text)));
   return section("", list);
 }
@@ -220,18 +220,18 @@ function render() {
 export const view = {
   mount(stage, c) {
     ctx = c; G = null; picked = -1; keepFor = null; shownTo = -1; focus = -1;
-    root = el("div", "rb");
+    root = el("div", "rj");
     map = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    map.setAttribute("class", "rb-map");
+    map.setAttribute("class", "rj-map");
     map.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    map.innerHTML = `${land()}<g class="rb-routes"></g><g class="rb-cities"></g>`;
-    routesEl = map.querySelector(".rb-routes");
-    citiesEl = map.querySelector(".rb-cities");
-    side = el("div", "rb-side ui-scale");
+    map.innerHTML = `${land()}<g class="rj-routes"></g><g class="rj-cities"></g>`;
+    routesEl = map.querySelector(".rj-routes");
+    citiesEl = map.querySelector(".rj-cities");
+    side = el("div", "rj-side ui-scale");
     root.append(side, map);
     stage.append(root);
     routesEl.addEventListener("click", e => {
-      const g = e.target.closest(".rb-route.can");
+      const g = e.target.closest(".rj-route.can");
       if (!g) return;
       const r = +g.dataset.r, opts = payOptions(G, whose(G), r);
       // One way to pay: claim it at once; several: ask which colour.

@@ -19,6 +19,7 @@ export default {
   icon,
   tagline: "Two decks and four jokers: meld sets of a rank and build canastas of seven. Partners or head to head.",
   minPlayers: 1,
+  watch: "own",
   maxPlayers: 4,
   css: new URL("./style.css", import.meta.url).href,
   rules: [

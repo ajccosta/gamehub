@@ -60,6 +60,7 @@
     </div>
     <button id="create" data-t>Create room</button>
     <button id="vs-ai" class="ghost" hidden data-t>Play the computer</button>
+    <button id="watch-ai" class="ghost" hidden data-t>Just watch</button>
     <p class="note" id="invited" role="status" hidden></p>
     <div class="field" id="private" hidden></div>
     <div class="divider" data-t>or join a friend's room</div>
@@ -119,7 +120,9 @@
     </div>
     <p class="note" id="net-note"></p>
     <h2 id="seat-count" data-t>Players</h2>
+    <label class="check" id="watch-row" hidden><input type="checkbox" id="watch-on"> <span data-t>Just watch: computers play every seat</span></label>
     <ul class="seats" id="seats"></ul>
+    <p class="note" id="watch-own" hidden data-t>The computer plays every place. The settings below say how.</p>
     <label class="check" id="facing-row" hidden><input type="checkbox" id="facing-on"> <span data-t>Turn the screen toward whoever's turn it is</span></label>
     <div id="seating" hidden></div>
     <div id="host-controls" class="field">
@@ -179,6 +182,7 @@
         <button class="ghost small danger" id="leave-game" data-t>Leave</button>
         <button class="ghost small" id="end-game" hidden data-t>Stop game</button>
         <button class="ghost small danger" id="remove-turn" hidden data-t>Remove player</button>
+        <label class="speed" id="speed-row" hidden><span data-t>Speed</span> <select id="watch-speed"></select></label>
         <button class="ghost small" id="facing-toggle" hidden aria-pressed="false" data-t>Face player</button>
         <button class="ghost small" type="button" data-sheet="feedback" aria-controls="feedback" aria-expanded="false" data-t>Feedback</button>
       </div>

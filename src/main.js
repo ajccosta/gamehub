@@ -2,7 +2,7 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat } from "./host.js";
+import { createGame, startGame, addLocalPlayer, addAIPlayer, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
@@ -22,6 +22,7 @@ import "./recording/list.js";
 import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
+import { people } from "./watch.js";
 import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
 import { ready, watch } from "./private/device.js";
 import { PRIVATE } from "./private/games.js";
@@ -85,6 +86,9 @@ $("vs-ai").addEventListener("click", () => {
   const brains = brainsOf(gameById(state.pickedGame).ai);
   addAIPlayer(defaultLevel(gameById(state.pickedGame).ai).id, brains[brains.length - 1].id);
 });
+$("watch-ai").addEventListener("click", () => { createGame(state.pickedGame); setWatching(true); });
+$("watch-on").addEventListener("change", e => setWatching(e.target.checked));
+$("watch-speed").addEventListener("change", e => setSpeed(e.target.value));
 $("join").addEventListener("click", () => joinGame($("join-code").value));
 $("join-code").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("join-code").value); });
 $("add-local").addEventListener("click", () => {
@@ -112,7 +116,7 @@ $("facing-toggle").addEventListener("click", () => toggleFacing());
 // Leaving asks first when others would notice, and always when given a prompt (`ask`), for controls that are
 // easy to hit. `btn` is what shows the question.
 function askLeave(btn, ask) {
-  if (state.role !== "host" || !state.room || state.room.seats.length < 2) {
+  if (state.role !== "host" || !state.room || people(state.room).length < 2) {
     if (ask) confirmTap(btn, ask, leave); else leave();
     return;
   }
@@ -140,7 +144,7 @@ onSheet("chat", { open() { markChatRead(); if (matchMedia("(pointer: fine)").mat
 onSheet("prefs", { open: renderPrefs });
 onSheet("account", { open: renderAccount });
 $("chat-toast").addEventListener("click", () => openSheet("chat"));
-addEventListener("beforeunload", e => { if (state.role === "host" && state.room && state.room.seats.some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !s.ai)) e.preventDefault(); });
+addEventListener("beforeunload", e => { if (state.role === "host" && state.room && people(state.room).some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !s.ai)) e.preventDefault(); });
 
 // Heartbeats and game clocks. The host also runs the game's `tick` here (e.g. a player running out of time).
 let lastPing = 0;

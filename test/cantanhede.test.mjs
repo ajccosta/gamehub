@@ -74,6 +74,34 @@ test("claiming the target number of columns wins", () => {
   assert.equal(act(r, 1, { type: "roll" }), null);
 });
 
+// Four players going for four columns, with only column 2 left and seat 0 about to claim it.
+const lastColumn = owners => at({ n: 4, target: 4, runners: { 2: 3 }, claimed: Object.fromEntries(owners.map((s, i) => [i + 3, s])) });
+
+test("every column claimed short of the target: the most columns wins, ties shared", () => {
+  const g = lastColumn([0, 0, 1, 1, 1, 2, 2, 2, 3, 3]), r = act(g, 0, { type: "stop" });
+  assert.equal(r.done, true); assert.equal(r.winner, -1); assert.equal(cantanhede.turnOf(r), -1);
+  assert.deepEqual(cantanhede.result(r).winners, [0, 1, 2]);
+  assert.match(cantanhede.result(r).lines[3], /^P3/, "the one who didn't win comes last");
+  assert.equal(act(r, 1, { type: "roll" }), null);
+  // Someone who left doesn't count, however much they claimed.
+  const left = lastColumn([0, 0, 1, 1, 1, 2, 2, 3, 3, 1]);
+  left.players[1].out = true;
+  assert.equal(act(left, 0, { type: "stop" }).winner, 0);
+});
+
+test("a game saved with every column claimed ends on its next roll", () => {
+  const g = at({ n: 4, target: 4, claimed: Object.fromEntries(COLS.map((c, i) => [c, i % 4])) });
+  assert.deepEqual(cantanhede.result(act(g, 0, { type: "roll" }, 5)).winners, [0, 1, 2]);
+});
+
+test("the computer sees the same ending as the rules", () => {
+  const g = lastColumn([0, 0, 1, 1, 1, 2, 2, 2, 3, 3]), p = ai.play(ai.encode(g), ai.moveOf({ type: "stop" }));
+  assert.equal(ai.turn(p), -1);
+  assert.deepEqual(p.won, ai.encode(act(g, 0, { type: "stop" })).won);
+  assert.ok(ai.result(p, 0) > ai.result(p, 3), "a shared win beats a loss");
+  assert.equal(ai.result(p, 3), -1);
+});
+
 test("refused actions", () => {
   const g = at();
   assert.equal(act(g, 1, { type: "roll" }), null, "not your turn");
