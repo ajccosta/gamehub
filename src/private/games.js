@@ -2,8 +2,9 @@
 // opens with a password (box.js), once on each device. room.js makes each entry a game for the hub's rooms.
 //
 // An entry has what its card shows, as in games/index.js (id, name, category, icon, tagline, players, rules),
-// and `lock`: the address of the game's package (tools/private/pack.mjs) and a token that can read it,
-// scrambled with the password (crypt.js). All of it is public, so the texts and the repository's name
+// `invite` when its page makes links of its own for a friend: what they may carry, each name with its format
+// (src/invite.js), and `lock`: the address of the game's package (tools/private/pack.mjs) and a token that can
+// read it, scrambled with the password (crypt.js). All of it is public, so the texts and the repository's name
 // shouldn't say more than anyone may know. tools/private/lock.html makes the lock; a new password or token is
 // a new lock in place of the old. The texts are translated in the hub's own src/lang (`lang: ""`).
 import { inRooms } from "./room.js";
@@ -17,7 +18,7 @@ export const PRIVATE = [
   inRooms({
     id: "garage", name: "Garage", category: "action", icon: garage, lang: "",
     tagline: "Look over the cars and race a friend online.",
-    minPlayers: 1, maxPlayers: 2,
+    minPlayers: 1, maxPlayers: 2, invite: { join: /^[A-Z0-9]{5}$/i, net: /^(relay|pipe)$/ },
     rules: [
       "This game needs a password: ask whoever told you about it. You type it once on each device.",
       "It also needs a file of your own, which it asks for when it opens. The file stays on your device.",

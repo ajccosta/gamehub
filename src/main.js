@@ -19,6 +19,9 @@ import { openReview } from "./review.js";
 import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
+import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
+import { ready, watch } from "./private/device.js";
+import { PRIVATE } from "./private/games.js";
 import { t, msg } from "./i18n.js";
 
 await applyPrefs();
@@ -27,8 +30,16 @@ $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
 $("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
 $("name").addEventListener("change", () => signIn(myName()));
-// An invite link (…/#CODE) fills in the room's code.
+// An invite link (…/#CODE) fills in the room's code. A game's own invitation (invite.js) picks the game and
+// waits until it's open on this device.
 function openInvite() {
+  const sent = invitationIn(location.href), invitation = readInvitation(sent, PRIVATE);
+  if (invitation) {
+    keepInvitation(invitation);
+    history.replaceState(history.state, "", withoutInvitation(location.href, invitation));
+    pickHome(invitation.game.id);
+    return sent;
+  }
   const code = location.hash.slice(1).toUpperCase();
   if (!/^[A-Z0-9]{5}$/.test(code)) return null;
   $("join-code").value = code;
@@ -43,6 +54,16 @@ await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 if (!(await finishAccount())) signIn(myName()).then(renderAccount);
 onSignInAnswer(finishAccount);
 if (!resumeHost()) resumeClient();
+// Whoever a friend's link brought goes straight into the game once it's open here, unless they are in a room
+// or picked another game.
+function answerInvitation() {
+  const id = waiting();
+  if (!id || state.role || state.pickedGame !== id || !ready(gameById(id))) return;
+  createGame(id);
+  startGame();
+}
+watch(answerInvitation);
+answerInvitation();
 // A shared game (…/#game=<code>, share.js) opens in the review.
 async function openShared() {
   const code = codeInHash();
@@ -50,7 +71,7 @@ async function openShared() {
   const data = await decodeGame(code);
   if (data) openReview(data); else homeError(msg("That game link is damaged or from a newer version."));
 }
-addEventListener("hashchange", () => { openInvite(); openShared(); });
+addEventListener("hashchange", () => { openInvite(); answerInvitation(); openShared(); });
 openShared();
 if (!state.role) watchRooms();
 
@@ -151,6 +172,6 @@ startApp({
     [shown("lobby"), leaving("leave-lobby")],
   ],
   signIn(got) { answerSignIn(got); finishAccount(); },
-  open(hash) { if (location.hash.slice(1) === hash) { openInvite(); openShared(); } else location.hash = hash; },
+  open(hash) { if (location.hash.slice(1) === hash) { openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);

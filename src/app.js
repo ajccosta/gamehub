@@ -5,6 +5,7 @@
 // The app offers `GameHubApp` (android/java/…/Bridge.java) and calls back on `window.hubApp`.
 import { el } from "./utils.js";
 import { t, tr, msg, onLanguage } from "./i18n.js";
+import { invitationIn } from "./invite.js";
 
 const native = globalThis.GameHubApp || null;
 export const inApp = !!native;
@@ -40,7 +41,7 @@ export function offerFor({ have, android, release, room }) {
 export const appLink = (hash, page) => `intent://open?go=${encodeURIComponent(hash)}#Intent;scheme=gamehub;package=${APP.id};S.browser_fallback_url=${encodeURIComponent(page)};end`;
 
 // A link the app was opened with -> {signIn: {token, state, error}}, {hash}, or null. They are the
-// site's own links (a room, a shared game, signin.html) or gamehub://signin?… and gamehub://open?go=….
+// site's own links (a room, a shared game, a game's invitation, signin.html) or gamehub://signin?… and gamehub://open?go=….
 export function readLink(link) {
   let u; try { u = new URL(link); } catch { return null; }
   const own = u.protocol === "gamehub:";
@@ -48,7 +49,7 @@ export function readLink(link) {
     const got = new URLSearchParams(own ? u.search : u.hash.slice(1));
     return { signIn: { token: got.get("id_token"), state: got.get("state"), error: got.get("error") } };
   }
-  const hash = own ? u.searchParams.get("go") : u.hash.slice(1);
+  const hash = own ? u.searchParams.get("go") : invitationIn(link) || u.hash.slice(1);
   return hash ? { hash } : null;
 }
 

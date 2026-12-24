@@ -14,6 +14,8 @@ const asOpened = intent => intent.replace("intent://", "gamehub://").replace(/#I
 test("links the app is opened with", () => {
   assert.deepEqual(readLink(site + "#AB12C"), { hash: "AB12C" });
   assert.deepEqual(readLink(site + "#g=abc"), { hash: "g=abc" });
+  assert.deepEqual(readLink(site + "?join=AB12C#play=garage"), { hash: "play=garage&join=AB12C" });
+  assert.deepEqual(readLink(asOpened(appLink("play=garage&join=AB12C", site))), { hash: "play=garage&join=AB12C" });
   assert.deepEqual(readLink("gamehub://open?go=AB12C"), { hash: "AB12C" });
   assert.deepEqual(readLink(asOpened(appLink("g=a+b/c&d", site))), { hash: "g=a+b/c&d" });
   assert.deepEqual(readLink(site + "signin.html#state=app.x&id_token=t"), { signIn: { token: "t", state: "app.x", error: null } });
