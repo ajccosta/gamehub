@@ -6,6 +6,10 @@
 // the ball at r from its centre with cross(w, r), so wy > 0 is topspin on a ball flying towards +x.
 // Only + - * / and Math.sqrt are used, which give the same bits on every device (../../shared.js).
 
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("tabletennis");
+
 export const TABLE = { L: 2.74, W: 1.525, H: .76, NET: .1525, NET_W: 1.83 };   // ITTF sizes
 export const BALL = { R: .02, M: .0027 };
 export const G = 9.81;
@@ -18,9 +22,9 @@ const SPIN_KEEP = .15;                     // share of the spin the air takes in
 export const TOP = { e: .88, mu: .25, grip: 0 };
 // The rubbers a paddle can have, in the order the lobby offers them.
 export const RUBBERS = [
-  { id: "smooth", name: "Smooth", e: .74, mu: .3, grip: 0 },
-  { id: "allround", name: "All-round", e: .78, mu: .8, grip: .25, def: true },
-  { id: "grippy", name: "Grippy", e: .82, mu: 1.3, grip: .5 },
+  { id: "smooth", name: msg("Smooth"), e: .74, mu: .3, grip: 0 },
+  { id: "allround", name: msg("All-round"), e: .78, mu: .8, grip: .25, def: true },
+  { id: "grippy", name: msg("Grippy"), e: .82, mu: 1.3, grip: .5 },
 ];
 
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

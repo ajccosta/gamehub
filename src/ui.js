@@ -199,6 +199,8 @@ function renderLobby() {
   $("net-note").hidden = !host;
   $("host-controls").hidden = !host;
   $("public-on").checked = roomsPublic();
+  $("screen-row").hidden = !game.bigScreen;
+  $("screen-on").checked = !!room.screen;
   $("wait-note").hidden = host;
   gameCards($("lobby-games"), game.id, pickGame, host);
   $("lobby-rules-title").textContent = t("How to play {game}", { game: game.name });

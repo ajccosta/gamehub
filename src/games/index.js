@@ -74,6 +74,8 @@
 //     result. Where the browser has no full screen (iPhones) a small exit button sits at the
 //     stage's right edge, `exitTop` (a CSS length, default the corner) down, clear of the game's
 //     own controls.
+//   bigScreen: true when the host's device shows the game while others play on their own: the room then
+//     starts without a seat for it (`room.screen` in host.js), which a tick in the lobby gives back
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
 //   recording: how the game is recorded and watched again (src/recording/). Without it a game is covered
@@ -165,12 +167,15 @@ import mortagua from "./mortagua/index.js";
 import bombarral from "./bombarral/index.js";
 import minhocas from "./minhocas/index.js";
 import parque from "./parque/index.js";
+import tabletennis from "./tabletennis/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
 export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
-for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
-if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
+// Games still being tried out: on no list, and opened from their own link (…/?try=<id>).
+export const PROTOTYPES = [tabletennis];
+for (const g of [...GAMES, ...PROTOTYPES]) gameText(g);   // its translations load with the language (i18n.js)
+if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PROTOTYPES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");
   link.rel = "stylesheet"; link.href = css;
   document.head.append(link);
@@ -192,4 +197,4 @@ export const byCategory = games => CATEGORIES.map(c => {
 // How many days a game's card says "New!", from the day in its `added`.
 export const NEW_DAYS = 5;
 export const isNew = (g, now = Date.now()) => !!g.added && now < Date.parse(g.added) + NEW_DAYS * 864e5;
-export const gameById = id => GAMES.find(g => g.id === id) || privateById(id) || GAMES[0];
+export const gameById = id => GAMES.find(g => g.id === id) || PROTOTYPES.find(g => g.id === id) || privateById(id) || GAMES[0];

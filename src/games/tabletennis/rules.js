@@ -13,7 +13,7 @@ import { scope } from "../../i18n.js";
 import { shared } from "../../shared.js";
 import { TABLE, BALL, G, RUBBERS, step as move, strike, throwTo, landing, speedOf, spinOf, size } from "./physics.js";
 
-const { t } = scope("tabletennis");
+const { t, msg, tr } = scope("tabletennis");
 
 export const DT = 2;
 const EARLY = 500, LATE = 3000, FOLD_LAG = 1000, FOLD_EVERY = 3000;
@@ -29,7 +29,7 @@ const CLOCK_KEEP = 8;                      // the last things that happened, for
 export const TARGETS = [5, 11, 21];
 
 // How much the game steers a return on to the table: 0 leaves it all to the physics.
-export const HELPS = [{ id: "lots", name: "Lots", k: 1, def: true }, { id: "some", name: "Some", k: .55 }, { id: "none", name: "None", k: 0 }];
+export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, def: true }, { id: "some", name: msg("Some"), k: .55 }, { id: "none", name: msg("None"), k: 0 }];
 
 // The computer's levels, weakest first.
 //   fly     seconds its ball takes to the other side: less is faster
@@ -46,11 +46,11 @@ export const LEVELS = [
 const pickOf = list => id => list.find(l => l.id === id) || list.find(l => l.def);
 const levelOf = pickOf(LEVELS), rubberOf = pickOf(RUBBERS), helpOf = pickOf(HELPS);
 
-const choice = list => () => list.map(l => [l.id, t(l.name)]);
+const choice = list => () => list.map(l => [l.id, tr(l.name)]);
 export const SETTINGS = [
   { key: "target", label: "Points to win", def: 5, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("first to {v}", { v }) },
-  { key: "help", label: "Help keeping the ball on the table", def: "lots", options: choice(HELPS), summary: v => t("help: {v}", { v: t(helpOf(v).name).toLowerCase() }) },
-  { key: "rubber", label: "Rubber", def: "allround", options: choice(RUBBERS), summary: v => t(rubberOf(v).name).toLowerCase() },
+  { key: "help", label: "Help keeping the ball on the table", def: "lots", options: choice(HELPS), summary: v => t("help: {v}", { v: tr(helpOf(v).name).toLowerCase() }) },
+  { key: "rubber", label: "Rubber", def: "allround", options: choice(RUBBERS), summary: v => tr(rubberOf(v).name).toLowerCase() },
 ];
 
 export const snap = ms => Math.floor(ms / DT) * DT;

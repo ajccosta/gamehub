@@ -99,8 +99,23 @@ export function createGame(gameId, match) {
     seats: [{ name: myName(), color: colorFor(0), ctrl: "host", online: true, pid: myPid() }], game: null, chat: [],
     ...(match && { match }),
   };
+  if (game.bigScreen) seatScreen(true);
   broadcast();
   openHost(false);
+}
+
+// A game with "bigScreen" is shown on this device while others play on theirs: its own seat is kept aside in
+// `room.screen` meanwhile, so it runs the room without playing.
+function seatScreen(on) {
+  const room = state.room, i = room.seats.findIndex(s => s.ctrl === "host");
+  if (on && i >= 0) [room.screen] = room.seats.splice(i, 1);
+  else if (!on && room.screen) { room.seats.unshift(room.screen); delete room.screen; }
+  recolor();
+}
+export function setScreen(on) {
+  if (state.room.phase !== "lobby" || !gameById(state.room.gameId).bigScreen) return;
+  seatScreen(on);
+  broadcast();
 }
 
 // `resumed`: the code is already out there, so never swap it for a new one; wait for it instead.
@@ -303,6 +318,8 @@ export function pickGame(id) {
   room.settings[game.id] = readSettings(game.settings, room.settings[game.id]);
   // Only games with an `ai` hook can seat computers.
   if (!game.ai && room.seats.some(isAI)) { room.seats = room.seats.filter(s => !isAI(s)); recolor(); }
+  // Another game starts with this device as its table, or gives the seat back.
+  if (!!room.screen !== !!game.bigScreen) seatScreen(!!game.bigScreen);
   broadcast();
 }
 
@@ -419,6 +436,7 @@ export function handOver(token, staying) {
   // Leaving takes this device's players with it, as if each had left.
   if (!staying) for (const ctrl of room.seats.filter(s => !isRemote(s) && !isAI(s)).map(s => s.ctrl)) dropSeat(ctrl);
   const handed = JSON.parse(JSON.stringify(room));
+  delete handed.screen;  // this device watches the new host's room instead
   delete handed.voice;  // every device announces itself again to the new host
   for (const s of handed.seats) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
   send(c, { t: "handover", room: roomFor(c, handed) });
