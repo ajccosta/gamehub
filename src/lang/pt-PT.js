@@ -337,6 +337,8 @@ export default {
   "With several players on this device, turn the screen toward whoever's turn it is.": "Com vários jogadores neste dispositivo, virar o ecrã para quem está a jogar.",
   "On": "Sim",
   "Off": "Não",
+  "Game sounds": "Sons dos jogos",
+  "How loud the games are on this device, those that have sounds. At 0% they're silent.": "O volume dos jogos que têm som, neste dispositivo. A 0% ficam em silêncio.",
   "Voice calls": "Chamadas de voz",
   "In online rooms, the phone button starts a voice call and the others pick up or decline. Hold to talk: in a call, your mic is on only while you hold its button, or the V key.": "Nas salas online, o botão do telefone inicia uma chamada de voz e os outros atendem ou recusam. Premir para falar: na chamada, o microfone só está ligado enquanto manténs premido o botão dele, ou a tecla V.",
   "On or off": "Ligar e desligar",

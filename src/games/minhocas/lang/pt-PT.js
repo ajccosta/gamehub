@@ -25,8 +25,8 @@ export default {
     "Cada equipa tem: " + legend(x => WEAPONS[x.k]) + ". As que não têm número nunca se esgotam. O vento, que muda a cada vez, empurra os projéteis da bazuca; a caçadeira dispara duas vezes; a dinamite rebenta depois de fugires; para o ataque aéreo e o teleporte, toca num sítio e dispara.",
   "Blasts dig <b>craters</b>, hurt more the nearer they are and throw earthworms about. Long falls hurt too, and the <b>water</b> drowns. After round 12 the sea starts to rise. If nobody is left, it's a draw.":
     "As explosões abrem <b>crateras</b>, magoam mais quanto mais perto estiverem e atiram as minhocas pelo ar. As grandes quedas também magoam, e na <b>água</b> as minhocas afogam-se. Depois da ronda 12, o mar começa a subir. Se não sobrar ninguém, há empate.",
-  "A shot to remember gets an <b>instant replay</b> once the turn is over. Tap it, or press <b>space</b>, to skip it; it can be turned off in the settings.":
-    "Um tiro memorável tem direito a <b>repetição</b> no fim da vez. Toca nela, ou carrega no <b>espaço</b>, para a saltar; podes desligá-las nas definições.",
+  "Knock an earthworm off the map and it's a <b>home run</b>. A truly rare shot gets an <b>instant replay</b> once the turn is over. Tap it, or press <b>space</b>, to skip it; it can be turned off in the settings.":
+    "Atirar uma minhoca para fora do mapa é um <b>home run</b>. Uma jogada rara tem direito a <b>repetição</b> no fim da vez. Toca nela, ou carrega no <b>espaço</b>, para a saltar; podes desligá-las nas definições.",
 
   // settings
   "Earthworms each": "Minhocas por equipa",
@@ -92,12 +92,7 @@ export default {
   "GRAND SLAM!": "GRAND SLAM!",
   "{n} earthworms gone in one swing!": "{n} minhocas arrumadas de uma tacada!",
   "Somebody wake the gardener!": "Alguém acorde o hortelão!",
-  "SPLASH HIT!": "TACADA NA ÁGUA!",
-  "Out of the park and into the sea!": "Saiu do estádio e foi parar ao mar!",
-  "Get that earthworm a towel!": "Tragam uma toalha a essa minhoca!",
   "HOME RUN!": "HOME RUN!",
-  "Going, going… composted!": "Lá vai, lá vai… virou composto!",
-  "That earthworm is not coming back!": "Essa minhoca já não volta!",
   "YOU'RE OUT!": "ESTÁS FORA!",
   "{name} just retired one of their own!": "{name} acaba de reformar uma das suas!",
   "Lovely swing. Wrong team.": "Bela tacada. Equipa errada.",
@@ -110,14 +105,19 @@ export default {
   "MOONSHOT!": "FOI À LUA!",
   "All the way from the garden next door!": "Veio da horta do vizinho!",
   "That one had its own postcode!": "Esta até tinha código postal!",
-  "DOUBLE PLAY!": "JOGADA DUPLA!",
-  "Two for the price of one!": "Duas pelo preço de uma!",
-  "STEEE-RIKE!": "STRIIIIKE!",
-  "Right in the segments!": "Em cheio nos anéis!",
-  "They felt that one in the car park!": "Essa sentiu-se no parque de estacionamento!",
-  "FOUL BALL!": "BOLA FORA!",
-  "{name} takes aim at… {name}?": "{name} faz pontaria a… {name}?",
-  "The umpire is looking away, out of politeness.": "O árbitro está a olhar para o lado, por delicadeza.",
+
+  // a home run, live
+  "CRACK!": "PUMBA!",
+  "GOING…": "LÁ VAI…",
+  "GOING…##again": "LÁ VAI…",
+  "HOME RUNS!": "HOME RUNS!",
+  "{n} earthworms out of the park!": "{n} minhocas fora do estádio!",
+  "It's raining earthworms!": "Chovem minhocas!",
+  "{name}, that was one of yours!": "{name}, essa era das tuas!",
+  "Right distance, wrong earthworm!": "Boa distância, minhoca errada!",
+  "Out of the garden, over the fence, gone!": "Saiu da horta, passou a vedação, foi-se!",
+  "Hope it packed a snorkel!": "Oxalá tenha levado o tubo de mergulho!",
+  "The birds are asking for its autograph!": "Os pássaros já lhe pedem autógrafos!",
 
   // the buttons
   "Walk left": "Andar para a esquerda",

@@ -143,3 +143,22 @@
 @keyframes mn-wipe { from { transform: translateX(-120%) skewX(-12deg); } to { transform: translateX(calc(100cqw + 60cqh)) skewX(-12deg); } }
 @keyframes mn-spin { to { transform: rotate(360deg); } }
 .mn-calm *, .mn-calm .mn-tv-call { animation: none !important; }
+
+/* A home run, live (homerun.js): the ballpark over the map, which can still be played through. */
+.mn-homer .mn-msg { visibility: hidden; }
+.mn-hr { pointer-events: none; transition: opacity .25s; }
+.mn-hr.fade { opacity: 0; }
+.mn-hr .mn-tv-show { box-shadow: none; }
+.mn-hr .mn-tv-crowd { bottom: 0; animation: mn-stand .35s ease-out; }
+.mn-hr .mn-tv-crowd > div { animation-duration: .7s; }
+.mn-hr .mn-tv-call { top: 46%; }
+.mn-hr-far {
+  position: absolute; left: 50%; top: calc(var(--u) * 2.5); transform: translateX(-50%); padding: .25em .7em; border-radius: 4px; white-space: nowrap;
+  background: #1f262ecc; color: #f2b632; font-size: max(14px, calc(var(--u) * 3.4)); font-variant-numeric: tabular-nums;
+}
+.mn-hr-word { position: absolute; left: 0; right: 0; top: 58%; text-align: center; font: 900 italic min(11cqw, 14cqh)/1 var(--display); }
+.mn-hr-word b { display: inline-block; transform: rotate(-4deg); -webkit-text-stroke: .1em #1f262e; paint-order: stroke fill; animation: mn-word .35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes mn-stand { from { transform: translateY(100%); } }
+@keyframes mn-word { from { transform: scale(.2) rotate(12deg); } }
+/* Below the wind on a phone. */
+@container (max-width: 600px) { .mn-hr-far { top: 48px; } }

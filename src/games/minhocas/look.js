@@ -2,13 +2,13 @@
 // mouse), pinches or turns the wheel to look round; follow() goes back to it.
 import { W, H } from "./land.js";
 
-const MIN = .25, MAX = 3, SKY = 700;
+const MIN = .25, MAX = 3, SKY = 700, WIDE = .8;
 // front: the <svg> that takes the pointer   svgs, canvas: what the camera moves
 // grab(x, y): asked about each press (map units): a function to give the pointer's moves to, or null
 // tap(x, y): a press that didn't move
 export function look(front, svgs, canvas, { grab, tap }) {
   const c = { x: W / 2, y: H / 2, s: 0 };
-  let follow = true, jolt = 0, view = "", kept = null;
+  let follow = true, jolt = 0, view = "", kept = null, own = false;   // own: the player has moved a wide shot, so it's left to them
   const size = () => [front.clientWidth || 300, front.clientHeight || 300];
   // A phone sees a third of the land, a big screen most of it.
   const usual = () => { const [w, h] = size(); return Math.max(.75, Math.min(1.7, w / 1000, h / 480)); };
@@ -28,7 +28,10 @@ export function look(front, svgs, canvas, { grab, tap }) {
   }
   // Through the SVG's own transform, so it holds when the hub has turned the screen toward a player.
   const toMap = (px, py) => { const m = front.getScreenCTM().inverse(); return [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]; };
+  // Looking round during a wide shot, or on the way back from one, ends it.
+  const take = () => { if (kept && kept.wide) { kept = null; own = true; } };
   function zoomAt(mx, my, f) {
+    take();
     const s = Math.max(MIN, Math.min(MAX, c.s * f));
     c.x = mx - (mx - c.x) * c.s / s; c.y = my - (my - c.y) * c.s / s; c.s = s;
     apply();
@@ -50,6 +53,7 @@ export function look(front, svgs, canvas, { grab, tap }) {
     moved = true;
     pts.set(e.pointerId, now);
     if (held) return held(...toMap(...now));
+    take();
     follow = false;
     const a = toMap(...was), b = toMap(...now), k = pts.size === 1 ? 1 : .5;
     c.x -= (b[0] - a[0]) * k; c.y -= (b[1] - a[1]) * k;
@@ -72,14 +76,23 @@ export function look(front, svgs, canvas, { grab, tap }) {
     zoom(f) { zoomAt(c.x, c.y, f); },
     shake(n) { jolt = Math.max(jolt, n); },
     // Each frame: toward `at` ([x, y], or null to stay), dt ms on (Infinity: there at once). With `close`,
-    // so many times the usual size, whatever the player had chosen, which is back once it's left out.
+    // so many times the usual size, whatever the player had chosen, which is back once it's left out; or,
+    // for a wide shot, [width, height] to have in the picture: always further out than it was, and coming
+    // back from it takes a moment.
     move(at, dt, close = 0) {
       if (!c.s) { c.s = usual(); if (at) [c.x, c.y] = at; }
       jolt *= Math.exp(-dt / 90);
-      if (close) {
-        kept ||= { s: c.s, follow };
+      const wide = Array.isArray(close), ease = 1 - Math.exp(-dt / 220);
+      if (!close) own = false;
+      if (close && !(wide && own)) {
+        // Straight from a wide shot into a close one: what the player had chosen is still the one before.
+        kept = kept ? { ...kept, wide } : { s: c.s, follow, wide };
         follow = true;
-        c.s += (Math.min(MAX, usual() * close) - c.s) * (1 - Math.exp(-dt / 220));
+        const [w, h] = size(), s = wide ? Math.max(MIN, Math.min(w / close[0], h / close[1], Math.min(kept.s, usual()) * WIDE)) : Math.min(MAX, usual() * close);
+        c.s += (s - c.s) * ease;
+      } else if (kept && kept.wide && Math.abs(kept.s / c.s - 1) > .01) {
+        c.s += (kept.s - c.s) * ease;
+        follow = kept.follow;
       } else if (kept) { c.s = kept.s; follow = kept.follow; kept = null; if (at) [c.x, c.y] = at; }
       if (follow && at) { const k = 1 - Math.exp(-dt / 170); c.x += (at[0] - c.x) * k; c.y += (at[1] - c.y) * k; }
       apply();

@@ -42,13 +42,41 @@ const SPONSORS = [
   msg("Hats by Leaf. If it falls off a tree, it's in fashion."),
 ];
 
+// ---- What a home run (homerun.js) has too: each puts itself in `show`, inside an .mn-tv ----------------
+
+const add = (cls, text, to) => { const e = el("div", cls, text); to.append(e); return e; };
+// The crowd, in the teams' colours, one of them with a sign for its mother.
+export function crowd(show, g, n) {
+  const box = add("mn-tv-crowd", null, show);
+  for (let i = 0; i < FANS; i++) {
+    const f = add("", null, box);
+    f.style.animationDelay = i * 90 + "ms";
+    f.innerHTML = `<svg viewBox="-12 -20 24 22" aria-hidden="true"><g transform="scale(${i % 3 ? 1 : -1} 1)">${worm(g.players[i % g.players.length].color)}</g></svg>`;
+    if (i === 3 + n % 9) add("", tx("HI MUM!"), f);
+  }
+}
+// The umpire and the call, seen once the .mn-tv is `called`.
+export function shout(show, { call, line }) {
+  const box = add("mn-tv-call", null, show);
+  box.innerHTML = `${props.burst}<div class="mn-tv-ump">${props.umpire}</div>`;
+  add("mn-tv-shout", tr(call), box);
+  add("mn-tv-line", line, box);
+}
+export function confetti(show, g, color) {
+  const bits = add("mn-tv-bits", null, show), colors = ["#f2b632", "#fff", color, ...g.players.map(p => p.color)];
+  for (let i = 0; i < BITS; i++) {
+    const b = el("i");
+    b.style.cssText = `left:${i * 37 % 100}%;background:${colors[i % colors.length]};animation-delay:${i * 53 % 700}ms;animation-duration:${1300 + i * 71 % 900}ms`;
+    bits.append(b);
+  }
+}
+
 export function broadcast(wrap, { g, after, a, s, m, stars, c, frames, n, reduced, skip }) {
   const tv = el("div", "mn-tv" + (reduced ? " mn-calm" : "")), t0 = performance.now(), name = who(g.players[g.turn].name);
   tv.style.setProperty("--call", m.color);
   tv.style.setProperty("--wipe", WIPE + "ms");
-  const add = (cls, text, to = tv) => { const e = el("div", cls, text); to.append(e); return e; };
 
-  const show = add("mn-tv-show"), live = add("mn-tv-live", null, show);
+  const show = add("mn-tv-show", null, tv), live = add("mn-tv-live", null, show);
   live.append(el("i"), el("b", "", tx("INSTANT REPLAY")));
 
   // The scoreboard, which only finds out at the call.
@@ -76,35 +104,17 @@ export function broadcast(wrap, { g, after, a, s, m, stars, c, frames, n, reduce
     r.append(el("span", "", tr(label)), el("b", "", value));
   }
 
-  // The crowd, in the teams' colours, one of them with a sign for its mother.
-  const crowd = add("mn-tv-crowd", null, show);
-  for (let i = 0; i < FANS; i++) {
-    const f = add("", null, crowd);
-    f.style.animationDelay = i * 90 + "ms";
-    f.innerHTML = `<svg viewBox="-12 -20 24 22" aria-hidden="true"><g transform="scale(${i % 3 ? 1 : -1} 1)">${worm(g.players[i % g.players.length].color)}</g></svg>`;
-    if (i === 3 + n % 9) add("", tx("HI MUM!"), f);
-  }
+  crowd(show, g, n);
   const ticker = add("mn-tv-ticker", null, show);
   ticker.append(el("span", "", tr(pick(SPONSORS, n))));
 
-  // The umpire and the call.
-  const call = add("mn-tv-call", null, show);
-  call.innerHTML = `${props.burst}<div class="mn-tv-ump">${props.umpire}</div>`;
-  add("mn-tv-shout", tr(m.call), call);
-  add("mn-tv-line", tr({ ...pick(m.lines, n), v: { name, n: stars.length } }), call);
-  if (!reduced) {
-    const bits = add("mn-tv-bits", null, show), colors = ["#f2b632", "#fff", m.color, ...g.players.map(p => p.color)];
-    for (let i = 0; i < BITS; i++) {
-      const b = el("i");
-      b.style.cssText = `left:${i * 37 % 100}%;background:${colors[i % colors.length]};animation-delay:${i * 53 % 700}ms;animation-duration:${1300 + i * 71 % 900}ms`;
-      bits.append(b);
-    }
-  }
+  shout(show, { call: m.call, line: tr({ ...pick(m.lines, n), v: { name, n: stars.length } }) });
+  if (!reduced) confetti(show, g, m.color);
 
   const x = el("button", "mn-tv-skip", tx("Skip replay")); x.type = "button";
   show.append(x);
   // A giant ball crosses the screen, and the picture changes behind its stripes.
-  const wipe = () => { if (!reduced) add("mn-tv-wipe").innerHTML = props.ball; };
+  const wipe = () => { if (!reduced) add("mn-tv-wipe", null, tv).innerHTML = props.ball; };
   wipe();
   wrap.append(tv);
 

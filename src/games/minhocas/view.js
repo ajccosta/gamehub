@@ -10,13 +10,15 @@ import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "./weapons.j
 import { THEMES } from "./themes.js";
 import { W, H, landOf, landKey, baseOf, carve } from "./land.js";
 import { world, wormAt, stepWorm, dirOf, mirror, fits, DT, DIRS, BODY, MAX_WIND, IDLE, LEFT, RIGHT, HOP, BACKFLIP, TURN } from "./sim.js";
-import { cut, scene, momentOf, WIPE } from "./replays.js";
+import { cut, scene, momentOf, WIPE, BEAT } from "./replays.js";
 import { broadcast, chalk } from "./broadcast.js";
+import { flights, homeRun, trail, flier } from "./homerun.js";
 import { play, turnOf, freshTurn, active, ammoOf, legsLeft, MAX_LEGS, SUDDEN } from "./rules.js";
 import { worm, item, itemSvg, buttonSvg } from "./art.js";
 import { paint } from "./paint.js";
 import { look } from "./look.js";
 import { group, put } from "../board.js";
+import { ready } from "../../sound.js";
 import { el } from "../../utils.js";
 import { scope, language } from "../../i18n.js";
 
@@ -31,13 +33,13 @@ const LIVE_MS = 90, RESEND_MS = 3000;
 const NS = "http://www.w3.org/2000/svg";
 
 let root, wrap, canvas, cx, front, back, L, cam, hud, tray, sheet, pad, msgEl, ctx, G, raf = 0;
-let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape;
+let seen, anim, ctl, remote, fx, prefs, shownKey, mask, theme, wormEls, sea, lastNow, hold, words, labelled, tape, homer;
 
 export const view = {
   keep: true,   // the walk not sent yet and the replay outlive a change of language: render changes the texts
   mount(stage, c) {
     ctx = c;
-    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = labelled = tape = null; sea = H; lastNow = 0;
+    G = null; seen = anim = ctl = remote = shownKey = null; fx = []; wormEls = []; hold = {}; words = labelled = tape = homer = null; sea = H; lastNow = 0;
     prefs = {};                       // each seat's last weapon, fuse and elevation, kept between turns
     theme = -1;
     root = el("div", "mn"); root.tabIndex = 0;
@@ -53,6 +55,7 @@ export const view = {
     sheet = el("div", "mn-sheet"); sheet.hidden = true;
     root.append(wrap, sheet, tray, pad);
     stage.append(root);
+    if (!c.quiet) ready();
     cam = look(front, [back, front], canvas, { grab: grabAim, tap });
     for (const [k, label, fn] of [["−", "−", () => cam.zoom(1 / 1.3)], ["+", "+", () => cam.zoom(1.3)], ["c", buttonSvg("center", "mn-ico"), () => cam.follow()]]) {
       const b = el("button", "ghost small"); b.type = "button"; b.innerHTML = label; b.dataset.k = k;
@@ -71,6 +74,7 @@ export const view = {
     if (seen !== g.n) {
       seen = g.n;
       if (anim && anim.tv) anim.tv.close(true);
+      if (homer) { homer.close(); homer = null; }
       // Only an action that follows on from the game this view last had can be played again.
       if (was && was.seed0 === g.seed0 && g.n === was.n + 1 && g.last && ctx.now() - g.at < g.dur + 1500) startReplay(was, g);
       else { anim = tape = null; showLand(g); sea = g.water; }
@@ -139,6 +143,7 @@ function startReplay(was, g) {
   // The walk was seen as it happened, unless a computer took it.
   anim = { ...rec, first: g.last.show ? 0 : rec.walked, done: rec.events.length, next: 0, start: ctx.now(), seat: was.turn, worm: was.cur[was.turn], w: g.last.w, dir: g.last.a };
   while (anim.next < rec.events.length && rec.events[anim.next].at < anim.first) anim.next++;
+  anim.was = was; anim.off = flights(was, rec);
   if (g.last.w) prefs[was.turn] = { ...prefs[was.turn], w: g.last.w };
   // Kept for the instant replay, once the turn is over.
   if (g.reel && g.reel.n === g.n) tape = { was, a: g.last, n: g.n, ...rec };
@@ -146,16 +151,30 @@ function startReplay(was, g) {
 }
 
 // The turn's instant replay, if it had one and this device saw it. It's part of `anim`, so the turn waits.
+const reelDue = () => tape && G.reel && G.reel.n === tape.n && (G.done || freshTurn(G));
 function startReel(now) {
-  const m = tape && G.reel && G.reel.n === tape.n && (G.done || freshTurn(G)) && now - G.at - G.dur < REEL_LATE && momentOf(G.reel.k);
+  const m = reelDue() && now - G.at - G.dur < REEL_LATE && momentOf(G.reel.k);
   if (!m) return;
-  const { was, a, n, frames, events, walked } = tape, s = scene(was, a, tape), stars = m.who(s), star = stars[0], key = Math.max(0, star[m.from || "hit"]);
+  const { was, a, n, frames, events, walked } = tape, s = scene(was, a, tape), stars = m.who(s), star = stars[0];
+  if (!star) return;
+  const key = Math.max(0, star.hit);
   const c = cut(frames.length, key, DT), calm = reduced();
   tape = null; words = null;
   anim = { frames, events: events.filter(e => e.k !== "rise"), walked, first: walked, next: 0, start: now, seat: was.turn, worm: was.cur[was.turn], w: a.w, dir: a.a, was, c, star, calm, rolling: false, draw: chalk(frames, star) };
   anim.tv = broadcast(wrap, { g: was, after: G, a, s, m, stars, c, frames, n, reduced: calm, skip: () => endReel(true) });
   wrap.classList.add("mn-reel");
   if (ctx.mine.length && (!document.activeElement || document.activeElement === document.body)) root.focus({ preventScroll: true });
+}
+// An earthworm on its way off the map (homerun.js), from the step the first one takes off.
+function startHomer(i) {
+  const { off, was, start, first } = anim, from = Math.min(...off.map(f => f.from));
+  if (i < from) return;
+  anim.off = [];
+  if (i > Math.max(...off.map(f => f.out))) return;
+  homer = homeRun(wrap, { g: was, list: off, n: G.n, t0: start + (from - first) * DT, reduced: reduced(), quiet: ctx.quiet });
+  const [x, y] = off[0].at[0];
+  fx.push({ e: { k: "crack", x, y: y - BODY }, age: 0 });
+  if (!reduced()) cam.shake(7);
 }
 // Behind the first wipe: the land as it was, less what went off before the film starts.
 function rollReel() {
@@ -189,6 +208,7 @@ const FX = {
   hurt: { ms: 1300, draw: (e, k) => text(e.x, e.y - 34 - 22 * k, "−" + e.n, G.players[e.team].color, 15) },
   splash: { ms: 600, draw: (e, k) => [-1, 0, 1].map(d => `<circle cx="${e.x + d * 16 * k}" cy="${e.y - (d ? 26 : 40) * k * (1 - k) * 2.4}" r="${(e.worm ? 5 : 3) * (1 - k)}" fill="#fff" opacity=".85"/>`).join("") },
   ray: { ms: 180, draw: (e, k) => `<path d="M${e.x} ${e.y}L${e.x2} ${e.y2}" stroke="#fff3cf" stroke-width="2" opacity="${1 - k}"/>` },
+  crack: { ms: 520, draw: (e, k) => { const s = Math.min(1, k * 6) / cam.scale(); return `<g transform="translate(${e.x} ${e.y}) scale(${s}) rotate(-8)" opacity="${Math.min(1, 3 - 3 * k)}"><path d="M0-52 12-26 40-40 32-14 66-6 34 8 46 34 16 24 4 50-10 26-38 40-30 12-64 6-34-10-48-36-16-26z" fill="#fff" stroke="#d6453d" stroke-width="4"/><text y="8" style="font-size:24px" fill="#d6453d" class="mn-num">${tx("CRACK!")}</text></g>`; } },
   swing: { ms: 1, draw: () => "" },   // the bat itself: holding()
   puff: { ms: 500, draw: (e, k) => `<circle cx="${e.x}" cy="${e.y}" r="${6 + 16 * k}" fill="none" stroke="#7a4fb0" stroke-width="${4 * (1 - k)}"/>` },
   rise: { ms: 1, start: () => say(tx("The sea rises!")), draw: () => "" },
@@ -417,9 +437,13 @@ function frame() {
     const i = anim.first + Math.floor((now - anim.start) / DT);
     anim.i = i;
     playEvents(Math.min(i, anim.frames.length));
-    if (i >= anim.frames.length) { playEvents(Infinity); anim = null; startReel(now); if (!anim) { showLand(G); drawTray(); ctx.redraw(); } }
+    if (anim.off.length) startHomer(i);
+    // A home run has its call to itself for a beat before a replay or the result.
+    if (i >= anim.frames.length && homer && (G.done || reelDue()) && (i - homer.out) * DT < BEAT) { playEvents(Infinity); shown = anim.frames[anim.frames.length - 1]; }
+    else if (i >= anim.frames.length) { playEvents(Infinity); anim = null; startReel(now); if (!anim) { showLand(G); drawTray(); ctx.redraw(); } }
     else shown = anim.frames[i];
   }
+  if (homer && !homer.at(now)) homer = null;
   if (myTurn()) control(now, dt);
   tell(now);
   draw(shown, now, dt, rate);
@@ -439,9 +463,11 @@ function draw(shown, now, dt, rate) {
   const g = G, on = turnOf(g);
   // The worms: from the replay, else where the game has them, the one on turn where it has walked to.
   const mine = !anim && ctl, out = !anim && !mine && remote;
+  // A home run is seen from the stand: the whole flight in the picture, until a moment after it ends.
+  const wide = homer && anim && !anim.tv && shown && (anim.i - homer.out) * DT < BEAT;
   let who = null, k = 0;
   g.worms.forEach((team, t) => team.forEach((b, i) => {
-    const e = wormEls[k] ||= group(L.worms), acting = anim ? anim.seat === t && anim.worm === i : on === t && g.cur[t] === i;
+    const flown = wide && homer.list.find(f => f.k === k && anim.i >= f.from), e = wormEls[k] ||= group(L.worms), acting = anim ? anim.seat === t && anim.worm === i : on === t && g.cur[t] === i;
     let x = b.x, y = b.y, hp = b.hp, f = b.f, gone = b.hp <= 0, air = false;
     if (shown) [x, y, hp, f, air, gone] = shown.worms[k];
     else if (acting && mine) ({ x, y, hp, f, air } = ctl.me);
@@ -454,7 +480,9 @@ function draw(shown, now, dt, rate) {
     }
     if (gone) return;
     put(e, x, y + 1);
-    e.firstChild.setAttribute("transform", `scale(${f < 0 ? -1 : 1} 1)${air ? " rotate(-14)" : ""}`);
+    const fly = flown && flier(flown, anim.i, cam.scale(), reduced());
+    e.firstChild.setAttribute("transform", (fly ? `translate(0 ${-BODY}) rotate(${fly.turn}) scale(${fly.size}) translate(0 ${BODY}) ` : "") + `scale(${f < 0 ? -1 : 1} 1)${air ? " rotate(-14)" : ""}`);
+    e.lastChild.style.display = fly ? "none" : "";
     if (acting) who = { x, y, f, el: e };
   }));
   while (wormEls.length > k) wormEls.pop().remove();
@@ -484,6 +512,10 @@ function draw(shown, now, dt, rate) {
     const [x, y] = shown.worms[anim.star.k], ms = now - anim.start, { slow } = anim.c, near = ms > slow - 500;
     cam.move(near || !at ? [x, y - 20] : [at.x, at.y - 20], anim.cutTo ? Infinity : dt, anim.calm ? 1 : ms > slow ? 1.9 : 1.15);
     L.trail.innerHTML = anim.draw(anim.i, x, y - 7, ms > slow ? anim.calm ? 1 : (ms - slow) / 500 : 0);
+  } else if (wide) {
+    const [x, y, ...box] = homer.box;
+    cam.move([x, y], reduced() ? Infinity : dt, box);
+    L.trail.innerHTML = trail(homer.list, anim.i, cam.scale());
   } else {
     cam.move(at && [at.x, at.y - 20], dt);
     if (L.trail.firstChild) L.trail.innerHTML = "";
