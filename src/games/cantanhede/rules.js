@@ -6,7 +6,8 @@
 // turn; once they're all out, only their columns can move. Roll again as long as you like, or stop to
 // keep where the runners got (your markers move up to them). A roll you can't use is a bust: the
 // runners go home and the turn's climb is lost. Reach the top of a column and stop there to claim it:
-// it's yours, and nobody else climbs it again. Claim three columns (by the setting) to win.
+// it's yours, and nobody else climbs it again. Claim three columns (by the setting) to win. Four players
+// going for four can share all eleven out first (3, 3, 3 and 2): then the most columns wins, ties shared.
 import { readSettings } from "../../settings.js";
 import { scope } from "../../i18n.js";
 
@@ -89,6 +90,13 @@ export function commit(s) {
   return won;
 }
 export const claimsOf = (s, seat) => COLS.filter(c => s.claimed[c] === seat).length;
+// Who has won, [] while the game goes on: whoever claimed the target, or, once no column is left to
+// climb, whoever claimed the most (several, if they tie). `out` says which seats have left.
+export function winnersOf(s, out = s.players.map(p => p.out)) {
+  const claims = out.map((gone, i) => gone ? -1 : claimsOf(s, i)), most = Math.max(...claims);
+  if (most < s.target && COLS.some(c => s.claimed[c] === -1)) return [];
+  return claims.flatMap((n, i) => n === most && n >= 0 ? [i] : []);
+}
 
 export function newGame(players, settings, now = 0) {
   const st = readSettings(SETTINGS, settings || {});
@@ -103,10 +111,17 @@ export function newGame(players, settings, now = 0) {
     turn: r % players.length,
     dice: null,                           // the roll to split, or null when it's roll or stop
     last: null,                           // what just happened, for the view and the status line
-    seed, seq: 0, done: false, winner: -1,
+    seed, seq: 0, done: false,
+    winner: -1,                           // the seat that won alone (-1 in a finished game: a tie, see winnersOf)
   };
 }
 
+// The end of a turn: the game's end if someone has won, else the next player's turn.
+function endTurn(g) {
+  const won = winnersOf(g);
+  if (!won.length) return nextTurn(g);
+  g.done = true; g.winner = won.length === 1 ? won[0] : -1; g.dice = null; g.runners = {};
+}
 function nextTurn(g) {
   g.dice = null; g.runners = {};
   for (let k = 1; k <= g.players.length; k++) {
@@ -123,7 +138,7 @@ const ACTIONS = {
     const dice = [die(g), die(g), die(g), die(g)];
     if (!options(g, dice).length) {
       g.last = { type: "bust", seat, dice, runners: g.runners };
-      nextTurn(g);
+      endTurn(g);
     } else {
       g.dice = dice;
       g.last = { type: "roll", seat, dice };
@@ -143,8 +158,7 @@ const ACTIONS = {
     if (g.dice || !Object.keys(g.runners).length) return false;
     const runners = g.runners, won = commit(g);
     g.last = { type: "stop", seat, runners, won };
-    if (claimsOf(g, seat) >= g.target) { g.done = true; g.winner = seat; g.dice = null; }
-    else nextTurn(g);
+    endTurn(g);
     return true;
   },
 };
