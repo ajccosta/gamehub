@@ -7,7 +7,8 @@
 //   sub: an id from that category's `subs`, the smaller heading inside it (optional: the first one)
 //   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
-//   css: URL of the game's stylesheet (optional)
+//   css: URL of the game's stylesheet (optional). They all load together, so its classes start with a
+//     prefix no other game uses (test/styles.test.mjs)
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st, g?), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to

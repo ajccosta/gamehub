@@ -201,10 +201,10 @@ function drawScores(g, seat) {
   ui.scores.style.setProperty("--n", g.rounds + 1);
   ui.scores.replaceChildren(...Array.from({ length: g.rounds }, (_, r) => {
     const s = p.scores[r];
-    const c = el("div", "sc" + (s === undefined ? "" : s < 0 ? " neg" : s === 0 ? " zero" : ""), s === undefined ? "" : String(s));
+    const c = el("div", "ch-score" + (s === undefined ? "" : s < 0 ? " neg" : s === 0 ? " zero" : ""), s === undefined ? "" : String(s));
     c.title = tx("Round {n}", { n: r + 1 });
     return c;
-  }), el("div", "sc total", String(total(p))));
+  }), el("div", "ch-score total", String(total(p))));
 }
 
 function drawCosts() {
