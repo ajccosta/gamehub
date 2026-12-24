@@ -8,8 +8,10 @@
 .tt-side i { width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--own); }
 .tt-side.on i { background: var(--own); }
 .tt-word { position: absolute; top: 22%; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; font: 800 clamp(20px, 6cqmin, 52px)/1.1 var(--display); text-shadow: 0 2px 10px #000a; }
-.tt-numbers { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; font-size: clamp(10px, 1.7cqmin, 14px); line-height: 1.35; }
-.tt-numbers > div { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 8px; background: #0009; color: #fff; }
+.tt-numbers { position: absolute; inset: 0; display: grid; justify-items: start; align-items: end; pointer-events: none; font-size: clamp(10px, 1.7cqmin, 14px); line-height: 1.35; }
+.tt-numbers[data-split="across"] { grid-template-columns: 1fr 1fr; }
+.tt-numbers[data-split="down"] { grid-template-rows: 1fr 1fr; }
+.tt-numbers > div { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 8px; background: #0009; color: #fff; margin: 8px; max-width: 15em; }
 
 .tt-paddle { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; background: var(--bg); color: var(--ink); text-align: center; touch-action: none; }
 .tt-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

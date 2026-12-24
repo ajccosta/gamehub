@@ -28,8 +28,10 @@ const TOP_V = 22, TOP_W = 900;
 const CLOCK_KEEP = 8;                      // the last things that happened, for the view's sounds and numbers
 export const TARGETS = [5, 11, 21];
 
-// How much the game steers a return on to the table: 0 leaves it all to the physics.
-export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, def: true }, { id: "some", name: msg("Some"), k: .55 }, { id: "none", name: msg("None"), k: 0 }];
+// The game's help with a return.
+//   k       how much it steers the ball on to the table: 0 leaves it all to the physics
+//   fly     seconds a steered ball takes over the net at least, so there's time to answer it
+export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .7, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .5 }, { id: "none", name: msg("None"), k: 0, fly: 0 }];
 
 // The computer's levels, weakest first.
 //   fly     seconds its ball takes to the other side: less is faster
@@ -122,13 +124,13 @@ function struck(s, seat, more) {
 }
 
 // What comes of a swing with the ball where it is now: the physics of the paddle, then the game's help.
-export function returned(ball, seat, { v, n }, rubber, help) {
+export function returned(ball, seat, { v, n }, rubber, { k: help, fly }) {
   const b = { ...ball }, d = dirOf(seat);
   strike(b, toTable(seat, n), toTable(seat, v).map(c => c * HAND), rubber);
   if (help) {
     // Where it would come down, brought on to the other half, with the ball's own speed as far as it can.
     const to = landing(b), x = clamp(to.x * d, .45, HALF - .2) * d, y = clamp(to.y, -TABLE.W / 2 + .12, TABLE.W / 2 - .12);
-    const T = clamp(Math.abs(x - b.x) / Math.max(1, size([b.vx, b.vy, 0])), .3, .85), aim = throwTo(b, [b.wx, b.wy, b.wz], { x, y }, T);
+    const T = clamp(Math.abs(x - b.x) / Math.max(1, size([b.vx, b.vy, 0])), fly, .85), aim = throwTo(b, [b.wx, b.wy, b.wz], { x, y }, T);
     b.vx += (aim[0] - b.vx) * help; b.vy += (aim[1] - b.vy) * help; b.vz += (aim[2] - b.vz) * help;
   }
   return b;
@@ -141,7 +143,7 @@ function meet(s, seat) {
   if (waiting(s)) { s.sw[seat] = null; return; }           // trying the paddle out
   if (reachable(s, seat)) {
     const off = Math.round(due - s.t - b.vz / G * 1000);      // against the top of the bounce: + is late
-    s.ball = returned(b, seat, sw, rubberOf(s.rubber), helpOf(s.help).k);
+    s.ball = returned(b, seat, sw, rubberOf(s.rubber), helpOf(s.help));
     s.tally[seat].hit++; s.sw[seat] = null;
     struck(s, seat, { off, sw: sw.at });
   } else if (s.t > due + HOLD || !coming(s, seat)) {

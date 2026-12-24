@@ -41,7 +41,7 @@ export default {
   "{n} readings a second": "{n} leituras por segundo",
   "Swing to screen: {ms} ms, at worst {worst}": "Da pancada ao ecrã: {ms} ms, no pior caso {worst}",
   "Swing to screen: –": "Da pancada ao ecrã: –",
-  "of which finding it: {ms} ms": "dos quais a detetá-la: {ms} ms",
+  "finding {a} + sending {b} + showing {c}": "{a} a detetar + {b} a enviar + {c} a mostrar",
   "Timing: {ms} ms": "Momento: {ms} ms",
   "{hit} hit, {whiff} missed the ball, {none} never came, {idle} with no ball": "{hit} certas, {whiff} falhadas, {none} por dar, {idle} sem bola",
 

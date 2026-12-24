@@ -46,7 +46,7 @@ export default {
     const w = g.winner, computer = g.players[w].computer;
     return {
       winners: computer ? [] : [w], ...(computer && { title: t("The computer wins") }),
-      lines: g.players.map((p, i) => t("{name}: {n}", { name: who(p.name), n: g.score[i] }) + (p.out ? t(" (left)") : "")),
+      lines: [w, 1 - w].map(i => [g.players[i], i]).map(([p, i]) => t("{name}: {n}", { name: who(p.name), n: g.score[i] }) + (p.out ? t(" (left)") : "")),
     };
   },
   view, demo, ai,

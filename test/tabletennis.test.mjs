@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as R from "../src/games/tabletennis/rules.js";
-import { TABLE, RUBBERS, landing } from "../src/games/tabletennis/physics.js";
+import { TABLE, RUBBERS, landing, step as move } from "../src/games/tabletennis/physics.js";
 
 const NOW = 1e6, me = { name: "Ana" }, bo = { name: "Bo" };
 const fresh = (o = {}, players = [me]) => ({ ...R.newGame(players, o, NOW), ready: [true, true] });
+const NONE = R.HELPS.find(h => h.id === "none");
 const FLAT = { v: [2.5, 0, .6], n: [1, 0, .1] };
 // Runs g on, swinging for `seats` so that the paddle meets the ball `late` ms after the top of its bounce.
 function play(g, { seats = [0], swing = FLAT, late = 0, until = s => s.done, max = 600000 } = {}) {
@@ -54,11 +55,20 @@ test("a swing at the ball sends it back on to the table with help, at any sensib
 
 test("without help the angle decides: a flat face goes in, one that looks at the sky goes long", () => {
   const ball = { x: -1.5, y: 0, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }, rubber = RUBBERS[1];
-  const from = up => landing(R.returned(ball, 0, { v: [1.5, 0, 1.2], n: [Math.sqrt(1 - up * up), 0, up] }, rubber, 0));
+  const from = up => landing(R.returned(ball, 0, { v: [1.5, 0, 1.2], n: [Math.sqrt(1 - up * up), 0, up] }, rubber, NONE));
   const good = from(.12);
   assert.ok(good.x > 0 && good.x < TABLE.L / 2 && good.net > TABLE.NET, JSON.stringify(good));
   assert.ok(from(.6).x > TABLE.L / 2, JSON.stringify(from(.6)));
-  assert.ok(landing(R.returned(ball, 0, { v: [1.5, 0, 1.2], n: [.92, .38, .1] }, rubber, 0)).y > .3, "turned right, it goes right");
+  assert.ok(landing(R.returned(ball, 0, { v: [1.5, 0, 1.2], n: [.92, .38, .1] }, rubber, NONE)).y > .3, "turned right, it goes right");
+});
+
+test("with lots of help even the hardest swing leaves the other player time to answer", () => {
+  for (const v of [3, 6, 10, 16]) {
+    const b = R.returned({ x: -1.4, y: .1, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }, 0, { v: [v, 0, v * .4], n: [.97, 0, -.2] }, RUBBERS.find(r => r.def), R.HELPS.find(h => h.def));
+    let ms = 0, up = false;
+    while (ms < 2000 && !(up && b.vz <= 0)) { ms += R.DT; if (move(b, R.DT / 1000) === "table") { assert.ok(b.x > 0 && !up); up = true; } }
+    assert.ok(up && ms > 800 && ms < 1300, `${v} m/s: ${ms} ms`);
+  }
 });
 
 test("a swing with no ball coming is counted as such, one too early as a miss, and both change nothing else", () => {

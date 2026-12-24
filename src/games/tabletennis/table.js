@@ -45,7 +45,7 @@ export function makeTable(stage) {
   let height = 0;                       // what is left (m) of a jump up or down, beside slip's x and y
   let G, ctx, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
   const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: null, swing: null }));
-  const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), shown: [], off: [] }));
+  const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), heard: new Map(), sent: [], held: [], shown: [], off: [] }));
   sound.ready();
 
   const line = new Timeline(net, (was, is) => {
@@ -61,7 +61,10 @@ export function makeTable(stage) {
   function measure(s, now) {
     for (const seat of [0, 1]) {
       const m = measured[seat], sw = s.sw[seat], from = [sw && sw.at, ...s.ev.filter(e => e.seat === seat && e.sw).map(e => e.sw)];
-      for (const at of from) if (at && !m.seen.has(at)) { m.seen.add(at); if (now - at < 2000) m.shown = [...m.shown, now - at].slice(-KEPT); }
+      for (const at of from) if (at && !m.seen.has(at)) { m.seen.add(at); if (now - at < 2000) {
+        m.shown = [...m.shown, now - at].slice(-KEPT);
+        if (m.heard.has(at)) { const [when, find] = m.heard.get(at); m.sent = [...m.sent, when - at - find].slice(-KEPT); m.held = [...m.held, now - when].slice(-KEPT); m.heard.clear(); }
+      } }
       for (const e of s.ev) if (e.k === "hit" && e.seat === seat && e.sw && !m.seen.has("o" + e.sw)) { m.seen.add("o" + e.sw); m.off = [...m.off, e.off].slice(-KEPT); }
     }
   }
@@ -71,7 +74,7 @@ export function makeTable(stage) {
       return [who(s.players[i].name),
         t("{n} readings a second", { n: m.rate || "–" }),
         m.shown.length ? t("Swing to screen: {ms} ms, at worst {worst}", { ms: Math.round(median(m.shown)), worst: Math.round(Math.max(...m.shown)) }) : t("Swing to screen: –"),
-        t("of which finding it: {ms} ms", { ms: m.find || "–" }),
+        t("finding {a} + sending {b} + showing {c}", { a: m.find || "–", b: m.sent.length ? Math.round(median(m.sent)) : "–", c: m.held.length ? Math.round(median(m.held)) : "–" }),
         t("Timing: {ms} ms", { ms: (off > 0 ? "+" : "") + off }),
         t("{hit} hit, {whiff} missed the ball, {none} never came, {idle} with no ball", y)];
     });
@@ -215,6 +218,7 @@ export function makeTable(stage) {
       const n = sides.length, across = w > h;
       draw(s, side, across ? w * i / n : 0, across ? 0 : h * i / n, across ? w / n : w, across ? h : h / n);
     });
+    numbers.dataset.split = sides.length < 2 ? "" : w > h ? "across" : "down";      // each player's in their own part
     if (sides.length > 1) { pen.fillStyle = COLORS.line; if (w > h) pen.fillRect(w / 2 - scale, 0, 2 * scale, h); else pen.fillRect(0, h / 2 - scale, w, 2 * scale); }
     tellScore(s);
     tell(s);
@@ -236,6 +240,7 @@ export function makeTable(stage) {
       if (Number.isFinite(data.f)) m.find = Math.round(data.f);
       if (G && !G.robot[seat]) for (const a of acts) {
         const h = net.hit(seat, a);
+        if (h && !m.seen.has(h.at) && !m.heard.has(h.at)) m.heard.set(h.at, [now, m.find]);
         // Swings mostly heard after their moment with the ball: show things that much later. One slow
         // message among the last few doesn't count, or a single hiccup would slow the whole game.
         if (line.add(h, now)) { waits = [...waits, now - h.at - FOLLOW + 10].slice(-8); late = Math.max(0, Math.min(150, usual(waits))); }
