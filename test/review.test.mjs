@@ -69,3 +69,19 @@ test("a player whose ball is in the open isn't told to hit one behind another", 
   const p = ai.encode(g);
   for (const m of ai.moves(p)) assert.doesNotMatch(ai.describe(m, p), /a hit on the 8/);
 });
+
+test("a team game's shots are rated and named too, pockets called and all", () => {
+  let g = { ...newGame(Array.from({ length: 3 }, (_, i) => ({ name: "P" + i, color: "#" + i })), { variant: "eight", call: "all" }, 12345) };
+  const h = { start: g, steps: [] };
+  while (h.steps.length < 4 && !g.done) {
+    const seat = g.turn, action = shots(g)[0];
+    g = act(g, seat, action, 1000);
+    h.steps.push({ seat, action, state: g });
+  }
+  h.steps.forEach((s, k) => {
+    if (!k) return;
+    const e = reviewMove(ai, h, k, { ms: MS });
+    assert.equal(e.seat, s.seat);
+    assert.match(e.playedName, /\d%/); assert.match(e.bestName, /\d%/);
+  });
+});

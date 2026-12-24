@@ -15,6 +15,7 @@
 //     from a random r in [0, 1), instead of `def`.
 //   newGame(players [{name, color, ai?}], settings, now) -> game state (plain JSON); `ai` ({level,
 //     brain}) marks a computer seat
+//     A player may also carry `team` (0, 1...), when it was picked in the lobby (see `teams`).
 //   act(game, seat, action, now) -> next state, or null if the action isn't allowed
 //   turnOf(game) -> seat index whose move it is, or -1
 //   score(game, seat) -> short text for the player strip ("" for none)
@@ -45,6 +46,9 @@
 //   setup: {mount(el, ctx), render(settings, ctx)}: the game's own lobby panel, in place of the
 //     dropdowns, when choosing needs pictures. Everyone in the room sees it; ctx = {host, set(key,
 //     value)}, and only the host may set. It still works from `settings`. Another language mounts it again.
+//   teams(n): how many teams n players make, 0 for none, for a game whose teams can be any size. The
+//     lobby then shows everyone's team and the host changes them; newGame gets the picks as the players'
+//     `team` and fills in the rest with dealTeams (src/teams.js).
 //   lang: the folder with the translations, for a game whose id isn't its folder's name
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
 //   shared: the table a real-time game builds with shared() (src/shared.js), whose rules keep a log of
@@ -93,6 +97,8 @@
 //       coop?: true for a co-operative game: every seat in the search plays for the same side, so a
 //         computer seat is a teammate planning the team's best line (result and evaluate the same
 //         for every seat)
+//       side?(pos, seat): which team a seat is on, for a game in teams: the search then counts on
+//         team-mates to play for the player thinking, not against them
 //       respond?(game, seat) -> an action or null: what a computer seat off its turn does now (answer
 //         a trade offer, say). The driver plays it after a moment; the search never sees it.
 //     A real-time game plays its computer seats inside its own rules (newGame sees their `ai`) and gives

@@ -5,9 +5,9 @@
 // cue swings round the white with your finger (a tap points it there); the wheel, the mouse's wheel and
 // the arrow keys turn it by a hair. Then pull the cue back, in the power bar or by the cue itself, and
 // let go. The small white ball opens a big one to choose where the tip hits it, and with ball in hand
-// you drag the white. The table lies along a wide stage and stands up, head end nearest, on a tall one.
+// you drag the white. Where a shot must name its pocket, a tap on the pocket does. The table lies along a wide stage and stands up, head end nearest, on a tall one.
 import { start, step, firstBall, toCushion, geometry, DT } from "./physics.js";
-import { VARIANTS, tableOf, canPlace, onBalls, tray, clock, STRIKE_MS, RATE } from "./rules.js";
+import { tableOf, canPlace, onBalls, targetOf, mustCall, sideOf, membersOf, tray, clock, STRIKE_MS, RATE } from "./rules.js";
 import { table, paint, shine, ball, stick, UPRIGHT } from "./art.js";
 import { power, wheel, tip, onDrag, svgEl, clamp, LEAST } from "./controls.js";
 import { SOUNDS, loudness } from "./sounds.js";
@@ -33,11 +33,12 @@ let ctx, G, T, variant, tall, nodes = new Map(), anim = null;
 let hinted = null;             // {a, n}: a shot the review suggests, for the table after shot n
 let lastAim = null;           // {n}: the shot last lined up in front of everyone here
 // What I'm lining up, and what another shooter is (remote).
-let aim, pull, side, spin, cueAt, auto, remote, waiting, drag, sent = 0, sending = 0;
+let aim, pull, side, spin, called, cueAt, auto, remote, waiting, drag, sent = 0, sending = 0;
 
 const me = () => G && !G.done && ctx.mine.includes(G.turn) && !G.players[G.turn].computer;
 const myShot = () => me() && !anim && !waiting;
 const white = () => cueAt || G.balls.find(b => b.id === 0);
+const calling = () => me() && mustCall(G);
 const nth = g => g.last ? g.last.n : 0;
 const round = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
 const unit = (x, y) => { const d = Math.hypot(x, y); return d > 1e-6 ? { dx: x / d, dy: y / d } : null; };
@@ -97,7 +98,7 @@ export const view = {
     if (!G || seat !== G.turn || ctx.mine.includes(seat) || !data || ![data.dx, data.dy, data.power, data.side, data.spin].every(Number.isFinite)) return;
     const a = unit(data.dx, data.dy), at = data.at;
     if (!a) return;
-    remote = { ...a, power: clamp(data.power, 0, 1), side: clamp(data.side, -1, 1), spin: clamp(data.spin, -1, 1), at: at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: at.x, y: at.y } : null };
+    remote = { ...a, power: clamp(data.power, 0, 1), side: clamp(data.side, -1, 1), spin: clamp(data.spin, -1, 1), at: at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: at.x, y: at.y } : null, call: data.call };
     draw();
   },
 };
@@ -123,7 +124,7 @@ function build() {
 
 // Forgets the last shot's aim; the next one starts pointed at the nearest ball to go for.
 function reset() {
-  aim = null; pull = 0; side = 0; spin = 0; auto = true; remote = null; waiting = null; drag = null;
+  aim = null; pull = 0; side = 0; spin = 0; called = null; auto = true; remote = null; waiting = null; drag = null;
   cueAt = G.inHand ? placeFor(G) : null;
   padEl.classList.remove("open");
 }
@@ -193,7 +194,7 @@ function replay(prev, last) {
   settle(last.before);
   // Nobody saw a computer (or a player just arrived) line it up: show the cue being drawn back.
   const seen = lastAim && lastAim.n === last.n - 1;
-  anim = { sim: start(T, last.before, last.shot, []), prev, shot: last.shot, from: last.before.find(b => b.id === 0),
+  anim = { sim: start(T, last.before, last.shot, []), prev, shot: last.shot, call: last.call, from: last.before.find(b => b.id === 0),
     t0: performance.now() + (seen ? 0 : WIND_MS), struck: false, heard: 0, fell: 0, falling: [] };
   if (!raf) raf = requestAnimationFrame(frame);
 }
@@ -301,7 +302,7 @@ function turn(deg) {
 }
 function aimed() { tell(); draw(); }
 
-const TAP = 1.6, NEAR = 3.2;               // in balls: a finger that hasn't moved, and one on the white or the cue
+const TAP = 1.6, NEAR = 3.2, CALL = 5;     // in balls: a finger that hasn't moved, one on the white or the cue, and on a pocket
 function down(p) {
   if (!myShot()) return false;
   svg.focus({ preventScroll: true });
@@ -331,12 +332,16 @@ function up(p) {
   drag = null;
   if (!was || !myShot()) return;
   if (was.how === "pull") return p ? strike() : relax();
-  if (p && was.how !== "place" && !was.moved) {
+  const k = p && !was.moved && calling() ? pocketAt(p) : -1;
+  if (k >= 0) called = k;
+  else if (p && was.how !== "place" && !was.moved) {
     const w = white(), a = unit(p.x - w.x, p.y - w.y);
     if (a) { aim = a; auto = false; }
   }
   aimed();
 }
+
+const pocketAt = p => geometry(T).pockets.findIndex(o => Math.hypot(o.x - p.x, o.y - p.y) < T.R * CALL);
 
 // The white to (x, y), or as far toward it as it may go.
 function place(x, y) {
@@ -352,6 +357,7 @@ function place(x, y) {
 
 const KEYS = { ArrowLeft: e => turn(e.shiftKey ? -.05 : -.5), ArrowRight: e => turn(e.shiftKey ? .05 : .5),
   ArrowUp: () => { pull = clamp(pull + .05, 0, 1); aimed(); }, ArrowDown: () => { pull = clamp(pull - .05, 0, 1); aimed(); },
+  c: () => { if (calling()) { called = ((called ?? -1) + 1) % 6; aimed(); } },
   Enter: () => strike(), Escape: () => relax() };
 function key(e) {
   if (!KEYS[e.key] || !myShot()) return;
@@ -361,9 +367,10 @@ function key(e) {
 
 function relax() { pull = 0; aimed(); }
 function strike() {
-  if (!myShot() || pull < LEAST) return relax();
+  if (!myShot() || pull < LEAST || calling() && called === null) return relax();
   const a = { t: "shot", dx: round(aim.dx, 6), dy: round(aim.dy, 6), power: round(pull, 3), spin, side };
   if (G.inHand) a.at = { x: round(cueAt.x, 3), y: round(cueAt.y, 3) };
+  if (calling()) a.call = called;
   // Rounding may push the white a hair into a ball: then the exact place will do.
   if (a.at && !canPlace(G, a.at.x, a.at.y)) a.at = { ...cueAt };
   const w = waiting = {};
@@ -379,7 +386,7 @@ function tell() {
   sending = setTimeout(() => {
     sending = 0; sent = performance.now();
     if (!aim || !myShot()) return;
-    ctx.live({ dx: round(aim.dx, 5), dy: round(aim.dy, 5), power: round(pull, 2), side, spin, at: cueAt && { x: round(cueAt.x, 1), y: round(cueAt.y, 1) } });
+    ctx.live({ dx: round(aim.dx, 5), dy: round(aim.dy, 5), power: round(pull, 2), side, spin, ...(calling() && { call: called }), at: cueAt && { x: round(cueAt.x, 1), y: round(cueAt.y, 1) } });
   }, Math.max(0, sent + SEND_MS - performance.now()));
 }
 
@@ -393,21 +400,25 @@ function draw() {
   msgEl.textContent = anim ? "" : message();
   if (mine && !aim) aim = firstAim();
   const idea = !mine && !anim && hinted && hinted.n === nth(G) ? hinted.a : null;
-  const a = mine ? { ...aim, power: pull, side, spin } : anim ? null : idea || remote, w = !anim && (!mine && a && a.at || white());
+  const a = mine ? { ...aim, power: pull, side, spin, call: called } : anim ? null : idea || remote, w = !anim && (!mine && a && a.at || white());
   powerBar.set(a ? a.power : 0);
   spinDot.set(a ? a.side : 0, a ? a.spin : 0);
   spinPad.set(side, spin);
-  if (anim) { guideEl.innerHTML = ""; return; }
+  if (anim) { guideEl.innerHTML = rings(anim.call, false); return; }
   if (G.inHand && w) put(node(0), w.x, w.y);
   if (!a || !w || G.done) { guideEl.innerHTML = ""; cueEl.style.display = "none"; return; }
   lastAim = { n: nth(G) };
-  guideEl.innerHTML = (G.inHand ? `<circle cx="${w.x}" cy="${w.y}" r="${T.R * 1.7}" class="pl-hand"/>` : "") + guide(w, a, !!idea);
+  guideEl.innerHTML = (G.inHand ? `<circle cx="${w.x}" cy="${w.y}" r="${T.R * 1.7}" class="pl-hand"/>` : "") + (mustCall(G) ? rings(a.call, mine) : "") + guide(w, a, !!idea);
   cue(w, a, a.power, 1);
 }
 
 // Where the white goes until it first touches something. On a ball: a ghost of the white there, which
 // way that ball leaves (the fuller the hit, the longer; `far`: all the way) and which way a stunned white does.
+// The aim assist setting stops short of that: no lines past the first touch, or none at all. A shot the
+// review suggests (`far`) is always drawn whole.
 function guide(w, a, far) {
+  const assist = far ? "full" : G.aim || "full";
+  if (assist === "off") return "";
   const R = T.R, others = G.balls.filter(b => b.id !== 0), hit = firstBall(T, others, w.x, w.y, a.dx, a.dy);
   const len = hit ? hit.t : toCushion(T, w.x, w.y, a.dx, a.dy), gx = w.x + a.dx * len, gy = w.y + a.dy * len;
   const line = (x, y, ux, uy, from, to) => to > from ? `<path d="M${f(x + ux * from)} ${f(y + uy * from)}L${f(x + ux * to)} ${f(y + uy * to)}"/>` : "";
@@ -416,26 +427,41 @@ function guide(w, a, far) {
   const b = others.find(o => o.id === hit.id), nx = (b.x - gx) / (2 * R), ny = (b.y - gy) / (2 * R), full = nx * a.dx + ny * a.dy;
   // The wrong ball: a cross, and no help.
   if (!onBalls(G, G.turn).includes(hit.id)) { const c = R * .55; return s + `<path class="bad" d="M${f(gx - c)} ${f(gy - c)}l${2 * c} ${2 * c}m0 ${-2 * c}l${-2 * c} ${2 * c}"/>`; }
+  if (assist === "first") return s;
   s += line(b.x, b.y, nx, ny, R, far ? toCushion(T, b.x, b.y, nx, ny) : R + GUIDE * full);
   const u = unit(a.dx - nx * full, a.dy - ny * full);
   return u ? s + line(gx, gy, u.dx, u.dy, R, R + GUIDE * Math.hypot(a.dx - nx * full, a.dy - ny * full)) : s;
 }
 const f = v => v.toFixed(2);
+// A ring round the pocket called; while `asking` for one, a faint ring round each of them.
+const rings = (call, asking) => geometry(T).pockets.map((p, k) => k === call || asking && call == null
+  ? `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(T.R * 2.3)}" class="pl-call${k === call ? " on" : ""}"/>` : "").join("");
 
 // ---- Round the table --------------------------------------------------------------------------------
 
-// Each player's balls by their name. While a shot plays, as it was before, less what has dropped so far.
+// Each side's balls by its name; a team's has its players too, whoever shoots next first. While a shot plays, as it was before, less what has dropped so far.
 function trays() {
   const g = anim ? { ...anim.prev, balls: anim.prev.balls.filter(b => !anim.sim.potted.some(p => p.id === b.id)) } : G;
-  traysEl.innerHTML = g.players.map((p, i) => `<div class="pl-tray${!G.done && i === G.turn && !anim ? " on" : ""}"><b></b><span>${tray(g, i).map(b =>
-    `<svg viewBox="-12 -12 24 24" class="${b.done ? "done" : ""}">${ball(variant, b.id, 11)}</svg>${b.n > 1 ? `<i>×${b.n}</i>` : ""}`).join("")}</span><u><i></i></u></div>`).join("");
-  g.players.forEach((p, i) => { const e = traysEl.children[i]; e.style.setProperty("--who", p.color || "var(--accent)"); e.firstChild.textContent = who(p.name); });
+  const at = sideOf(G, G.turn), sides = [0, 1].map(k => {
+    if (!G.sides) return { p: G.players[k], name: who(G.players[k].name) };
+    const list = membersOf(G, k), next = Math.max(0, list.indexOf(k === at ? G.turn : G.up[k])), queue = [...list.slice(next), ...list.slice(0, next)];
+    return { p: G.players[queue[0]] || {}, name: t("Team {n}", { n: k + 1 }), queue };
+  });
+  traysEl.classList.toggle("teams", !!G.sides);
+  traysEl.innerHTML = sides.map((_, i) => `<div class="pl-tray${!G.done && i === at && !anim ? " on" : ""}"><b></b><span>${tray(g, i).map(b =>
+    `<svg viewBox="-12 -12 24 24" class="${b.done ? "done" : ""}">${ball(variant, b.id, 11)}</svg>${b.n > 1 ? `<i>×${b.n}</i>` : ""}`).join("")}</span>${G.sides ? "<em></em>" : ""}<u><i></i></u></div>`).join("");
+  sides.forEach(({ p, name, queue }, i) => {
+    const e = traysEl.children[i];
+    e.style.setProperty("--who", p.color || "var(--accent)");
+    e.firstChild.textContent = name;
+    if (queue) e.querySelector("em").replaceChildren(...queue.map(j => el("span", null, who(G.players[j].name))));
+  });
   tickClock();
 }
 function tickClock() {
   if (!G) return;
   [...traysEl.children].forEach((e, i) => {
-    const ms = anim ? null : clock(G, i, ctx.now()), bar = e.lastChild;
+    const ms = anim || i !== sideOf(G, G.turn) ? null : clock(G, G.turn, ctx.now()), bar = e.lastChild;
     bar.classList.toggle("low", ms !== null && ms < LOW_MS);
     bar.firstChild.style.width = ms === null ? "0" : `${(ms / G.limit * 100).toFixed(1)}%`;
   });
@@ -445,7 +471,8 @@ const HAND = { table: () => t("ball in hand"), D: () => t("ball in hand in the D
 function message() {
   const last = G.last && tr(G.last.text) || "";
   if (G.done) return last;
-  const target = VARIANTS[G.variant].target(G, G.turn), name = G.players[G.turn].name;
+  const target = targetOf(G), name = G.players[G.turn].name;
   const shot = ctx.you(G.turn) ? t("Your shot: {target}", { target }) : t("{name}'s shot: {target}", { name, target });
-  return `${last} ${shot}${G.inHand ? " · " + HAND[G.inHand]() : ""}.`.trim();
+  const call = calling() && called === null ? " " + t("Tap the pocket you're calling.") : "";
+  return `${last} ${shot}${G.inHand ? " · " + HAND[G.inHand]() : ""}.${call}`.trim();
 }
