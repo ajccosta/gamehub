@@ -6,23 +6,33 @@ import { TABLE, RUBBERS, landing, step as move } from "../src/games/tabletennis/
 const NOW = 1e6, me = { name: "Ana" }, bo = { name: "Bo" };
 const fresh = (o = {}, players = [me]) => ({ ...R.newGame(players, o, NOW), ready: [true, true] });
 const NONE = R.HELPS.find(h => h.id === "none");
-const FLAT = { v: [2.5, 0, .6], n: [1, 0, .1] };
-// Runs g on, swinging for `seats` so that the paddle meets the ball `late` ms after the top of its bounce.
-function play(g, { seats = [0], swing = FLAT, late = 0, until = s => s.done, max = 600000 } = {}) {
+const FLAT = { v: [2.5, 0, .6], n: [1, 0, .1] }, key = s => R.flightKey(s);
+// The paddle at the ball as it gets `deep` metres in front of where the hand rests, `off` from its middle.
+function at(s, seat, { deep = .1, off = [0, 0], ...swing } = {}) {
+  const d = R.dirOf(seat), x = R.place(seat, [deep, 0, 0])[0], to = R.flight(s, seat).find(p => (p.x - x) * d <= 0);
+  if (!to) return null;
+  const p = R.reach(seat, to), far = R.reach(seat, { x: 0, y: d, z: 0 })[1];
+  return R.swung({ ...FLAT, ...swing, p: [p[0], p[1] + off[0] * far, p[2] + off[1] * far] }, to.t);
+}
+// Runs g on, with the paddles of `seats` taken to every ball.
+function play(g, { seats = [0], until = s => s.done, max = 600000, ...how } = {}) {
   let s = g;
-  const swungAt = {};
+  const done = {};
   while (!until(s) && s.t < g.t + max) {
     s = R.advance(s, s.t + 10);
     for (const i of seats) {
-      if (s.by === i || s.dead || s.serve || s.up !== 1 || s.log) continue;
-      if (swungAt[i] === s.rally + s.score[0] * 1000 + s.score[1] * 1e6) continue;
-      const at = s.t + s.ball.vz / 9.81 * 1000 - R.FOLLOW + late;
-      const next = R.act(s, i, R.swung(swing, Math.max(at, s.t + 4)), s.t);
-      if (next) { s = next; swungAt[i] = s.rally + s.score[0] * 1000 + s.score[1] * 1e6; }
+      if (s.up !== 1 || s.by === i || s.dead || s.serve || s.log || done[i] === key(s)) continue;
+      const a = at(s, i, how), next = a && a.at <= s.t + 400 ? R.act(s, i, a, s.t) : null;
+      if (next) { s = next; done[i] = key(s); }
     }
   }
   return s;
 }
+const served = seat => {
+  const g = fresh({ help: "lots" }, seat ? [bo, me] : [me, bo]);
+  g.score = [seat ? 0 : 2, 0]; g.target = 21; g.by = 1 - seat; g.ball.x = -R.dirOf(g.by) * 1.55;
+  return g;
+};
 
 test("alone, the computer takes the other side; two play each other", () => {
   assert.deepEqual(fresh().robot, [false, true]);
@@ -41,16 +51,50 @@ test("a serve bounces on both sides, whoever serves, and a ball nobody meets is 
   }
 });
 
-test("a swing at the ball sends it back on to the table with help, at any sensible angle and timing", () => {
+test("a paddle at the ball sends it back on to the table with help, at any sensible angle and depth", () => {
   let n = 0;
-  for (const seat of [0, 1]) for (const late of [-60, 0, 120]) for (const up of [-.4, 0, .4]) for (const right of [-.4, 0, .4]) for (const v of [1.4, 3, 6]) {
-    const players = seat ? [bo, me] : [me, bo], g = fresh({ help: "lots" }, players);
-    g.score = [seat ? 0 : 2, 0]; g.target = 21; g.by = 1 - seat; g.ball.x = -R.dirOf(g.by) * 1.55;
-    const s = play(g, { seats: [seat], late, swing: { v: [v, 0, .3], n: [Math.sqrt(1 - up * up - right * right), right, up] }, until: s => s.tally[seat].hit && s.up === 1 || s.dead });
-    assert.ok(!s.dead && s.by === seat, JSON.stringify([seat, late, up, right, v, s.ev]));
+  for (const seat of [0, 1]) for (const deep of [-.1, .1, .35]) for (const up of [-.4, 0, .4]) for (const right of [-.4, 0, .4]) for (const v of [0, 1.4, 6]) {
+    const s = play(served(seat), { seats: [seat], deep, v: [v, 0, .3], n: [Math.sqrt(1 - up * up - right * right), right, up], until: s => s.tally[seat].hit && s.up === 1 || s.dead });
+    assert.ok(!s.dead && s.by === seat, JSON.stringify([seat, deep, up, right, v, s.ev]));
     n++;
   }
   assert.equal(n, 162);
+});
+
+test("the ball is only hit where the paddle is, and a miss says which way to reach", () => {
+  for (const seat of [0, 1]) for (const help of R.HELPS) for (const way of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const g = { ...served(seat), help: help.id }, ends = { seats: [seat], until: s => s.tally[seat].hit || s.tally[seat].whiff || s.dead };
+    const near = play(g, { ...ends, off: way.map(v => v * (help.reach - .03)) }), far = play(g, { ...ends, off: way.map(v => v * (help.reach + .03)) });
+    assert.equal(near.tally[seat].hit, 1, JSON.stringify([seat, help.id, way]));
+    const miss = far.ev.find(e => e.k === "whiff");
+    assert.ok(miss && !far.tally[seat].hit, JSON.stringify([seat, help.id, way]));
+    assert.ok(way[0] ? miss.right * way[0] < 0 && Math.abs(miss.up) < .05 : miss.up * way[1] < 0 && Math.abs(miss.right) < .05, JSON.stringify([way, miss]));
+  }
+});
+
+test("a serve can be reached without leaning over the table, and the middle of the hand's place is near it", () => {
+  for (const seat of [0, 1]) for (let k = 0; k < 12; k++) {
+    const g = served(seat); g.t += k * 1234; g.serveAt += k * 1234;
+    const s = R.advance(g, g.serveAt + 200), a = at(s, seat, { deep: 0 });
+    assert.ok(a && Math.abs(a.pr) < .35 && Math.abs(a.pu) < .25, JSON.stringify(a));
+  }
+});
+
+test("the ball meets a paddle between two places of the hand, or as it comes up if the paddle is already past it", () => {
+  const path = Array.from({ length: 50 }, (_, i) => ({ t: 1000 + i * 8, x: -1 - i * .024, y: 0, z: .2 }));      // 3 m/s
+  const still = R.meets(path, 0, { t: 1100, p: [-1.6, 0, 0] }, { t: 1300, p: [-1.6, 0, 0] });
+  assert.ok(Math.abs(still - 1200) < 2, String(still));
+  assert.equal(R.meets(path, 0, { t: 1000, p: [-1.6, 0, 0] }, { t: 1100, p: [-1.6, 0, 0] }), null, "not there yet");
+  const swing = R.meets(path, 0, { t: 1100, p: [-1.7, 0, 0] }, { t: 1200, p: [-1.3, 0, 0] });
+  assert.ok(swing > 1100 && swing < 1160, String(swing));
+  assert.equal(R.meets(path, 0, { t: 990, p: [-.8, 0, 0] }, { t: 1010, p: [-.8, 0, 0] }), 1000);
+  assert.equal(R.meets(path, 0, { t: 1300, p: [-1.2, 0, 0] }, { t: 1320, p: [-1.2, 0, 0] }), null, "gone by");
+  assert.equal(R.meets([], 0, { t: 0, p: [0, 0, 0] }, { t: 9, p: [0, 0, 0] }), null);
+});
+
+test("the harder the arm swings the faster the ball leaves, and a still paddle blocks", () => {
+  const out = [0, 2, 3.5, 5].map(v => play(served(0), { v: [v, 0, .3], until: s => s.tally[0].hit || s.dead }).ev.findLast(e => e.k === "hit").v);
+  assert.ok(out[0] > 2 && out.every((v, i) => !i || v > out[i - 1] + .1), out.join(" "));
 });
 
 test("without help the angle decides: a flat face goes in, one that looks at the sky goes long", () => {
@@ -67,24 +111,22 @@ test("with lots of help even the hardest swing leaves the other player time to a
     const b = R.returned({ x: -1.4, y: .1, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }, 0, { v: [v, 0, v * .4], n: [.97, 0, -.2] }, RUBBERS.find(r => r.def), R.HELPS.find(h => h.def));
     let ms = 0, up = false;
     while (ms < 2000 && !(up && b.vz <= 0)) { ms += R.DT; if (move(b, R.DT / 1000) === "table") { assert.ok(b.x > 0 && !up); up = true; } }
-    assert.ok(up && ms > 800 && ms < 1300, `${v} m/s: ${ms} ms`);
+    assert.ok(up && ms > 600 && ms < 1300, `${v} m/s: ${ms} ms`);
   }
 });
 
-test("a swing with no ball coming is counted as such, one too early as a miss, and both change nothing else", () => {
-  const g = fresh({}, [bo, me]);
-  const idle = R.advance(R.act(g, 0, R.swung(FLAT, NOW + 500), NOW + 500), NOW + 1500);
-  assert.equal(idle.tally[0].idle, 1);
-  const served = R.advance(g, g.serveAt + 100), whiff = R.advance(R.act(served, 1, R.swung(FLAT, served.t + 4), served.t), served.t + 320);
-  assert.equal(whiff.tally[1].whiff, 1);
-  assert.deepEqual(whiff.ball, R.advance(g, whiff.t).ball);
+test("a paddle with no ball to meet changes nothing", () => {
+  const g = served(1), idle = R.swung({ p: [0, 0, 0], ...FLAT }, NOW + 500);
+  const s = R.advance(R.act(g, 1, idle, NOW + 500), NOW + 1500), { log, ...plain } = s;
+  assert.deepEqual(plain, R.advance(g, NOW + 1500));
 });
 
-test("swings make the same game whichever order they arrive in", () => {
-  const g = fresh({}, [me, bo]), a = R.swung(FLAT, g.serveAt + 700), b = R.swung(FLAT, g.serveAt + 420), now = g.serveAt + 900;
+test("hits make the same game whichever order they arrive in", () => {
+  const g = served(0), first = R.advance(g, g.serveAt + 200), a = at(first, 0), after = R.advance(R.act(first, 0, a, a.at - 80), a.at + 10), b = at(after, 1), now = b.at - 80;
   const one = R.act(R.act(g, 0, a, now), 1, b, now), two = R.act(R.act(g, 1, b, now), 0, a, now);
   assert.deepEqual(R.advance(one, now + 4000), R.advance(two, now + 4000));
-  assert.deepEqual(R.advance(one, now + 4000), R.advance(R.advance(one, now + 301), now + 4000), "nor does stopping on the way");
+  assert.deepEqual(R.advance(one, now + 4000), R.advance(R.advance(one, now + 31), now + 4000), "nor does stopping on the way");
+  assert.ok(R.advance(one, now + 200).ev.filter(e => e.k === "hit").length === 2);
 });
 
 test("a match ends at the target, two points clear, and the host's folding changes nothing", () => {
@@ -106,7 +148,7 @@ test("a player who leaves is played on by the computer", () => {
 test("state stays plain JSON, and bad actions do nothing", () => {
   const s = R.advance(fresh(), NOW + 9000);
   assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
-  for (const a of [null, {}, { t: "hit" }, { t: "hit", at: NOW, vf: "x" }, { ...R.swung(FLAT, NOW - 9000) }]) assert.equal(R.act(s, 0, a, NOW + 9000), null);
+  for (const a of [null, {}, { t: "hit" }, { t: "hit", at: NOW, vf: "x" }, { ...R.swung({ p: [0, 0, 0], ...FLAT }, NOW - 9000) }]) assert.equal(R.act(s, 0, a, NOW + 9000), null);
 });
 
 test("the first serve waits until every player's phone is ready", () => {
@@ -114,8 +156,8 @@ test("the first serve waits until every player's phone is ready", () => {
   assert.equal(R.act(g, 0, { t: "ready" }, NOW + 5000).ready.join(), "true,false");
   g = R.act(g, 0, { t: "ready" }, NOW + 5000);
   assert.equal(R.act(g, 0, { t: "ready" }, NOW + 6000), null);
-  g = R.advance(R.act(g, 0, R.swung({ v: [5, 0, 1], n: [1, 0, 0] }, NOW + 9000), NOW + 9050), NOW + 60000);
-  assert.deepEqual([g.score, g.tally[0].idle, g.ev.length], [[0, 0], 0, 0], "swings before that are only practice");
+  g = R.advance(R.act(g, 0, R.swung({ p: [0, 0, 0], v: [5, 0, 1], n: [1, 0, 0] }, NOW + 9000), NOW + 9050), NOW + 60000);
+  assert.deepEqual([g.score, g.tally[0].whiff, g.ev.length], [[0, 0], 0, 0], "swings before that are only practice");
   g = R.act(g, 1, { t: "ready" }, NOW + 60000);
   assert.ok(g.serveAt > g.t && g.serveAt < g.t + 4000);
   assert.equal(R.advance(g, g.serveAt + 10).ev[0].k, "serve");

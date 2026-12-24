@@ -1,11 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Reader, Facing, matrix, column } from "../src/games/tabletennis/sensors.js";
-import { replay } from "../src/games/tabletennis/swing.js";
-import { readings, angles, STROKES } from "../src/games/tabletennis/simulate.js";
+import { replay } from "../src/games/tabletennis/hand.js";
+import { readings, motionOf, angles } from "../src/games/tabletennis/simulate.js";
 
 const S = { Reader, Facing };
-const run = (strokes, o, tune) => replay({ readings: readings(strokes, o) }, S, tune);
+const size = v => Math.hypot(...v), nearest = (path, t) => path.reduce((a, h) => Math.abs(h.t - t) < Math.abs(a.t - t) ? h : a);
+// The hand as followed and as it was at `t`, for strokes on a made-up phone.
+function follow(strokes, o, t) {
+  const { readings, truth } = motionOf(strokes, o), out = replay({ readings }, S);
+  return { ...out, is: nearest(out.path, t), was: truth.reduce((a, r) => Math.abs(r[0] - t) < Math.abs(a[0] - t) ? r : a).slice(1), fast: out.path.reduce((a, h) => h.v[0] > a[0] ? h.v : a, [0, 0, 0]) };
+}
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ""}: ${a} should be ${b} ± ${by}`);
 
 test("the angles and the matrix undo each other", () => {
@@ -15,35 +20,50 @@ test("the angles and the matrix undo each other", () => {
   }
 });
 
-test("a phone held still never swings, however noisy", () => {
-  assert.equal(run([], { until: 20000, noise: .5 }).swings.length, 0);
-});
-
-for (const stroke of Object.keys(STROKES)) test(`a ${stroke} is one swing, at its fastest, whichever phone and way it faces`, () => {
-  for (const phone of [{}, { ios: true }, { old: true }, { ios: true, old: true }, { rate: 100 }, { noise: .4 }]) for (const heading of [0, 75, 200]) {
-    const { swings } = run([{ at: 1500, stroke }], { ...phone, heading }), what = JSON.stringify({ stroke, phone, heading, swings: swings.map(s => [s.at, s.v]) });
-    assert.equal(swings.length, 1, what);
-    near(swings[0].at, 1500, 45, "when " + what);
-    assert.ok(swings[0].found - swings[0].at < 80, "found late " + what);
-    assert.ok(swings[0].v[0] > 1.3 && Math.abs(swings[0].v[1]) < .5, "towards the table " + what);
+test("a hand held still stays put, however noisy or wrong about the floor the phone is", () => {
+  for (const o of [{}, { noise: .3 }, { tilt: 3 }, { tilt: 2, noise: .2, ios: true }]) {
+    const { path } = replay({ readings: readings([], { until: 15000, ...o }) }, S), far = Math.max(...path.map(h => size(h.p)));
+    assert.ok(far < .1, `${JSON.stringify(o)}: ${far} m`);
   }
 });
 
-test("a harder swing reads as faster, a topspin rises and a push faces up", () => {
-  const one = s => run([{ at: 1500, ...s }]).swings[0];
-  const [drive, smash, topspin, push] = ["drive", "smash", "topspin", "push"].map(stroke => one({ stroke }));
-  assert.ok(smash.v[0] > drive.v[0] * 1.3, `${smash.v} ${drive.v}`);
-  assert.ok(topspin.v[2] > 1 && topspin.n[2] < -.3, `${topspin.v} ${topspin.n}`);
-  assert.ok(push.n[2] > .3, `${push.n}`);
-  assert.ok(one({ stroke: "drive", turned: 25 }).n[1] > .3, "turned to the right");
+test("the paddle goes where the hand goes: aside, up and down, whichever phone and way it faces", () => {
+  for (const phone of [{}, { ios: true }, { old: true }, { ios: true, old: true }, { rate: 100 }, { noise: .2, tilt: 2 }]) for (const heading of [0, 75, 200]) for (const [side, up] of [[.4, 0], [-.4, .2], [0, -.2], [.2, .3]]) {
+    const { is, was } = follow([{ at: 2500, stroke: "drive", side, up }], { until: 4000, heading, ...phone }, 2500), what = JSON.stringify({ phone, heading, side, up, is: is.p, was });
+    assert.ok(Math.hypot(is.p[1] - was[1], is.p[2] - was[2]) < .12, what);
+    near(is.p[0], was[0], .15, "forward " + what);
+  }
 });
 
-test("drawing back slowly, and carrying the phone about, are not swings", () => {
-  assert.equal(run([{ at: 1500, back: .3, through: .1, time: .9, sweep: 10, rise: 0 }]).swings.length, 0);
+test("only the arm gives speed: a flick of the wrist has little, a smash more than a drive", () => {
+  const of = stroke => follow([{ at: 2000, stroke }], {}, 2000).fast[0];
+  const [flick, block, drive, smash] = ["flick", "block", "drive", "smash"].map(of);
+  assert.ok(flick < 1.2 && block < .5, `${flick} ${block}`);
+  assert.ok(drive > flick * 2.5 && smash > drive * 1.3, `${flick} ${drive} ${smash}`);
 });
 
-test("two swings a second apart are both found", () => {
-  assert.equal(run([{ at: 1200 }, { at: 2300 }], { until: 4000 }).swings.length, 2);
+test("a topspin rises, a push faces up, and a turned face looks aside", () => {
+  const at = s => follow([{ at: 2000, ...s }], {}, 2000).is;
+  const topspin = at({ stroke: "topspin" }), push = at({ stroke: "push" });
+  assert.ok(topspin.v[2] > 1 && topspin.n[2] < -.3, JSON.stringify(topspin));
+  assert.ok(push.n[2] > .3, JSON.stringify(push));
+  assert.ok(at({ stroke: "drive", turned: 25 }).n[1] > .3);
+});
+
+// Half of the strokes are met within `half` metres of where the hand really is, and every one within `all`.
+const RALLIES = {
+  "with a rest between strokes": { every: 1600, half: .13, all: .25 },
+  "with hardly a rest": { every: 1300, half: .2, all: .3 },
+  "with a hand that sways as it waits": { every: 1700, sway: .08, half: .15, all: .3 },
+  "without any rest": { every: 1100, sway: .03, half: .3, all: .6 },
+};
+for (const [name, { every, sway = 0, half, all }] of Object.entries(RALLIES)) test(`after many strokes the hand is still about where it is, ${name}`, () => {
+  const strokes = Array.from({ length: 30 }, (_, i) => ({ at: 2000 + i * every, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] }));
+  for (const tilt of [0, 2]) {
+    const { readings, truth } = motionOf(strokes, { until: 2000 + 30 * every, tilt, sway, noise: .15 }), { path } = replay({ readings }, S);
+    const off = strokes.map(s => { const a = nearest(path, s.at), b = truth.reduce((x, r) => Math.abs(r[0] - s.at) < Math.abs(x[0] - s.at) ? r : x); return Math.hypot(a.p[1] - b[2], a.p[2] - b[3]); }).sort((x, y) => x - y);
+    assert.ok(off[15] < half && off[29] < all, `tilt ${tilt}: ${off.map(v => v.toFixed(2))}`);
+  }
 });
 
 test("the reader works out the gyroscope's axes and gravity's sign", () => {

@@ -1,8 +1,9 @@
 // The big screen: the table from behind the player's end, or from behind both when two phones play, each
 // in its own half of the screen. It runs the game on from the last state to the host's clock and takes the
-// swings in as they are heard; a ball that turns out to be elsewhere glides there. It also keeps the
-// numbers this prototype is for: how fast the sensors speak and how long a swing takes to show.
-import { net, stepTo, FOLLOW, DT, dirOf, toTable, server, waiting } from "./rules.js";
+// swings in as they are heard; a ball that turns out to be elsewhere glides there. A player's paddle is
+// where their hand was FOLLOW ago, in the picture as in the rules. It also keeps the numbers this prototype
+// is for: how fast the sensors speak and how long a hit takes to show.
+import { net, flight, flightKey, place, helpOf, FOLLOW, dirOf, toTable, server, waiting } from "./rules.js";
 import { TABLE, BALL, cross, unit } from "./physics.js";
 import { COLORS, PADDLE } from "./art.js";
 import { SOUNDS } from "./sounds.js";
@@ -15,7 +16,8 @@ import * as sound from "../../sound.js";
 
 const { t } = scope("tabletennis");
 const MAX_FRAME = 50, CM = 100, HALF = TABLE.L / 2, SIDE = TABLE.W / 2, FLOOR = -TABLE.H;
-const TRAIL_MS = 130, RING_MS = 620, WIND = 170, KEPT = 20, WORD_MS = 1300;
+const TRAIL_MS = 130, RING_MS = 620, RING = .09, WIND = 170, KEPT = 20, WORD_MS = 1300;
+const PULL_MS = 140;      // a paddle within reach of the ball glides on to it in this long before they meet
 const REST = { n: [1, 0, 0], u: [0, 0, 1] };                    // held upright, looking ahead
 const ROBOT = { n: [1, 0, 0], u: [0, .75, .66] };
 const WHY = { net: () => t("Net"), out: () => t("Out"), missed: () => t("Missed") };
@@ -24,17 +26,14 @@ const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const usual = l => l.length < 3 ? 0 : [...l].sort((a, b) => a - b)[l.length - 3];      // the worst but two
 const median = l => l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0;
 
-// Where and when the ball now coming to `seat` is best met: the top of its bounce there. null if it won't be.
-function meeting(s, seat) {
-  if (s.dead || s.by === seat) return null;
-  const a = JSON.parse(JSON.stringify(s));
-  a.robot = [false, false]; a.sw = [null, null];
-  for (let i = 0; i < 260; i++) {
-    stepTo(a, a.t + 4 * DT);
-    if (a.dead) return null;
-    if (a.up === 1 && a.ball.vz <= 0) return { at: a.t, p: [a.ball.x, a.ball.y, a.ball.z] };
-  }
-  return null;
+// A hand between two of the places the phone sent, along the curve its speeds make.
+function between(live, at) {
+  const i = live.findIndex(o => o.at >= at);
+  if (i < 1) return live[i < 0 ? live.length - 1 : 0];
+  const a = live[i - 1], b = live[i], T = (b.at - a.at) / 1000, k = (at - a.at) / (b.at - a.at), q = 1 - k;
+  if (T > .2) return b;
+  const p = a.p.map((v, j) => q * q * (1 + 2 * k) * v + k * q * q * T * a.v[j] + k * k * (3 - 2 * k) * b.p[j] - k * k * q * T * b.v[j]);
+  return { p, n: mix(a.n, b.n, k), u: mix(a.u, b.u, k) };
 }
 
 export function makeTable(stage) {
@@ -44,7 +43,7 @@ export function makeTable(stage) {
   const pen = canvas.getContext("2d"), slip = new Fade(120);
   let height = 0;                       // what is left (m) of a jump up or down, beside slip's x and y
   let G, ctx, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
-  const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: null, swing: null }));
+  const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: [], swing: null, pull: [0, 0] }));
   const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), heard: new Map(), sent: [], held: [], shown: [], off: [] }));
   sound.ready();
 
@@ -60,7 +59,7 @@ export function makeTable(stage) {
   // A swing's time to the screen ends with the first frame that has it, which the display then still has to show.
   function measure(s, now) {
     for (const seat of [0, 1]) {
-      const m = measured[seat], sw = s.sw[seat], from = [sw && sw.at, ...s.ev.filter(e => e.seat === seat && e.sw).map(e => e.sw)];
+      const m = measured[seat], from = s.ev.filter(e => e.seat === seat && e.sw).map(e => e.sw);
       for (const at of from) if (at && !m.seen.has(at)) { m.seen.add(at); if (now - at < 2000) {
         m.shown = [...m.shown, now - at].slice(-KEPT);
         if (m.heard.has(at)) { const [when, find] = m.heard.get(at); m.sent = [...m.sent, when - at - find].slice(-KEPT); m.held = [...m.held, now - when].slice(-KEPT); m.heard.clear(); }
@@ -70,13 +69,13 @@ export function makeTable(stage) {
   }
   function tell(s) {
     const rows = [0, 1].filter(i => !s.robot[i]).map(i => {
-      const m = measured[i], y = s.tally[i], off = median(m.off);
+      const m = measured[i], y = s.tally[i], off = m.off.length ? median(m.off) : "–";
       return [who(s.players[i].name),
         t("{n} readings a second", { n: m.rate || "–" }),
-        m.shown.length ? t("Swing to screen: {ms} ms, at worst {worst}", { ms: Math.round(median(m.shown)), worst: Math.round(Math.max(...m.shown)) }) : t("Swing to screen: –"),
+        m.shown.length ? t("Hand to screen: {ms} ms, at worst {worst}", { ms: Math.round(median(m.shown)), worst: Math.round(Math.max(...m.shown)) }) : t("Hand to screen: –"),
         t("finding {a} + sending {b} + showing {c}", { a: m.find || "–", b: m.sent.length ? Math.round(median(m.sent)) : "–", c: m.held.length ? Math.round(median(m.held)) : "–" }),
-        t("Timing: {ms} ms", { ms: (off > 0 ? "+" : "") + off }),
-        t("{hit} hit, {whiff} missed the ball, {none} never came, {idle} with no ball", y)];
+        t("Off centre: {cm} cm", { cm: off }),
+        t("{hit} hit, {whiff} out of reach, {none} never met", y)];
     });
     const text = JSON.stringify(rows);
     if (numbers.dataset.said === text) return;
@@ -91,33 +90,50 @@ export function makeTable(stage) {
       heardAt = e.at;
       const make = SOUNDS[e.k];
       if (make) sound.play(make, e.k === "hit" ? Math.min(1, e.v / 12) : .6);
-      if (e.k === "hit") hands[e.seat].swing = { at: e.sw ? e.sw + FOLLOW : e.at, dir: hands[e.seat].dir };
+      if (e.k === "hit") hands[e.seat].swing = { at: e.at, dir: hands[e.seat].dir };
     }
     const point = s.ev.findLast(e => e.k === "point"), fresh = point && now - point.at < WORD_MS;
     word.textContent = waiting(s) ? t("Waiting for {name}'s phone", { name: who(s.players[s.ready.indexOf(false)].name) }) : fresh ? `${WHY[point.why]()} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}` : "";
   }
 
   // ---- The paddles ----
-  // A phone can't say where it is, so its paddle goes to where the ball will be met, and swings through there.
-  function move(s, seat, ms) {
-    const h = hands[seat], d = dirOf(seat), sw = s.sw[seat], ease = 1 - Math.exp(-ms / 90);
-    const coming = !s.dead && s.by !== seat, key = coming ? s.ev.filter(e => e.k !== "table").map(e => e.at).pop() + s.by * .5 : null;
-    if (!coming) plans[seat] = null;
-    else if (!plans[seat] || plans[seat].key !== key) plans[seat] = { key, to: s.t > s.serveAt ? meeting(s, seat) : null };
-    const to = coming && plans[seat] && plans[seat].to;
-    if (sw) { h.swing = { at: sw.at + FOLLOW, dir: unit(toTable(seat, sw.v)) }; }
-    else if (s.robot[seat] && to) h.swing = { at: to.at, dir: [d, 0, .25] };
+  // The ball coming to a side, worked out once for each time it is hit.
+  function look(s, seat) {
+    const key = flightKey(s), old = plans[seat];
+    return old && old.key === key ? old.path : (plans[seat] = { key, path: flight(s, seat) }).path;
+  }
+  const move = (s, seat, ms) => (s.robot[seat] ? run : carry)(s, seat, ms);
+  // A player's paddle is where they carry it. Just before it meets a ball it can reach, it glides the rest of
+  // the way, so the ball is seen to leave from it.
+  function carry(s, seat, ms) {
+    const h = hands[seat], d = dirOf(seat), now = h.live.length ? between(h.live, s.t) : { p: [0, 0, 0], ...REST };
+    const at = place(seat, now.p), path = look(s, seat), high = path.filter(p => p.z > -.1);
+    // Where they'll meet: no further back than the hand rests, so that drawing back for a swing doesn't take the
+    // ring along; once the ball is past there, where the paddle really is.
+    const meet = x => high.find(p => (p.x - x) * d <= 0), ahead = meet(place(seat, [Math.max(0, now.p[0]), 0, 0])[0]);
+    h.to = s.by === seat ? null : (ahead && ahead.t > s.t ? ahead : meet(at[0])) || high[high.length - 1] || null;
+    h.n = now.n; h.u = now.u;
+    const off = h.to && [h.to.y - at[1], h.to.z - at[2]], left = h.to && h.to.t - s.t;
+    h.near = !!off && Math.hypot(...off) <= helpOf(s.help).reach;
+    if (h.near && left >= 0 && left < PULL_MS) h.pull = off.map(v => v * (1 - left / PULL_MS));
+    else h.pull = h.pull.map(v => v * Math.exp(-ms / 80));
+    h.at = [at[0], at[1] + h.pull[0], at[2] + h.pull[1]];
+  }
+  // The computer's goes to where the ball will be at the top of its bounce, and swings through there.
+  function run(s, seat, ms) {
+    const h = hands[seat], d = dirOf(seat), ease = 1 - Math.exp(-ms / 90), path = s.by === seat ? [] : look(s, seat);
+    const top = path.find((p, i) => i && p.z <= path[i - 1].z), to = top && { at: top.t, p: [top.x, top.y, top.z] };
+    if (to) h.swing = { at: to.at, dir: [d, 0, .25] };
     const swinging = h.swing && Math.abs(s.t - h.swing.at) < WIND;
     if (!swinging || to && s.t < h.swing.at) {
-      const home = to ? [Math.abs(to.p[0]) < .5 ? -d * .5 : to.p[0], s.robot[seat] ? (to.p[1] + s.bot[seat]) / 2 : to.p[1], Math.max(.06, to.p[2])]
+      const home = to ? [Math.abs(to.p[0]) < .5 ? -d * .5 : to.p[0], (to.p[1] + s.bot[seat]) / 2, Math.max(.06, to.p[2])]
         : s.serve && s.by === seat && !s.dead ? [-d * 1.75, d * .25, .25] : [-d * (HALF + .4), d * .2, .12];
-      h.p = mix(h.p, home, s.t + 40 > (h.swing || {}).at && to ? 1 : ease);
+      h.p = mix(h.p, home, to && s.t + 40 > h.swing.at ? 1 : ease);
     }
-    const hold = s.robot[seat] ? ROBOT : h.live || REST;
-    h.n = mix(h.n, hold.n, 1 - Math.exp(-ms / 25)); h.u = mix(h.u, hold.u, 1 - Math.exp(-ms / 25));
+    h.n = mix(h.n, ROBOT.n, 1 - Math.exp(-ms / 25)); h.u = mix(h.u, ROBOT.u, 1 - Math.exp(-ms / 25));
     // Through the ball: back before it, at it on time, on past it, and home.
-    const k = h.swing ? (s.t - h.swing.at) / WIND : 9, reach = k > -1 && k < 2 ? (k < 1 ? Math.sin(k * Math.PI / 2) * .3 * Math.min(1, 2 + 2 * k) : .3 * (2 - k)) : 0, dir = (h.swing && h.swing.dir) || [d, 0, .2];
-    h.at = h.p.map((v, i) => v + dir[i] * reach);
+    const k = h.swing ? (s.t - h.swing.at) / WIND : 9, far = k > -1 && k < 2 ? (k < 1 ? Math.sin(k * Math.PI / 2) * .3 * Math.min(1, 2 + 2 * k) : .3 * (2 - k)) : 0, dir = (h.swing && h.swing.dir) || [d, 0, .2];
+    h.at = h.p.map((v, i) => v + dir[i] * far);
     h.dir = dir;
   }
   function drawPaddle(eye, seat) {
@@ -187,14 +203,17 @@ export function makeTable(stage) {
     pen.strokeStyle = COLORS.line; pen.lineWidth = 3 * line2;
     if (path(eye, [[0, -W * CM, TABLE.NET * CM], [0, W * CM, TABLE.NET * CM]], true)) pen.stroke();
     for (const y of [-W, W]) fill(eye, upright(0, y - .012, y + .012, -.04, TABLE.NET + .01), "post");
-    // The ring closes on the ball when the swing should be fastest.
-    const to = !s.robot[side] && plans[side] && plans[side].to, left = to ? to.at - FOLLOW - s.t : -1;
+    // The ring is where the ball will meet the paddle, shown as soon as that's known: it fills once the paddle can reach it, and
+    // the one round it closes when the hand should be there.
+    const { to, near } = hands[side], left = !s.robot[side] && to ? to.t - FOLLOW - s.t : -1e3;
     if (!under && !beyond) paint();
     drawPaddle(eye, side);
-    if (to && left > -90 && left < RING_MS) {
-      pen.globalAlpha = left > 0 ? .35 + .65 * (1 - left / RING_MS) : 1 + left / 90;
-      spot(eye, to.p, .05, COLORS.line, 2 * line2);
-      if (left > 0) spot(eye, to.p, .05 + .3 * left / RING_MS, COLORS.ball, 3 * line2);
+    if (left > -FOLLOW) {
+      const p = [to.x, to.y, to.z];
+      pen.globalAlpha = left > 0 ? .4 + .6 * Math.max(0, 1 - left / RING_MS) : 1 + left / FOLLOW;
+      if (near) spot(eye, p, RING, "rgba(255,255,255,.3)");
+      spot(eye, p, RING, COLORS.line, (near ? 4 : 2) * line2);
+      if (left > 0 && left < RING_MS) spot(eye, p, RING + .3 * left / RING_MS, COLORS.ball, 3 * line2);
       pen.globalAlpha = 1;
     }
     pen.restore();
@@ -235,15 +254,19 @@ export function makeTable(stage) {
     render(g, c) { ctx = c; if (!G) heardAt = g.t; G = g; line.rebase(g, ctx.now()); if (!raf) raf = requestAnimationFrame(frame); },
     live(seat, data, acts) {
       const ok = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite), m = measured[seat], now = ctx.now();
-      if (ok(data.n) && ok(data.u)) hands[seat].live = { n: data.n, u: data.u };
+      if (Number.isFinite(data.at) && [data.p, data.v, data.n, data.u].every(ok)) {
+        const h = hands[seat], old = h.live[h.live.length - 1];
+        if (!old || data.at > old.at) h.live = [...h.live, { at: data.at, p: data.p, v: data.v, n: data.n, u: data.u }].slice(-12);
+      }
       if (Number.isFinite(data.r)) m.rate = Math.round(data.r);
       if (Number.isFinite(data.f)) m.find = Math.round(data.f);
       if (G && !G.robot[seat]) for (const a of acts) {
         const h = net.hit(seat, a);
-        if (h && !m.seen.has(h.at) && !m.heard.has(h.at)) m.heard.set(h.at, [now, m.find]);
-        // Swings mostly heard after their moment with the ball: show things that much later. One slow
+        const from = h && h.at - FOLLOW;             // when the hand was there
+        if (h && !m.seen.has(from) && !m.heard.has(from)) m.heard.set(from, [now, m.find]);
+        // Hits mostly heard after their moment: show things that much later. One slow
         // message among the last few doesn't count, or a single hiccup would slow the whole game.
-        if (line.add(h, now)) { waits = [...waits, now - h.at - FOLLOW + 10].slice(-8); late = Math.max(0, Math.min(150, usual(waits))); }
+        if (line.add(h, now)) { waits = [...waits, now - h.at + 10].slice(-8); late = Math.max(0, Math.min(150, usual(waits))); }
       }
     },
     close() { G = null; root.remove(); },

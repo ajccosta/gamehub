@@ -1,10 +1,9 @@
-// The phone in a player's hand. It reads its sensors, finds the swings itself and sends each one the moment it's
-// clear, with how the paddle is held some thirty times a second for the table to draw. It runs the game
-// along (shared.js) only to tell its player what came of a swing.
-import { net, swung, stepTo, FOLLOW, dirOf } from "./rules.js";
-import { G as GRAVITY } from "./physics.js";
-import { Reader, Facing, column } from "./sensors.js";
-import { Swings } from "./swing.js";
+// The phone in a player's hand. It reads its sensors, follows the hand with them (hand.js) and runs the
+// game along (shared.js), so it sees for itself when the ball gets to the paddle and sends that at once. Some
+// thirty times a second it also sends where the paddle is, for the table to draw.
+import { net, swung, stepTo, flight, flightKey, meets, place, reach, FOLLOW, dirOf } from "./rules.js";
+import { Reader, Facing } from "./sensors.js";
+import { Hand } from "./hand.js";
 import { pickSource } from "./source.js";
 import { SOUNDS } from "./sounds.js";
 import { paddle as picture } from "./art.js";
@@ -15,10 +14,13 @@ import * as sound from "../../sound.js";
 
 const { t } = scope("tabletennis");
 const SEND_MS = 33, KEEP_MS = 60000, HOLD_MS = 600, OLD_MS = 100, MAX_FRAME = 50;
+const CARRY_MS = 120;     // a swing that was fastest this long before it met the ball still counts as that fast
 
 // Kept from one game to the next, so a phone is allowed and faced to the screen once.
-const hand = { source: null, on: false, reader: new Reader(), facing: new Facing(), swings: null, log: [], heard: null };
-hand.swings = new Swings(hand.facing);
+const hand = { source: null, on: false, reader: new Reader(), facing: new Facing(), log: [], heard: null };
+hand.track = new Hand(hand.facing);
+// The big screen is behind the phone, and the hand in the middle, now.
+const faced = () => { const ok = hand.reader.now && hand.facing.set(hand.reader.now.R); if (ok) hand.track.zero(); return ok; };
 const PROBLEMS = {
   secure: () => t("Browsers only give a page the phone's motion over https, and this page isn't."),
   denied: () => t("This page may not read the phone's motion. Allow it in the browser's settings for this site, then reload."),
@@ -30,8 +32,8 @@ function read(r) {
   if (hand.log.length % 500 === 0) hand.log = hand.log.filter(o => o[1] > r[1] - KEEP_MS);
   const now = hand.reader.read(r);
   if (!now) return;
-  const swing = hand.swings.feed(now);
-  if (swing && hand.heard) hand.heard(swing);
+  const at = hand.track.feed(now);
+  if (at && hand.heard) hand.heard(at);
 }
 // The last minute, for tools/swings.mjs and `?sensors=file`.
 function save(game) {
@@ -47,12 +49,13 @@ export function makePaddle(stage, seat) {
   const name = new URLSearchParams(location.search).get("sensors");
   hand.source ||= pickSource(name);
   const source = hand.source, line = new Timeline(net);
-  let G, ctx, raf = 0, last = 0, sent = 0, planned = 0, found = 0, asked = 0, told = "", heardAt = 0;
+  let G, ctx, raf = 0, last = 0, sent = 0, found = 0, asked = 0, told = "", heardAt = 0;
+  let path = [], key = "", met = "", planned = "", places = [];      // the ball now coming, and where the paddle was of late
 
   const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), keep = el("button", "ghost small");
   const score = el("div", "tt-score"), what = el("div", "tt-what"), face = el("div", "tt-face"), help = el("p", "tt-help"), go = el("button", "tt-go"), rate = el("div", "tt-rate");
   face.innerHTML = `<svg viewBox="-12 -11 24 32" aria-hidden="true">${picture()}</svg>`;
-  again.textContent = t("Hold to face the screen again"); keep.textContent = t("Save the last minute");
+  again.textContent = t("Hold to put the paddle back in the middle"); keep.textContent = t("Save the last minute");
   top.append(again, keep);
   root.append(top, score, what, face, help, go, rate);
   stage.append(root);
@@ -66,8 +69,8 @@ export function makePaddle(stage, seat) {
     go.hidden = next === "play"; top.hidden = next !== "play";
     go.disabled = waiting;
     help.textContent = problem ? PROBLEMS[problem]() : next === "allow" ? t("Your phone is the paddle. It needs to feel its own motion.")
-      : next === "face" ? t("Hold the phone firmly and upright, at arm's length, with its back to the big screen. Keep it still and tap.")
-      : t("Swing when the ring closes on the ball.");
+      : next === "face" ? t("Hold the phone firmly and upright in front of your chest, elbow bent, with its back to the big screen. Keep it still and tap.")
+      : t("Take the paddle to the ring and swing through the ball.");
     go.textContent = next === "allow" ? t("Use this phone as the paddle") : t("The screen is behind the phone");
   }
   go.addEventListener("click", async () => {
@@ -77,7 +80,7 @@ export function makePaddle(stage, seat) {
       waiting = false; hand.on = !problem;
       if (hand.on) { source.to(read); if (source.load) pickFile(); }
       show(problem ? "allow" : hand.facing.f ? "play" : "face");
-    } else if (hand.reader.now && hand.facing.set(hand.reader.now.R)) { buzz(30); show("play"); }
+    } else if (faced()) { buzz(30); show("play"); }
     else help.textContent = t("Hold it upright, not flat, and tap again.");
   });
   function pickFile() {
@@ -87,49 +90,62 @@ export function makePaddle(stage, seat) {
   }
   let held = 0;
   const free = () => { clearTimeout(held); again.classList.remove("on"); };
-  again.addEventListener("pointerdown", () => { again.classList.add("on"); held = setTimeout(() => { free(); if (hand.reader.now && hand.facing.set(hand.reader.now.R)) buzz(30); }, HOLD_MS); });
+  again.addEventListener("pointerdown", () => { again.classList.add("on"); held = setTimeout(() => { free(); if (faced()) buzz(30); }, HOLD_MS); });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) again.addEventListener(k, free);
   again.addEventListener("contextmenu", e => e.preventDefault());
   keep.addEventListener("click", () => save(G.tally[seat]));
   // A made-up phone swings from the keyboard or a tap on the picture.
-  const poke = e => { if (source.swing && !source.auto && (e.type === "click" || e.key === " ")) { e.preventDefault(); source.swing(); } };
+  const poke = e => { if (source.swing && !source.auto && (e.type === "click" || e.key === " ")) { e.preventDefault(); const to = target(); source.swing(to && to.ms, to && to.stroke); } };
   face.addEventListener("click", poke); addEventListener("keydown", poke);
   const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} };
 
-  // When a swing's `at` was, on the host's clock. A phone whose events carry another clock counts as just now.
-  hand.heard = s => {
-    if (!G || step !== "play" || G.robot[seat]) return;
-    const here = performance.now(), wait = here - s.found, age = (wait >= 0 && wait <= OLD_MS ? wait : 0) + s.found - s.at;
-    found = Math.round(age);
-    const now = ctx.now(), at = Math.round(now - age), h = line.present && line.hit(seat, swung(s, at), now);
-    if (!h) return;
-    const { seat: _, ...a } = h;
-    ctx.act(a, seat);
+  // The ball coming to this side, worked out once for each time it is hit.
+  function look(s) { const k = flightKey(s); if (k !== key) { key = k; path = flight(s, seat); } }
+
+  // Where the hand is now, on the host's clock and so in the game. A phone whose events carry another clock
+  // counts as just now.
+  hand.heard = h => {
+    if (!G || step !== "play" || G.robot[seat] || !line.present) return;
+    const now = ctx.now(), wait = performance.now() - h.t, age = wait >= 0 && wait <= OLD_MS ? wait : 0;
+    const was = places[places.length - 1], is = { ...h, t: Math.max(now - age + FOLLOW, was ? was.t + 1 : 0), at: null };
+    is.at = place(seat, h.p);
+    places = [...places.filter(o => o.t > is.t - 400), is];
+    if (!was || is.t - was.t > 200) return;
+    look(line.present);
+    if (met === key) return;
+    const at = meets(path, seat, { t: was.t, p: was.at }, { t: is.t, p: is.at });
+    if (at === null) return;
+    const k = Math.max(0, Math.min(1, (at - was.t) / (is.t - was.t))), mix = n => was[n].map((v, i) => v + (is[n][i] - v) * k);
+    const fast = places.filter(o => o.t > at - CARRY_MS).reduce((a, o) => o.v[0] > a[0] ? o.v : a, mix("v"));
+    const hit = line.hit(seat, swung({ p: mix("p"), v: fast, n: mix("n") }, at), now);
+    if (!hit) return;
+    met = key; found = Math.round(age);
+    const { seat: _, ...a } = hit;
+    ctx.act({ t: "hit", ...a }, seat);
     send(now);
   };
   function send(now) {
-    const R = hand.reader.now && hand.reader.now.R, two = v => +v.toFixed(2);
+    const two = v => v.map(c => +c.toFixed(2)), is = places[places.length - 1];
     sent = now;
-    ctx.live({ ...(R && hand.facing.f && { n: hand.facing.see(column(R, 2).map(v => -v)).map(two), u: hand.facing.see(column(R, 1)).map(two) }), r: hand.reader.rate, f: found, h: net.pack(line.recent(seat, now)) }, seat);
+    ctx.live({ ...(is && { at: Math.round(is.t), p: two(is.p), v: two(is.v), n: two(is.n), u: two(is.u) }), r: hand.reader.rate, f: found, h: net.pack(line.recent(seat, now)) }, seat);
   }
 
-  // The player that plays by itself looks ahead for the top of the next bounce on its side.
-  function plan(s) {
-    if (s.dead || s.by === seat || s.t < planned) return;
-    const a = JSON.parse(JSON.stringify(s));
-    let top = false;
-    for (let i = 0; i < 150 && !top; i++) {
-      stepTo(a, a.t + 10);
-      if (a.by === seat || a.dead) return;
-      top = a.up === 1 && a.ball.x * dirOf(seat) < 0 && a.ball.vz < GRAVITY * .02;
-    }
-    const ms = a.t - FOLLOW - s.t;
-    if (top && ms > 540 && source.swing(ms)) planned = a.t;
+  // How a made-up hand gets to the ball that is coming: { ms: until it should be there, stroke }.
+  const AHEAD = .08;          // a drive is fastest this far (m) in front of the middle
+  function target() {
+    const s = line.present, deep = place(seat, [AHEAD, 0, 0])[0], d = dirOf(seat), to = path.find(p => (p.x - deep) * d <= 0);
+    if (!to || met === key) return null;
+    const [, side, up] = reach(seat, to);
+    return { ms: to.t - FOLLOW - s.t, stroke: { side, up } };
+  }
+  function plan() {
+    const to = planned === key ? null : target();
+    if (to && to.ms > 0 && source.swing(to.ms, to.stroke)) planned = key;
   }
 
   const SAID = {
-    hit: e => { const ms = Math.abs(e.off); return ms < 40 ? t("On time · {v} m/s", { v: e.v }) : e.off > 0 ? t("{ms} ms late · {v} m/s", { ms, v: e.v }) : t("{ms} ms early · {v} m/s", { ms, v: e.v }); },
-    whiff: () => t("Missed the ball"), idle: () => t("Swung with no ball there"),
+    hit: e => t("{cm} cm off centre · {v} m/s", { cm: e.off, v: e.v }),
+    whiff: e => Math.abs(e.right) > Math.abs(e.up) ? (e.right > 0 ? t("Missed: reach further right") : t("Missed: reach further left")) : e.up > 0 ? t("Missed: reach higher") : t("Missed: reach lower"),
   };
   function news(s) {
     for (const e of s.ev) {
@@ -149,7 +165,7 @@ export function makePaddle(stage, seat) {
     const s = line.show(now, 0);
     if (step === "play") {
       if (!G.ready[seat] && now - asked > 1000) { asked = now; ctx.act({ t: "ready" }, seat); }
-      if (source.auto) plan(s); if (now - sent >= SEND_MS) send(now);
+      look(line.present); if (source.auto) plan(); if (now - sent >= SEND_MS) send(now);
     }
     news(s);
     score.textContent = `${s.score[seat]} : ${s.score[1 - seat]}`;
