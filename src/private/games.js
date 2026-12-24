@@ -16,7 +16,7 @@ const garage = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" hei
 
 export const PRIVATE = [
   inRooms({
-    id: "garage", name: "Garage", category: "action", icon: garage, lang: "",
+    id: "garage", name: "Garage", category: "action", sub: "3d", icon: garage, lang: "",
     tagline: "Look over the cars and race a friend online.",
     minPlayers: 1, maxPlayers: 2, invite: { join: /^[A-Z0-9]{5}$/i, net: /^(relay|pipe)$/ },
     rules: [

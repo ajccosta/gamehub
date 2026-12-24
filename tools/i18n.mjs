@@ -98,7 +98,7 @@ export async function tableText(dir) {
   const { LEVELS, brainsOf } = await import("../src/ai/levels.js"), { CLASSES, FORCED } = await import("../src/ai/review.js");
   const { PRIVATE } = await import("../src/private/games.js");
   const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES } = await import("../src/facing.js");
-  return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...LEVELS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
+  return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...CATEGORIES.flatMap(c => c.subs || []), ...LEVELS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
     .concat(SIDES.flatMap(s => [s.label, s.sits]), prefText(), htmlText(), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
 }
 // prefs.js needs a page, so its table is read from the source.
