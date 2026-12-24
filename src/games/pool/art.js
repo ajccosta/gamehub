@@ -83,13 +83,15 @@ export function table(t, variant) {
     <rect x="${-deep}" y="${-deep}" width="${L + 2 * deep}" height="${W + 2 * deep}" fill="${c.cloth}"/>${marks}${holes}${cushions}`;
 }
 
-// The cue, tip at (0, 0), lying along -x (so rotate it to point where the shot goes), `w` thick at the butt.
-export function stick(len, w) {
-  const at = x => (.45 + .55 * x / len) * w / 2;    // half its thickness x behind the tip
-  const part = (a, b, fill) => `<path d="M${f(-a)} ${f(-at(a))}L${f(-b)} ${f(-at(b))}V${f(at(b))}L${f(-a)} ${f(at(a))}Z" fill="${fill}"/>`;
-  const c = COLORS, bits = [[0, w * .35, c.tip], [w * .35, w * 1.3, c.ferrule], [w * 1.3, len * .68, c.stick], [len * .68, len * .71, c.ferrule], [len * .71, len * .8, c.butt], [len * .8, len * .94, c.wrap], [len * .94, len, c.butt]];
-  return bits.map(b => part(...b)).join("");
+// The cue's parts from tip to butt: from `a` to `b` behind the tip, `ra` and `rb` thick (half), for a cue
+// `len` long and `w` thick at the butt.
+export function stickParts(len, w) {
+  const c = COLORS, half = x => (.45 + .55 * x / len) * w / 2;
+  return [[0, w * .35, c.tip], [w * .35, w * 1.3, c.ferrule], [w * 1.3, len * .68, c.stick], [len * .68, len * .71, c.ferrule], [len * .71, len * .8, c.butt], [len * .8, len * .94, c.wrap], [len * .94, len, c.butt]]
+    .map(([a, b, fill]) => ({ a, b, ra: half(a), rb: half(b), fill }));
 }
+// That cue from above, tip at (0, 0), lying along -x (so rotate it to point where the shot goes).
+export const stick = (len, w) => stickParts(len, w).map(({ a, b, ra, rb, fill }) => `<path d="M${f(-a)} ${f(-ra)}L${f(-b)} ${f(-rb)}V${f(rb)}L${f(-a)} ${f(ra)}Z" fill="${fill}"/>`).join("");
 
 // The card icon: a short table, close up, with a racked triangle and the white.
 const T = { L: 150, W: 84, R: 8, hole: 3.3, corner: 10, middle: 7.5, rail: 11 };
