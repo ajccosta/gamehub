@@ -36,6 +36,7 @@ export default {
   icon,
   tagline: "Run, pass and shoot, up to five a side, a phone each.",
   minPlayers: 1,
+  watch: "own",
   maxPlayers: 10,
   onePerDevice: true,
   css,
@@ -72,6 +73,7 @@ export const buttonSoccer = {
   icon: flickIcon,
   tagline: "Flick your discs at the ball, one turn at a time.",
   minPlayers: 1,
+  watch: "own",
   maxPlayers: 10,
   css,
   rules: [

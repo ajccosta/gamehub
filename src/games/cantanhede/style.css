@@ -1,75 +1,75 @@
-/* Cantanhede. Scoped under .ch. Every cell and piece sits at (--r, --c) on an 11 × 14 grid of --sq
+/* Cantanhede. Scoped under .ca. Every cell and piece sits at (--r, --c) on an 11 × 14 grid of --sq
    squares (13 rows for the tallest column, one for the labels). The panel goes under the board on a
    tall stage and beside it on a wide one. */
-.ch {
+.ca {
   --sq: min(calc((100cqw - 24px) / 11), calc((100cqh - 32px - 120px * var(--ui, 1)) / 14));
   height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
 }
 @container (min-aspect-ratio: 5/4) {
-  .ch { --sq: min(calc((100cqw - 48px - 190px * var(--ui, 1)) / 11), calc((100cqh - 16px) / 14)); flex-direction: row; }
-  .ch-panel { flex-direction: column; width: calc(190px * var(--ui, 1)); }
+  .ca { --sq: min(calc((100cqw - 48px - 190px * var(--ui, 1)) / 11), calc((100cqh - 16px) / 14)); flex-direction: row; }
+  .ca-panel { flex-direction: column; width: calc(190px * var(--ui, 1)); }
 }
-.ch-board { position: relative; flex: none; width: calc(11 * var(--sq)); height: calc(14 * var(--sq)); }
-.ch-board > * { position: absolute; left: calc(var(--c) * var(--sq)); top: calc(var(--r) * var(--sq)); width: var(--sq); height: var(--sq); }
-.ch-board.mine { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--turn) 45%, transparent)); }
+.ca-board { position: relative; flex: none; width: calc(11 * var(--sq)); height: calc(14 * var(--sq)); }
+.ca-board > * { position: absolute; left: calc(var(--c) * var(--sq)); top: calc(var(--r) * var(--sq)); width: var(--sq); height: var(--sq); }
+.ca-board.mine { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--turn) 45%, transparent)); }
 
-.ch-board > .ch-cell {
+.ca-board > .ca-cell {
   box-sizing: border-box; margin: calc(var(--sq) * .06); width: calc(var(--sq) * .88); height: calc(var(--sq) * .88);
   border-radius: calc(var(--sq) * .2); background: color-mix(in srgb, var(--cc) 28%, var(--panel));
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cc) 70%, transparent);
 }
-.ch-board > .ch-cell.won { background: color-mix(in srgb, var(--cc) 70%, var(--panel)); }
-.ch-board > .ch-label {
+.ca-board > .ca-cell.won { background: color-mix(in srgb, var(--cc) 70%, var(--panel)); }
+.ca-board > .ca-label {
   display: grid; place-items: center; font: 800 clamp(9px, calc(var(--sq) * .5), 22px)/1 var(--display);
   color: var(--cc);
 }
-.ch-board svg { width: 100%; height: 100%; display: block; }
-.ch-board > .ch-marker {
+.ca-board svg { width: 100%; height: 100%; display: block; }
+.ca-board > .ca-marker {
   width: calc(var(--sq) * .66); height: calc(var(--sq) * .66); transform: translate(-50%, -50%); z-index: 1;
   left: calc((var(--c) + var(--dx)) * var(--sq)); top: calc((var(--r) + var(--dy)) * var(--sq));
 }
-.ch-board > .ch-runner { z-index: 2; transform: scale(.9); filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .4)); transition: transform .2s; }
-.ch-board > .ch-runner.new { animation: ch-pop .35s ease-out; }
-.ch-board > .ch-runner.ghost { opacity: .55; animation: ch-blink 1s ease-in-out infinite; }
-.ch-board > .ch-runner.bust { animation: ch-shake .4s ease-in-out 2; opacity: .6; }
-.ch-board > .ch-flag { z-index: 2; }
-@keyframes ch-pop { 0% { transform: translateY(calc(var(--sq) * .6)) scale(.6); } 70% { transform: translateY(calc(var(--sq) * -.12)) scale(1); } }
-@keyframes ch-blink { 50% { opacity: .25; } }
-@keyframes ch-shake { 25% { transform: translateX(-12%) rotate(-8deg) scale(.9); } 75% { transform: translateX(12%) rotate(8deg) scale(.9); } }
+.ca-board > .ca-runner { z-index: 2; transform: scale(.9); filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .4)); transition: transform .2s; }
+.ca-board > .ca-runner.new { animation: ca-pop .35s ease-out; }
+.ca-board > .ca-runner.ghost { opacity: .55; animation: ca-blink 1s ease-in-out infinite; }
+.ca-board > .ca-runner.bust { animation: ca-shake .4s ease-in-out 2; opacity: .6; }
+.ca-board > .ca-flag { z-index: 2; }
+@keyframes ca-pop { 0% { transform: translateY(calc(var(--sq) * .6)) scale(.6); } 70% { transform: translateY(calc(var(--sq) * -.12)) scale(1); } }
+@keyframes ca-blink { 50% { opacity: .25; } }
+@keyframes ca-shake { 25% { transform: translateX(-12%) rotate(-8deg) scale(.9); } 75% { transform: translateX(12%) rotate(8deg) scale(.9); } }
 
 /* The panel: the four dice, then Roll / Stop or a button for each way to pair them. */
-.ch-panel {
+.ca-panel {
   display: flex; align-items: center; justify-content: center; gap: 12px; flex: none; flex-wrap: wrap;
   background: var(--panel); border-radius: 18px; padding: 8px 14px; box-shadow: inset 0 -4px 0 var(--pc);
   max-width: calc(100cqw - 16px); box-sizing: border-box;
 }
-.ch-dice { display: grid; grid-template-columns: repeat(4, 40px); gap: 6px; }
-.ch-die { width: 40px; height: 40px; }
-.ch-die .ch-die-ico { width: 100%; height: 100%; display: block; }
-.ch-die.spent { opacity: .45; }
-.ch-die.paired { transform: translateY(-3px); }
-.ch-die.rolling { animation: ch-tumble .6s calc(var(--k, 0) * 50ms) ease-out both; }
-@keyframes ch-tumble { 0% { transform: translateY(-14px) rotate(-260deg) scale(.6); } 70% { transform: rotate(16deg) scale(1.08); } 100% { transform: none; } }
-.ch-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.ch-buttons[hidden] { display: none; }
-.ch-roll { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 14px; }
-.ch-roll-dice { display: flex; gap: 3px; }
-.ch-roll-dice .ch-die-ico { width: 18px; height: 18px; }
-.ch-stop { padding: 6px 16px; background: transparent; color: var(--ink); border: 2px solid var(--line); }
-.ch-pick { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: transparent; color: var(--ink); border: 2px solid var(--line); }
-.ch-pick:hover, .ch-pick:focus-visible { border-color: var(--pc); }
-.ch-sum {
+.ca-dice { display: grid; grid-template-columns: repeat(4, minmax(0, 40px)); gap: 6px; }
+.ca-die { aspect-ratio: 1; }
+.ca-die .ca-die-ico { width: 100%; height: 100%; display: block; }
+.ca-die.spent { opacity: .45; }
+.ca-die.paired { transform: translateY(-3px); }
+.ca-die.rolling { animation: ca-tumble .6s calc(var(--k, 0) * 50ms) ease-out both; }
+@keyframes ca-tumble { 0% { transform: translateY(-14px) rotate(-260deg) scale(.6); } 70% { transform: rotate(16deg) scale(1.08); } 100% { transform: none; } }
+.ca-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.ca-buttons[hidden] { display: none; }
+.ca-roll { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 14px; }
+.ca-roll-dice { display: flex; gap: 3px; }
+.ca-roll-dice .ca-die-ico { width: 18px; height: 18px; }
+.ca-stop { padding: 6px 16px; background: transparent; color: var(--ink); border: 2px solid var(--line); }
+.ca-pick { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: transparent; color: var(--ink); border: 2px solid var(--line); }
+.ca-pick:hover, .ca-pick:focus-visible { border-color: var(--pc); }
+.ca-sum {
   display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; border-radius: 6px; padding: 0 2px;
   background: var(--cc); color: #fff; font: 800 15px/1 var(--display);
 }
-.ch-and { font-size: 12px; color: var(--muted); }
-.ch-buttons .hinted { box-shadow: 0 0 0 3px #2e9e5b; }
-.ch-hint { text-align: center; max-width: 16em; }
-.ch-hint:empty { display: none; }
-.ch-hint.bad { color: #d63a2f; font-weight: 700; }
-.ch-inline { display: inline-flex; gap: 2px; vertical-align: -3px; }
-.ch-inline svg { width: 1.2em; height: 1.2em; }
+.ca-and { font-size: 12px; color: var(--muted); }
+.ca-buttons .hinted { box-shadow: 0 0 0 3px #2e9e5b; }
+.ca-hint { text-align: center; max-width: 16em; }
+.ca-hint:empty { display: none; }
+.ca-hint.bad { color: #d63a2f; font-weight: 700; }
+.ca-inline { display: inline-flex; gap: 2px; vertical-align: -3px; }
+.ca-inline svg { width: 1.2em; height: 1.2em; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch-die.rolling, .ch-board > .ch-runner.new, .ch-board > .ch-runner.ghost, .ch-board > .ch-runner.bust { animation: none; }
+  .ca-die.rolling, .ca-board > .ca-runner.new, .ca-board > .ca-runner.ghost, .ca-board > .ca-runner.bust { animation: none; }
 }

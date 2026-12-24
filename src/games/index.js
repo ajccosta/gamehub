@@ -7,7 +7,8 @@
 //   sub: an id from that category's `subs`, the smaller heading inside it (optional: the first one)
 //   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
-//   css: URL of the game's stylesheet (optional)
+//   css: URL of the game's stylesheet (optional). They all load together, so its classes start with a
+//     prefix no other game uses (test/styles.test.mjs)
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st, g?), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
@@ -82,6 +83,9 @@
 //     own controls.
 //   fillSeats: true (with `ai`) when the game needs maxPlayers seats: starting it fills the empty ones
 //     with computer players (Hard), who leave again when the room goes back to the lobby
+//   watch: people can "Just watch" any game with `ai`, computers in every seat (src/watch.js). `false`: not
+//     this one. "own": the game has no `ai` seats but plays the places nobody took itself, so it is watched
+//     by starting it with no players at all (newGame([], …) must work, and turnOf then stays -1)
 //   recording: how the game is recorded and watched again (src/recording/). Without it a game is covered
 //     as long as its view draws from the state and ctx.now(). `false`: it can't be, so nothing is kept.
 //     Else {v?, mine?, waits?}:

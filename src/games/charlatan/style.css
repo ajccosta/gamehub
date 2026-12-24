@@ -67,10 +67,10 @@
 @keyframes pulse { 50% { opacity: .45; } }
 
 .ch-scores { display: grid; grid-template-columns: repeat(var(--n, 16), minmax(0, 1fr)); gap: 3px; }
-.sc { background: var(--panel); border-radius: 6px; min-height: 28px; display: grid; place-items: center; font: 700 14px/1 var(--display); font-variant-numeric: tabular-nums; overflow: hidden; }
-.sc.neg { color: var(--danger); }
-.sc.zero { color: var(--muted); }
-.sc.total { background: var(--ink); color: var(--panel); }
+.ch-score { background: var(--panel); border-radius: 6px; min-height: 28px; display: grid; place-items: center; font: 700 14px/1 var(--display); font-variant-numeric: tabular-nums; overflow: hidden; }
+.ch-score.neg { color: var(--danger); }
+.ch-score.zero { color: var(--muted); }
+.ch-score.total { background: var(--ink); color: var(--panel); }
 
 .ch-costs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .cost { background: var(--panel); border-radius: 10px; padding: 5px 8px; display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; min-width: 0; }
