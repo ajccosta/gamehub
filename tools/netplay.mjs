@@ -33,6 +33,10 @@
 // Portals, per device, in chamber units (a player is 10 wide and runs 130 a second): answer, self, other and
 // behind and work as in Mortágua, going by steps to the side, and
 //   hops     times a minute this player was somewhere else at once: through a portal, or dropped back in
+//
+// Cabeceiras, per device, in pitch units (the pitch is 800 long, a player runs 190 a second): answer, self,
+// other, behind and work as in Mortágua, and
+//   ball     frames a minute where the ball moved 12 units further than it can fly, and the biggest such excess
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,6 +77,7 @@ class Node_ {
     this.clientWidth = 400; this.clientHeight = 700; this.kids = []; this.classList = { add() {}, toggle() {}, remove() {} }; }
   setAttribute(k, v) { this.attrs[k] = v; }
   append(...n) { this.kids.push(...n); }
+  appendChild(n) { this.kids.push(n); return n; }
   prepend(...n) { this.kids.unshift(...n); }
   getAttribute(k) { return this.attrs[k]; }
   querySelector() { return new Node_(); }
@@ -280,7 +285,73 @@ async function portals(gameId) {
   };
 }
 
-const GAMES = { touchhockey: hockey, airhockey: hockey, mortagua: arena, portals };
+async function heads(gameId) {
+  const views = [];
+  for (const seat of [0, 1]) views.push((await import(`${pathToFileURL(join(src, `games/${gameId}/view.js`))}?copy=${++copies}`)).view);
+  const { FEEL } = await load(`games/${gameId}/rules.js`);
+  // Faster than anyone runs with every power-up, and faster than the ball ever flies.
+  const RUN = FEEL.run * 1.6 / 1000, FLY = FEEL.ballMax / 1000, STEP = 20, SNAP = 4, OFF = 12, COLORS = ["#d00", "#00d"], WALK = { "-1": "a", 1: "d" };
+  const press = (d, type, key) => d.root.on[type]({ type, key, target: { closest: () => null }, preventDefault() {} });
+  // A player: after the ball as seen a moment ago, wandering now and then, jumping and kicking when it is near.
+  function steer(d, T, rand) {
+    if (T < d.next) return;
+    if (d.kicking) { press(d, "keyup", " "); d.kicking = false; }
+    if (d.up) { press(d, "keyup", "w"); d.up = false; }
+    const s = d.seen[d.seen.length - 10], me = s && s.players[d.seat];
+    let go = Math.floor(rand() * 3) - 1;
+    if (me && s.ball && rand() < .7) {
+      const dx = s.ball.x - me.x;
+      go = Math.abs(dx) < 12 ? 0 : Math.sign(dx);
+      if (Math.abs(dx) < 70) { if (rand() < .6) { press(d, "keydown", " "); d.kicking = true; } if (s.ball.y < me.y - 20) { press(d, "keydown", "w"); d.up = true; } }
+    }
+    if (!me || !d.started) { press(d, "keydown", " "); d.kicking = true; d.started = !!me; }
+    if (go !== d.go) {
+      if (d.go) press(d, "keyup", WALK[d.go]);
+      if (go) { press(d, "keydown", WALK[go]); d.asked.push({ t: T, go }); }
+      d.go = go;
+    }
+    d.next = T + 80 + rand() * 300;
+  }
+  function record(d, t) {
+    const players = [], html = d.layer.innerHTML;
+    for (const m of html.matchAll(/<g transform="translate\((\S+) (\S+)\) scale\(\S+ \S+\)">(.*?)(?=<g transform="translate\(\S+ \S+\) (?:rotate\(\S+\) )?scale|$)/gs)) {
+      // The first colour: this device's marker, in its own, follows the last player.
+      const seat = COLORS.indexOf((/"(#d00|#00d)"/.exec(m[3]) || [])[1]);
+      if (seat >= 0 && !players[seat]) players[seat] = { t, x: +m[1], y: +m[2] };
+    }
+    const b = /<g transform="translate\((\S+) (\S+)\) rotate\(\S+\) scale/.exec(html);
+    d.seen.push({ t, players, ball: b && { t, x: +b[1], y: +b[2] } });
+  }
+  function report(d, o) {
+    const seen = d.seen.filter(s => s.t > SETTLED), snaps = { self: [], other: [], ball: [] };
+    for (let i = 1; i < seen.length; i++) {
+      const a = seen[i - 1], b = seen[i], ms = b.t - a.t + STEP;
+      if (a.ball && b.ball && Math.abs(b.ball.x - 400) < 15 && Math.abs(a.ball.x - b.ball.x) > 60) { i += 12; continue; }   // put back for a kick-off
+      const over = (p, q, v) => Math.abs(q.x - p.x) - v * ms;
+      for (const [who, seat] of [["self", d.seat], ["other", 1 - d.seat]]) if (a.players[seat] && b.players[seat]) { const x = over(a.players[seat], b.players[seat], RUN); if (x > SNAP) snaps[who].push(x); }
+      if (a.ball && b.ball) { const x = over(a.ball, b.ball, FLY); if (x > OFF) snaps.ball.push(x); }
+    }
+    const waits = d.asked.map(({ t, go }, k) => {
+      const until = Math.min(t + 500, (d.asked[k + 1] || { t: Infinity }).t), i = d.seen.findIndex(s => s.t >= t);
+      for (let j = Math.max(1, i); j < d.seen.length && d.seen[j].t < until; j++) {
+        const a = d.seen[j - 1].players[d.seat], b = d.seen[j].players[d.seat];
+        if (a && b && (b.x - a.x) * go > .1) return d.seen[j].t - t;
+      }
+      return null;
+    }).filter(x => x !== null);
+    const path = (dev, f) => dev.seen.map(f).filter(Boolean), other = s => s.players[1 - d.seat], ball = s => s.ball;
+    const b = trail(path(d, ball).filter(p => p.t > SETTLED), path(o, ball));
+    return { answer: quantile(waits, .5), slowest: quantile(waits, .95), ...trail(path(d, other).filter(p => p.t > SETTLED), path(o, other)), ballLag: b.lag, ballLeft: b.left,
+      work: mean(d.work), workTop: quantile(d.work, .99), ...Object.fromEntries(Object.entries(snaps).flatMap(([k, v]) => [[k, perMinute(v.length)], [k + "Top", Math.max(0, ...v)]])) };
+  }
+  return {
+    settings: { mode: 0 }, quiet: true, views, steer, record, report,
+    mounted(d, [svg, , , layer]) { Object.assign(d, { svg, layer, root: d.stage.kids[0], seen: [], asked: [], work: [], go: 0, next: START + 500 }); },
+    print: d => `answer ${n(d.answer, 0)} (${n(d.slowest, 0)}) ms   snaps/min (biggest): self ${n(d.self)} (${n(d.selfTop)}), other ${n(d.other)} (${n(d.otherTop)}), ball ${n(d.ball)} (${n(d.ballTop)})   other ${n(d.lag, 0)} ms behind, ${n(d.left, 2)} off, ball ${n(d.ballLag, 0)} ms, ${n(d.ballLeft, 2)} off   work ${n(d.work, 2)} (${n(d.workTop, 2)}) ms`,
+  };
+}
+
+const GAMES = { touchhockey: hockey, airhockey: hockey, mortagua: arena, portals, cabeceiras: heads };
 
 async function play(gameId, net, seed) {
   const { views, settings, ...kind } = await GAMES[gameId](gameId);

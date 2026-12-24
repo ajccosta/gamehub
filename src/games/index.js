@@ -169,6 +169,7 @@ import rabisco from "./rabisco/index.js";
 import desenrasca from "./desenrasca/index.js";
 import highway from "./highway/index.js";
 import mortagua from "./mortagua/index.js";
+import cabeceiras from "./cabeceiras/index.js";
 import bombarral from "./bombarral/index.js";
 import minhocas from "./minhocas/index.js";
 import parque from "./parque/index.js";
@@ -177,7 +178,7 @@ import tabletennis from "./tabletennis/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, darts, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, portals, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, darts, soccer, buttonSoccer, cabeceiras, mortagua, bombarral, minhocas, parque, portals, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
 // Games still being tried out: on no list, and opened from their own link (…/?try=<id>).
 export const PROTOTYPES = [tabletennis];
 for (const g of [...GAMES, ...PROTOTYPES]) gameText(g);   // its translations load with the language (i18n.js)
