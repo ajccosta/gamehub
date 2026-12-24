@@ -183,6 +183,7 @@ export const NOT_TEXT = [
   ["games/rabisco/words.js", /^\s*(cat|gato|gravity|gravidade), /],
   ["games/bombarral/rules.js", "Computer"],
   ["games/mortagua/rules.js", "Computer"],
+  ["games/parque/rules.js", "Computer"],
   ["games/bombarral/view.js", "Enter"],            // keys on the keyboard
   ["games/mortagua/view.js", "Enter"],
 ];

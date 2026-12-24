@@ -1,0 +1,57 @@
+/* Parque das Nações. Scoped under .pq: a line with the time, your count and the cars to come; your car park,
+   with the others' small ones beside it (above it on a tall screen); on touch screens, a steering
+   bar and pedals: below on a tall screen, over the sides of the board on a wide one. */
+.pq { position: relative; height: 100%; display: flex; flex-direction: column; outline: none; user-select: none; -webkit-user-select: none; }
+.pq canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pq-hud { display: flex; align-items: center; gap: 6px 18px; padding: 4px 8px; min-height: 40px; font: 600 15px/1 var(--display); white-space: nowrap; }
+.pq-time { font-size: 22px; font-variant-numeric: tabular-nums; }
+.pq-time.late { color: #c8442f; }
+.pq-n b { font-size: 22px; }
+.pq-next { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.pq-next em { font-style: normal; }
+.pq-car { height: 34px; width: 64px; display: block; }
+.pq-car + .pq-car { opacity: .55; }
+.pq-mid { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.pq-main { position: relative; flex: 1; min-width: 0; min-height: 0; touch-action: none; }
+.pq-side { display: flex; flex-direction: column; gap: 4px; width: clamp(110px, 21cqw, 260px); }
+.pq-side:empty { display: none; }
+.pq-mini { position: relative; flex: 1; min-width: 0; min-height: 0; max-height: 46cqh; border: none; padding: 0; background: none; color: inherit; }
+.pq-mini.out { opacity: .4; }
+.pq-mini span { position: absolute; left: 4px; top: 2px; right: 4px; display: flex; align-items: center; gap: 5px; font: 600 12px/1.2 var(--display); text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg); }
+.pq-mini i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.pq-mini em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pq-mini b { margin-left: auto; font-size: 16px; }
+.pq-msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  font: 800 clamp(24px, 9cqmin, 60px) var(--display); color: var(--ink);
+  text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 14px var(--bg);
+}
+.pq-tip { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; pointer-events: none; font: 600 14px var(--display); text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg); }
+.pq-msg:empty, .pq-tip:empty { display: none; }
+.pq-touch { display: none; justify-content: space-between; align-items: center; gap: 14px; padding: 8px 12px; touch-action: none; }
+@media (pointer: coarse) { .pq-touch:not([hidden]) { display: flex; } }
+.pq-wheel { position: relative; flex: 1; max-width: 230px; height: 92px; border-radius: 46px; background: color-mix(in srgb, var(--ink) 14%, transparent); touch-action: none; }
+.pq-wheel i { position: absolute; left: calc(50% - 36px); top: 10px; width: 72px; height: 72px; border-radius: 50%; background: var(--ink); opacity: .6; pointer-events: none; }
+.pq-pedals { display: flex; align-items: flex-end; gap: 10px; }
+.pq-pedals button { width: 68px; height: 78px; border: none; border-radius: 14px; background: #d9695c; padding: 0; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.pq-pedals .pq-gas { height: 96px; background: #57a05c; }
+.pq-pedals svg { width: 34px; height: 34px; pointer-events: none; }
+.pq-pedals button.on { filter: brightness(.82); }
+@container (max-aspect-ratio: 1/1) {
+  .pq-mid { flex-direction: column-reverse; }
+  .pq-side { flex-direction: row; width: auto; height: 17cqh; }
+  .pq-mini { max-width: 50cqw; max-height: none; }
+  .pq-hud { gap: 6px 12px; }
+}
+@container (max-width: 440px) { .pq-next em { display: none; } .pq-car { width: 54px; } }
+@container (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  /* A phone on its side: the line stands at the left, so the board gets the whole height. */
+  .pq-hud { position: absolute; left: 0; top: 0; z-index: 1; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+  .pq-next { margin: 0; }
+  .pq-next em { display: none; }
+  .pq-car { height: 26px; width: 48px; }
+  .pq-touch { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+  .pq-touch > * { pointer-events: auto; }
+  .pq-wheel { max-width: 170px; opacity: .8; }
+  .pq-pedals { opacity: .85; }
+}
