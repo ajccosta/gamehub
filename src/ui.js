@@ -13,6 +13,7 @@ import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
 import { endButton } from "./stop.js";
+import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
 import { seatingPicker } from "./seating.js";
@@ -357,8 +358,11 @@ export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i
 let mounted = null; // {id} of the game view currently in #stage
 // Another copy of a view was mounted elsewhere (the home screen's preview): mount it afresh next time.
 export function forgetView() { mounted = null; }
+// The game as this device may see it: a guest is sent just that, and the host's tab, which holds all of
+// it, shows its players no more than their share.
+const seenGame = (room = state.room) => state.role === "host" ? seenBy(gameById(room.gameId), room.game, state.mine) : room.game;
 function renderGame() {
-  const room = state.room, g = room.game, game = gameById(room.gameId), mine = state.mine;
+  const room = state.room, g = seenGame(), game = gameById(room.gameId), mine = state.mine;
   const turn = game.turnOf(g), res = game.result(g);
   const viewing = viewedSeat(game, g, turn);
   $("chips").replaceChildren(...room.seats.map((seat, i) => {
@@ -383,7 +387,7 @@ function renderGame() {
   const strip = $("chips"), chip = strip.children[turn];
   if (chip && !res && (chip.offsetLeft < strip.scrollLeft || chip.offsetLeft + chip.offsetWidth > strip.scrollLeft + strip.clientWidth))
     strip.scrollLeft = chip.offsetLeft - 8;
-  $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length, room.game)].filter(Boolean).join(" · ");
+  $("info").textContent = [game.name, describeSettings(game.settings, room.settings[game.id], room.seats.length, g)].filter(Boolean).join(" · ");
   const ctx = {
     mine, seats: room.seats, you: isYou, viewing, now: hostNow, redraw: render,
     // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
@@ -456,9 +460,9 @@ export function renderClocks() {
   if (!room || room.phase !== "game") return;
   const game = gameById(room.gameId);
   if (!game.clock) return;
-  const now = hostNow();
+  const now = hostNow(), g = seenGame();
   for (const c of $("chips").querySelectorAll(".clock")) {
-    const ms = game.clock(room.game, Number(c.dataset.seat), now);
+    const ms = game.clock(g, Number(c.dataset.seat), now);
     c.hidden = ms == null;
     if (ms == null) continue;
     c.textContent = fmtClock(ms);
@@ -508,7 +512,10 @@ export function askHostLeave(btn) {
 let readUpTo = -1, shownUpTo = -1, toastTimer = 0;
 const lastId = chat => chat.length ? chat[chat.length - 1].id || 0 : 0;
 function renderChat() {
-  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat");
+  const list = $("chat-log"), chat = state.room.chat || [], open = sheetOpen("chat"), field = $("chat-input");
+  const hush = state.room.phase === "game" ? hushed(gameById(state.room.gameId), state.room.game, state.mine[0] ?? -1) : null;
+  field.disabled = !!hush;
+  field.placeholder = hush || t("Say something");
   const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
   list.replaceChildren(...chat.map(m => {
     const li = el("li");

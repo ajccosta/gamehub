@@ -55,6 +55,14 @@
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
 //   onePerDevice: true when each player needs a screen of their own (a real-time game where everyone
 //     steers at once): the lobby then offers no extra players on the host's device
+//   redact(game, seats) -> the game as the device playing `seats` may see it ([]: somebody watching), for
+//     a game with secrets worth keeping from a curious player. Without it every device holds the whole
+//     state and only the view hides things. With it the host sends each device just its share, draws its
+//     own screen from its share too, and sends nothing to a device for which nothing changed. Everything
+//     but newGame, act, tick and removePlayer may be given such a share. The host's tab, and
+//     whoever takes the room over, has it all.
+//   hush(game, seat) -> why `seat` (-1: somebody watching) can't use the chat now, as a short text
+//     already in the reader's language, or null when they can (the village is asleep)
 //   stageFullscreen: {exitTop?} when full screen should be just the game's stage, without the player
 //     strip, status and buttons, for a game that has a whole screen of its own (best with
 //     onePerDevice: the stage alone doesn't turn to face players). The hub comes back for the
@@ -129,6 +137,7 @@ import canasta from "./canasta/index.js";
 import sueca from "./sueca/index.js";
 import minigolf from "./minigolf/index.js";
 import avelar from "./avelar/index.js";
+import aldeia from "./aldeia/index.js";
 import rabisco from "./rabisco/index.js";
 import desenrasca from "./desenrasca/index.js";
 import highway from "./highway/index.js";
@@ -139,7 +148,7 @@ import parque from "./parque/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
 for (const g of GAMES) gameText(g);   // its translations load with the language (i18n.js)
 if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");
