@@ -25,6 +25,26 @@ export const TUNE = {
 export const BOX = [[-.6, .6], [-.8, .8], [-.5, .7]];     // as far as an arm goes from the middle: forward, right, up
 
 const ZERO = [0, 0, 0];
+
+// The lift that throws the ball up for a serve: from rest, sharply upwards.
+//   calm   m/s: slower than this counts as at rest, and it takes
+//   rest   ms of that before a lift counts,
+//   soon   ms after it at most
+//   up     m/s upwards it takes
+//   steep  how much of the speed has to be upwards
+export const LIFT = { calm: .5, rest: 100, soon: 500, up: .8, steep: .75 };
+export class Lift {
+  constructor(tune = {}) { this.tune = { ...LIFT, ...tune }; this.since = null; this.ready = -Infinity; }
+  // Takes what Hand.feed gives; true at the moment of a lift.
+  feed({ t, v }) {
+    const { calm, rest, soon, up, steep } = this.tune, fast = size(v);
+    if (fast < calm) { this.since ??= t; if (t - this.since >= rest) this.ready = t; } else this.since = null;
+    if (t - this.ready > soon || v[2] < up || v[2] < steep * fast) return false;
+    this.ready = -Infinity;
+    return true;
+  }
+}
+
 export class Hand {
   constructor(facing, tune = {}) { this.facing = facing; this.tune = { ...TUNE, ...tune }; this.bias = ZERO; this.zero(); }
   // The hand is in the middle, now.
@@ -66,9 +86,9 @@ export class Hand {
 
 // Runs a recording through the same two steps as a phone in play: { rate, path: every place of the hand,
 // moves: from one rest to the next, { from, to, far: the furthest each way, fast: its top speed, off: the
-// speed the sensors still claimed once it rested, which should be 0 } }.
+// speed the sensors still claimed once it rested, which should be 0 }, lifts: when it threw a ball up }.
 export function replay({ readings, facing, faced = [] }, { Reader, Facing }, tune) {
-  const reader = new Reader(), f = new Facing(), hand = new Hand(f, tune), path = [], moves = [];
+  const reader = new Reader(), f = new Facing(), hand = new Hand(f, tune), lift = new Lift(), path = [], moves = [], lifts = [];
   const centred = [...faced];              // where the player put the hand back in the middle (record.js)
   let rate = 0, move = null;
   const face = way => { f.f = way; f.r = cross(way, [0, 0, 1]); };
@@ -82,11 +102,12 @@ export function replay({ readings, facing, faced = [] }, { Reader, Facing }, tun
     rate = reader.rate || rate;
     if (!h) continue;
     path.push(h);
+    if (lift.feed(h)) lifts.push(h.t);
     move ||= { from: h.t, far: ZERO, fast: ZERO };
     move.far = move.far.map((v, i) => Math.abs(h.p[i]) > Math.abs(v) ? h.p[i] : v);
     if (size(h.v) > size(move.fast)) move.fast = h.v;
     if (hand.rested) { moves.push({ ...move, to: h.t, off: hand.rested.off }); move = null; }
     else if (hand.quiet >= hand.tune.rest) move = null;
   }
-  return { rate, path, moves };
+  return { rate, path, moves, lifts };
 }

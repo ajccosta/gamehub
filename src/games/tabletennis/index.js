@@ -24,7 +24,8 @@ export default {
   rules: [
     "Open the room on a tablet or laptop: it shows the table. Each player joins with a <b>phone</b>, which is their paddle.",
     "<b>Hold the phone firmly</b>, at the bottom, with a clear space around you. Its back is the side that hits the ball.",
-    "The ball is served by itself. <b>Carry the paddle to the ring</b> with your arm and swing through the ball as the ring closes: where the paddle is, how fast it goes and how you tilt it make the shot. Held still, it blocks.",
+    "<b>On your serve</b>, hold the phone still, then lift it sharply: that throws the ball up. Swing through it as it comes down. A tap on the paddle throws it too, and a ball you don't hit is caught, to throw again.",
+    "<b>Carry the paddle to the ring</b> with your arm and swing through the ball as the ring closes: where the paddle is, how fast it goes and how you tilt it make the shot. Held still, it blocks.",
     "Whoever sends the ball into the net or off the table, or doesn't get to it, loses the point. Two points clear at the target wins.",
     "Alone, you play the <b>computer</b>; add one in the lobby to pick how well it plays.",
   ],

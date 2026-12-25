@@ -10,13 +10,14 @@ import { stretches } from "../src/games/tabletennis/record.js";
 const [file, ...pairs] = process.argv.slice(2);
 if (!file) { console.error("node tools/swings.mjs <recording.json> [name=value …]\nnames: " + Object.entries(TUNE).map(([k, v]) => `${k}=${v}`).join(" ")); process.exit(1); }
 const tune = Object.fromEntries(pairs.map(p => { const [k, v] = p.split("="); if (!(k in TUNE)) throw new Error(`no such number: ${k}`); return [k, v.includes(",") ? v.split(",").map(Number) : Number(v)]; }));
-const data = JSON.parse(readFileSync(file, "utf8")), { moves, rate } = replay(data, { Reader, Facing }, tune), t0 = data.readings[0][1];
+const data = JSON.parse(readFileSync(file, "utf8")), { moves, rate, lifts } = replay(data, { Reader, Facing }, tune), t0 = data.readings[0][1];
 const row = v => v.map(c => c.toFixed(2).padStart(6)).join(" ");
 console.log(`${data.readings.length} readings over ${((data.readings.at(-1)[1] - t0) / 1000).toFixed(1)} s, ${rate} a second; ${moves.length} moves from rest to rest`);
 if (data.tally) console.log("in the game:", JSON.stringify(data.tally));
 const sec = t => ((t - t0) / 1000).toFixed(2).padStart(7);
 if (data.taps && data.taps.length) console.log("taps on the screen at", data.taps.map(t => sec(t).trim()).join(" "));
-if (data.play && data.play.rows.length) console.log(`in play: ${data.play.rows.length} frames,`, ["serve", "hit", "whiff", "point"].map(k => `${k} ${data.play.events.filter(e => e.k === k).length}`).join(", "));
+if (data.play && data.play.rows.length) console.log(`in play: ${data.play.rows.length} frames,`, ["serve", "toss", "caught", "hit", "whiff", "point"].map(k => `${k} ${data.play.events.filter(e => e.k === k).length}`).join(", "));
+if (lifts.length) console.log("lifts that would throw the ball up at", lifts.map(t => sec(t).trim()).join(" "));
 const parts = stretches(data), all = [...parts.map(p => ({ ...p, at: p.from })), ...moves.map(m => ({ ...m, at: m.from }))].sort((a, b) => a.at - b.at);
 console.log("   from      to   furthest (forward right up, m)   fastest (m/s)          still claimed at rest (m/s; 0 is right)");
 for (const m of all) console.log(m.id ? `${sec(m.from)} ${sec(m.to)}   == ${m.id}` : `${sec(m.from)} ${sec(m.to)}   ${row(m.far)}             ${row(m.fast)}   ${m.off.toFixed(2)}`);

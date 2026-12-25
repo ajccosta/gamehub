@@ -95,13 +95,14 @@ test("both kinds of file play back, and tools/swings.mjs reads them", () => {
 
 test("the match waits while a player isn't ready, and plays the point again afterwards", () => {
   const NOW = 1e6, on = { ...R.newGame([{ name: "Ana" }], { target: 5 }, NOW), ready: [true, true] };
+  on.by = 1; on.score = [2, 0]; on.ball.x = 1.55;               // the computer's serve
   const mid = R.advance(on, on.serveAt + 300);
   assert.equal(R.act(mid, 1, { t: "wait" }, mid.t), null, "the computer never waits");
   const held = R.act(mid, 0, { t: "wait" }, mid.t);
   assert.deepEqual(held.ready, [false, true]);
   assert.equal(R.act(held, 0, { t: "wait" }, mid.t), null);
   const later = R.advance(held, mid.t + 60000);
-  assert.deepEqual([later.score, later.ball], [[0, 0], held.ball]);
+  assert.deepEqual([later.score, later.ball], [[2, 0], held.ball]);
   const again = R.act(later, 0, { t: "ready" }, later.t), next = R.advance(again, again.t + 4000);
   assert.equal(next.ev.filter(e => e.k === "serve").length, 2);
   assert.ok(R.waiting(held) && !R.waiting(again));

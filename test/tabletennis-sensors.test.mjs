@@ -83,3 +83,16 @@ test("lying flat it can't tell which way the big screen is", () => {
   assert.equal(f.set(matrix(0, 80, 0)), true);
   assert.ok(f.see(column(matrix(0, 80, 0), 2))[0] < -.9);
 });
+
+test("a sharp lift from rest throws the ball up, once, on every phone; holding, blocking, driving and carrying don't", () => {
+  const lifts = (strokes, o) => replay({ readings: readings(strokes, { until: 5000, ...o }) }, S).lifts;
+  for (const o of [{}, { ios: true }, { old: true }, { rate: 100 }, { noise: .3, tilt: 2 }, { heading: 130, sway: .05 }]) {
+    const what = JSON.stringify(o), up = lifts([{ at: 2500, stroke: "lift" }], o);
+    assert.ok(up.length === 1 && Math.abs(up[0] - 2500) < 100, `${what}: ${up}`);
+    for (const s of [[], [{ stroke: "block" }], [{ stroke: "drive" }], [{ stroke: "flick" }], [{ stroke: "block", side: .4, up: .1 }]]) assert.deepEqual(lifts(s.map(k => ({ at: 2500, ...k })), o), [], what + JSON.stringify(s));
+  }
+  // The serve that follows is still a swing.
+  const both = replay({ readings: readings([{ at: 2500, stroke: "lift" }, { at: 3160, stroke: "drive", back: .2 }], { until: 5000 }) }, S);
+  assert.equal(both.lifts.length, 1);
+  assert.ok(Math.max(...both.path.filter(h => h.t > 3000 && h.t < 3300).map(h => h.v[0])) > 2);
+});

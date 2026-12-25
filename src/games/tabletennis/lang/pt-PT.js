@@ -5,7 +5,8 @@ export default {
   // rules
   "Open the room on a tablet or laptop: it shows the table. Each player joins with a <b>phone</b>, which is their paddle.": "Abre a sala num tablet ou portátil: é lá que se vê a mesa. Cada jogador entra com um <b>telemóvel</b>, que é a sua raquete.",
   "<b>Hold the phone firmly</b>, at the bottom, with a clear space around you. Its back is the side that hits the ball.": "<b>Segura bem o telemóvel</b>, pela parte de baixo, e com espaço livre à tua volta. É com as costas dele que bates na bola.",
-  "The ball is served by itself. <b>Carry the paddle to the ring</b> with your arm and swing through the ball as the ring closes: where the paddle is, how fast it goes and how you tilt it make the shot. Held still, it blocks.": "O serviço é automático. <b>Leva a raquete até ao anel</b> com o braço e bate na bola quando ele se fechar: onde está a raquete, a que velocidade vai e como a inclinas fazem a pancada. Parada, só bloqueia.",
+  "<b>On your serve</b>, hold the phone still, then lift it sharply: that throws the ball up. Swing through it as it comes down. A tap on the paddle throws it too, and a ball you don't hit is caught, to throw again.": "<b>No teu serviço</b>, mantém o telemóvel parado e depois levanta-o de repente: isso atira a bola ao ar. Bate-lhe quando ela vier a descer. Um toque na raquete também a atira, e uma bola em que não bates é apanhada, para a atirares outra vez.",
+  "<b>Carry the paddle to the ring</b> with your arm and swing through the ball as the ring closes: where the paddle is, how fast it goes and how you tilt it make the shot. Held still, it blocks.": "<b>Leva a raquete até ao anel</b> com o braço e bate na bola quando ele se fechar: onde está a raquete, a que velocidade vai e como a inclinas fazem a pancada. Parada, só bloqueia.",
   "Whoever sends the ball into the net or off the table, or doesn't get to it, loses the point. Two points clear at the target wins.": "Quem mandar a bola à rede ou para fora da mesa, ou não lhe chegar, perde o ponto. Ganha quem chegar ao objetivo com dois pontos de vantagem.",
   "Alone, you play the <b>computer</b>; add one in the lobby to pick how well it plays.": "Se jogares a solo, o adversário é o <b>computador</b>; junta um na sala para escolheres o nível.",
 
@@ -51,6 +52,12 @@ export default {
   "Hold the phone firmly and upright in front of your chest, elbow bent, with its back to the big screen. Keep it still and tap.": "Segura bem o telemóvel, na vertical, à frente do peito e com o cotovelo dobrado, com as costas viradas para o ecrã grande. Mantém-no quieto e toca.",
   "The screen is behind the phone": "O ecrã está atrás do telemóvel",
   "Hold it upright, not flat, and tap again.": "Segura-o na vertical, não deitado, e toca outra vez.",
+  "Your serve: lift the phone sharply to throw the ball up, or tap the paddle. Hit it as it comes down.": "É o teu serviço: levanta o telemóvel de repente para atirar a bola ao ar, ou toca na raquete. Bate-lhe quando vier a descer.",
+  "{name} serves: throw the ball up": "Serviço de {name}: atira a bola ao ar",
+  "Too early: let the ball come down": "Cedo demais: deixa a bola descer",
+  "Too late: hit it before it drops": "Tarde demais: bate-lhe antes de cair",
+  "Missed: stand further back": "Falhaste: chega-te mais para trás",
+  "Caught: throw it again": "Apanhada: atira outra vez",
   "Take the paddle to the ring and swing through the ball.": "Leva a raquete até ao anel e bate na bola.",
   "Hold to put the paddle back in the middle": "Mantém premido para voltar a pôr a raquete ao meio",
   "Save the last minute": "Guardar o último minuto",

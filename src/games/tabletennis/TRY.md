@@ -21,9 +21,14 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    there** (it fills when you can reach the ball) and swing through as the outer ring closes. A still paddle
    blocks; turning the wrist alone does little. **Hold the phone firmly**, with a strap or a case if there is
    one, and keep clear of people and the tablet.
-6. The phone has no way to know its place but by adding up its own motion, so the paddle can wander. Resting
+6. **Your serve**: hold the hand still for a moment, then **lift the phone sharply** and the ball goes up. Let it come
+   down and swing through it when it reaches the ring. Tapping the paddle on the phone throws it too. Nothing is lost
+   by a bad throw, or by leaving the ball: it is caught, and you throw again. The computer serves by itself.
+7. The phone has no way to know its place but by adding up its own motion, so the paddle can wander. Resting
    the hand a moment between points settles it. If it is off, bring the hand back in front of your chest and
    hold **Hold to put the paddle back in the middle**.
+
+A phone that reloads its page, or loses it, makes the match wait until **Use this phone as the paddle** is tapped again.
 
 Start with help "Lots". Play a game to 5, then one with "Some".
 
@@ -41,8 +46,18 @@ The box on the table shows, for each player:
 
 The screen's own delay (a TV's especially) comes on top and can't be measured from the page.
 
+And the serve: does the ball go up when you lift the phone, only then, and is there time to swing at it?
+
 Then the question itself: does the paddle go where your hand goes and stay there over a point, does the ball
 go where the swing meant, does a harder swing feel harder, and would you play another?
+
+## Why a lift throws the ball
+
+There is one phone, and it is in the racket hand, so the free hand's throw can't be felt. A lift was picked because
+it is the nearest thing to a throw the phone can feel, it is short and starts from rest, which is what the sensors
+measure best, and the eyes stay on the big screen. A lift felt by mistake costs nothing. A tap is surer but takes a look at the
+phone and a thumb off the grip, so it is the second way. How sharp a lift has to be is a guess (`LIFT` in `hand.js`)
+until a recording has real ones: `tools/swings.mjs` prints those it hears.
 
 ## Recording how you move
 

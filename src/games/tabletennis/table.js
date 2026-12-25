@@ -3,7 +3,7 @@
 // swings in as they are heard; a ball that turns out to be elsewhere glides there. A player's paddle is
 // where their hand was FOLLOW ago, in the picture as in the rules. It also keeps the numbers this prototype
 // is for: how fast the sensors speak and how long a hit takes to show.
-import { net, flight, flightKey, place, helpOf, FOLLOW, dirOf, toTable, server, waiting } from "./rules.js";
+import { net, flight, flightKey, place, helpOf, FOLLOW, dirOf, toTable, server, waiting, holding, thrown } from "./rules.js";
 import { TABLE, BALL, cross, unit } from "./physics.js";
 import { COLORS, PADDLE } from "./art.js";
 import { SOUNDS } from "./sounds.js";
@@ -18,6 +18,7 @@ const { t } = scope("tabletennis");
 const MAX_FRAME = 50, CM = 100, HALF = TABLE.L / 2, SIDE = TABLE.W / 2, FLOOR = -TABLE.H;
 const TRAIL_MS = 130, RING_MS = 620, RING = .09, WIND = 170, KEPT = 20, WORD_MS = 1300;
 const PULL_MS = 140;      // a paddle within reach of the ball glides on to it in this long before they meet
+const SERVE_AT = .35;     // m above the table: the ring for a serve is where the ball is as it falls past this
 const REST = { n: [1, 0, 0], u: [0, 0, 1] };                    // held upright, looking ahead
 const ROBOT = { n: [1, 0, 0], u: [0, .75, .66] };
 const WHY = { net: () => t("Net"), out: () => t("Out"), missed: () => t("Missed") };
@@ -43,7 +44,7 @@ export function makeTable(stage) {
   const pen = canvas.getContext("2d"), slip = new Fade(120);
   let height = 0;                       // what is left (m) of a jump up or down, beside slip's x and y
   let G, ctx, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
-  const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: [], swing: null, pull: [0, 0] }));
+  const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: [], swing: null, pull: [0, 0], served: 0 }));
   const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), heard: new Map(), sent: [], held: [], shown: [], off: [] }));
   sound.ready();
 
@@ -93,7 +94,8 @@ export function makeTable(stage) {
       if (e.k === "hit") hands[e.seat].swing = { at: e.at, dir: hands[e.seat].dir };
     }
     const point = s.ev.findLast(e => e.k === "point"), fresh = point && now - point.at < WORD_MS;
-    word.textContent = waiting(s) ? t("Waiting for {name}'s phone", { name: who(s.players[s.ready.indexOf(false)].name) }) : fresh ? `${WHY[point.why]()} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}` : "";
+    word.textContent = waiting(s) ? t("Waiting for {name}'s phone", { name: who(s.players[s.ready.indexOf(false)].name) }) : fresh ? `${WHY[point.why]()} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}`
+      : holding(s, s.by) ? t("{name} serves: throw the ball up", { name: who(s.players[s.by].name) }) : "";
   }
 
   // ---- The paddles ----
@@ -111,11 +113,14 @@ export function makeTable(stage) {
     // Where they'll meet: no further back than the hand rests, so that drawing back for a swing doesn't take the
     // ring along; once the ball is past there, where the paddle really is.
     const meet = x => high.find(p => (p.x - x) * d <= 0), ahead = meet(place(seat, [Math.max(0, now.p[0]), 0, 0])[0]);
-    h.to = s.by === seat ? null : (ahead && ahead.t > s.t ? ahead : meet(at[0])) || high[high.length - 1] || null;
+    // One they threw up themselves is best hit just above there, as it comes down.
+    const up = thrown(s, seat), hit = s.ev.findLast(e => e.k === "hit" && e.seat === seat);
+    h.to = up ? path.find(p => p.z < SERVE_AT) || null : s.by === seat ? null : (ahead && ahead.t > s.t ? ahead : meet(at[0])) || high[high.length - 1] || null;
     h.n = now.n; h.u = now.u;
     const off = h.to && [h.to.y - at[1], h.to.z - at[2]], left = h.to && h.to.t - s.t;
-    h.near = !!off && Math.hypot(...off) <= helpOf(s.help).reach;
-    if (h.near && left >= 0 && left < PULL_MS) h.pull = off.map(v => v * (1 - left / PULL_MS));
+    h.near = !!off && (up ? Math.abs(off[0]) : Math.hypot(...off)) <= helpOf(s.help).reach;
+    if (hit && hit.at > h.served && s.serve && s.by === seat) { h.served = hit.at; h.pull = [s.ball.y - at[1], s.ball.z - at[2]]; }
+    else if (h.near && !up && left >= 0 && left < PULL_MS) h.pull = off.map(v => v * (1 - left / PULL_MS));
     else h.pull = h.pull.map(v => v * Math.exp(-ms / 80));
     h.at = [at[0], at[1] + h.pull[0], at[2] + h.pull[1]];
   }

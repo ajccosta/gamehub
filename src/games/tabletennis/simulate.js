@@ -32,6 +32,7 @@ export const STROKES = {
   push: { back: .12, through: .3, time: .3, rise: -.12, closed: -30, turned: 0, sweep: 10 },
   flick: { back: 0, through: 0, time: .2, rise: 0, closed: 0, turned: 0, sweep: 60 },
   block: { back: 0, through: .02, time: .3, rise: 0, closed: 0, turned: 0, sweep: 0 },
+  lift: { back: 0, through: 0, time: .25, rise: .35, closed: 0, turned: 0, sweep: 0 },
   smash: { back: .4, through: .7, time: .26, rise: -.1, closed: 15, turned: 0, sweep: 70 },
 };
 const BACK = .35, HOME = .5;

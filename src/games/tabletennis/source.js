@@ -4,7 +4,7 @@
 //   to(f):   from now on f(reading) gets each one; its time is performance.now()'s
 //   stop()
 // `?sensors=` picks one: nothing for the phone's own, `fake` for a made-up phone that swings when told to
-// (swing(ms): fastest in that many ms), `auto` for one that plays by itself, `file` for a saved recording.
+// (swing(ms): fastest in that many ms; serve()), `auto` for one that plays by itself, `file` for a saved recording.
 import { orientation, motion } from "./sensors.js";
 import { readings } from "./simulate.js";
 
@@ -45,7 +45,7 @@ class Played {
   more() {}
   stop() { clearInterval(this.timer); this.timer = 0; }
 }
-const RATE = 60, LEAD = 520;     // a made-up swing needs this long from drawing back to its fastest
+const RATE = 60, LEAD = 520, FALL = 660;     // a made-up swing needs this long from drawing back to its fastest
 class Fake extends Played {
   constructor(auto) { super(); this.auto = auto; this.made = 0; this.busy = 0; }
   more(now) { if (this.made < now) { this.made = Math.max(this.made, now - 100); this.make([], 100); } }
@@ -58,10 +58,20 @@ class Fake extends Played {
     const now = performance.now();
     if (now < this.busy) return false;
     const at = now + Math.max(LEAD, ms);
+    return this.play([{ stroke: "drive", ...stroke, at }], at);
+  }
+  // A lift that throws the ball up, and a drive as it comes down.
+  serve() {
+    const now = performance.now(), at = now + LEAD;
+    return now >= this.busy && this.play([{ stroke: "lift", at }, { stroke: "drive", back: .2, at: at + FALL }], at + FALL);
+  }
+  // Strokes on performance.now()'s clock, the last one at `end`.
+  play(strokes, end) {
+    const now = performance.now();
     this.queue = this.queue.filter(r => r[1] <= now + 20);
     if (this.queue.length) this.made = this.queue[this.queue.length - 1][1] + 1000 / RATE; else this.made = now;
-    this.make([{ stroke: "drive", ...stroke, at: at - this.made }], at - this.made + 900);
-    this.busy = at + 700;
+    this.make(strokes.map(s => ({ ...s, at: s.at - this.made })), end - this.made + 900);
+    this.busy = end + 700;
     return true;
   }
 }

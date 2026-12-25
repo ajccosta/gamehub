@@ -5,6 +5,8 @@ const tap = (hz, len, gain) => ({ tone, noise }, k = .5) => {
 };
 export const SOUNDS = {
   hit: tap(980, .07, .5),
+  toss: ({ noise }) => noise({ len: .12, f: 900, q: .7, gain: .08 }),
+  caught: tap(300, .06, .25),
   table: tap(1500, .05, .3),
   net: ({ noise }) => noise({ len: .18, f: 700, q: .8, gain: .2 }),
   cord: tap(500, .05, .25),
