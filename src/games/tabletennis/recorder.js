@@ -50,7 +50,7 @@ export function makeRecorder(hand, { about, tally, centre, buzz, closed }) {
   });
 
   const INTRO = () => t("About eight minutes: nine short moves, then you play. A sound marks the start and the end of each, so you don't have to look at the phone.");
-  const HOLDS = () => t("The file holds what the phone's motion sensors say, which move is which, the ball, the paddle and the hits while you play, and the kind of phone and browser. No sound, no pictures, no names. It stays on this phone until you share it.");
+  const HOLDS = () => t("The file holds what the phone's motion sensors say, where its camera placed it if that is on, which move is which, the ball, the paddle and the hits while you play, and the kind of phone and browser. No sound, no pictures, no names. It stays on this phone until you share it.");
   function draw() {
     const r = hand.rec;
     root.hidden = !open;

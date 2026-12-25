@@ -24,8 +24,12 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
 6. **Your serve**: hold the hand still for a moment, then **lift the phone sharply** and the ball goes up. Let it come
    down and swing through it when it reaches the ring. Tapping the paddle on the phone throws it too. Nothing is lost
    by a bad throw, or by leaving the ball: it is caught, and you throw again. The computer serves by itself.
-7. The phone has no way to know its place but by adding up its own motion, so the paddle can wander. Resting
-   the hand a moment between points settles it. If it is off, bring the hand back in front of your chest and
+7. **An Android phone with ARCore** (most of recent years) is asked for its camera too (Chrome asks for "AR" or "3D map").
+   Allow it, and don't cover the lens with your fingers: the phone then sees where in the room it is, and the paddle
+   shouldn't wander. The line at the bottom of the phone says how many places a second it gives, or that it can't tell.
+   *Without the camera* turns it off; leaving the full screen (Android's back) does too, and play goes on by motion.
+8. Without the camera the phone has no way to know its place but by adding up its own motion, so the paddle wanders.
+   Resting the hand a moment between points settles it. Either way, if it is off, bring the hand back in front of your chest and
    hold **Hold to put the paddle back in the middle**.
 
 A phone that reloads its page, or loses it, makes the match wait until **Use this phone as the paddle** is tapped again.
@@ -50,6 +54,30 @@ And the serve: does the ball go up when you lift the phone, only then, and is th
 
 Then the question itself: does the paddle go where your hand goes and stay there over a point, does the ball
 go where the swing meant, does a harder swing feel harder, and would you play another?
+
+## How the phone knows where it is
+
+Adding up motion twice makes any mistake grow with time, and only a rest puts it right. On a made-up phone, 1.1 s
+between strokes and no rests, the paddle was usually 21 cm off by the time of the stroke, and up to 49 cm. No choice of
+numbers cures that, so other ways were weighed:
+
+| Way | For | Against |
+| --- | --- | --- |
+| Motion alone (what there was) | every phone, no camera | wanders until the hand rests |
+| No place at all: how the phone is turned and when it swings move the paddle, with help to the ball | can't wander | the flick of the wrist that didn't feel like a racket |
+| The tablet's front camera looks for the phone or the hand | works for iPhones too | a model to download and run on the tablet beside the 3D table, blur, how far is a guess, the player has to stay in the picture and in the light |
+| **The phone's own camera, through ARCore** (WebXR) | a true place in the room; Android does the looking and the page gets the place, no picture | Android with ARCore only, light, a little late, a warm phone |
+
+The last is built, on top of the first: the motion gives the quick part, the camera (`camera.js`) keeps it where it is
+(`eye.js`, and `look` in `hand.js`). Same made-up phone, camera 50 ms late: usually 1.5 cm off, at most 2 cm. If it loses
+sight during fast swings, much the same. **These numbers come from a simulation: they say that the sums are right, not that it feels right.**
+
+Only a real phone can say: whether ARCore keeps its place through a real swing, how late it is, whether the motion
+sensors keep their pace beside it, and how warm the phone gets.
+
+Not touched, because they need recordings: the numbers of the motion-only way (`TUNE` in `hand.js`), how sharp a lift is,
+how much a swing's speed should count. A recording made with the camera on has the true place beside the motion, so it
+is worth the most: `tools/swings.mjs` says how far motion alone strays from it. Ones without it are read as before.
 
 ## Why a lift throws the ball
 
@@ -79,7 +107,7 @@ This is what the tracking is worked out from: moves whose meaning is known. It t
    its share sheet (*Save to Files*), others download it. Send that file, `table-tennis-….json`, a few
    megabytes, along with the film if there is one.
 
-The file holds the sensors' readings, which move each stretch is, the ball, the paddle and the hits during play, all
+The file holds the sensors' readings, where the camera placed the phone (numbers, no picture) if it was on, which move each stretch is, the ball, the paddle and the hits during play, all
 on one clock, the match's settings and count, and the kind of phone and browser. No sound, pictures or names.
 Nothing is sent anywhere until you share it. `record.js` has the moves (one table) and describes the file.
 

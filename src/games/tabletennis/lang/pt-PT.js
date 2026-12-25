@@ -47,6 +47,11 @@ export default {
   "{hit} hit, {whiff} out of reach, {none} never met": "{hit} certas, {whiff} fora do alcance, {none} por dar",
 
   // the phone
+  "Without the camera": "Sem a câmara",
+  "Use the camera": "Usar a câmara",
+  "{n} places a second": "{n} posições por segundo",
+  "the camera can't tell where it is: more light, or don't cover it": "a câmara não percebe onde está: mais luz, ou não a tapes",
+  "Your phone is the paddle. It feels its own motion, and its camera tells it where in the room it is. The game only gets the place, never a picture.": "O teu telemóvel é a raquete. Sente o próprio movimento, e a câmara diz-lhe em que sítio da sala está. O jogo só recebe a posição, nunca uma imagem.",
   "Your phone is the paddle. It needs to feel its own motion.": "O teu telemóvel é a raquete. Precisa de sentir o próprio movimento.",
   "Use this phone as the paddle": "Usar este telemóvel como raquete",
   "Hold the phone firmly and upright in front of your chest, elbow bent, with its back to the big screen. Keep it still and tap.": "Segura bem o telemóvel, na vertical, à frente do peito e com o cotovelo dobrado, com as costas viradas para o ecrã grande. Mantém-no quieto e toca.",
@@ -63,7 +68,7 @@ export default {
   "Save the last minute": "Guardar o último minuto",
   "Record how you move": "Gravar os teus movimentos",
   "About eight minutes: nine short moves, then you play. A sound marks the start and the end of each, so you don't have to look at the phone.": "Cerca de oito minutos: nove movimentos curtos e depois jogas. Um som marca o início e o fim de cada um, por isso não precisas de olhar para o telemóvel.",
-  "The file holds what the phone's motion sensors say, which move is which, the ball, the paddle and the hits while you play, and the kind of phone and browser. No sound, no pictures, no names. It stays on this phone until you share it.": "O ficheiro tem o que dizem os sensores de movimento do telemóvel, qual é cada movimento, a bola, a raquete e as pancadas enquanto jogas, e o tipo de telemóvel e de browser. Sem som, sem imagens e sem nomes. Fica neste telemóvel até o partilhares.",
+  "The file holds what the phone's motion sensors say, where its camera placed it if that is on, which move is which, the ball, the paddle and the hits while you play, and the kind of phone and browser. No sound, no pictures, no names. It stays on this phone until you share it.": "O ficheiro tem o que dizem os sensores de movimento do telemóvel, onde a câmara o situou, se estiver ligada, qual é cada movimento, a bola, a raquete e as pancadas enquanto jogas, e o tipo de telemóvel e de browser. Sem som, sem imagens e sem nomes. Fica neste telemóvel até o partilhares.",
   "Start": "Começar",
   "Not now": "Agora não",
   "Finish playing": "Acabar de jogar",

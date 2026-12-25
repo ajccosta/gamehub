@@ -18,6 +18,14 @@ export function angles(R) {
   return [((Math.atan2(-R[0][1] * flip, R[1][1] * flip) * DEG) + 360) % 360, beta * DEG, Math.atan2(-R[2][0] * flip, R[2][2] * flip) * DEG];
 }
 
+function quaternion(R) {
+  const w = Math.sqrt(Math.max(0, 1 + R[0][0] + R[1][1] + R[2][2])) / 2;
+  if (w > .1) return [(R[2][1] - R[1][2]) / 4 / w, (R[0][2] - R[2][0]) / 4 / w, (R[1][0] - R[0][1]) / 4 / w, w];
+  const i = [0, 1, 2].reduce((a, b) => R[b][b] > R[a][a] ? b : a), j = (i + 1) % 3, k = (i + 2) % 3, s = Math.sqrt(1 + R[i][i] - R[j][j] - R[k][k]) * 2, q = [0, 0, 0, (R[k][j] - R[j][k]) / s];
+  q[i] = s / 4; q[j] = (R[j][i] + R[i][j]) / s; q[k] = (R[k][i] + R[i][k]) / s;
+  return q;
+}
+
 // Smoothly from 0 to 1.
 const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * k * (k * (6 * k - 15) + 10); };
 const at = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const [a, b] = [keys[i], keys[i + 1]]; return a[1] + (b[1] - a[1]) * ease((t - a[0]) / (b[0] - a[0])); };
@@ -44,7 +52,9 @@ const BACK = .35, HOME = .5;
 // which way it is off drifts round. sway: metres a hand that never quite rests goes to and fro.
 export const readings = (strokes, o) => motionOf(strokes, o).readings;
 // The same with where the hand really was at each: { readings, truth: [[t, forward, right, up]] }.
-export function motionOf(strokes, { until = 3000, rate = 60, from = 0, heading = 0, ios = false, old = false, noise = 0, tilt = 0, sway = 0, seed = 1 } = {}) {
+// eye: what its camera makes of it: { every: ms, late: ms, noise: m, north: degrees its forward is off, lost: [[from, to]] ms,
+// fast: m/s from which it sees nothing }.
+export function motionOf(strokes, { until = 3000, rate = 60, from = 0, heading = 0, ios = false, old = false, noise = 0, tilt = 0, sway = 0, seed = 1, eye = null } = {}) {
   const plans = strokes.map(s => {
     const o = { ...STROKES[s.stroke || "drive"], ...s }, peak = o.at / 1000, t0 = peak - o.time / 2 - BACK, t1 = t0 + BACK, t2 = t1 + o.time, t3 = t2 + HOME;
     return { o, t0, t3, x: [[t0, 0], [t1, -o.back], [t2, o.through], [t3, 0]], z: [[t0, 0], [t1, -o.rise * .4], [t2, o.rise * .6], [t3, 0]],
@@ -81,5 +91,13 @@ export function motionOf(strokes, { until = 3000, rate = 60, from = 0, heading =
     truth.push([ms, b.at[1], b.at[0], b.at[2]]);
     out.push(["o", ms, ...angles(b.R)], ["m", ms, ...A, ...H, ...(old ? [r[2], r[0], r[1]] : r)]);
   }
+  if (eye) for (let ms = from + 300; ms <= from + until; ms += eye.every || 33) {
+    const { late = 50, noise = .002, north = 40, lost = [], fast = Infinity } = eye, was = ms - late, t = (was - from) / 1000, a = pose(t), b = pose(t + e), top = col(a.R, 1);
+    if (lost.some(([x, y]) => was > x && was < y) || Math.hypot(...a.p.map((v, i) => (b.p[i] - v) / e)) > fast) continue;
+    // The lens is above the middle; the camera's y is up, and its nought and its north are its own.
+    const T = about.z(north / DEG), R = mul(T, a.R), p = T.map(r => [0, 1, 2].reduce((s, i) => s + r[i] * (a.p[i] + top[i] * .06), 0) + rough(noise));
+    out.push(["p", ms, p[0] + 1, p[2] - .4, -p[1] + 2, ...quaternion([R[0], R[2], R[1].map(v => -v)])]);
+  }
+  out.sort((a, b) => a[1] - b[1]);
   return { readings: out, truth };
 }

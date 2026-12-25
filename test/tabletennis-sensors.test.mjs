@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Reader, Facing, matrix, column } from "../src/games/tabletennis/sensors.js";
 import { replay } from "../src/games/tabletennis/hand.js";
+import { Camera } from "../src/games/tabletennis/camera.js";
 import { readings, motionOf, angles } from "../src/games/tabletennis/simulate.js";
 
 const S = { Reader, Facing };
@@ -95,4 +96,59 @@ test("a sharp lift from rest throws the ball up, once, on every phone; holding, 
   const both = replay({ readings: readings([{ at: 2500, stroke: "lift" }, { at: 3160, stroke: "drive", back: .2 }], { until: 5000 }) }, S);
   assert.equal(both.lifts.length, 1);
   assert.ok(Math.max(...both.path.filter(h => h.t > 3000 && h.t < 3300).map(h => h.v[0])) > 2);
+});
+
+// How far off the hand is at each of many strokes without a rest in between, [across, deep], from the nearest up.
+function rally(eye, o = {}) {
+  const strokes = Array.from({ length: 24 }, (_, i) => ({ at: 2000 + i * 1100, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] }));
+  const { readings, truth } = motionOf(strokes, { until: 29000, tilt: 2, sway: .03, noise: .15, eye }), { path } = replay({ readings }, S, {}, o);
+  const off = strokes.map(s => { const is = nearest(path, s.at), was = truth.reduce((a, r) => Math.abs(r[0] - s.at) < Math.abs(a[0] - s.at) ? r : a); return [Math.hypot(is.p[1] - was[2], is.p[2] - was[3]), Math.abs(is.p[0] - was[1])]; });
+  return [0, 1].map(k => off.map(o => o[k]).sort((a, b) => a - b));
+}
+const middle = l => l[l.length >> 1], most = l => l[l.length - 1];
+
+test("a phone that sees its place doesn't wander, however late, rough or turned that place is", () => {
+  assert.ok(middle(rally(null)[0]) > .1, "motion alone wanders");
+  for (const eye of [{}, { late: 20 }, { late: 100 }, { north: 200 }, { north: -90, noise: .01 }, { every: 16 }, { fast: 2 }, { fast: 1 }]) {
+    const [across, deep] = rally(eye);
+    assert.ok(middle(across) < .03 && most(across) < .08 && middle(deep) < .06, `${JSON.stringify(eye)}: ${middle(across)} ${most(across)} ${middle(deep)}`);
+  }
+});
+
+test("out of sight for a while it goes by motion, and is right again once it sees", () => {
+  const eye = { lost: [[10000, 13000]] }, { readings, truth } = motionOf([], { until: 20000, sway: .05, eye }), { path } = replay({ readings }, S);
+  const is = path[path.length - 1], was = truth[truth.length - 1].slice(1);
+  assert.ok(size(is.p.map((v, i) => v - was[i])) < .04);
+  assert.ok(path.every(h => h.p.every(Number.isFinite)));
+});
+
+test("places can be left out of a recording, and one without them is followed as ever", () => {
+  assert.deepEqual(rally({}, { blind: true }), rally(null));
+});
+
+test("the camera gives places while it is sure, no picture, and says when it is turned off", async () => {
+  const said = [], asked = [], heard = {}; let next = null, at = null, off = 0;
+  const session = { updateRenderState() {}, requestReferenceSpace: async () => "room", requestAnimationFrame: f => { next = f; }, addEventListener: (k, f) => { heard[k] = f; }, end: async () => heard.end() };
+  const was = ["navigator", "document", "XRWebGLLayer", "isSecureContext"].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  try {
+    put("isSecureContext", true); put("XRWebGLLayer", class {});
+    put("document", { body: {}, createElement: () => ({ getContext: () => ({ bindFramebuffer() {}, clearColor() {}, clear() {} }) }) });
+    put("navigator", {});
+    assert.equal(await new Camera().able(), false);
+    put("navigator", { xr: { isSessionSupported: async () => true, requestSession: async (kind, o) => { asked.push(kind, ...o.requiredFeatures, ...o.optionalFeatures || []); return session; } } });
+    const camera = new Camera(); let frames = 0;
+    camera.to(r => said.push(r)); camera.onend = () => off++; camera.onframe = () => frames++;
+    assert.equal(await camera.able(), true);
+    assert.equal(await camera.start(), true);
+    assert.ok(!asked.includes("camera-access"));
+    const pose = emulatedPosition => ({ emulatedPosition, transform: { position: { x: 1, y: 2, z: 3 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
+    for (at of [null, pose(true), pose(false)]) next(0, { getViewerPose: () => at });
+    assert.equal(frames, 3);
+    assert.deepEqual(said.map(([k, , ...v]) => [k, ...v]), [["p", 1, 2, 3, 0, 0, 0, 1]]);
+    camera.stop();
+    assert.equal(off, 1); assert.equal(camera.on, false);
+    navigator.xr.requestSession = async () => { throw new Error("refused"); };
+    assert.equal(await camera.start(), false);
+  } finally { for (const [k, d] of was) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
 });

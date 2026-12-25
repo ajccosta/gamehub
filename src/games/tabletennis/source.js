@@ -1,6 +1,7 @@
 // Where a paddle's readings (sensors.js) come from. All three look the same from outside:
 //   start(): asks for what it needs, from a tap; gives "" when readings are on their way, or why not:
 //            "secure" (the page isn't https), "denied", "none" (no such sensors)
+//            start(after): asks at once, but only then waits for `after` before it looks for readings
 //   to(f):   from now on f(reading) gets each one; its time is performance.now()'s
 //   stop()
 // `?sensors=` picks one: nothing for the phone's own, `fake` for a made-up phone that swings when told to
@@ -9,9 +10,9 @@ import { orientation, motion } from "./sensors.js";
 import { readings } from "./simulate.js";
 
 class Phone {
-  constructor() { this.on = false; this.hear = e => this.f && this.f(e.type === "devicemotion" ? motion(e) : orientation(e)); }
+  constructor() { this.on = false; this.real = true; this.hear = e => this.f && this.f(e.type === "devicemotion" ? motion(e) : orientation(e)); }
   to(f) { this.f = f; }
-  async start() {
+  async start(after) {
     if (!isSecureContext) return "secure";
     const kinds = [globalThis.DeviceMotionEvent, globalThis.DeviceOrientationEvent];
     if (kinds.some(k => !k)) return "none";
@@ -20,6 +21,7 @@ class Phone {
       const said = await Promise.all(kinds.map(k => k.requestPermission ? k.requestPermission() : "granted"));
       if (said.some(s => s !== "granted")) return "denied";
     } catch { return "denied"; }
+    await after;
     if (!this.on) for (const k of ["deviceorientation", "devicemotion"]) addEventListener(k, this.hear);
     this.on = true;
     // A laptop has the events but never sends one with numbers in it.

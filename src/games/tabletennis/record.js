@@ -6,7 +6,7 @@
 //   { v: 2, made, phone, seat, settings, tally,
 //     facing          which way the big screen was as it began, as Facing keeps it (sensors.js)
 //     faced: [[t, x, y, z]]     the hand was put in the middle, with the big screen that way
-//     readings        as sensors.js lists them, all along
+//     readings        as sensors.js lists them, all along; the camera's places ("p") only from phones that have them
 //     marks: [{ id, from, to, redone }]   each move of MOVES; `redone`: they did it again, use the later one
 //     taps: [t]       the finger on the screen, for the sensors, a film and this clock to be laid together
 //     play: { columns, rows, events } }   what the phone knew of the game, a row a frame: see COLUMNS.
@@ -48,7 +48,7 @@ const short = v => typeof v === "number" ? +v.toFixed(3) : v;
 export class Recording {
   constructor(now, { facing = null, ...about } = {}, moves = MOVES) {
     this.moves = moves; this.about = about; this.facing = facing; this.began = now;
-    this.readings = []; this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = [];
+    this.readings = []; this.shift = {}; this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = [];
     this.enter(0, now);
   }
   get move() { return this.moves[this.i]; }
@@ -108,8 +108,8 @@ export class Recording {
   // A reading as it comes at `now`; a phone whose sensors keep another clock is put on this one.
   read([kind, t, ...v], now) {
     if (this.stage === "done") return;
-    this.shift ??= Math.abs(now - t) > 1000 ? now - t : 0;
-    this.readings.push([kind, t + this.shift, ...v]);
+    const shift = this.shift[kind] ??= Math.abs(now - t) > 1000 ? now - t : 0;
+    this.readings.push([kind, t + shift, ...v]);
   }
   centre(t, f) { this.facing ||= f; this.faced.push([t, ...f]); }
   // A frame of the game as shown: `ball` {x, y, z}, `paddle` { at: its place on the table, n: where it looks } or null.

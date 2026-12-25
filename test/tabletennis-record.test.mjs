@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Recording, MOVES, COUNT_MS, COLUMNS, stretches, minute } from "../src/games/tabletennis/record.js";
 import { Reader, Facing } from "../src/games/tabletennis/sensors.js";
 import { replay } from "../src/games/tabletennis/hand.js";
-import { readings } from "../src/games/tabletennis/simulate.js";
+import { readings, motionOf } from "../src/games/tabletennis/simulate.js";
 import * as R from "../src/games/tabletennis/rules.js";
 
 const T0 = 5000, WAY = [1, 0, 0];
@@ -90,6 +90,10 @@ test("both kinds of file play back, and tools/swings.mjs reads them", () => {
     for (const m of MOVES) assert.match(lists[0], new RegExp(`== ${m.id}\\n`));
     assert.doesNotMatch(lists[1], /==/);
     assert.match(lists[1], /moves from rest to rest/);
+    const seen = join(dir, "seen.json");
+    writeFileSync(seen, JSON.stringify(minute(motionOf([{ at: 2000 }], { until: 4000, eye: {} }).readings, WAY, {})));
+    assert.match(execFileSync(process.execPath, ["tools/swings.mjs", seen], { encoding: "utf8" }), /motion alone strays from the camera by 0\.\d\d m usually/);
+    assert.ok(lists.every(l => !/camera/.test(l)));
   } finally { rmSync(dir, { recursive: true }); }
 });
 

@@ -6,6 +6,8 @@
 //   ["o", t, alpha, beta, gamma]                                   deviceorientation, degrees
 //   ["m", t, ax, ay, az, gx, gy, gz, r1, r2, r3]                    devicemotion: acceleration without and with
 //                                                                  gravity (m/s²), rotationRate (degrees/s)
+//   ["p", t, x, y, z, qx, qy, qz, qw]    where the camera saw the phone (m) and how it was turned: not for the
+//                                                                  Reader but for the hand (hand.js `look`)
 // t is in milliseconds on any steady clock. A value the phone doesn't give is null.
 //
 // The phone's own axes: x to the right of its screen, y to its top, z out of the screen. The room's: any
@@ -46,6 +48,7 @@ export class Reader {
 
   read(r) {
     const [kind, t] = r;
+    if (kind !== "o" && kind !== "m") return null;
     this.tally(kind, t);
     if (kind === "o") {
       if (r[2] == null || r[3] == null || r[4] == null) return null;
