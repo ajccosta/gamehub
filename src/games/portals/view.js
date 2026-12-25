@@ -8,9 +8,12 @@
 // two portals. On a touch screen buttons do all that, and a finger on the chamber aims with the portal
 // picked, which opens when it lifts.
 import { W, H } from "./chambers.js";
-import { chamberOf, raycast, activeIds, snap, stepTo, advance } from "./physics.js";
-import { COLORS, MOMENTS, chamberBgSvg, wireSvg, buttonSvg, receiverSvg, doorSvg, cubeSvg, portalSvg, playerSvg, pic } from "./art.js";
+import { chamberOf, world, raycast, activeIds, snap, stepTo, advance, GATE_KINDS } from "./physics.js";
+import {
+  COLORS, PLAYERS, MOMENTS, chamberBgSvg, tagsOf, wireSvg, buttonSvg, receiverSvg, gateSvg, doorSvg, cubeSvg, portalSvg, playerSvg, pic,
+} from "./art.js";
 import { SOUNDS } from "./sounds.js";
+import { markCleared } from "./progress.js";
 import { ready, play } from "../../sound.js";
 import { Fade } from "../../smooth.js";
 import { el } from "../../utils.js";
@@ -90,6 +93,7 @@ export const view = {
     pending = pending.filter(a => a.at >= g.t && !have.has(a.s + ":" + a.id));
     sim = null;
     const seat = mySeat(), plays = seat >= 0 && !g.done;
+    if (seat >= 0 && !c.quiet) markCleared(g.cleared);
     padEl.hidden = !plays;
     root.classList.toggle("bare", !plays);
     svg.classList.toggle("aims", plays);
@@ -122,7 +126,7 @@ function button(c) {
 // The pictures on the buttons, the portals in this player's colours.
 function dress(seat) {
   padSeat = seat;
-  CONTROLS.forEach((c, i) => { buttons[i].innerHTML = pic(c.id, seat) + (c.cap ? `<span class="pt-key">${c.cap()}</span>` : ""); });
+  CONTROLS.forEach((c, i) => { buttons[i].innerHTML = pic(c.id, seat, G.players.length > 1) + (c.cap ? `<span class="pt-key">${c.cap()}</span>` : ""); });
   pick(picked);
 }
 function pick(slot) {
@@ -221,14 +225,16 @@ function frame() {
 }
 
 const things = s => [...s.bodies.map((b, i) => ["b" + i, b]), ...s.cubes.map((c, i) => ["c" + i, c])];
+// The number of a chamber alone won't do: when someone leaves, the rest move to another set.
+const samePlace = (a, b) => a.chambers[a.chamber] === b.chambers[b.chamber];
 let last = null;             // the chamber as it was last drawn
 function run(to) {
   if (sim && to >= sim.t) { stepTo(sim, to); last = sim; return; }
   sim = advance(G, Math.max(G.t, to), pending);
   // Where each thing would have been drawn now, had nothing changed.
-  if (last && last.chamber === sim.chamber && last.startedAt === sim.startedAt && !last.done && sim.t >= last.t && sim.t - last.t < 200) {
+  if (last && samePlace(last, sim) && last.startedAt === sim.startedAt && !last.done && sim.t >= last.t && sim.t - last.t < 200) {
     const was = new Map(things(stepTo(last, sim.t)));
-    if (last.chamber === sim.chamber) for (const [k, b] of things(sim)) {
+    if (samePlace(last, sim)) for (const [k, b] of things(sim)) {
       const a = was.get(k), dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
       if (d < .01 || d > NEAR) continue;
       if (!slides.has(k)) slides.set(k, new Fade(160));
@@ -260,7 +266,7 @@ const line = (x1, y1, x2, y2, color, width, more = "") =>
 function aimSvg(ch, b, seat) {
   const hit = raycast(ch, b.x, b.y - 2, ...aim.at);
   if (!hit) return "";
-  const slots = [...new Set(slotsOf(aim))], colors = hit.panel ? slots.map(k => COLORS.portals[seat % 2][k]) : [COLORS.grate];
+  const slots = [...new Set(slotsOf(aim))], colors = hit.panel ? slots.map(k => PLAYERS[seat % PLAYERS.length].portals[k]) : [COLORS.grate];
   const dash = 3, n = colors.length;
   return colors.map((c, i) => line(b.x, b.y - 2, hit.x, hit.y, c, 1, ` stroke-dasharray="${dash} ${dash * (n === 1 ? 1 : 2 * n - 1)}" stroke-dashoffset="${-i * dash * 2}"`)
     + (n === 1 ? `<circle cx="${f1(hit.x)}" cy="${f1(hit.y)}" r="2.4" fill="${c}"/>`
@@ -273,20 +279,24 @@ function draw(g) {
     drawn = ch.id;
     ground.innerHTML = chamberBgSvg(ch);
   }
-  const { active, beams, open } = activeIds(ch, g), seat = mySeat();
+  // As the last step left it: what the buttons that are on open, and what the beams then reach.
+  const now = world(ch, g.on), { active, beams, open } = activeIds(now, g), seat = mySeat(), marked = g.players.length > 1, tags = tagsOf(ch);
+  const left = b => b.kind === "timer" && b.id in g.pressed ? Math.max(0, 1 - (g.t - g.pressed[b.id]) / b.ms) : 0;
   const place = (k, b) => { const o = slides.has(k) ? slides.get(k).at(g.t) : { x: 0, y: 0 }; return { ...b, x: f1(b.x + o.x), y: f1(b.y + o.y) }; };
   const bodies = g.bodies.map((b, i) => place("b" + i, b)), cubes = g.cubes.map((c, i) => place("c" + i, c));
-  let out = ch.wires.map(w => wireSvg(w, active.has(w.id))).join("") + doorSvg(ch.exit, open)
-    + ch.buttons.map(b => buttonSvg(b, active.has(b.id))).join("") + ch.receivers.map(r => receiverSvg(r, active.has(r.id))).join("");
+  let out = ch.wires.map(w => wireSvg(w, active.has(w.id))).join("") + doorSvg(ch.exit, open, tags, active)
+    + ch.gates.map((gate, i) => gateSvg(gate, GATE_KINDS[gate.kind].there(now.gateOn[i]), tags, active)).join("")
+    + ch.buttons.map(b => buttonSvg(b, active.has(b.id), { tag: tags.get(b.id), left: left(b) })).join("")
+    + ch.receivers.map(r => receiverSvg(r, active.has(r.id), { tag: tags.get(r.id) })).join("");
   for (const b of beams) out += line(...b, COLORS.laserGlow, 3.2, ` opacity="0.55"`) + line(...b, COLORS.laser, 1.3);
-  g.portals.forEach((pair, s) => pair.forEach((p, k) => { if (p) out += portalSvg(p, s, k); }));
-  if (seat >= 0 && !g.done && aim) out += aimSvg(ch, bodies[seat], seat);
+  g.portals.forEach((pair, s) => pair.forEach((p, k) => { if (p) out += portalSvg(p, s, k, marked); }));
+  if (seat >= 0 && !g.done && aim) out += aimSvg(now, bodies[seat], seat);
   for (const c of cubes) out += cubeSvg(c.x, c.y);
   bodies.forEach((b, i) => {
     if (g.players[i].out) return;
     if (b.hold >= 0) out += line(b.x, b.y - 2, cubes[b.hold].x, cubes[b.hold].y, COLORS.wireOn, 1.2, ` opacity="0.6"`);
     const stride = !b.grounded ? .6 : Math.abs(b.vx) > .02 ? Math.sin(g.t / 45) : 0;
-    out += playerSvg(b, g.players[i].color, i, f1(stride));
+    out += playerSvg(b, g.players[i].color, i, { stride: f1(stride), marked, me: i === seat });
   });
   for (const e of g.fx) {
     const m = MOMENTS[e.kind], k = m && (g.t - e.at) / m.ms;

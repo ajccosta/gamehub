@@ -445,10 +445,15 @@ function renderGame() {
   ft.setAttribute("aria-pressed", facingOn());
   ft.textContent = facingOn() ? t("Face player: on") : t("Face player: off");
   game.view.render(g, ctx);
+  // Whom the game waits for while they're offline, for the host to take out: whoever's turn it is, or
+  // anybody at all where it takes everybody (needsAll).
+  const gone = offline ? turn : game.needsAll && !res ? room.seats.findIndex((s, i) => !s.online && !g.players[i].out) : -1;
   const rt = $("remove-turn");
-  rt.hidden = !(state.role === "host" && offline);
-  rt.textContent = offline ? t("Remove {name}", { name: room.seats[turn].name }) : t("Remove player");
-  rt.onclick = () => confirmTap(rt, t("Tap again to remove"), () => knockOut(turn));
+  rt.hidden = !(state.role === "host" && gone >= 0);
+  if (rt.dataset.confirm !== "1") {   // the second tap is for the player the first one named
+    rt.textContent = gone >= 0 ? t("Remove {name}", { name: room.seats[gone].name }) : t("Remove player");
+    rt.onclick = () => confirmTap(rt, t("Tap again to remove"), () => knockOut(gone));
+  }
   renderEnd(!!res);
   const busy = !!(game.view.busy && game.view.busy());
   hear(game, g, { raw: room.game, mine, turn, res, busy });

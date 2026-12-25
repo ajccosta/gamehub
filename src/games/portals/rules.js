@@ -1,22 +1,27 @@
-// Portals' rules, as pure functions over plain JSON. Supports 1-player solo or 2-player co-op
-// (each player has their own linked portal pair, and everyone can travel through any open pair).
-import { COURSES, course } from "./chambers.js";
-import { DT, chamberOf, enterChamber, advance, snap, byTime, DEEDS } from "./physics.js";
+// Portals' rules, as pure functions over plain JSON. One to four players, each number with a set of
+// chambers of its own. Everyone has their own linked pair of portals and can go through any open pair.
+import { SETS, MAX_PLAYERS, setOf } from "./chambers.js";
+import { DT, chamberOf, enterChamber, advance, snap, byTime, say, DEEDS } from "./physics.js";
 import { SETTLE, track } from "./solutions.js";
+import { cleared } from "./progress.js";
 import { clone } from "../bodies.js";
 import { scope } from "../../i18n.js";
 
-const { t } = scope("portals");
+const { t, tr } = scope("portals");
 
-export const MAX_PLAYERS = 2;
+export { MAX_PLAYERS };
 
 export const SETTINGS = [
   {
-    key: "chambers",
-    label: "Test track",
-    def: 5,
-    options: () => COURSES.map(v => [v, t("{v} chambers", { v })]),
-    summary: v => t("{v} chambers", { v }),
+    // The chamber the game starts in; it goes on to the last one of the set.
+    key: "start",
+    label: "Start at",
+    def: 1,
+    options(n) {
+      const set = SETS[Math.min(Math.max(n, 1), MAX_PLAYERS) - 1], done = cleared();
+      return set.map((ch, i) => [i + 1, `${done.has(ch.id) ? "✓ " : ""}${i + 1}. ${tr(ch.name)}`]);
+    },
+    summary: v => t("from chamber {v}", { v }),
   },
 ];
 
@@ -31,17 +36,19 @@ const LATE = FOLD_LAG - 100;
 const MAX_INPUTS = 400;
 
 export function newGame(players, settings, now) {
-  const len = COURSES.includes(Number(settings.chambers)) ? Number(settings.chambers) : 5;
+  const chambers = setOf(players.length);
   const at = snap(now);
   const g = {
     players: players.map(p => ({ ...p })),
-    chambers: course(len),
-    chamber: 0,
+    chambers,        // the whole set for this many players, as places in CHAMBERS
+    chamber: Math.min(Math.max(Math.floor(Number(settings.start)) || 1, 1), chambers.length) - 1,
+    cleared: [],     // ids of the chambers finished in this game
     k: 0,            // steps since this chamber began
     bodies: [],
     cubes: [],
     portals: [],
     on: [],          // buttons and sensors that are active
+    pressed: {},     // when each button was last down in this chamber: some stay on for a while
     inputs: [],
     ids: players.map(() => 0),
     fx: [],
@@ -80,11 +87,11 @@ export function act(g, seat, a, now) {
 // Queue what the robots do in a chamber nobody has touched yet.
 function show(g, now) {
   const s = advance(g, Math.max(g.t, snap(now)));
-  if (s.done) return s;
+  if (s.done || s.players.some(p => p.out)) return s;
   if (s.shown === s.chamber || s.inputs.length || s.portals.some(p => p[0] || p[1]) || s.bodies.some(b => b.input)) return null;
   s.shown = s.chamber;
   const from = s.t + Math.max(0, SETTLE - s.k) * DT;
-  s.inputs = track(s.chambers[s.chamber], s.players.length).inputs
+  s.inputs = track(s.chambers[s.chamber]).inputs
     .map(({ k, ...a }, i) => ({ ...a, id: s.ids[a.s] + i + 1, at: from + (k + 1) * DT }));
   return s;
 }
@@ -95,15 +102,23 @@ export function tick(g, now) {
   return to - g.t < FOLD_EVERY ? null : advance(g, to);
 }
 
+// A chamber for three can't be done by two: whoever is left goes on in their own set, as far along as they were.
 export function removePlayer(g, seat, now) {
   if (!g.players[seat] || g.players[seat].out) return g;
   const s = advance(g, Math.max(g.t, snap(now)));
   s.players[seat].out = true;
-  s.inputs = s.inputs.filter(a => a.s !== seat);
-  const b = s.bodies[seat];
-  if (b.hold >= 0) { s.cubes[b.hold].heldBy = -1; b.hold = -1; }
-  s.portals[seat] = [null, null];
-  if (s.players.every(p => p.out)) { s.done = true; s.finishedAt = s.t; }
+  const left = s.players.filter(p => !p.out).length;
+  if (!left) {
+    s.done = true;
+    s.finishedAt = s.t;
+    return s;
+  }
+  s.inputs = [];
+  s.chambers = setOf(left);
+  s.chamber = Math.min(s.chamber, s.chambers.length - 1);
+  s.shown = -1;
+  enterChamber(s);
+  say(s, "reset");
   return s;
 }
 
@@ -121,7 +136,7 @@ export function result(g) {
     winners,
     title: winners.length ? t("All chambers cleared!") : t("Test ended"),
     lines: [
-      t("Chambers: {n} of {total}", { n: Math.min(g.chamber, g.chambers.length), total: g.chambers.length }),
+      t("Chambers cleared: {n}", { n: g.cleared.length }),
       t("Time: {time}", { time: formatTime(ms) }),
       t("Portals fired: {n}", { n: g.shots }),
     ],

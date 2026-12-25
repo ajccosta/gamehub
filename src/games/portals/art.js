@@ -15,18 +15,22 @@ export const COLORS = {
   wireOff: "#d97706", wireOn: "#0ea5e9",
   laser: "#ef4444", laserGlow: "#fca5a5",
   doorClosed: "#475569", doorOpen: "#0ea5e9", doorFrame: "#1e293b",
-  // Seat 0: iconic Blue + Orange; Seat 1 (co-op): Cyan + Violet.
-  portals: [
-    ["#0284c7", "#f97316"],
-    ["#06b6d4", "#9333ea"],
-  ],
-  portalInner: [
-    ["#7dd3fc", "#fed7aa"],
-    ["#a5f3fc", "#e9d5ff"],
-  ],
-  suit: ["#f1f5f9", "#fef3c7"],
+  person: "#0d9488", timer: "#7c3aed", lever: "#f59e0b", pad: "#e11d48",
+  gate: "#64748b", gateEdge: "#334155", bridge: "#38bdf8", bridgeEdge: "#e0f2fe",
   visor: "#0f172a",
 };
+
+// Who is who, one entry per seat: the colours of their two portals (and of the inside of each), and a
+// mark that is on their portals, their buttons and their chest, for those who can't tell the colours apart.
+const poly = pts => `<polygon points="${pts}"/>`;
+export const PLAYERS = [
+  { portals: ["#0284c7", "#f97316"], inner: ["#7dd3fc", "#fed7aa"], suit: "#f1f5f9", mark: `<circle r="2.1"/>` },
+  { portals: ["#7e22ce", "#22d3ee"], inner: ["#e9d5ff", "#cffafe"], suit: "#fef3c7", mark: poly("0,-2.5 2.5,1.9 -2.5,1.9") },
+  { portals: ["#be123c", "#a3e635"], inner: ["#fecdd3", "#ecfccb"], suit: "#dcfce7", mark: poly("-1.9,-1.9 1.9,-1.9 1.9,1.9 -1.9,1.9") },
+  { portals: ["#15803d", "#facc15"], inner: ["#bbf7d0", "#fef9c3"], suit: "#fce7f3", mark: poly("0,-2.8 2.2,0 0,2.8 -2.2,0") },
+];
+const who = seat => PLAYERS[seat % PLAYERS.length];
+const markSvg = (seat, x, y, fill, edge) => `<g transform="translate(${x} ${y})" fill="${fill}" stroke="${edge}" stroke-width="0.7">${who(seat).mark}</g>`;
 
 // A chamber's fixed parts, one entry each: what the chamber calls them, and how one is drawn. In the
 // order they are laid down.
@@ -48,6 +52,11 @@ const PARTS = {
   grates: g => upright(g.x, g.y1, g.y2, `stroke="${COLORS.grate}" stroke-width="2.4" stroke-dasharray="3 2.5"`),
   fizzlers: f => rect({ x: f.x - 1.8, y: f.y1, w: 3.6, h: f.y2 - f.y1 }, COLORS.fizzler, ` opacity="0.35"`)
     + upright(f.x, f.y1, f.y2, `stroke="${COLORS.fizzler}" stroke-width="1.2" stroke-dasharray="4 3"`),
+  pads: p => { // the plate that throws, and which way
+    const a = Math.atan2(p.vy, p.vx) * 180 / Math.PI;
+    return rect({ x: p.x - 10, y: p.y - 2.6, w: 20, h: 3 }, COLORS.pad, ` rx="1"`)
+      + `<path d="M8 0H17M13.5 -3 17 0 13.5 3" transform="translate(${p.x} ${p.y - 3}) rotate(${a})" fill="none" stroke="${COLORS.pad}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>`;
+  },
   lasers: l => rect({ x: l.x - 3, y: l.y - 4, w: 6, h: 8 }, COLORS.steelEdge, ` rx="1"`)
     + `<circle cx="${l.x + l.dx * 2}" cy="${l.y + l.dy * 2}" r="2.2" fill="${COLORS.laser}"/>`,
 };
@@ -65,22 +74,80 @@ export function wireSvg(w, on) {
   return `<polyline points="${pts}" fill="none" stroke="${on ? COLORS.wireOn : COLORS.wireOff}" stroke-width="1.6" stroke-dasharray="3 2.5" stroke-linecap="round"/>`;
 }
 
-export function buttonSvg(btn, on) {
-  const h = on ? 1.5 : 3.5;
+// What drives a gate carries the same number as the gate. In a chamber with a single button there is
+// nothing to tell apart, and no numbers.
+const TAG = 7.4;             // from one number to the next
+export function tagsOf(ch) {
+  const ids = [...ch.buttons, ...ch.receivers].map(b => b.id);
+  return new Map(ids.length > 1 ? ids.map((id, i) => [id, i + 1]) : []);
+}
+const tagSvg = (x, y, label, on) => `<g transform="translate(${x} ${y})"><circle r="3.3" fill="${on ? COLORS.wireOn : COLORS.doorFrame}" stroke="${COLORS.panel}" stroke-width="0.6"/>
+  <text y="1.9" text-anchor="middle" font-family="system-ui, sans-serif" font-size="5.2" font-weight="800" fill="${COLORS.panel}">${label}</text></g>`;
+/** The numbers in `by` in a row along (dx, dy), a stroke between those that will do instead of each other. */
+function tagRow(by, any, x, y, dx, dy, tags, active) {
+  const groups = any ? by.map(b => [b].flat()) : [by.flat()], gap = 2.4;
+  let at = -(groups.flat().length - 1) * TAG / 2 - (groups.length - 1) * gap / 2, out = "";
+  groups.forEach((ids, i) => {
+    if (i) {
+      const m = at - TAG / 2 + gap / 2, cx = x + dx * m, cy = y + dy * m;
+      out += `<line x1="${cx - dy * 3}" y1="${cy - dx * 3}" x2="${cx + dy * 3}" y2="${cy + dx * 3}" stroke="${COLORS.panel}" stroke-width="1"/>`;
+      at += gap;
+    }
+    for (const id of ids) { out += tagSvg(x + dx * at, y + dy * at, tags.get(id), active.has(id)); at += TAG; }
+  });
+  return out;
+}
+
+// How each kind of button looks: the part that goes down (h: how far it stands out), and what is on the
+// wall behind it to say who or what it answers to.
+const dome = (fill, h) => `<rect x="-9" y="${-2 - h}" width="18" height="${h}" rx="1" fill="${fill}"/>`;
+const sign = shape => `<g transform="translate(0 -15)" fill="none" stroke="${COLORS.gate}" stroke-width="1.1" stroke-linecap="round" opacity="0.65">${shape}</g>`;
+const BUTTONS = {
+  plain: (on, h) => dome(on ? COLORS.btnOn : COLORS.btnOff, h),
+  person: (on, h) => sign(`<circle cy="-3" r="1.9"/><path d="M-3.4 4V2A3.4 3.4 0 0 1 3.4 2V4"/>`) + dome(COLORS.person, h),
+  timer: (on, h, left) => sign(`<circle r="4"/><path d="M0 -2.2V0L1.7 1.2"/>`) + dome(COLORS.timer, h)
+    + (left ? `<rect x="-12" y="-0.4" width="${24 * left}" height="1.6" fill="${COLORS.wireOn}"/>` : ""),
+  switch: on => `<line x1="0" y1="-2" x2="${on ? 6 : -6}" y2="-9" stroke="${COLORS.btnBase}" stroke-width="1.8" stroke-linecap="round"/><circle cx="${on ? 6 : -6}" cy="-9" r="2.4" fill="${on ? COLORS.wireOn : COLORS.lever}"/>`,
+};
+/** `left`: how much of its time a timer still has, 1 to 0. */
+export function buttonSvg(btn, on, { tag, left = 0 } = {}) {
   return `<g transform="translate(${btn.x} ${btn.y})">
     <rect x="-12" y="-2" width="24" height="2.4" rx="0.8" fill="${COLORS.btnBase}"/>
-    <rect x="-9" y="${-2 - h}" width="18" height="${h}" rx="1" fill="${on ? COLORS.btnOn : COLORS.btnOff}"/>
+    ${BUTTONS[btn.kind ?? "plain"](on, on ? 1.5 : 3.5, left)}${tag ? tagSvg(0, 4.4, tag, on) : ""}
   </g>`;
 }
 
-export function receiverSvg(rec, on) {
+export function receiverSvg(rec, on, { tag } = {}) {
   return `<g transform="translate(${rec.x} ${rec.y})">
     <circle r="5.5" fill="${COLORS.steelEdge}" stroke="${on ? COLORS.wireOn : COLORS.panelEdge}" stroke-width="1.2"/>
-    <circle r="2.6" fill="${on ? COLORS.laser : "#64748b"}"/>
+    <circle r="2.6" fill="${on ? COLORS.laser : "#64748b"}"/>${tag ? tagSvg(0, 0, tag, on) : ""}
   </g>`;
 }
 
-export function doorSvg(exit, open) {
+// What comes and goes with the buttons, one entry per kind: how it looks while it is there and while it
+// isn't, and where its numbers go. A door that is open leaves its ends in the wall.
+const ends = g => rect({ ...g, h: 3 }, COLORS.gateEdge) + rect({ ...g, y: g.y + g.h - 2, h: 2 }, COLORS.gateEdge);
+const tall = (g, ...rest) => tagRow(g.by, g.any, g.x + g.w / 2, g.y + g.h / 2, 0, 1, ...rest);
+const GATES = {
+  door: {
+    there: g => rect(g, COLORS.gate, ` stroke="${COLORS.gateEdge}" stroke-width="1"`) + upright(g.x + g.w / 2, g.y + 2, g.y + g.h - 2, `stroke="${COLORS.gateEdge}" stroke-width="1"`),
+    away: ends, tags: tall,
+  },
+  grille: {
+    there: g => [1.2, g.w - 1.2].map(d => upright(g.x + d, g.y, g.y + g.h, `stroke="${COLORS.gate}" stroke-width="1.6"`)).join("")
+      + Array.from({ length: Math.max(0, Math.ceil(g.h / 8) - 1) }, (_, i) => rect({ x: g.x, y: g.y + 7.5 + i * 8, w: g.w, h: 1 }, COLORS.gate)).join(""),
+    away: ends, tags: tall,
+  },
+  bridge: {
+    there: g => rect(g, COLORS.bridge, ` opacity="0.75"`) + rect({ ...g, h: 1.4 }, COLORS.bridgeEdge),
+    away: g => rect(g, "none", ` stroke="${COLORS.bridge}" stroke-width="0.8" stroke-dasharray="2.5 2.5"`),
+    tags: (g, ...rest) => tagRow(g.by, g.any, g.x + g.w / 2, g.y + g.h + 4.6, 1, 0, ...rest),
+  },
+};
+export const gateSvg = (g, there, tags, active) => GATES[g.kind][there ? "there" : "away"](g)
+  + (tags.size && g.by.length ? GATES[g.kind].tags(g, tags, active) : "");
+
+export function doorSvg(exit, open, tags = new Map(), active = new Set()) {
   const c = COLORS;
   return `<g transform="translate(${exit.x} ${exit.y})">
     <rect x="-11" y="-28" width="22" height="28" rx="2" fill="${c.doorFrame}"/>
@@ -88,7 +155,7 @@ export function doorSvg(exit, open) {
     ${open
       ? `<rect x="-5.5" y="-22.5" width="11" height="22.5" rx="1" fill="#e0f2fe"/>`
       : `<line x1="0" y1="-25.5" x2="0" y2="0" stroke="${c.doorFrame}" stroke-width="1.4"/>`}
-    <circle cx="0" cy="-31" r="2" fill="${open ? c.wireOn : c.wireOff}"/>
+    ${tags.size && exit.req.length ? tagRow(exit.req, false, 0, -32.5, 1, 0, tags, active) : `<circle cx="0" cy="-31" r="2" fill="${open ? c.wireOn : c.wireOff}"/>`}
   </g>`;
 }
 
@@ -100,21 +167,23 @@ export function cubeSvg(x, y) {
   </g>`;
 }
 
-export function portalSvg(p, seat, slot) {
-  const outer = COLORS.portals[seat % 2][slot];
-  const inner = COLORS.portalInner[seat % 2][slot];
+/** `marked`: with the mark of whose it is, when there is more than one player. */
+export function portalSvg(p, seat, slot, marked = false) {
+  const outer = who(seat).portals[slot];
+  const inner = who(seat).inner[slot];
   const horiz = Math.abs(p.ny) > 0.5;
   const rx = horiz ? PORTAL_HALF : 2.8;
   const ry = horiz ? 2.8 : PORTAL_HALF;
   return `<g transform="translate(${p.x + p.nx * 0.8} ${p.y + p.ny * 0.8})">
     <ellipse rx="${rx}" ry="${ry}" fill="${outer}"/>
     <ellipse rx="${rx * 0.65}" ry="${ry * 0.65}" fill="${inner}"/>
+    ${marked ? markSvg(seat, p.nx * 1.4, p.ny * 1.4, "#fff", COLORS.visor) : ""}
   </g>`;
 }
 
-/** `stride` moves the legs apart while walking: -1 to 1. */
-export function playerSvg(b, color, seat, stride = 0) {
-  const suit = color || COLORS.suit[seat % 2];
+/** `stride` moves the legs apart while walking: -1 to 1. `me` points out who this screen plays. */
+export function playerSvg(b, color, seat, { stride = 0, marked = false, me = false } = {}) {
+  const suit = color || who(seat).suit;
   const dir = b.face >= 0 ? 1 : -1;
   return `<g transform="translate(${b.x} ${b.y})">
     <rect x="-4" y="3" width="3" height="${6 - Math.max(0, stride) * 2}" rx="1" fill="${COLORS.visor}"/>
@@ -123,6 +192,7 @@ export function playerSvg(b, color, seat, stride = 0) {
     <circle cx="0" cy="-6.8" r="3.4" fill="${suit}" stroke="${COLORS.visor}" stroke-width="0.9"/>
     <rect x="${dir > 0 ? 0.5 : -3.2}" y="-7.8" width="2.7" height="2" rx="0.6" fill="${COLORS.visor}"/>
     <rect x="${dir > 0 ? 2 : -8}" y="-2.2" width="6" height="2.4" rx="1" fill="#475569"/>
+    ${marked ? markSvg(seat, -dir, 0.4, "#fff", COLORS.visor) : ""}${marked && me ? `<path d="M-3 -16.5H3L0 -12.5z" fill="${COLORS.visor}"/>` : ""}
   </g>`;
 }
 
@@ -135,9 +205,10 @@ const specks = (e, color, k) => [0, 1, 2, 3, 4, 5].map(i => {
   return `<rect x="${e.x + Math.cos(a) * d - 1.2}" y="${e.y + Math.sin(a) * d - 1.2}" width="2.4" height="2.4" fill="${color}" opacity="${1 - k}"/>`;
 }).join("");
 export const MOMENTS = {
-  open: { ms: 300, draw: (e, k) => ring(e, COLORS.portals[e.seat % 2][e.slot], 6 + k * 12, k) },
-  fizzle: { ms: 350, draw: (e, k) => specks(e, COLORS.portals[e.seat % 2][e.slot], k) },
+  open: { ms: 300, draw: (e, k) => ring(e, who(e.seat).portals[e.slot], 6 + k * 12, k) },
+  fizzle: { ms: 350, draw: (e, k) => specks(e, who(e.seat).portals[e.slot], k) },
   dissolve: { ms: 500, draw: (e, k) => specks(e, COLORS.fizzler, k) },
+  pad: { ms: 300, draw: (e, k) => ring(e, COLORS.pad, 5 + k * 12, k) },
   goo: { ms: 450, draw: (e, k) => specks(e, COLORS.gooTop, k) + ring(e, COLORS.goo, 5 + k * 9, k) },
 };
 
@@ -153,14 +224,14 @@ const PICS = {
   left: () => arrow(0),
   jump: () => arrow(90),
   right: () => arrow(180),
-  portal0: seat => portalSvg({ x: 0, y: 0, nx: 0, ny: 0 }, seat, 0),
-  portal1: seat => portalSvg({ x: 0, y: 0, nx: 0, ny: 0 }, seat, 1),
+  portal0: (seat, marked) => portalSvg({ x: 0, y: 0, nx: 0, ny: 0 }, seat, 0, marked),
+  portal1: (seat, marked) => portalSvg({ x: 0, y: 0, nx: 0, ny: 0 }, seat, 1, marked),
   cube: () => `<g transform="scale(1.35)">${cubeSvg(0, 0)}</g>`,
   reset: () => `<path d="M6.5 -3.5A7.2 7.2 0 1 0 7.2 1.5" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M9.5 -9V-1.5H2z" fill="${INK}"/>`,
   mouse0: () => mouse(0),
   mouse1: () => mouse(1),
 };
-export const pic = (id, seat = 0) => `<svg class="pt-pic" viewBox="-12 -12 24 24" aria-hidden="true">${PICS[id](seat)}</svg>`;
+export const pic = (id, seat = 0, marked = false) => `<svg class="pt-pic" viewBox="-12 -12 24 24" aria-hidden="true">${PICS[id](seat, marked)}</svg>`;
 
 // ---- The card -----------------------------------------------------------------------------------
 
@@ -173,6 +244,6 @@ const CARD = {
 export const icon = `<svg viewBox="0 0 100 72" aria-hidden="true">
   ${rect({ x: 0, y: 0, w: 100, h: 72 }, COLORS.bg)}${partsSvg(CARD)}
   ${portalSvg({ x: 8, y: 44, nx: 1, ny: 0 }, 0, 0)}${portalSvg({ x: 92, y: 28, nx: -1, ny: 0 }, 0, 1)}
-  ${playerSvg({ x: 23, y: 49, face: -1 }, COLORS.suit[0], 0)}
+  ${playerSvg({ x: 23, y: 49, face: -1 }, PLAYERS[0].suit, 0)}
   ${buttonSvg({ x: 77, y: 58 }, true)}${cubeSvg(77, 48.5)}
 </svg>`;
