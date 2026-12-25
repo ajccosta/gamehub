@@ -417,6 +417,16 @@ export function renameSeat(i, rawName) {
   broadcast();
 }
 
+// Puts the seats of `ctrls` in that order, in the places those same seats have now; the others stay put.
+export function orderSeats(ctrls) {
+  const room = state.room, seats = ctrls.map(c => room.seats.find(s => s.ctrl === c));
+  if (room.phase !== "lobby" || room.match || seats.includes(undefined)) return;
+  let k = 0;
+  room.seats = room.seats.map(s => seats.includes(s) ? seats[k++] : s);
+  recolor();
+  broadcast();
+}
+
 export function addLocalPlayer(rawName) {
   const room = state.room;
   if (room.seats.length >= gameById(room.gameId).maxPlayers || gameById(room.gameId).onePerDevice) return;

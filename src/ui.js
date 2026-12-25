@@ -10,7 +10,7 @@ import { state } from "./state.js";
 import { dealTeams } from "./teams.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam, setAILevel } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam, setAILevel, orderSeats } from "./host.js";
 import { canWatch, isWatched, ownComputers, fewestSeats, people, SPEEDS, speedOf, hasSpeed } from "./watch.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
@@ -18,8 +18,8 @@ import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js
 import { canEndGame, endButton } from "./stop.js";
 import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
-import { facingOn, setFacingOn, passAndPlay, facingDeg } from "./facing.js";
-import { seatingPicker } from "./seating.js";
+import { facingOn, setFacingOn, passAndPlay, facingDeg, renameSpot, showsTable } from "./facing.js";
+import { renderSeating } from "./seating.js";
 import { sheetOpen, closeSheet } from "./sheets.js";
 import { previewOn, stopPreview } from "./preview.js";
 import { refreshClub } from "./tournaments.js";
@@ -158,6 +158,7 @@ function nameInput(s) {
     const name = input.value.trim().slice(0, 16), i = state.room.seats.findIndex(x => x.ctrl === s.ctrl);
     if (!name || i < 0) { input.value = who(s.name); return; }
     if (s.ctrl === "host" || s.ctrl === TOKEN) { $("name").value = name; store.set("gh-name", name); }
+    renameSpot(s.name, name);
     sendName(i, name);
   });
   return input;
@@ -249,9 +250,9 @@ function renderLobby() {
   if (again) { again.value = typed.value; again.focus(); again.setSelectionRange(typed.at, typed.at); }
   $("facing-row").hidden = !passAndPlay(mine);
   $("facing-on").checked = facingOn();
-  const seating = passAndPlay(mine) && facingOn();
+  const seating = passAndPlay(mine) && showsTable();
   $("seating").hidden = !seating;
-  if (seating) $("seating").replaceChildren(seatingPicker(mine.map(i => room.seats[i]), render));
+  if (seating) renderSeating($("seating"), mine.map(i => room.seats[i]), render, host && !room.match ? order => orderSeats(order.map(k => room.seats[mine[k]].ctrl)) : null);
   const last = room.last && gameById(room.last.gameId);
   $("review-last").hidden = !(last && last.ai);
   $("watch-last").hidden = !hasRecording();

@@ -97,9 +97,9 @@ export async function tableText(dir) {
     ...g.settings.flatMap(s => [s.label, s.hint, s.group]), ...((g.ai && g.ai.levels) || []).map(l => l.name), ...((g.ai && g.ai.nets) || []).map(b => b.name)]).filter(Boolean);
   const { LEVELS, brainsOf } = await import("../src/ai/levels.js"), { CLASSES, FORCED } = await import("../src/ai/review.js");
   const { PRIVATE } = await import("../src/private/games.js");
-  const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES } = await import("../src/facing.js"), { SPEEDS } = await import("../src/watch.js");
+  const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES, PLACES } = await import("../src/table.js"), { SPEEDS } = await import("../src/watch.js");
   return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...CATEGORIES.flatMap(c => c.subs || []), ...LEVELS, ...SPEEDS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
-    .concat(SIDES.flatMap(s => [s.label, s.sits]), prefText(), htmlText(), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
+    .concat(SIDES.map(s => s.faces), PLACES.flatMap(p => [p.label, p.sits]), prefText(), htmlText(), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
 }
 // prefs.js needs a page, so its table is read from the source.
 const prefText = () => {
@@ -160,6 +160,7 @@ export const NOT_TEXT = [
   ["ai/levels.js", /^[A-Z]\w+$/],                  // the computer players' names
   ["main.js", "(pointer: fine)"],
   ["feedback.js", "(pointer: fine)"],
+  ["facing.js", "(pointer: coarse)"],
   ["private/package.js", "Bearer "],               // a request header
   ["tournaments.js", "${}'s ${} cup"],             // what the server keeps, shown by cupName
   ["tournaments.js", "ghost small"],
