@@ -5,6 +5,8 @@ import game from "../src/games/corroios/index.js";
 import { STRETCHES, T, ROWS, THICK, columns, deal, trackOf, colAt } from "../src/games/corroios/tracks.js";
 import { W, H, way, along, fall, inside, outside } from "../src/games/corroios/run.js";
 import { LEVELS } from "../src/games/corroios/ai.js";
+import { SOUNDS, heard } from "../src/games/corroios/sounds.js";
+import { frames } from "../src/games/noisy.js";
 import { DT, LATE, EARLY, LINE, READY_MS, SETTINGS, net, seedOf, running, metres } from "../src/games/corroios/rules.js";
 
 const NOW = 1766500000000;
@@ -224,4 +226,14 @@ test("a better computer runs further", () => {
   const mean = level => { let sum = 0; for (let k = 0; k < 12; k++) { const g = net.advance(game.newGame(robots(1, level), {}, NOW + k * 1237), NOW + k * 1237 + 150000); sum += metres(g.p[0]); } return sum / 12; };
   const far = LEVELS.map(l => mean(l.id));
   assert.ok(far[0] > 60 && far[1] > far[0] && far[2] > far[1] && far[3] > far[2], far.join(" "));
+});
+
+test("a round is heard: the count, the start, flips, boosts and landings, each runner out once, the winner", () => {
+  let s = game.newGame(robots(3, "easy"), {}, NOW);
+  const n = {}, id = make => Object.keys(SOUNDS).find(k => SOUNDS[k].make === make);
+  const ears = frames(SOUNDS, heard, { gap: 0, clock: () => s.t, out: make => { const k = id(make); n[k] = (n[k] || 0) + 1; } });
+  for (let i = 0; i < 60000 && !s.end; i++) { s = net.advance(s, s.t + DT); ears.hear({}, s); ears.hear({}, s); }
+  assert.ok(s.end);
+  assert.deepEqual([n.count, n.go, n.out, n.won], [2, 1, s.p.filter(p => p.out).length, 1]);   // the first frame is silent
+  for (const k of ["flip", "land", "boost"]) assert.ok(n[k] > 0, k);
 });

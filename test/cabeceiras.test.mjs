@@ -9,7 +9,8 @@ import { UPGRADES, MAX_UP, priceOf, PAY } from "../src/games/cabeceiras/upgrades
 import { FEATS } from "../src/games/cabeceiras/feats.js";
 import { CUP, SERIES, LEVELS } from "../src/games/cabeceiras/levels.js";
 import { ICONS, BACKS, TONES, SHOP, headIcon, powerSvg } from "../src/games/cabeceiras/art.js";
-import { SOUNDS, listener } from "../src/games/cabeceiras/sounds.js";
+import { SOUNDS } from "../src/games/cabeceiras/sounds.js";
+import { frames } from "../src/games/noisy.js";
 
 const NOW = 1_000_000;
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
@@ -336,7 +337,7 @@ test("feats: one each, shown and listed", () => {
 
 test("each sound is heard once, and none for what happened before", () => {
   const g = live(start()), heard = [];
-  const hear = listener(SOUNDS, make => heard.push(Object.keys(SOUNDS).find(k => SOUNDS[k].make === make)));
+  const ears = frames(SOUNDS, undefined, { out: make => heard.push(Object.keys(SOUNDS).find(k => SOUNDS[k].make === make)), clock: () => g.t }), hear = s => ears.hear({}, s);
   hear(g);
   assert.deepEqual(heard, []);
   g.p[1].x = 400;

@@ -471,7 +471,7 @@ async function court(gameId) {
     return { ...out, ...trail(path(d, SETTLED), path(o, START)), shake: shake(path(d, SETTLED)) / shake(path(o, SETTLED)), work: mean(d.work), workTop: quantile(d.work, .99) };
   }
   return {
-    settings: { target: 15 }, views, steer, record, report,
+    settings: { target: 15 }, quiet: true, views, steer, record, report,
     mounted(d, [, , layer]) { Object.assign(d, { layer, root: d.stage.kids[0], seen: [], work: [], held: [], next: START + 500 }); },
     print: d => `snaps/min (biggest): self ${n(d.self)} (${n(d.selfTop)}), other ${n(d.other)} (${n(d.otherTop)}), ball ${n(d.ball)} (${n(d.ballTop)})   behind ${n(d.lag, 0)} ms, ${n(d.left, 2)} off, shake ×${n(d.shake, 2)}   work ${n(d.work, 2)} (${n(d.workTop, 2)}) ms`,
   };

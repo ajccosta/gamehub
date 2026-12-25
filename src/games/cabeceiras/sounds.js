@@ -17,20 +17,3 @@ export const SOUNDS = {
   goal: { each: fx("goal"), make: ({ noise, tone }) => { noise({ len: 1.8, f: [[0, 700], [.2, 1300], [1, 800]], q: .5, gain: .5, attack: .2 }); [523, 659, 784].forEach((f, i) => tone({ at: i * .1, len: .3, type: "triangle", f, gain: .14 })); } },
   feat: { each: fx("feat"), make: ({ tone }) => [784, 988, 1175, 1568].forEach((f, i) => tone({ at: .5 + i * .08, len: .25, type: "triangle", f, gain: .1 })) },
 };
-
-// Plays a table as the match moves: hear(s) every frame. Nothing on the first frame nor after a stop (a
-// hidden tab), as what happened then is old.
-const GAP = 70, STOP = 400, FORGET = 5000;
-export function listener(table, play) {
-  let was = null, known = new Map(), last = {};
-  return s => {
-    const old = was === null || Math.abs(s.t - was) > STOP;
-    for (const [key, e] of Object.entries(table)) for (const [id, ...args] of e.each(s)) {
-      const k = key + " " + id;
-      if (!known.has(k) && !old && !(s.t - last[key] < (e.gap || GAP) && s.t >= last[key])) { last[key] = s.t; play(e.make, ...args); }
-      known.set(k, s.t);
-    }
-    for (const [k, t] of known) if (Math.abs(s.t - t) > FORGET) known.delete(k);
-    was = s.t;
-  };
-}

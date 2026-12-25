@@ -2,6 +2,7 @@
 import { newGame, act, tick, removePlayer, net, solo, metres, running, SETTINGS, PLAYERS } from "./rules.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
+import { SOUNDS } from "./sounds.js";
 import { demo } from "./demo.js";
 import { ai } from "./ai.js";
 import { scope } from "../../i18n.js";
@@ -55,6 +56,7 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   recording: { mine: true },
   demo,
   ai,

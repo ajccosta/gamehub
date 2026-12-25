@@ -10,6 +10,8 @@ import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 import { Fade } from "../../smooth.js";
 import { Timeline } from "../../shared.js";
+import { frames } from "../noisy.js";
+import { SOUNDS, heard } from "./sounds.js";
 
 const { t } = scope("corroios");
 
@@ -24,6 +26,7 @@ const STRIDE = 34;                 // px a leg's step takes
 const LAYERS = [[FAR, .15], [NEAR, .35]];   // the town, and how fast it goes by
 const NS = "http://www.w3.org/2000/svg";
 
+const ears = frames(SOUNDS, heard);
 let root, svg, town, world, tiles, droneEl, men, bar, keys, msgEl, ctx, G, raf, line, slip, face, told, cols, was, droneY, shown;
 
 const group = (parent, inner = "", cls) => { const g = document.createElementNS(NS, "g"); if (cls) g.setAttribute("class", cls); g.innerHTML = inner; parent.append(g); return g; };
@@ -73,6 +76,7 @@ export const view = {
 // A game just begun: its runners and a clean track.
 function begin() {
   line = new Timeline(net, glide);
+  ears.reset();
   slip = G.players.map(() => new Fade(160));
   face = G.players.map(() => 1);
   told = {};
@@ -151,6 +155,7 @@ function frame() {
   line.open(line.shown.t, now);
   const s = line.show(now, 0);
   for (const i of mySeats()) tell(i, now);
+  ears.hear(ctx, s);
   draw(s, now);
   raf = requestAnimationFrame(frame);
 }

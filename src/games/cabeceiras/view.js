@@ -13,8 +13,8 @@ import { powerOf } from "./powers.js";
 import { featOf } from "./feats.js";
 import { UPGRADES, MAX_UP, priceOf } from "./upgrades.js";
 import { BALL, BOMB, GOAT, TONES, bubble, powerSvg, headIcon, shopSvg, player, pitchSvg, goalSvg, solidSvg, sockSvg } from "./art.js";
-import { SOUNDS, listener } from "./sounds.js";
-import { ready, play } from "../../sound.js";
+import { SOUNDS } from "./sounds.js";
+import { frames } from "../noisy.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { who } from "../../i18n.js";
@@ -38,7 +38,8 @@ const BOTH = { ...Object.fromEntries(["left", "right", "jump", "kick"].map(k => 
 let root, svg, backEl, goalsEl, layer, hud, msgEl, noteEl, panel, keysEl, touch, ctx, G, raf = 0;
 // sim: the match as last run, to run again from G when `stale`; pending: control changes G lacks, this
 // device's and the other's; glides: body key -> Fade.
-let sim = null, stale = false, pending = [], glides = new Map(), asked = 0, ctl = new Map(), lastId = 0, cam = null, trail = [], hear = null, shopAt = 0;
+const ears = frames(SOUNDS);
+let sim = null, stale = false, pending = [], glides = new Map(), asked = 0, ctl = new Map(), lastId = 0, cam = null, trail = [], shopAt = 0;
 
 const mySeats = () => G ? ctx.mine.filter(i => G.p[i] && !G.robot[i] && !G.players[i].out) : [];
 const colorOf = i => G.players[i].color || ["#e8473f", "#2f7de1"][i];
@@ -63,8 +64,7 @@ export const view = {
   },
   mount(stage, c) {
     ctx = c; G = null; sim = null; pending = []; glides = new Map(); ctl = new Map(); cam = null; trail = []; shopAt = -BREATH;
-    hear = listener(SOUNDS, play);
-    if (!c.quiet) ready();
+    ears.reset();
     root = el("div", "cb");
     root.tabIndex = 0;
     hud = el("div", "cb-hud");
@@ -283,7 +283,7 @@ function draw(s, now) {
   layer.innerHTML = out;
   camera(ball, who, now);
   drawHud(s);
-  if (!ctx.quiet) hear(s);
+  ears.hear(ctx, s);
 }
 let backs = {};
 const backOf = p => backs[p.id] = backs[p.id] || pitchSvg(p);
