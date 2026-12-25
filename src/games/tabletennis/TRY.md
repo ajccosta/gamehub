@@ -1,6 +1,6 @@
 # Trying table tennis on real phones
 
-A prototype, to answer one question: does swinging a phone feel like hitting a ball? It's on no list;
+A prototype, to answer one question: does moving a phone feel like playing with a racket? It's on no list;
 `…/?try=tabletennis` opens it.
 
 ## What it needs
@@ -15,11 +15,15 @@ A prototype, to answer one question: does swinging a phone feel like hitting a b
    joined, two computers play each other). Leave "This device shows the game" ticked.
 2. Phone: open the same address and join with the room's code.
 3. Tablet: **Start**. With one phone the computer plays the other side; with two they play each other.
-4. Phone: tap **Use this phone as the paddle** and allow motion. Then hold it firmly and upright, at arm's
-   length, its back to the big screen, and tap **The screen is behind the phone**.
-5. The ring round the ball closes as it comes. Swing when it closes. **Hold the phone firmly**, with a strap or
-   a case if there is one, and keep clear of people and the tablet.
-6. If the paddle on screen points the wrong way after a while, press and hold **Hold to face the screen again**.
+4. Phone: tap **Use this phone as the paddle** and allow motion. Then hold it firmly and upright in front of
+   your chest, elbow bent, its back to the big screen, and tap **The screen is behind the phone**.
+5. The paddle on screen goes where your hand goes. A ring shows where the ball will be: **carry the paddle
+   there** (it fills when you can reach the ball) and swing through as the outer ring closes. A still paddle
+   blocks; turning the wrist alone does little. **Hold the phone firmly**, with a strap or a case if there is
+   one, and keep clear of people and the tablet.
+6. The phone has no way to know its place but by adding up its own motion, so the paddle can wander. Resting
+   the hand a moment between points settles it. If it is off, bring the hand back in front of your chest and
+   hold **Hold to put the paddle back in the middle**.
 
 Start with help "Lots". Play a game to 5, then one with "Some".
 
@@ -30,22 +34,22 @@ The box on the table shows, for each player:
 | Line | What it says | Hoped for |
 | --- | --- | --- |
 | readings a second | how often the phone's sensors speak | about 60 |
-| Swing to screen | from the swing's fastest moment to the frame that shows it | under 100 ms |
+| Hand to screen | from the hand being at the ball to the frame that shows the hit | about 80 to 100 ms; the game counts on 80 |
 | finding + sending + showing | where that time goes: the phone, the network, the table's screen | |
-| Timing | how early (−) or late (+) swings are, usually | near 0 |
-| hit, missed, never came, no ball | "never came": no swing was found for a ball; "no ball": one was found with no ball about | few of the last two |
+| Off centre | how far from the paddle's middle the ball is hit, usually | getting smaller as you play |
+| hit, out of reach, never met | "never met": the ball never got as deep as the paddle | few of the last |
 
 The screen's own delay (a TV's especially) comes on top and can't be measured from the page.
 
-Then the question itself: does the ball go where the swing meant, does a harder swing feel harder, does the
-paddle turn as the hand does, and would you play another?
+Then the question itself: does the paddle go where your hand goes and stay there over a point, does the ball
+go where the swing meant, does a harder swing feel harder, and would you play another?
 
 ## Sending a recording back
 
-If swings are missed or made up, press **Save the last minute** on the phone soon after. The file holds only
+If the paddle wanders or jumps, press **Save the last minute** on the phone soon after. The file holds only
 the sensors' readings and the counts. It can be played back without a phone:
 
-- `node tools/swings.mjs <file>` lists the swings found in it; `start=1.6 fall=.85` tries other numbers (they are
-  `TUNE` in `swing.js`).
+- `node tools/swings.mjs <file>` lists the hand's moves in it; `home=5 rest=90` tries other numbers (they are `TUNE`
+  in `hand.js`).
 - `…/?try=tabletennis&sensors=file` plays the file as if it were the phone.
 - `&sensors=fake` is a made-up phone that swings on a tap or the space bar, `&sensors=auto` one that plays by itself.

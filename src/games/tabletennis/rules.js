@@ -1,13 +1,13 @@
 // Table tennis with phones as paddles: the rally, the score and the computer player, as pure functions.
 // A prototype, to find out whether swinging a phone feels right (README of this folder: ./TRY.md).
 //
-// The ball is simulated (physics.js) in fixed steps of DT ms from the state's time s.t. A phone finds its
-// player's swing by itself (swing.js) and sends when it was fastest, how fast and which way the paddle
-// looked; the swing goes in the state's log and is taken in at its own time, so what the network does to it
-// makes no difference (../../shared.js). A phone can't tell where it is in the room, so the paddle is
-// always taken to the ball: the player's are the moment, the swing and the angle.
+// The ball is simulated (physics.js) in fixed steps of DT ms from the state's time s.t. A phone follows its
+// player's hand (hand.js), so it knows where their paddle is and sees for itself when the ball gets there
+// (`meets`). It sends that moment with where the paddle was, how fast it went and which way it looked; that
+// goes in the state's log and is taken in at its own time, so what the network does to it makes no
+// difference (../../shared.js). Here the ball is hit if it was within the paddle's reach.
 //
-// Side 0 plays at x < 0 and side 1 at x > 0 (physics.js has the axes). A swing's numbers are from its
+// Side 0 plays at x < 0 and side 1 at x > 0 (physics.js has the axes). A paddle's numbers are from its
 // player's own point of view: forward to the net, right, up.
 import { scope } from "../../i18n.js";
 import { shared } from "../../shared.js";
@@ -19,19 +19,21 @@ export const DT = 2;
 const EARLY = 500, LATE = 3000, FOLD_LAG = 1000, FOLD_EVERY = 3000;
 const START_MS = 2500, POINT_MS = 1800;    // before the first serve, and between points
 export const TOSS_MS = 700;                // the ball is held up this long before a serve
-// A swing meets the ball this long after the hand was fastest. Finding a swing and sending it takes about
-// that long, so the ball can be drawn leaving the paddle on time instead of being taken back.
-export const FOLLOW = 100;
-const HOLD = 160;                          // a swing this much (ms) too early still meets the ball when it's up
-const HAND = 1.6;                          // a paddle's middle goes this much faster than the phone in the hand
+// The paddle in the game is where the hand was this long ago. Hearing of the hand takes about that long, so
+// the paddle can be drawn where it is in the game, and the ball leaving it on time.
+export const FOLLOW = 80;
+const HAND = 1.3;                          // the paddle goes this much further, and so faster, than the hand
+export const HOME = { back: .3, up: .24 }; // the paddle with the hand in the middle: behind the table's end, above it
+const DEEP = .45;                          // a phone may be this far off (m) about how deep the ball was met
 const TOP_V = 22, TOP_W = 900;
 const CLOCK_KEEP = 8;                      // the last things that happened, for the view's sounds and numbers
 export const TARGETS = [5, 11, 21];
 
 // The game's help with a return.
 //   k       how much it steers the ball on to the table: 0 leaves it all to the physics
-//   fly     seconds a steered ball takes over the net at least, so there's time to answer it
-export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .7, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .5 }, { id: "none", name: msg("None"), k: 0, fly: 0 }];
+//   fly     seconds a steered ball takes over the net at the very fastest, so there's time to answer it
+//   reach   how far (m) from the paddle's middle, across and up, it still hits the ball; a real one's is .08
+export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .34, reach: .2 }, { id: "none", name: msg("None"), k: 0, fly: 0, reach: .12 }];
 
 // The computer's levels, weakest first.
 //   fly     seconds its ball takes to the other side: less is faster
@@ -46,7 +48,8 @@ export const LEVELS = [
   { id: "pro", name: "Pro", fly: .44, legs: 2.6, wide: .62, slip: .02, spin: 220 },
 ];
 const pickOf = list => id => list.find(l => l.id === id) || list.find(l => l.def);
-const levelOf = pickOf(LEVELS), rubberOf = pickOf(RUBBERS), helpOf = pickOf(HELPS);
+const levelOf = pickOf(LEVELS), rubberOf = pickOf(RUBBERS);
+export const helpOf = pickOf(HELPS);
 
 const choice = list => () => list.map(l => [l.id, tr(l.name)]);
 export const SETTINGS = [
@@ -55,11 +58,15 @@ export const SETTINGS = [
   { key: "rubber", label: "Rubber", def: "allround", options: choice(RUBBERS), summary: v => tr(rubberOf(v).name).toLowerCase() },
 ];
 
+const HALF = TABLE.L / 2;
 export const snap = ms => Math.floor(ms / DT) * DT;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const dirOf = side => side === 0 ? 1 : -1;            // which way (in x) a side plays
+// Where a player's paddle is with the hand at p.
+export const place = (side, [f, r, u]) => { const d = dirOf(side); return [d * (f * HAND - HOME.back - HALF), d * r * HAND, HOME.up + u * HAND]; };
+// And where the hand has to be for the paddle to be at (x, y, z).
+export const reach = (side, { x, y, z }) => { const d = dirOf(side); return [(x * d + HOME.back + HALF) / HAND, y * d / HAND, (z - HOME.up) / HAND]; };
 export const toTable = (side, [f, r, u]) => { const d = dirOf(side); return [d * f, d * r, u]; };
-const HALF = TABLE.L / 2;
 
 // A number in 0..1 that every device draws the same from the state's time and k.
 function draw(ms, k) {
@@ -89,8 +96,8 @@ export function newGame(players, settings, now) {
     serve: true,    // it still has to bounce on their own side first
     up: 0,          // times it has bounced for the other side since
     dead: false,    // the point is over and the ball only rolls on
-    rally: 0, bot: [0, 0], sw: [null, null],
-    tally: [0, 1].map(() => ({ hit: 0, whiff: 0, idle: 0, none: 0 })),
+    rally: 0, bot: [0, 0],
+    tally: [0, 1].map(() => ({ hit: 0, whiff: 0, none: 0 })),
     ev: [], score: [0, 0], done: false, winner: -1,
   };
 }
@@ -108,13 +115,13 @@ function point(s, winner, why) {
   s.serveAt = s.t + POINT_MS;
 }
 
-// Up on its side of the table and within an arm of it.
+// Up on its side of the table and near its end.
 function reachable(s, seat) {
   const b = s.ball;
   return !s.dead && !s.serve && s.t > s.serveAt && s.by !== seat && s.up === 1 && b.x * dirOf(seat) < 0 && Math.abs(b.x) < HALF + 1.3 && Math.abs(b.y) < 1.4 && b.z > -.5;
 }
 export const waiting = s => s.ready.includes(false);
-const coming = (s, seat) => !s.dead && s.t > s.serveAt && s.by !== seat;
+export const coming = (s, seat) => !s.dead && s.t > s.serveAt && s.by !== seat;
 
 function struck(s, seat, more) {
   const b = s.ball, cap = (keys, v, top) => { if (v > top) for (const k of keys) b[k] *= top / v; };
@@ -124,33 +131,64 @@ function struck(s, seat, more) {
 }
 
 // What comes of a swing with the ball where it is now: the physics of the paddle, then the game's help.
-export function returned(ball, seat, { v, n }, rubber, { k: help, fly }) {
+export function returned(ball, seat, { v, n }, rubber, { k: help, fly: least }) {
   const b = { ...ball }, d = dirOf(seat);
   strike(b, toTable(seat, n), toTable(seat, v).map(c => c * HAND), rubber);
   if (help) {
     // Where it would come down, brought on to the other half, with the ball's own speed as far as it can.
-    const to = landing(b), x = clamp(to.x * d, .45, HALF - .2) * d, y = clamp(to.y, -TABLE.W / 2 + .12, TABLE.W / 2 - .12);
-    const T = clamp(Math.abs(x - b.x) / Math.max(1, size([b.vx, b.vy, 0])), fly, .85), aim = throwTo(b, [b.wx, b.wy, b.wz], { x, y }, T);
+    // It keeps the line it left the paddle on.
+    const to = landing(b), x = clamp(to.x * d, .45, HALF - .2) * d, line = b.vx * d > .5 ? b.vy / b.vx * (x - b.x) : to.y - b.y;
+    const y = clamp(b.y + line, -TABLE.W / 2 + .12, TABLE.W / 2 - .12);
+    // Nearing the fastest little by little: a harder swing is always a faster ball.
+    const T = clamp(Math.cbrt((Math.abs(x - b.x) / Math.max(1, size([b.vx, b.vy, 0]))) ** 3 + least ** 3), least, .85), aim = throwTo(b, [b.wx, b.wy, b.wz], { x, y }, T);
     b.vx += (aim[0] - b.vx) * help; b.vy += (aim[1] - b.vy) * help; b.vz += (aim[2] - b.vz) * help;
   }
   return b;
 }
 
-// A swing that has got to where it meets the ball: takes it, waits a little for it, or hits air.
-function meet(s, seat) {
-  const sw = s.sw[seat], due = sw.at + FOLLOW, b = s.ball;
-  if (s.t < due) return;
-  if (waiting(s)) { s.sw[seat] = null; return; }           // trying the paddle out
-  if (reachable(s, seat)) {
-    const off = Math.round(due - s.t - b.vz / G * 1000);      // against the top of the bounce: + is late
-    s.ball = returned(b, seat, sw, rubberOf(s.rubber), helpOf(s.help));
-    s.tally[seat].hit++; s.sw[seat] = null;
-    struck(s, seat, { off, sw: sw.at });
-  } else if (s.t > due + HOLD || !coming(s, seat)) {
-    const k = coming(s, seat) ? "whiff" : "idle";
-    s.tally[seat][k]++; s.sw[seat] = null;
-    note(s, k, seat, { sw: sw.at });
+// Where the ball now coming to `seat` will be, from when it is up on their side until it comes down again:
+// [{ t, x, y, z }]. Empty if it won't get there.
+const EVERY = 8;
+export function flight(s, seat) {
+  if (!coming(s, seat)) return [];
+  const a = JSON.parse(JSON.stringify(s)), path = [];
+  a.robot = [false, false]; delete a.log;
+  for (let i = 0; i < 400 && !a.dead; i++) {
+    net.stepTo(a, a.t + EVERY);
+    if (a.up === 1 && !a.dead) path.push({ t: a.t, x: a.ball.x, y: a.ball.y, z: a.ball.z });
   }
+  return path;
+}
+// One flight is told from the next by the last thing that happened to the ball but bounce.
+export const flightKey = s => { const e = s.ev.findLast(e => e.k === "hit" || e.k === "serve" || e.k === "point"); return e ? e.k + e.at : ""; };
+// Where on its flight the ball is at time t, or null.
+export function onPath(path, t) {
+  if (!path.length || t < path[0].t || t > path[path.length - 1].t) return null;
+  const i = Math.min(path.length - 2, Math.floor((t - path[0].t) / EVERY)), a = path[i], b = path[i + 1], k = b ? (t - a.t) / (b.t - a.t) : 0;
+  return b ? { t, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k } : a;
+}
+// When the ball gets as deep as the paddle, which is at a.p and then b.p ({ t, p: place() }): between those
+// two moments, or null. A paddle already past the ball when it comes up meets it there and then.
+export function meets(path, seat, a, b) {
+  if (!path.length || b.t < path[0].t) return null;
+  const d = dirOf(seat), from = Math.max(a.t, path[0].t), first = onPath(path, from), last = onPath(path, b.t);
+  if (!first || !last) return null;
+  const at = t => b.t > a.t ? a.p[0] + (b.p[0] - a.p[0]) * (t - a.t) / (b.t - a.t) : b.p[0];
+  const g0 = (first.x - at(from)) * d, g1 = (last.x - b.p[0]) * d;
+  if (g0 <= 0) return a.t <= path[0].t ? from : null;
+  return g1 > 0 ? null : from + (b.t - from) * g0 / (g0 - g1);
+}
+
+// A paddle that is as deep as the ball: it hits it if it is within reach.
+function meet(s, h) {
+  const seat = h.seat, b = s.ball, help = helpOf(s.help), at = place(seat, [h.pf, h.pr, h.pu]), sw = h.at - FOLLOW;
+  if (waiting(s) || !reachable(s, seat)) return;
+  const d = dirOf(seat), right = (b.y - at[1]) * d, up = b.z - at[2], off = Math.sqrt(right * right + up * up);
+  s.tried = true;
+  if (off > help.reach || Math.abs(b.x - at[0]) > DEEP) { s.tally[seat].whiff++; note(s, "whiff", seat, { sw, right: Number(right.toFixed(2)), up: Number(up.toFixed(2)) }); return; }
+  s.ball = returned(b, seat, { v: [h.vf, h.vr, h.vu], n: [h.nf, h.nr, h.nu] }, rubberOf(s.rubber), help);
+  s.tally[seat].hit++;
+  struck(s, seat, { off: Math.round(off * 100), sw });
 }
 
 // The computer runs along its end to the ball and plays it at the top of its bounce.
@@ -178,7 +216,6 @@ function bounced(s) {
 function step(s) {
   s.t += DT;
   for (const seat of [0, 1]) if (s.robot[seat]) robot(s, seat);
-  for (const seat of [0, 1]) if (s.sw[seat]) meet(s, seat);
   if (waiting(s)) { s.serveAt = s.t + START_MS; return; }
   if (s.dead && s.t > s.serveAt - TOSS_MS) {
     const by = server(s);
@@ -186,9 +223,9 @@ function step(s) {
   }
   if (!s.dead && s.t <= s.serveAt) {
     if (s.t === s.serveAt) {
-      // Down on their own side, then over the net to the middle of the other.
+      // Down on their own side, then over the net, deep enough to come out past the other end.
       const b = s.ball, d = dirOf(s.by);
-      b.vx = d * 5; b.vz = -1.5; b.vy = -b.y * 1.2 + (draw(s.t, 9) - .5) * .5;
+      b.vx = d * 6.5; b.vz = -1.7; b.vy = -b.y * 1.2 + (draw(s.t, 9) - .5) * .5;
       note(s, "serve", s.by);
     }
     return;
@@ -202,19 +239,19 @@ function step(s) {
 
 function apply(s, h) {
   if (s.robot[h.seat]) return false;
-  s.sw[h.seat] = { at: h.at, v: [h.vf, h.vr, h.vu], n: [h.nf, h.nr, h.nu] };
-  s.tried = coming(s, h.seat) || s.tried;
+  meet(s, h);
   return true;
 }
 
-export const net = shared({ dt: DT, fields: { vf: 2, vr: 2, vu: 2, nf: 2, nr: 2, nu: 2 }, early: EARLY, late: LATE, step, apply });
+export const net = shared({ dt: DT, fields: { pf: 2, pr: 2, pu: 2, vf: 2, vr: 2, vu: 2, nf: 2, nr: 2, nu: 2 }, early: EARLY, late: LATE, step, apply });
 export const { stepTo, advance } = net;
-// A swing as swing.js finds it, as the action that tells the game; `at` on the host's clock.
-export const swung = ({ v, n }, at) => ({ t: "hit", at, vf: v[0], vr: v[1], vu: v[2], nf: n[0], nr: n[1], nu: n[2] });
+// The paddle as hand.js has it when it meets the ball, as the action that tells the game; `at` on the host's
+// clock, in the game's time (FOLLOW after the hand).
+export const swung = ({ p, v, n }, at) => ({ t: "hit", at, pf: p[0], pr: p[1], pu: p[2], vf: v[0], vr: v[1], vu: v[2], nf: n[0], nr: n[1], nu: n[2] });
 
 // Actions, all from the seat whose side it is:
-//   {t: "hit", at, vf, vr, vu, nf, nr, nu}  that player's swing was fastest at `at`, at velocity v with the
-//                                paddle looking along n; it counts whether or not there was a ball
+//   {t: "hit", at, pf, pr, pu, vf, vr, vu, nf, nr, nu}  the ball got as deep as that player's paddle at `at`,
+//                                with the hand at p, the paddle at velocity v and looking along n
 //   {t: "ready"}                 their phone is allowed and faced: the serve waits for both
 //   {t: "robot"}                 the computer takes that side over
 //   {t: "sync"}                  run the ball on to now (the hover preview)
@@ -241,7 +278,7 @@ export function tick(g, now) {
 
 function handOver(g, seat, now) {
   const s = advance(g, Math.max(g.t, snap(now)));
-  s.robot[seat] = s.ready[seat] = true; s.sw[seat] = null; s.level[seat] = levelOf().id;
+  s.robot[seat] = s.ready[seat] = true; s.level[seat] = levelOf().id;
   return s;
 }
 // A player who leaves hands their side to the computer.
