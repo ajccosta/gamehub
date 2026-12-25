@@ -28,8 +28,9 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    Allow it, and don't cover the lens with your fingers: the phone then sees where in the room it is, and the paddle
    shouldn't wander. The line at the bottom of the phone says how many places a second it gives, or that it can't tell.
    *Without the camera* turns it off; leaving the full screen (Android's back) does too, and play goes on by motion.
-8. Without the camera the phone has no way to know its place but by adding up its own motion, so the paddle wanders.
-   Resting the hand a moment between points settles it. Either way, if it is off, bring the hand back in front of your chest and
+8. Without the camera the phone has no way to know its place but by adding up its own motion. The paddle
+   then goes the way your hand goes, though not as far on a slow or long reach, and drifts back to the middle within a couple of
+   seconds if you hold it out. So play from in front of your chest and come back there after each stroke. Either way, if it is off, bring the hand back there and
    hold **Hold to put the paddle back in the middle**.
 
 The phone gives a **short buzz** as the hand meets the ball, a little longer the harder the hit (45 to 80 ms), a
@@ -64,13 +65,17 @@ go where the swing meant, does a harder swing feel harder, and would you play an
 
 ## How the phone knows where it is
 
-Adding up motion twice makes any mistake grow with time, and only a rest puts it right. On a made-up phone, 1.1 s
-between strokes and no rests, the paddle was usually 21 cm off by the time of the stroke, and up to 49 cm. No choice of
-numbers cures that, so other ways were weighed:
+Adding up motion twice makes any mistake grow with time. At first only a rest of the hand put it right, but a
+recording of a person playing showed why the paddle seemed to do as it liked: a slow, even move is as steady as a
+rest, so it was taken for one and stopped on its way. Now nothing the hand does stops the paddle. What the motion adds up
+to is let go of instead, as by a damped spring to the middle, a firmer one after hard swings, whose mistakes are larger
+(`pull`, `firm` and `hard` of `TUNE` in `hand.js`). The price is that a long or slow reach falls short.
+
+No choice of numbers makes motion alone exact, so other ways were weighed:
 
 | Way | For | Against |
 | --- | --- | --- |
-| Motion alone (what there was) | every phone, no camera | wanders until the hand rests |
+| Motion alone | every phone, no camera | rough: right about a stroke, not about a place |
 | No place at all: how the phone is turned and when it swings move the paddle, with help to the ball | can't wander | the flick of the wrist that didn't feel like a racket |
 | The tablet's front camera looks for the phone or the hand | works for iPhones too | a model to download and run on the tablet beside the 3D table, blur, how far is a guess, the player has to stay in the picture and in the light |
 | **The phone's own camera, through ARCore** (WebXR) | a true place in the room; Android does the looking and the page gets the place, no picture | Android with ARCore only, light, a little late, a warm phone |
@@ -82,8 +87,8 @@ sight during fast swings, much the same. **These numbers come from a simulation:
 Only a real phone can say: whether ARCore keeps its place through a real swing, how late it is, whether the motion
 sensors keep their pace beside it, and how warm the phone gets.
 
-Not touched, because they need recordings: the numbers of the motion-only way (`TUNE` in `hand.js`), how sharp a lift is,
-how much a swing's speed should count. A recording made with the camera on has the true place beside the motion, so it
+The numbers of the motion-only way were set by one recording of one person, so another player may want others. How
+much a swing's speed should count is still a guess. A recording made with the camera on has the true place beside the motion, so it
 is worth the most: `tools/swings.mjs` says how far motion alone strays from it. Ones without it are read as before.
 
 ## Why a lift throws the ball
@@ -91,8 +96,9 @@ is worth the most: `tools/swings.mjs` says how far motion alone strays from it. 
 There is one phone, and it is in the racket hand, so the free hand's throw can't be felt. A lift was picked because
 it is the nearest thing to a throw the phone can feel, it is short and starts from rest, which is what the sensors
 measure best, and the eyes stay on the big screen. A lift felt by mistake costs nothing. A tap is surer but takes a look at the
-phone and a thumb off the grip, so it is the second way. How sharp a lift has to be is a guess (`LIFT` in `hand.js`)
-until a recording has real ones: `tools/swings.mjs` prints those it hears.
+phone and a thumb off the grip, so it is the second way. How sharp a lift has to be (`LIFT` in `hand.js`)
+was a guess that heard every serve of the first real recording. Strokes in play sometimes look like one too, which is why it
+only counts while you hold the ball to serve. `tools/swings.mjs` prints those it hears.
 
 ## Recording how you move
 
@@ -122,7 +128,7 @@ If only one moment went wrong, **Save the last minute** keeps just the readings 
 
 Either file plays back without a phone:
 
-- `node tools/swings.mjs <file>` lists the moves and what the tracking made of them; `home=5 rest=90` tries other
+- `node tools/swings.mjs <file>` lists the moves and what the tracking made of them; `pull=.8 rest=400` tries other
   numbers (they are `TUNE` in `hand.js`).
 - `…/?try=tabletennis&sensors=file` plays the file as if it were the phone.
 - `&sensors=fake` is a made-up phone that swings on a tap or the space bar, `&sensors=auto` one that plays by itself.

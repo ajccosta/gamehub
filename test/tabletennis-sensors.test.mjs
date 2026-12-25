@@ -25,14 +25,16 @@ test("the angles and the matrix undo each other", () => {
 test("a hand held still stays put, however noisy or wrong about the floor the phone is", () => {
   for (const o of [{}, { noise: .3 }, { tilt: 3 }, { tilt: 2, noise: .2, ios: true }]) {
     const { path } = replay({ readings: readings([], { until: 15000, ...o }) }, S), far = Math.max(...path.map(h => size(h.p)));
-    assert.ok(far < .1, `${JSON.stringify(o)}: ${far} m`);
+    assert.ok(far < .2 && size(path[path.length - 1].p) < .05, `${JSON.stringify(o)}: ${far} m`);
   }
 });
 
 test("the paddle goes where the hand goes: aside, up and down, whichever phone and way it faces", () => {
   for (const phone of [{}, { ios: true }, { old: true }, { ios: true, old: true }, { rate: 100 }, { noise: .2, tilt: 2 }]) for (const heading of [0, 75, 200]) for (const [side, up] of [[.4, 0], [-.4, .2], [0, -.2], [.2, .3]]) {
     const { is, was } = follow([{ at: 2500, stroke: "drive", side, up }], { until: 4000, heading, ...phone }, 2500), what = JSON.stringify({ phone, heading, side, up, is: is.p, was });
-    assert.ok(Math.hypot(is.p[1] - was[1], is.p[2] - was[2]) < .12, what);
+    // Motion alone falls short of a long reach, but goes the same way and more than a third of it.
+    const far = Math.hypot(was[1], was[2]), along = (is.p[1] * was[1] + is.p[2] * was[2]) / far, across = Math.abs(is.p[1] * was[2] - is.p[2] * was[1]) / far;
+    assert.ok(along > far * .35 && along < far + .1 && across < .12, what);
     near(is.p[0], was[0], .15, "forward " + what);
   }
 });
@@ -52,19 +54,30 @@ test("a topspin rises, a push faces up, and a turned face looks aside", () => {
   assert.ok(at({ stroke: "drive", turned: 25 }).n[1] > .3);
 });
 
-// Half of the strokes are met within `half` metres of where the hand really is, and every one within `all`.
-const RALLIES = {
-  "with a rest between strokes": { every: 1600, half: .13, all: .25 },
-  "with hardly a rest": { every: 1300, half: .2, all: .3 },
-  "with a hand that sways as it waits": { every: 1700, sway: .08, half: .15, all: .3 },
-  "without any rest": { every: 1100, sway: .03, half: .3, all: .6 },
-};
-for (const [name, { every, sway = 0, half, all }] of Object.entries(RALLIES)) test(`after many strokes the hand is still about where it is, ${name}`, () => {
-  const strokes = Array.from({ length: 30 }, (_, i) => ({ at: 2000 + i * every, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] }));
+// A slow, even move is nearly as steady as a rest: taken for one, it would stop the paddle on its way.
+test("a slow move goes on for as long as the hand does, the way the hand goes", () => {
+  for (const o of [{}, { tilt: 2 }, { noise: .1 }, { ios: true, tilt: 1 }]) {
+    const { readings, truth } = motionOf([], { until: 30000, sway: .12, ...o }), { path } = replay({ readings }, S);
+    let same = 0, all = 0;
+    for (let i = 5; i < truth.length - 5; i++) {
+      const [a, b] = [truth[i - 5], truth[i + 5]], was = [2, 3].map(k => (b[k] - a[k]) / (b[0] - a[0]) * 1000), from = nearest(path, a[0]).p, to = nearest(path, b[0]).p;
+      if (a[0] < 4000 || Math.hypot(...was) < .15) continue;
+      all++; same += was[0] * (to[1] - from[1]) + was[1] * (to[2] - from[2]) > 0;
+    }
+    assert.ok(all > 300 && same / all > .65, `${JSON.stringify(o)}: ${same} of ${all}`);
+  }
+});
+
+// Motion alone is rough, but it never gets lost: as good after many strokes as at first, and better than a paddle
+// that stays in the middle.
+const RALLIES = { "with a rest between strokes": { every: 1600 }, "with hardly a rest": { every: 1300 }, "with a hand that sways as it waits": { every: 1700, sway: .08 }, "without any rest": { every: 1100, sway: .03 } };
+for (const [name, { every, sway = 0 }] of Object.entries(RALLIES)) test(`after many strokes the hand is still about where it is, ${name}`, () => {
+  const strokes = Array.from({ length: 60 }, (_, i) => ({ at: 2000 + i * every, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] })), mean = l => l.reduce((a, v) => a + v, 0) / l.length;
   for (const tilt of [0, 2]) {
-    const { readings, truth } = motionOf(strokes, { until: 2000 + 30 * every, tilt, sway, noise: .15 }), { path } = replay({ readings }, S);
-    const off = strokes.map(s => { const a = nearest(path, s.at), b = truth.reduce((x, r) => Math.abs(r[0] - s.at) < Math.abs(x[0] - s.at) ? r : x); return Math.hypot(a.p[1] - b[2], a.p[2] - b[3]); }).sort((x, y) => x - y);
-    assert.ok(off[15] < half && off[29] < all, `tilt ${tilt}: ${off.map(v => v.toFixed(2))}`);
+    const { readings, truth } = motionOf(strokes, { until: 2000 + 60 * every, tilt, sway, noise: .15 }), { path } = replay({ readings }, S);
+    const at = strokes.map(s => [nearest(path, s.at).p, truth.reduce((x, r) => Math.abs(r[0] - s.at) < Math.abs(x[0] - s.at) ? r : x)]);
+    const off = at.map(([p, b]) => Math.hypot(p[1] - b[2], p[2] - b[3])), still = at.map(([, b]) => Math.hypot(b[2], b[3])), what = `tilt ${tilt}: ${mean(off.slice(0, 30))} ${mean(off.slice(30))} ${mean(still)} ${Math.max(...off)}`;
+    assert.ok(mean(off.slice(30)) < mean(off.slice(0, 30)) + .07 && mean(off) < mean(still) * .92 && Math.max(...off) < .55, what);
   }
 });
 

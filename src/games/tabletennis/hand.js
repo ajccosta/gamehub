@@ -1,11 +1,13 @@
 // Where the hand holding the phone is, and how fast it goes, from what the sensors say (sensors.js). The pushes
 // on the phone added up give its speed, and the speed added up how far it has gone. Small errors add up
-// too, so whenever the hand rests, its speed is known to be nothing and what had crept in is taken out
-// again. A push that is there even then is the sensors' own mistake (a phone a degree wrong about the floor
-// takes some of gravity for one), and is taken off from then on. A wrist turning in place hardly moves the
-// phone, so it hardly moves the paddle either.
+// too, so motion alone is right about a stroke but not about where the hand is after many: what it says is let go
+// of within a couple of seconds, towards the middle, where a player's hand mostly is. A push that is there even
+// while the hand rests is the sensors' own mistake (a phone a degree wrong about the floor takes some of gravity
+// for one), and is taken off from then on. A slow, even move is as steady as a rest, so a rest takes a while to
+// be sure of, and never moves the paddle. A wrist turning in place hardly moves the phone, so it hardly
+// moves the paddle either.
 //
-// However well that is tuned, it wanders. A phone that can see its place with its camera (eye.js) doesn't: the
+// However well that is tuned, it is rough. A phone that can see its place with its camera (eye.js) isn't: the
 // motion then only fills in the time between two of those places and since the last one.
 
 import { cross, size } from "./physics.js";
@@ -14,16 +16,16 @@ import { Eye, pose } from "./eye.js";
 
 // What there is to tune, in one place; `tools/swings.mjs` tries a recording with other numbers.
 export const TUNE = {
-  still: [.6, .5], // m/s² the push may waver by, and rad/s it may turn by, for the phone to count as held still
-  wrong: 1.5,      // m/s²: a steady push up to this strong can be the sensors' mistake; more is the hand
-  learn: .15,      // s of rest it takes to learn that mistake
-  blame: .6,       // how much of the speed left over at a rest is put down to that mistake
-  rest: 60,        // ms it has to be so before the hand counts as at rest
-  home: 10,        // s: how slowly a hand that seems to be elsewhere is taken back to the middle
-  mend: .8,        // s: a rest corrects the way gone over the last while, this long at most
-  busy: 2,         // s without a rest after which errors can't wait for one:
-  hurry: 1,        // s: speed and place are then both forgotten this fast
-  doubt: 4,        // s: and this long an average of the push is taken for the sensors' mistake
+  still: [.4, .2], // m/s² the push may waver by, and rad/s it may turn by, for the phone to count as held still
+  wrong: .6,       // m/s²: a steady push up to this strong can be the sensors' mistake; more is the hand
+  rest: 250,       // ms it has to be so, and
+  slow: .3,        // m/s it may seem to go at most, before the hand counts as at rest: a slow even move is steady too
+  stop: .05,       // s in which a hand at rest loses the speed it still seemed to have
+  learn: 1,        // s of rest it takes to learn the sensors' mistake
+  pull: .6,        // 1/s: how firmly the hand is taken back to the middle, as if on a damped spring,
+  firm: [.6, 1.5, 1.5], // and after hard swings, whose errors are larger: forward, right, up
+  hard: [1, 5],    // m/s² of push over the last while: from where on that gets firmer, and where it is that firm
+  while: 1.5,      // s: how long that last while is
   trust: .1,       // s in which the hand follows what the camera says of its place
   blind: 250,      // ms without a word from the camera after which it is motion alone again
   blade: .08,      // m from the phone's middle to the paddle's, towards its top
@@ -54,7 +56,7 @@ export class Lift {
 export class Hand {
   constructor(facing, tune = {}) { this.facing = facing; this.tune = { ...TUNE, ...tune }; this.bias = ZERO; this.eye = new Eye(); this.zero(); }
   // The hand is in the middle, now.
-  zero() { this.v = ZERO; this.p = ZERO; this.push = null; this.acc = null; this.t = null; this.quiet = 0; this.moving = 0; this.rested = null; this.past = []; this.zeroed = null; this.looked = -Infinity; this.eye.lose(); }
+  zero() { this.v = ZERO; this.p = ZERO; this.push = null; this.acc = null; this.t = null; this.quiet = 0; this.effort = 0; this.resting = false; this.rested = null; this.past = []; this.zeroed = null; this.looked = -Infinity; this.eye.lose(); }
   // Whether the camera says where it is.
   get seen() { return this.t !== null && this.t - this.looked < this.tune.blind; }
 
@@ -64,33 +66,27 @@ export class Hand {
     if (!this.facing.f) return null;
     const { tune } = this, dt = this.t === null ? 0 : Math.min(.1, Math.max(0, (now.t - this.t) / 1000));
     this.t = now.t; this.rested = null; this.zeroed ??= now.t;
-    const seen = this.seen;
-    if (seen) this.moving = 0;
-    const busy = this.moving > tune.busy, home = busy ? tune.hurry : tune.home, keep = busy ? 1 - dt / tune.hurry : 1;
-    const push = this.facing.see(now.acc), acc = push.map((v, i) => v - this.bias[i]), was = this.acc || acc, before = this.v;
+    const { seen } = this, push = this.facing.see(now.acc), acc = push.map((v, i) => v - this.bias[i]), was = this.acc || acc, before = this.v;
     this.acc = acc;
-    this.v = before.map((v, i) => (v + (was[i] + acc[i]) / 2 * dt) * keep);
+    this.push = (this.push || push).map((v, i) => v + (push[i] - v) * Math.min(1, dt / .1));
+    this.effort += (size(push) - this.effort) * Math.min(1, dt / tune.while);
+    const [easy, hard] = tune.hard, much = Math.max(0, Math.min(1, (this.effort - easy) / (hard - easy)));
+    // Motion alone can't tell where the middle is, so what it says is let go of again, slowly enough for a stroke
+    // to come through whole. The camera can.
+    const pull = tune.firm.map(f => seen ? 0 : tune.pull + (f - tune.pull) * much);
+    this.v = before.map((v, i) => v + ((was[i] + acc[i]) / 2 - 2 * pull[i] * v - pull[i] ** 2 * this.p[i]) * dt);
     this.p = this.p.map((p, i) => p + (before[i] + this.v[i]) / 2 * dt);
-    if (!seen) this.moving += dt;
-    this.push = (this.push || push).map((v, i) => v + (push[i] - v) * Math.min(1, dt / .05));
     const steady = size(push.map((v, i) => v - this.push[i])) < tune.still[0] && size(push) < tune.wrong && size(now.spin) < tune.still[1];
     this.quiet = steady ? this.quiet + dt * 1000 : 0;
-    if (this.quiet >= tune.rest && seen) this.rested = { off: size(this.v) };
-    else if (this.quiet >= tune.rest) {
-      // The speed left over grew evenly while it moved, so the way gone is off by half of it all along.
-      if (this.moving > .2) {
-        this.rested = { off: size(this.v) };
-        this.bias = this.bias.map((b, i) => b + this.v[i] / (busy ? tune.hurry : this.moving) * tune.blame);
-      }
-      const over = Math.min(tune.mend, this.moving) / 2;
-      this.p = this.p.map((p, i) => p - this.v[i] * over);
-      this.v = ZERO; this.moving = 0;
+    const resting = this.quiet >= tune.rest && (seen || size(this.v) < tune.slow);
+    if (resting && !this.resting) this.rested = { off: size(this.v) };
+    this.resting = resting;
+    if (resting && !seen) {
+      this.v = this.v.map(v => v * Math.exp(-dt / tune.stop));
       this.bias = this.bias.map((b, i) => b + (this.push[i] - b) * Math.min(1, dt / tune.learn));
     }
-    // A hand that never rests still stays where it is on the whole, so what its pushes add up to is the mistake.
-    if (busy) this.bias = this.bias.map((b, i) => b + (push[i] - b) * dt / tune.doubt);
     const inside = (p, i) => Math.max(BOX[i][0], Math.min(BOX[i][1], p));
-    if (!seen) this.p = this.p.map((p, i) => inside(p * (1 - dt / home), i));
+    if (!seen) this.p = this.p.map(inside);
     const n = this.facing.see(column(now.R, 2).map(c => -c)), u = this.facing.see(column(now.R, 1)), swung = cross(this.facing.see(now.spin), u).map(c => -c * tune.blade);
     this.past.push({ t: now.t, p: this.p, u, n, spin: now.spin });
     if (this.past.length > 2 && this.past[1].t < now.t - 400) this.past.shift();
@@ -145,7 +141,7 @@ export function replay({ readings, facing, faced = [] }, { Reader, Facing }, tun
     move.far = move.far.map((v, i) => Math.abs(h.p[i]) > Math.abs(v) ? h.p[i] : v);
     if (size(h.v) > size(move.fast)) move.fast = h.v;
     if (hand.rested) { moves.push({ ...move, to: h.t, off: hand.rested.off }); move = null; }
-    else if (hand.quiet >= hand.tune.rest) move = null;
+    else if (hand.resting) move = null;
   }
   return { rate, path, moves, lifts };
 }

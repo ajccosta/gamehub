@@ -1,7 +1,7 @@
 // Follows the hand of table tennis through a recording from a phone (its "Save the last minute", or
 // the guided "Record how you move", whose stretches are listed on their own), so its numbers can be tuned without
 // a phone in hand:
-//   node tools/swings.mjs swings.json [home=10 rest=60 …]      TUNE in src/games/tabletennis/hand.js
+//   node tools/swings.mjs swings.json [pull=.8 rest=400 firm=.6,1.5,1.5 …]      TUNE in src/games/tabletennis/hand.js
 import { readFileSync } from "node:fs";
 import { Reader, Facing } from "../src/games/tabletennis/sensors.js";
 import { replay, TUNE } from "../src/games/tabletennis/hand.js";
