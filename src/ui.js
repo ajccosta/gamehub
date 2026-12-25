@@ -137,7 +137,7 @@ export function renderHome() {
   $("create").hidden = !!picked.lock;
   lockBox($("private"), picked.lock ? picked : null, () => { $("create").hidden = !ready(picked); });
   $("create").textContent = t("Create room · {game}", { game: picked.name });
-  $("vs-ai").hidden = !picked.ai;
+  $("vs-ai").hidden = !picked.ai || !!picked.bigScreen;   // this device would show the game, not play it
   $("watch-ai").hidden = !canWatch(picked);
   $("invited").hidden = waiting() !== picked.id;
   $("invited").textContent = t("A friend invited you to {game}.", { game: picked.name });

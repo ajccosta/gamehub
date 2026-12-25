@@ -96,7 +96,7 @@ Each game lives in its own folder under `src/games/` and is listed in `src/games
 
 **Sounds** are made in the browser, not recorded. A game lists its own in `sounds.js`, one entry each: how to make it, usually with one of the noises the games share (`src/games/noises.js`: cards, dice, wood, stone, a chime…), and when, as a question about the state before and after a move. The hub (`src/hear.js`) asks after every change and plays what fits, once on each device whoever moved; joining, coming back, previews, reviews and recordings stay silent. Every game with a table also gets the call for your turn and the sounds for winning and losing. Games that move on their own between states (a puck, a rolling ball) play from the same kind of table in their view, with `src/games/noisy.js`, which keeps repeated knocks from piling up. The ⚙ sheet sets the volume.
 
-A game still being tried out goes in `PROTOTYPES` there instead of `GAMES`: it is on no list, counts for no rating, and opens from its own link, `?try=<id>`. Table tennis, with phones as the paddles, is one: [how to try it](src/games/tabletennis/TRY.md).
+A game still being tried out goes in `PROTOTYPES` there instead of `GAMES`: it is on no list, counts for no rating, and opens from its own link, `?try=<id>`. None is there now. Table tennis, with phones as the paddles, was the first: [how to try it on real phones](src/games/tabletennis/TRY.md).
 
 ## Languages
 

@@ -1,5 +1,5 @@
 // Table tennis with phones as paddles: the rally, the score and the computer player, as pure functions.
-// A prototype, to find out whether swinging a phone feels right (README of this folder: ./TRY.md).
+// ./TRY.md says how to try it on real phones and what to look at.
 //
 // The ball is simulated (physics.js) in fixed steps of DT ms from the state's time s.t. A phone follows its
 // player's hand (hand.js), so it knows where their paddle is and sees for itself when the ball gets there

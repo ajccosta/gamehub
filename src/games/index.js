@@ -190,9 +190,9 @@ import tabletennis from "./tabletennis/index.js";
 import { PRIVATE, privateById } from "../private/games.js";
 import { gameText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, darts, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, portals, penacova, telhado, cabeceiras, espinho, corroios, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
+export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, darts, tabletennis, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, portals, penacova, telhado, cabeceiras, espinho, corroios, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
 // Games still being tried out: on no list, and opened from their own link (…/?try=<id>).
-export const PROTOTYPES = [tabletennis];
+export const PROTOTYPES = [];
 for (const g of [...GAMES, ...PROTOTYPES]) gameText(g);   // its translations load with the language (i18n.js)
 if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PROTOTYPES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
   const link = document.createElement("link");

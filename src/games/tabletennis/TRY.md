@@ -1,7 +1,7 @@
 # Trying table tennis on real phones
 
-A prototype, to answer one question: does moving a phone feel like playing with a racket? It's on no list;
-`…/?try=tabletennis` opens it.
+The question to answer: does moving a phone feel like playing with a racket? The game is on the home screen,
+under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
 
 ## What it needs
 

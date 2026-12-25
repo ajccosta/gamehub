@@ -1,4 +1,4 @@
-// Table tennis, a prototype: phones are the paddles and a tablet shows the table (see games/index.js for the
+// Table tennis: phones are the paddles and a tablet shows the table (see games/index.js for the
 // shape, ./TRY.md for how to try it).
 import { newGame, act, tick, removePlayer, net, SETTINGS } from "./rules.js";
 import { icon } from "./art.js";
@@ -14,6 +14,7 @@ export default {
   name: "Table Tennis",
   category: "action",
   sub: "3d",
+  added: "2026-12-25",
   emoji: "🏓",
   icon,
   tagline: "Your phone is the paddle: move it like one, and watch the ball on the big screen.",

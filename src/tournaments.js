@@ -19,8 +19,8 @@ const EVERY = 5000;
 let shown = null;   // the tournament open in its sheet
 let timer = 0;
 
-// Every match is two players, so only games two can play.
-const playable = game => game.minPlayers <= 2 && game.maxPlayers >= 2;
+// Every match is two players on their own devices, so only games two can play without a third to show them.
+const playable = game => game.minPlayers <= 2 && game.maxPlayers >= 2 && !game.bigScreen;
 const mixing = () => $("t-mix").value === "mix";
 // The name newTournament gives one, which the server keeps in English.
 const MIXED = "mixed";
@@ -61,7 +61,7 @@ function renderList(list) {
   // A mixed tournament is on points, so no knockout.
   for (const o of $("t-format").options) o.disabled = mixing() && !FORMATS[o.value].draws;
   if ($("t-format").selectedOptions[0].disabled) $("t-format").value = Object.keys(FORMATS).find(f => FORMATS[f].draws);
-  $("t-new-note").textContent = tx("{game} needs more than two players, and tournament matches are one on one.", { game: game.name });
+  $("t-new-note").textContent = game.bigScreen ? tx("{game} needs one more device to show it, so it has no tournaments.", { game: game.name }) : tx("{game} needs more than two players, and tournament matches are one on one.", { game: game.name });
 }
 
 // The leaderboard: the picked game's, or the overall one (ALL) across every game.

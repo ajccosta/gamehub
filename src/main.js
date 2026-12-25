@@ -21,7 +21,7 @@ import { lastRecording } from "./recording/recorder.js";
 import "./recording/list.js";
 import { decodeGame, codeInHash } from "./share.js";
 import { brainsOf, defaultLevel } from "./ai/levels.js";
-import { gameById, PROTOTYPES } from "./games/index.js";
+import { gameById } from "./games/index.js";
 import { people } from "./watch.js";
 import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
 import { ready, watch } from "./private/device.js";
@@ -51,9 +51,9 @@ function openInvite() {
   return code;
 }
 const invited = openInvite();
-// A prototype has no card: it opens from its own link (…/?try=<id>).
+// A link can pick the game (…/?try=<id>); a prototype has no card, so that is its only way in.
 const trying = new URLSearchParams(location.search).get("try");
-if (PROTOTYPES.some(g => g.id === trying)) state.pickedGame = trying;
+if (gameById(trying).id === trying) state.pickedGame = trying;
 renderHome();
 await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 // This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,

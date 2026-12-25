@@ -291,6 +291,7 @@ export default {
   "finished": "terminado",
   "View": "Ver",
   "{game} needs more than two players, and tournament matches are one on one.": "{game} precisa de mais de dois jogadores, e as partidas dos torneios são de um contra um.",
+  "{game} needs one more device to show it, so it has no tournaments.": "{game} precisa de mais um dispositivo para o mostrar, por isso não tem torneios.",
   "Leaderboard": "Classificação",
   "Leaderboard · all games": "Classificação · todos os jogos",
   "Leaderboard · {game}": "Classificação · {game}",
