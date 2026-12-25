@@ -1,0 +1,85 @@
+/* Cabeceiras. Scoped under .cb: the scoreboard over the pitch, which fills the rest of the stage, with the
+   words across it and the panel before a match; the keys below it, or on touch screens a pad and two
+   buttons: under the pitch on a phone held upright, on both sides of it on its side. */
+.cb { position: relative; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto auto / 1fr 1fr; grid-template-areas: "hud hud" "pitch pitch" "keys keys" "pad btns"; outline: none; user-select: none; -webkit-user-select: none; }
+.cb-wrap { grid-area: pitch; position: relative; min-height: 0; overflow: hidden; border-radius: 8px; container-type: size; }
+.cb-pitch { display: block; width: 100%; height: 100%; touch-action: none; }
+.cb-hud { grid-area: hud; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0 10px; padding: 2px 6px 4px; font: 600 15px/1 var(--display); }
+.cb-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cb-s1 { flex-direction: row-reverse; }
+.cb-head { width: 32px; height: 31px; flex: none; }
+.cb-s1 .cb-head { transform: scaleX(-1); }
+.cb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.cb-score { min-width: 1.5em; padding: 4px 6px; border-radius: 6px; background: var(--c); color: #fff; font-size: 22px; text-align: center; }
+.cb-s0 .cb-score { margin-left: auto; }
+.cb-s1 .cb-score { margin-right: auto; }
+.cb-clock { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 62px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.cb-clock small { font-size: 12px; text-align: center; }
+.cb-clock .low { color: #c8442f; }
+.cb-effs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; height: 30px; margin-top: 2px; }
+.cb-effs > span { display: flex; gap: 6px; }
+.cb-effs > span:last-child { justify-content: flex-end; }
+.cb-eff { display: flex; flex-direction: column; width: 26px; }
+.cb-eff i { height: 3px; border-radius: 2px; background: currentColor; }
+.cb-ico { width: 26px; height: 26px; display: block; flex: none; }
+.cb-inline { display: inline-block; width: 1.7em; height: 1.7em; vertical-align: -.5em; }
+.cb-msg { position: absolute; inset: 0 0 24%; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; color: #fff; font: 800 clamp(30px, 17cqh, 84px)/1.1 var(--display); text-shadow: 0 3px 0 #23282e, 0 0 12px #23282e; }
+.cb-note { position: absolute; left: 0; right: 0; top: 8px; display: flex; justify-content: center; pointer-events: none; }
+.cb-note span { display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border-radius: 20px; background: #fffffff0; color: #23282e; font: 600 14px/1.2 var(--display); }
+.cb-note .cb-feat { background: #f2c230; padding-left: 12px; }
+.cb-keys { grid-area: keys; display: flex; flex-wrap: wrap; justify-content: space-around; gap: 2px 18px; padding: 5px 6px 0; font-size: 13px; }
+.cb-keys:empty { display: none; }
+.cb-keys kbd { display: inline-block; min-width: 1.5em; padding: 1px 5px; border: 1px solid var(--line, #0003); border-radius: 4px; font: inherit; text-align: center; }
+.cb-panel { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px; overflow: auto; background: #23282eb8; }
+.cb-panel[hidden], .cb-pad[hidden], .cb-btns[hidden] { display: none !important; }
+.cb-panel h3 { margin: auto 0 0; color: #fff; font: 700 17px/1.2 var(--display); text-align: center; }
+.cb-panel h3 small { display: block; font-size: 13px; font-weight: 400; }
+.cb-sides { display: flex; gap: 10px; justify-content: center; align-items: stretch; width: 100%; margin-bottom: auto; }
+.cb-panel section { flex: 0 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 10px; border-top: 5px solid var(--c); background: #fffdf8; color: #23282e; font: 500 14px/1.2 var(--display); }
+.cb-panel header { display: flex; justify-content: flex-start; align-items: center; gap: 8px; }
+.cb-panel header div { display: flex; flex-direction: column; min-width: 0; }
+.cb-panel header b { overflow: hidden; text-overflow: ellipsis; }
+.cb-big { width: 48px; height: 46px; flex: none; }
+.cb-cash { font-weight: 700; color: #a56a00; }
+.cb-heads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.cb-heads button { padding: 2px; border: 2px solid transparent; border-radius: 8px; background: #efe9dc; cursor: pointer; }
+.cb-heads button.on { border-color: var(--c); background: #fff; }
+.cb-heads .cb-head { width: 100%; height: 34px; display: block; }
+.cb-stat { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.cb-stat .cb-ico { width: 20px; height: 20px; }
+.cb-stat span { flex: 0 0 5.4em; }
+.cb-stat i { flex: 1; height: 8px; border-radius: 4px; background: #e2dccd; overflow: hidden; }
+.cb-stat i b { display: block; height: 100%; }
+.cb-buy { padding: 4px 7px; border: 0; border-radius: 6px; background: #a56a00; color: #fff; font: 600 12px/1 var(--display); cursor: pointer; }
+.cb-buy:disabled { opacity: .4; cursor: default; }
+.cb-panel footer { margin-top: auto; text-align: center; min-height: 20px; }
+.cb-go { width: 100%; padding: 9px; border: 0; border-radius: 8px; background: var(--c); color: #fff; font: 700 16px/1 var(--display); cursor: pointer; }
+@media (max-width: 560px) {
+  .cb-sides { flex-direction: column; align-items: center; }
+  .cb-panel section { flex: none; width: min(100%, 330px); box-sizing: border-box; }
+  .cb-panel section:not(.can) .cb-stat, .cb-panel section:not(.can) footer { display: none; }
+  .cb-sides section.can { order: -1; }
+}
+
+.cb-pad, .cb-btns { display: none; touch-action: none; }
+.cb-pad i, .cb-btns button { display: flex; align-items: center; justify-content: center; border: 0; border-radius: 16px; background: var(--line, #0002); color: inherit; font: 700 15px/1 var(--display); font-style: normal; touch-action: none; }
+.cb-pad i.on, .cb-btns button.on { filter: brightness(1.25); outline: 3px solid currentColor; }
+.cb-btns .cb-jump { background: #2f7de1; color: #fff; }
+.cb-btns .cb-kick { background: #c8442f; color: #fff; }
+@media (pointer: coarse) {
+  .cb-keys { display: none; }
+  .cb-pad, .cb-btns { display: flex; gap: 8px; padding: 10px 6px; height: 92px; }
+  .cb-pad { grid-area: pad; }
+  .cb-btns { grid-area: btns; }
+  .cb-pad i, .cb-btns button { flex: 1; font-size: 16px; }
+  .cb-pad i { font-size: 24px; pointer-events: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  .cb { grid-template: auto minmax(0, 1fr) / minmax(96px, 1fr) minmax(0, 6fr) minmax(96px, 1fr); grid-template-areas: "hud hud hud" "pad pitch btns"; }
+  .cb-hud { grid-template-columns: 1fr auto 1fr; }
+  .cb-effs { position: absolute; left: 110px; right: 110px; top: 42px; z-index: 1; }
+  .cb-pad, .cb-btns { height: auto; min-height: 0; padding: 0 4px 4px; align-items: flex-end; }
+  .cb-pad i { height: 62%; }
+  .cb-btns { flex-direction: column; align-items: stretch; justify-content: flex-end; }
+  .cb-btns button { flex: 0 0 40%; }
+}

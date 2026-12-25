@@ -186,6 +186,7 @@ export const NOT_TEXT = [
   ["games/tabletennis/rules.js", "Computer"],
   ["games/tabletennis/paddle.js", "(pointer: coarse)"],
   ["games/mortagua/rules.js", "Computer"],
+  ["games/cabeceiras/rules.js", "Computer"],
   ["games/parque/rules.js", "Computer"],
   ["games/penacova/rules.js", "Computer"],
   ["games/penacova/rules.js", /^(Nel|Mimi|Zita|Rolo|Lurdes|Chispa|Lata)$/],   // the characters' names
