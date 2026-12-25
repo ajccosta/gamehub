@@ -1,0 +1,31 @@
+/* Espinho. Scoped under .es: the court fills the stage, the keys under it; on touch screens a pad of
+   buttons for each player on the device, under the court or, on a phone on its side, over its corners. */
+.es { position: relative; height: 100%; display: flex; flex-direction: column; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.es-court { flex: 1; min-height: 0; width: 100%; touch-action: none; font-family: var(--display); }
+.es-court text { font-weight: 800; }
+.es-keys { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 4px 24px; padding: 6px; font-size: 13px; }
+.es-keys span { white-space: nowrap; }
+.es-keys kbd { font: 700 12px/1 var(--display); padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px; opacity: .8; }
+.es-touch { display: none; justify-content: space-between; gap: 18px; padding: 8px 10px; touch-action: none; }
+.es-pad { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.es-move { display: flex; flex: 0 1 136px; height: 72px; border-radius: 36px; background: #22303acc; color: #fff; touch-action: none; }
+.es-move i { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 36px; }
+.es-move i.on { background: #ffffff40; }
+.es-acts { display: flex; flex: none; align-items: center; gap: 8px; }
+.es-acts button { width: 52px; height: 52px; padding: 0; border: none; border-radius: 50%; background: #22303acc; color: #fff; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.es-acts button.on { background: #2c6fb7; }
+.es-acts .es-u { width: 74px; height: 74px; order: 3; }
+.es-touch svg { width: 58%; max-width: 34px; display: block; pointer-events: none; }
+.es-touch.two .es-pad { flex-wrap: wrap; justify-content: center; }
+.es-touch.two .es-move { flex-basis: 128px; height: 60px; }
+.es-touch.two .es-acts button { width: 46px; height: 46px; }
+@media (pointer: coarse) {
+  .es-touch:not([hidden]) { display: flex; }
+  .es-keys { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .es-touch { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; opacity: .75; }
+  .es-touch .es-move, .es-touch button { pointer-events: auto; }
+  .es-acts .es-u { width: 64px; height: 64px; }
+  .es-touch.two .es-pad { flex: 0 0 160px; }   /* one pad beside each half, clear of the players */
+}
