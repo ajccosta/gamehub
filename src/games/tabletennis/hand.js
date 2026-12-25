@@ -67,11 +67,14 @@ export class Hand {
 // Runs a recording through the same two steps as a phone in play: { rate, path: every place of the hand,
 // moves: from one rest to the next, { from, to, far: the furthest each way, fast: its top speed, off: the
 // speed the sensors still claimed once it rested, which should be 0 } }.
-export function replay({ readings, facing }, { Reader, Facing }, tune) {
+export function replay({ readings, facing, faced = [] }, { Reader, Facing }, tune) {
   const reader = new Reader(), f = new Facing(), hand = new Hand(f, tune), path = [], moves = [];
+  const centred = [...faced];              // where the player put the hand back in the middle (record.js)
   let rate = 0, move = null;
-  if (facing) { f.f = facing; f.r = cross(facing, [0, 0, 1]); }
+  const face = way => { f.f = way; f.r = cross(way, [0, 0, 1]); };
+  if (facing) face(facing);
   for (const r of readings) {
+    while (centred.length && centred[0][0] <= r[1]) { face(centred.shift().slice(1)); hand.zero(); }
     const now = reader.read(r);
     if (!now) continue;
     if (!f.f) f.set(now.R);

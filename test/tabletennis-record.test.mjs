@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Recording, MOVES, COUNT_MS, COLUMNS, stretches, minute } from "../src/games/tabletennis/record.js";
+import { Reader, Facing } from "../src/games/tabletennis/sensors.js";
+import { replay } from "../src/games/tabletennis/hand.js";
+import { readings } from "../src/games/tabletennis/simulate.js";
+import * as R from "../src/games/tabletennis/rules.js";
+
+const T0 = 5000, WAY = [1, 0, 0];
+// Goes through all the moves as a player would, a frame every 20 ms, with a made-up phone's readings.
+function record({ clock = 0, playFor = 9000 } = {}) {
+  const r = new Recording(T0, { facing: WAY, phone: "test", seat: 0 }), heard = [], all = readings([{ at: 3000 }], { from: T0, until: 260000, seed: 2 });
+  let now = T0, was = now, next = 0;
+  while (r.stage !== "done" && now < T0 + 250000) {
+    was = now; now += 20;
+    while (all[next] && all[next][1] <= now) { const [k, t, ...v] = all[next++]; r.read([k, t + clock, ...v], now); }
+    if (r.stage === "say") r.go(now);
+    else if (r.move.taps) { if (now % 400 === 0) r.tap(now); }
+    else if (r.playing && now - r.since > playFor) r.finish(now);
+    if (r.stage === "done") break;
+    const cue = r.step(now, was);
+    if (cue) heard.push(cue);
+    if (cue === "start" && r.move.centre) r.centre(now, WAY);
+    r.frame(now, true, { x: 0, y: .1, z: .2 }, { at: [-1, 0, .2], n: [1, 0, 0] });
+    if (now % 1000 === 0) r.event(now, { k: "hit", seat: 0, at: 1e6 + now });
+  }
+  return { r, heard, data: JSON.parse(JSON.stringify(r.file({ tally: { hit: 3 } }))) };
+}
+
+test("a recording has every move, one after another, each as long as it should be", () => {
+  const { data, heard } = record();
+  assert.deepEqual(data.marks.map(m => m.id), MOVES.map(m => m.id));
+  data.marks.forEach((m, i) => {
+    assert.ok(m.to > m.from && (!i || m.from >= data.marks[i - 1].to), JSON.stringify(m));
+    if (MOVES[i].secs && !MOVES[i].play) assert.ok(Math.abs(m.to - m.from - MOVES[i].secs * 1000) <= 20, JSON.stringify(m));
+    if (MOVES[i].secs) assert.ok(m.from - data.marks[i - 1].to >= COUNT_MS);
+  });
+  const timed = MOVES.filter(m => m.secs).length;
+  assert.deepEqual(["tick", "start", "end"].map(k => heard.filter(h => h === k).length), [timed * 3, timed, timed - 1], "play was ended by hand");
+  assert.equal(data.taps.length, 6);
+});
+
+test("the game's side is kept while it is played only, on the readings' clock", () => {
+  const { data } = record(), play = data.marks.find(m => m.id === "play"), { columns, rows, events } = data.play;
+  assert.deepEqual(columns, COLUMNS);
+  assert.ok(rows.length > 400 && rows.every(r => r.length === COLUMNS.length && r[0] >= play.from && r[0] <= play.to));
+  assert.ok(events.length >= 8 && events.every(e => e.t >= play.from && e.t <= play.to && e.k === "hit"));
+  assert.ok(data.readings[0][1] < data.marks[0].to && data.readings.at(-1)[1] > data.marks.at(-1).from);
+});
+
+test("a phone whose sensors keep another clock is put on the page's", () => {
+  const { data } = record({ clock: 1.7e12 });
+  assert.ok(data.readings.every(r => r[1] >= T0 - 50 && r[1] < T0 + 250000), String(data.readings[0]));
+});
+
+test("a move can be done again, skipped, or all of it stopped", () => {
+  const r = new Recording(0);
+  assert.equal(r.canRedo, false);
+  for (const t of [1, 2, 3]) assert.ok(r.tap(t));
+  assert.equal(r.tap(4), false);
+  r.go(10); r.step(10 + COUNT_MS); r.step(10 + COUNT_MS + 6000);
+  assert.equal(r.move.id, "side");
+  r.redo(10000);
+  assert.equal(r.move.id, "still");
+  r.go(10000); r.step(14000); r.step(20000);
+  r.skip(20001);
+  assert.equal(r.move.id, "up");
+  r.go(20001); r.step(24000); r.stop(25000);
+  assert.equal(r.stage, "done");
+  const f = r.file();
+  assert.deepEqual(f.marks.map(m => [m.id, !!m.redone]), [["taps", false], ["still", true], ["still", false], ["up", false]]);
+  assert.deepEqual(stretches(f).map(m => m.id), ["taps", "still", "up"]);
+  assert.equal(f.marks.at(-1).to, 25000);
+  r.read(["o", 25001, 0, 0, 0], 25001);
+  assert.equal(r.readings.length, 0);
+});
+
+test("both kinds of file play back, and tools/swings.mjs reads them", () => {
+  const S = { Reader, Facing }, { data } = record(), old = JSON.parse(JSON.stringify(minute(readings([{ at: 2000 }], { until: 4000 }), WAY, { hit: 1 })));
+  assert.ok(replay(data, S).path.length > 1000 && replay(old, S).path.length > 100);
+  const at = t => replay(data, S).path.find(h => h.t >= t).p;
+  for (const [t] of data.faced) assert.ok(Math.hypot(...at(t)) < .02, "the middle is where the player said");
+  const dir = mkdtempSync(join(tmpdir(), "tt-"));
+  try {
+    const lists = [data, old].map((d, i) => { const f = join(dir, `${i}.json`); writeFileSync(f, JSON.stringify(d)); return execFileSync(process.execPath, ["tools/swings.mjs", f], { encoding: "utf8" }); });
+    for (const m of MOVES) assert.match(lists[0], new RegExp(`== ${m.id}\\n`));
+    assert.doesNotMatch(lists[1], /==/);
+    assert.match(lists[1], /moves from rest to rest/);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test("the match waits while a player isn't ready, and plays the point again afterwards", () => {
+  const NOW = 1e6, on = { ...R.newGame([{ name: "Ana" }], { target: 5 }, NOW), ready: [true, true] };
+  const mid = R.advance(on, on.serveAt + 300);
+  assert.equal(R.act(mid, 1, { t: "wait" }, mid.t), null, "the computer never waits");
+  const held = R.act(mid, 0, { t: "wait" }, mid.t);
+  assert.deepEqual(held.ready, [false, true]);
+  assert.equal(R.act(held, 0, { t: "wait" }, mid.t), null);
+  const later = R.advance(held, mid.t + 60000);
+  assert.deepEqual([later.score, later.ball], [[0, 0], held.ball]);
+  const again = R.act(later, 0, { t: "ready" }, later.t), next = R.advance(again, again.t + 4000);
+  assert.equal(next.ev.filter(e => e.k === "serve").length, 2);
+  assert.ok(R.waiting(held) && !R.waiting(again));
+});

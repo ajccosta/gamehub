@@ -1,11 +1,13 @@
 // The phone in a player's hand. It reads its sensors, follows the hand with them (hand.js) and runs the
 // game along (shared.js), so it sees for itself when the ball gets to the paddle and sends that at once. Some
 // thirty times a second it also sends where the paddle is, for the table to draw.
-import { net, swung, stepTo, flight, flightKey, meets, place, reach, FOLLOW, dirOf } from "./rules.js";
+import { net, swung, stepTo, flight, flightKey, meets, place, reach, FOLLOW, dirOf, waiting as unready } from "./rules.js";
 import { Reader, Facing } from "./sensors.js";
 import { Hand } from "./hand.js";
 import { pickSource } from "./source.js";
 import { SOUNDS } from "./sounds.js";
+import { minute } from "./record.js";
+import { makeRecorder, saveRecording } from "./recorder.js";
 import { paddle as picture } from "./art.js";
 import { Timeline } from "../../shared.js";
 import { el } from "../../utils.js";
@@ -17,7 +19,7 @@ const SEND_MS = 33, KEEP_MS = 60000, HOLD_MS = 600, OLD_MS = 100, MAX_FRAME = 50
 const CARRY_MS = 120;     // a swing that was fastest this long before it met the ball still counts as that fast
 
 // Kept from one game to the next, so a phone is allowed and faced to the screen once.
-const hand = { source: null, on: false, reader: new Reader(), facing: new Facing(), log: [], heard: null };
+const hand = { source: null, on: false, reader: new Reader(), facing: new Facing(), log: [], heard: null, rec: null };
 hand.track = new Hand(hand.facing);
 // The big screen is behind the phone, and the hand in the middle, now.
 const faced = () => { const ok = hand.reader.now && hand.facing.set(hand.reader.now.R); if (ok) hand.track.zero(); return ok; };
@@ -29,22 +31,13 @@ const PROBLEMS = {
 
 function read(r) {
   hand.log.push(r);
+  if (hand.rec) hand.rec.read(r, performance.now());
   if (hand.log.length % 500 === 0) hand.log = hand.log.filter(o => o[1] > r[1] - KEEP_MS);
   const now = hand.reader.read(r);
   if (!now) return;
   const at = hand.track.feed(now);
   if (at && hand.heard) hand.heard(at);
 }
-// The last minute, for tools/swings.mjs and `?sensors=file`.
-function save(game) {
-  const text = JSON.stringify({ v: 1, facing: hand.facing.f, tally: game, readings: hand.log.map(r => r.map(v => typeof v === "number" ? +v.toFixed(3) : v)) });
-  const file = new File([text], `swings-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.json`, { type: "application/json" });
-  if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-
 export function makePaddle(stage, seat) {
   const name = new URLSearchParams(location.search).get("sensors");
   hand.source ||= pickSource(name);
@@ -52,11 +45,11 @@ export function makePaddle(stage, seat) {
   let G, ctx, raf = 0, last = 0, sent = 0, found = 0, asked = 0, told = "", heardAt = 0;
   let path = [], key = "", met = "", planned = "", places = [];      // the ball now coming, and where the paddle was of late
 
-  const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), keep = el("button", "ghost small");
+  const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), keep = el("button", "ghost small"), guide = el("button", "ghost small");
   const score = el("div", "tt-score"), what = el("div", "tt-what"), face = el("div", "tt-face"), help = el("p", "tt-help"), go = el("button", "tt-go"), rate = el("div", "tt-rate");
   face.innerHTML = `<svg viewBox="-12 -11 24 32" aria-hidden="true">${picture()}</svg>`;
-  again.textContent = t("Hold to put the paddle back in the middle"); keep.textContent = t("Save the last minute");
-  top.append(again, keep);
+  again.textContent = t("Hold to put the paddle back in the middle"); keep.textContent = t("Save the last minute"); guide.textContent = t("Record how you move");
+  top.append(again, keep, guide);
   root.append(top, score, what, face, help, go, rate);
   stage.append(root);
   sound.ready();
@@ -93,11 +86,17 @@ export function makePaddle(stage, seat) {
   again.addEventListener("pointerdown", () => { again.classList.add("on"); held = setTimeout(() => { free(); if (faced()) buzz(30); }, HOLD_MS); });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) again.addEventListener(k, free);
   again.addEventListener("contextmenu", e => e.preventDefault());
-  keep.addEventListener("click", () => save(G.tally[seat]));
+  keep.addEventListener("click", () => saveRecording(minute(hand.log, hand.facing.f, G.tally[seat]), "swings"));
   // A made-up phone swings from the keyboard or a tap on the picture.
   const poke = e => { if (source.swing && !source.auto && (e.type === "click" || e.key === " ")) { e.preventDefault(); const to = target(); source.swing(to && to.ms, to && to.stroke); } };
   face.addEventListener("click", poke); addEventListener("keydown", poke);
   const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} };
+  const recorder = makeRecorder(hand, {
+    about: () => ({ seat, settings: { target: G.target, help: G.help, rubber: G.rubber, level: G.robot[1 - seat] ? G.level[1 - seat] : null } }),
+    tally: () => G.tally[seat], centre: () => faced() && hand.facing.f, buzz, closed: () => ctx.redraw(),
+  });
+  root.append(recorder.root);
+  guide.addEventListener("click", () => recorder.open());
 
   // The ball coming to this side, worked out once for each time it is hit.
   function look(s) { const k = flightKey(s); if (k !== key) { key = k; path = flight(s, seat); } }
@@ -151,6 +150,7 @@ export function makePaddle(stage, seat) {
     for (const e of s.ev) {
       if (e.at <= heardAt) continue;
       heardAt = e.at;
+      if (hand.rec) hand.rec.event(performance.now() - (ctx.now() - e.at), e);
       if (e.seat === seat && SAID[e.k]) { told = SAID[e.k](e); if (e.k === "hit") { buzz(25); sound.play(SOUNDS.hit, Math.min(1, e.v / 12)); } }
       if (e.k === "point") { told = e.seat === seat ? t("Your point") : t("Their point"); if (e.seat === seat) sound.play(SOUNDS.point); }
     }
@@ -164,10 +164,13 @@ export function makePaddle(stage, seat) {
     stepTo(line.present, to);
     const s = line.show(now, 0);
     if (step === "play") {
-      if (!G.ready[seat] && now - asked > 1000) { asked = now; ctx.act({ t: "ready" }, seat); }
+      // The match waits while the player is shown a move.
+      if (!G.done && G.ready[seat] === recorder.holds && now - asked > 1000) { asked = now; ctx.act({ t: recorder.holds ? "wait" : "ready" }, seat); }
       look(line.present); if (source.auto) plan(); if (now - sent >= SEND_MS) send(now);
     }
     news(s);
+    recorder.frame(G.done);
+    if (hand.rec) hand.rec.frame(performance.now(), !s.dead && !s.robot[seat] && s.t > s.serveAt && !unready(s), s.ball, places.findLast(o => o.t <= now) || null);
     score.textContent = `${s.score[seat]} : ${s.score[1 - seat]}`;
     what.textContent = told;
     rate.textContent = hand.on ? t("{n} readings a second", { n: hand.reader.rate }) : "";
@@ -178,6 +181,8 @@ export function makePaddle(stage, seat) {
   return {
     render(g, c) { ctx = c; if (!G) heardAt = g.t; G = g; line.rebase(g, ctx.now()); face.style.setProperty("--own", g.players[seat].color || "#888"); if (!raf) raf = requestAnimationFrame(frame); },
     live(who, data, acts) { if (who !== seat && G && !G.robot[who]) for (const a of acts) line.add(net.hit(who, a), ctx.now()); },
+    // The result would cover a recording that is not saved yet.
+    busy: () => recorder.shown,
     close() { removeEventListener("keydown", poke); hand.heard = null; G = null; root.remove(); },
   };
 }

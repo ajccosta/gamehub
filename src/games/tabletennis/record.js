@@ -1,0 +1,132 @@
+// A guided recording of a player's phone, to learn from how they really move: named moves one after
+// another, then a few minutes of play. recorder.js shows it on the phone; here is what it goes through and
+// what the file holds. A saved minute (paddle.js) is version 1 of the same file, with the readings only.
+//
+// Every time in the file is in milliseconds on one clock, the page's (performance.now()):
+//   { v: 2, made, phone, seat, settings, tally,
+//     facing          which way the big screen was as it began, as Facing keeps it (sensors.js)
+//     faced: [[t, x, y, z]]     the hand was put in the middle, with the big screen that way
+//     readings        as sensors.js lists them, all along
+//     marks: [{ id, from, to, redone }]   each move of MOVES; `redone`: they did it again, use the later one
+//     taps: [t]       the finger on the screen, for the sensors, a film and this clock to be laid together
+//     play: { columns, rows, events } }   what the phone knew of the game, a row a frame: see COLUMNS.
+//                     The events are the game's (rules.js `ev`), each with its own `t`
+import { scope } from "../../i18n.js";
+
+const { msg } = scope("tabletennis");
+
+// One entry a move, in order.
+//   secs     how long it lasts, after a countdown
+//   taps     instead: it lasts until the screen was tapped this many times
+//   play     the match goes on meanwhile; it can be ended early
+//   centre   it starts with the hand in the middle and the phone's back to the big screen
+export const MOVES = [
+  { id: "taps", name: msg("Three taps"), taps: 3, say: msg("If someone is filming, start the film now. Hold the phone as you will play and tap the screen firmly three times with your other hand.") },
+  { id: "still", name: msg("Hold still"), secs: 6, centre: true, say: msg("Hold the phone upright in front of your chest, elbow bent, with its back to the big screen. Keep it still.") },
+  { id: "side", name: msg("Side to side"), secs: 12, say: msg("Move the phone slowly to the left and to the right, about half a metre, and back to the middle.") },
+  { id: "up", name: msg("Up and down"), secs: 12, say: msg("Move the phone slowly up and down, about half a metre, and back to the middle.") },
+  { id: "forward", name: msg("Forward and back"), secs: 12, say: msg("Move the phone slowly towards the big screen and back to your chest.") },
+  { id: "wrist", name: msg("Only the wrist"), secs: 12, say: msg("Keep your arm still and turn only your wrist: left and right, then up and down.") },
+  { id: "forehand", name: msg("Forehand"), secs: 15, say: msg("Hit five forehands at a ball you imagine, as you would in a real game. Come back to the middle after each.") },
+  { id: "backhand", name: msg("Backhand"), secs: 15, say: msg("Now five backhands. Come back to the middle after each.") },
+  { id: "toss", name: msg("Serve, other hand throws"), secs: 15, say: msg("Pretend your other hand throws the ball up, and hit it with the phone. Three serves.") },
+  { id: "lift", name: msg("Serve, phone throws"), secs: 15, say: msg("Now pretend the ball lies on the phone: throw it up with the phone, then hit it. Three serves.") },
+  { id: "play", name: msg("Play"), secs: 240, play: true, centre: true, say: msg("Hold the phone in front of your chest, its back to the big screen. Then play the way you want it to feel, even when the paddle on the screen goes somewhere else.") },
+  { id: "tapsend", name: msg("Three taps"), taps: 3, say: msg("Last one: tap the screen firmly three times again. Then the film can stop.") },
+];
+export const COUNT_MS = 3000;
+const LONGEST = 20 * 60000;       // a phone left on a table stops recording by itself
+export const COLUMNS = ["t", "live", "ballX", "ballY", "ballZ", "paddleX", "paddleY", "paddleZ", "faceForward", "faceRight", "faceUp"];
+
+const short = v => typeof v === "number" ? +v.toFixed(3) : v;
+
+// Goes through the moves. `stage` is what the phone shows:
+//   say     what the move is, until go()
+//   count   the last seconds before it
+//   do      it is being recorded
+//   done    all of it is
+export class Recording {
+  constructor(now, { facing = null, ...about } = {}, moves = MOVES) {
+    this.moves = moves; this.about = about; this.facing = facing; this.began = now;
+    this.readings = []; this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = [];
+    this.enter(0, now);
+  }
+  get move() { return this.moves[this.i]; }
+  get playing() { return this.stage === "do" && !!this.move.play; }
+  // Milliseconds left of the countdown or the move; null when it isn't time that ends it.
+  left(now) { return this.stage === "count" ? this.since + COUNT_MS - now : this.stage === "do" && this.move.secs ? this.since + this.move.secs * 1000 - now : null; }
+
+  enter(i, now) {
+    this.i = i; this.got = 0; this.since = now;
+    this.stage = i >= this.moves.length ? "done" : this.move.taps ? "do" : "say";
+    if (this.stage === "do") this.open(now);
+  }
+  open(now) { this.stage = "do"; this.since = now; this.marks.push({ id: this.move.id, from: now, to: null }); }
+  shut(now) { const m = this.marks[this.marks.length - 1]; if (m && m.to === null) m.to = now; }
+
+  go(now) { if (this.stage === "say") { this.stage = "count"; this.since = now; } }
+  finish(now) { if (this.stage === "do") { this.shut(now); this.enter(this.i + 1, now); } }
+  skip(now) {
+    if (this.stage === "do") this.marks.pop();      // taps that never came
+    if (this.stage !== "done") this.enter(this.i + 1, now);
+  }
+  // The move before once more, while the next one hasn't begun.
+  get canRedo() { return this.i > 0 && this.stage !== "done" && (this.stage === "say" || !!this.move.taps && !this.got); }
+  redo(now) {
+    if (!this.canRedo) return;
+    if (this.stage === "do") this.marks.pop();
+    const { id } = this.moves[this.i - 1];
+    for (const m of this.marks) if (m.id === id) m.redone = true;
+    this.enter(this.i - 1, now);
+  }
+  stop(now) {
+    if (this.stage === "done") return;
+    this.shut(now);
+    this.i = this.moves.length; this.stage = "done";
+  }
+  // The screen was tapped: true if that counted.
+  tap(t) {
+    if (this.stage !== "do" || !this.move.taps) return false;
+    this.taps.push(t);
+    if (++this.got >= this.move.taps) this.finish(t);
+    return true;
+  }
+  // Lets time pass; says what to sound: "tick" for each second of the countdown, "start", "end", or "".
+  step(now, was = now) {
+    if (this.stage === "done") return "";
+    if (now - this.began > LONGEST) { this.stop(now); return "end"; }
+    const left = this.left(now);
+    if (left === null) return "";
+    if (left <= 0) {
+      if (this.stage === "count") { this.open(now); return "start"; }
+      this.finish(now);
+      return "end";
+    }
+    return this.stage === "count" && (this.since > was || Math.ceil(left / 1000) < Math.ceil(this.left(was) / 1000)) ? "tick" : "";
+  }
+
+  // A reading as it comes at `now`; a phone whose sensors keep another clock is put on this one.
+  read([kind, t, ...v], now) {
+    if (this.stage === "done") return;
+    this.shift ??= Math.abs(now - t) > 1000 ? now - t : 0;
+    this.readings.push([kind, t + this.shift, ...v]);
+  }
+  centre(t, f) { this.facing ||= f; this.faced.push([t, ...f]); }
+  // A frame of the game as shown: `ball` {x, y, z}, `paddle` { at: its place on the table, n: where it looks } or null.
+  frame(t, live, { x, y, z }, paddle) { if (this.playing) this.rows.push([t, live ? 1 : 0, x, y, z, ...(paddle ? [...paddle.at, ...paddle.n] : Array(6).fill(null))]); }
+  event(t, e) { if (this.playing) this.events.push({ t, ...e }); }
+
+  file(more) {
+    return {
+      v: 2, ...this.about, ...more, facing: this.facing, faced: this.faced.map(r => r.map(short)),
+      marks: this.marks.filter(m => m.to !== null).map(m => ({ ...m, from: short(m.from), to: short(m.to) })), taps: this.taps.map(short),
+      play: { columns: COLUMNS, rows: this.rows.map(r => r.map(short)), events: this.events.map(e => ({ ...e, t: short(e.t) })) },
+      readings: this.readings.map(r => r.map(short)),
+    };
+  }
+}
+
+// The stretches of a recording of either version, the ones done again left out.
+export const stretches = data => (data.marks || []).filter(m => !m.redone);
+// The last minute, as a file of version 1.
+export const minute = (readings, facing, tally) => ({ v: 1, facing, tally, readings: readings.map(r => r.map(short)) });

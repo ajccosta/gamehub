@@ -1,0 +1,88 @@
+// The guided recording (record.js) as the phone shows it, over the paddle's own screen. While the match is
+// played only a strip is left at the top.
+import { Recording } from "./record.js";
+import { CUES } from "./sounds.js";
+import { saveFile, saves } from "../../save.js";
+import { el } from "../../utils.js";
+import { scope } from "../../i18n.js";
+import * as sound from "../../sound.js";
+
+const { t, tr } = scope("tabletennis");
+const BUZZ = { tick: 20, start: 120, end: [80, 60, 80], tap: 20 };
+const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/:/g, "-");
+export const saveRecording = (data, name) => saveFile(new Blob([JSON.stringify(data)], { type: "application/json" }), `${name}-${stamp()}`, "json", "application/json");
+
+// hand: where the recording is kept, as `rec`, so it outlives a match. about(): what the file says of the
+// match; tally(): how it went. centre(): the hand is in the middle now, gives which way the screen is.
+// closed(): the player is done with it.
+export function makeRecorder(hand, { about, tally, centre, buzz, closed }) {
+  const root = el("div", "tt-rec"), bar = el("div", "tt-top"), count = el("div", "tt-count"), name = el("h3"), say = el("p", "tt-help"), big = el("div", "tt-big"), note = el("div", "tt-rate");
+  root.append(bar, count, name, say, big, note);
+  let sure = false, was = performance.now(), saved = "", open = !!hand.rec;
+
+  const now = () => performance.now();
+  // Between two moves: a thumb on a swinging phone must not end anything.
+  const between = r => r && (r.stage === "say" || r.stage === "do" && !!r.move.taps);
+  // Each button once: what it says, when it is there, what it does.
+  const BUTTONS = [
+    { text: () => t("Start"), main: true, on: r => !r || r.stage === "say", do: r => {
+      if (r) return r.go(now());
+      hand.rec = new Recording(now(), { made: new Date().toISOString(), phone: navigator.userAgent, facing: hand.facing.f, ...about() });
+    } },
+    { text: () => t("Finish playing"), on: r => r && r.playing, do: r => { r.finish(now()); cue("end"); } },
+    { text: () => t("Save the recording"), main: true, on: r => r && r.stage === "done", do: async r => { const ok = await saveRecording(r.file({ tally: tally() }), "table-tennis"); saved = ok ? "yes" : ok === null ? "" : "no"; } },
+    { text: () => t("Do the last one again"), on: r => r && r.canRedo, do: r => r.redo(now()) },
+    { text: () => t("Skip this one"), on: between, do: r => r.skip(now()) },
+    { text: () => t("Stop here"), on: between, do: r => r.stop(now()) },
+    { text: () => saved === "yes" ? t("Back to the game") : sure ? t("Tap again to throw it away") : t("Throw it away"), on: r => r && r.stage === "done", do: () => { if (saved === "yes" || sure) close(); else sure = true; } },
+    { text: () => t("Not now"), on: r => !r, do: close },
+  ].map(b => { const node = el("button", b.main ? "" : "ghost small"); node.addEventListener("click", async () => { await b.do(hand.rec); draw(); }); bar.append(node); return { ...b, node }; });
+
+  function close() { hand.rec = null; open = sure = false; saved = ""; closed(); }
+  function cue(k) { sound.play(CUES[k]); buzz(BUZZ[k]); }
+  root.addEventListener("pointerdown", e => {
+    if (e.target.closest("button") || !hand.rec || !hand.rec.tap(e.timeStamp)) return;
+    cue("tap");
+    // Seen on a film.
+    root.classList.remove("flash"); void root.offsetWidth; root.classList.add("flash");
+    draw();
+  });
+
+  const INTRO = () => t("About eight minutes: nine short moves, then you play. A sound marks the start and the end of each, so you don't have to look at the phone.");
+  const HOLDS = () => t("The file holds what the phone's motion sensors say, which move is which, the ball, the paddle and the hits while you play, and the kind of phone and browser. No sound, no pictures, no names. It stays on this phone until you share it.");
+  function draw() {
+    const r = hand.rec;
+    root.hidden = !open;
+    if (!open) return;
+    for (const b of BUTTONS) { b.node.hidden = !b.on(r); write(b.node, b.text()); }
+    const left = r && r.left(now()), done = r && r.stage === "done";
+    root.dataset.stage = !r ? "intro" : r.playing ? "play" : r.stage;
+    write(count, r && !done ? `${r.i + 1} / ${r.moves.length}` : "");
+    write(name, !r ? t("Record how you move") : done ? t("That's all of it") : tr(r.move.name));
+    write(say, !r ? INTRO() : done ? (saves("json") ? t("Save it on this phone and send it to whoever asked for it.") : t("The app can't save this file. Do it in the phone's browser instead.")) : tr(r.move.say));
+    write(big, !r || done ? "" : r.stage === "do" && r.move.taps ? "●".repeat(r.got) + "○".repeat(r.move.taps - r.got)
+      : left === null ? "" : r.playing ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}` : String(Math.max(1, Math.ceil(left / 1000))));
+    write(note, !r ? HOLDS() : done ? (saved === "yes" ? t("Saved.") : saved === "no" ? t("It couldn't be saved. Try again.") : HOLDS()) : "");
+  }
+  draw();
+  return {
+    root,
+    open() { open = true; draw(); },
+    get shown() { return open; },
+    // While moves are being shown the match waits.
+    get holds() { return open && !(hand.rec && hand.rec.playing); },
+    frame(over) {
+      if (!open) return;
+      const r = hand.rec, at = now();
+      if (r) {
+        if (over && r.playing) { r.finish(at); cue("end"); }
+        const k = r.step(at, was);
+        if (k) cue(k);
+        if (k === "start" && r.move.centre) { const f = centre(); if (f) r.centre(at, f); }
+      }
+      was = at;
+      draw();
+    },
+  };
+}

@@ -1,9 +1,11 @@
-// Follows the hand of table tennis through a recording from a phone (its "Save the last minute"), so its
-// numbers can be tuned without a phone in hand:
+// Follows the hand of table tennis through a recording from a phone (its "Save the last minute", or
+// the guided "Record how you move", whose stretches are listed on their own), so its numbers can be tuned without
+// a phone in hand:
 //   node tools/swings.mjs swings.json [home=10 rest=60 …]      TUNE in src/games/tabletennis/hand.js
 import { readFileSync } from "node:fs";
 import { Reader, Facing } from "../src/games/tabletennis/sensors.js";
 import { replay, TUNE } from "../src/games/tabletennis/hand.js";
+import { stretches } from "../src/games/tabletennis/record.js";
 
 const [file, ...pairs] = process.argv.slice(2);
 if (!file) { console.error("node tools/swings.mjs <recording.json> [name=value …]\nnames: " + Object.entries(TUNE).map(([k, v]) => `${k}=${v}`).join(" ")); process.exit(1); }
@@ -12,5 +14,9 @@ const data = JSON.parse(readFileSync(file, "utf8")), { moves, rate } = replay(da
 const row = v => v.map(c => c.toFixed(2).padStart(6)).join(" ");
 console.log(`${data.readings.length} readings over ${((data.readings.at(-1)[1] - t0) / 1000).toFixed(1)} s, ${rate} a second; ${moves.length} moves from rest to rest`);
 if (data.tally) console.log("in the game:", JSON.stringify(data.tally));
+const sec = t => ((t - t0) / 1000).toFixed(2).padStart(7);
+if (data.taps && data.taps.length) console.log("taps on the screen at", data.taps.map(t => sec(t).trim()).join(" "));
+if (data.play && data.play.rows.length) console.log(`in play: ${data.play.rows.length} frames,`, ["serve", "hit", "whiff", "point"].map(k => `${k} ${data.play.events.filter(e => e.k === k).length}`).join(", "));
+const parts = stretches(data), all = [...parts.map(p => ({ ...p, at: p.from })), ...moves.map(m => ({ ...m, at: m.from }))].sort((a, b) => a.at - b.at);
 console.log("   from      to   furthest (forward right up, m)   fastest (m/s)          still claimed at rest (m/s; 0 is right)");
-for (const m of moves) console.log(`${((m.from - t0) / 1000).toFixed(2).padStart(7)} ${((m.to - t0) / 1000).toFixed(2).padStart(7)}   ${row(m.far)}             ${row(m.fast)}   ${m.off.toFixed(2)}`);
+for (const m of all) console.log(m.id ? `${sec(m.from)} ${sec(m.to)}   == ${m.id}` : `${sec(m.from)} ${sec(m.to)}   ${row(m.far)}             ${row(m.fast)}   ${m.off.toFixed(2)}`);

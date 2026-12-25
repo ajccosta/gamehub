@@ -44,12 +44,35 @@ The screen's own delay (a TV's especially) comes on top and can't be measured fr
 Then the question itself: does the paddle go where your hand goes and stay there over a point, does the ball
 go where the swing meant, does a harder swing feel harder, and would you play another?
 
-## Sending a recording back
+## Recording how you move
 
-If the paddle wanders or jumps, press **Save the last minute** on the phone soon after. The file holds only
-the sensors' readings and the counts. It can be played back without a phone:
+This is what the tracking is worked out from: moves whose meaning is known. It takes about eight minutes.
 
-- `node tools/swings.mjs <file>` lists the hand's moves in it; `home=5 rest=90` tries other numbers (they are `TUNE`
-  in `hand.js`).
+1. Set the game to **21 points**, so it lasts, and start it as above with one phone. Prefer the phone's browser:
+   the hub's Android app can't save this kind of file.
+2. Turn the phone's sound up: a beep marks each start and end.
+3. If you can, have another device film you from the side, with the phone, your arm and the big screen in the
+   picture. The film is yours to keep or send; the game never sees it.
+4. Phone, once the paddle is on screen: **Record how you move**, then **Start**. The match waits meanwhile.
+5. **Tap the screen firmly three times.** The sensors feel it and a film shows it (the screen flashes), so the two
+   can be laid side by side.
+6. For each move: read it, press **Start**, get ready during the three beeps, move until the double beep. Went
+   wrong? **Do the last one again**.
+7. **Play**: up to four minutes against the computer, moving the way you *want* it to work. Don't chase the
+   paddle on the screen when it wanders. **Finish playing** ends it sooner, and so does the end of the match.
+8. Three taps again, then **Save the recording**, before anyone presses *Back to lobby*. An iPhone opens
+   its share sheet (*Save to Files*), others download it. Send that file, `table-tennis-….json`, a few
+   megabytes, along with the film if there is one.
+
+The file holds the sensors' readings, which move each stretch is, the ball, the paddle and the hits during play, all
+on one clock, the match's settings and count, and the kind of phone and browser. No sound, pictures or names.
+Nothing is sent anywhere until you share it. `record.js` has the moves (one table) and describes the file.
+
+If only one moment went wrong, **Save the last minute** keeps just the readings and the count.
+
+Either file plays back without a phone:
+
+- `node tools/swings.mjs <file>` lists the moves and what the tracking made of them; `home=5 rest=90` tries other
+  numbers (they are `TUNE` in `hand.js`).
 - `…/?try=tabletennis&sensors=file` plays the file as if it were the phone.
 - `&sensors=fake` is a made-up phone that swings on a tap or the space bar, `&sensors=auto` one that plays by itself.

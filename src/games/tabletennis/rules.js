@@ -213,13 +213,18 @@ function bounced(s) {
   else if (++s.up > 1) point(s, s.by, "missed");
 }
 
+// The ball is held up for the next serve.
+function laid(s) {
+  const by = server(s);
+  s.dead = false; s.by = by; s.serve = true; s.up = 0; s.rally = 0; s.tried = false; s.ball = held(by);
+}
+
 function step(s) {
   s.t += DT;
   for (const seat of [0, 1]) if (s.robot[seat]) robot(s, seat);
   if (waiting(s)) { s.serveAt = s.t + START_MS; return; }
   if (s.dead && s.t > s.serveAt - TOSS_MS) {
-    const by = server(s);
-    s.dead = false; s.by = by; s.serve = true; s.up = 0; s.rally = 0; s.tried = false; s.ball = held(by);
+    laid(s);
   }
   if (!s.dead && s.t <= s.serveAt) {
     if (s.t === s.serveAt) {
@@ -253,6 +258,7 @@ export const swung = ({ p, v, n }, at) => ({ t: "hit", at, pf: p[0], pr: p[1], p
 //   {t: "hit", at, pf, pr, pu, vf, vr, vu, nf, nr, nu}  the ball got as deep as that player's paddle at `at`,
 //                                with the hand at p, the paddle at velocity v and looking along n
 //   {t: "ready"}                 their phone is allowed and faced: the serve waits for both
+//   {t: "wait"}                  not any more: the point is played again once they are
 //   {t: "robot"}                 the computer takes that side over
 //   {t: "sync"}                  run the ball on to now (the hover preview)
 export function act(g, seat, a, now) {
@@ -263,6 +269,14 @@ export function act(g, seat, a, now) {
     if (g.ready[seat]) return null;
     const s = advance(g, Math.max(g.t, snap(now)));
     s.ready[seat] = true;
+    return s;
+  }
+  if (a.t === "wait") {
+    if (!g.ready[seat] || g.robot[seat]) return null;
+    const s = advance(g, Math.max(g.t, snap(now)));
+    if (s.done) return null;
+    s.ready[seat] = false; s.serveAt = s.t + START_MS;
+    laid(s);
     return s;
   }
   return a.t === "hit" && !g.robot[seat] ? net.enter(g, seat, a, now) : null;

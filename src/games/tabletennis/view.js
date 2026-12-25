@@ -17,5 +17,6 @@ export const view = {
     }
     shown.render(g, ctx);
   },
+  busy: () => !!(shown && shown.busy && shown.busy()),
   live(seat, data, when) { if (shown && data && (seat === 0 || seat === 1)) shown.live(seat, data, net.acts(data), when); },
 };
