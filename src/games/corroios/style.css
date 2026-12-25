@@ -1,0 +1,41 @@
+/* Corroios. Scoped under .cr: who has won what over the track, the track, and the keys below it. The
+   whole of it takes taps. */
+.cr { position: relative; height: 100%; display: flex; flex-direction: column; outline: none; user-select: none; -webkit-user-select: none; touch-action: none; container-type: size; }
+.cr-wrap { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.cr-track { width: 100%; height: 100%; max-width: calc((100cqh - 60px) * 760 / 440); max-height: calc(100cqw * 440 / 760); border-radius: 10px; }
+.cr-tag { font: 700 13px var(--display); text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.cr-a, .cr-b, .cr-air, .cr-fast { display: none; }
+.cr-is-a .cr-a, .cr-is-b .cr-b, .cr-is-air .cr-air, .cr-boosted .cr-fast { display: inline; }
+.cr-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 4px 6px; font: 600 14px/1.2 var(--display); min-height: 20px; }
+.cr-who { display: flex; align-items: center; gap: 6px; }
+.cr-who > i, .cr-keys i { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
+.cr-who > b { font-weight: 600; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-who.mine > b { font-weight: 800; }
+.cr-who.out { opacity: .45; }
+.cr-pips { display: flex; gap: 3px; }
+.cr-pips i { width: 8px; height: 8px; border-radius: 2px; border: 1.5px solid currentColor; opacity: .5; }
+.cr-pips i.on { background: currentColor; opacity: 1; }
+.cr-msg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  font: 800 clamp(24px, 9cqmin, 56px) var(--display); color: #26323f;
+  text-shadow: 0 0 6px #fff, 0 0 14px #fff, 0 0 14px #fff;
+}
+.cr-msg:empty { display: none; }
+.cr-keys { min-height: 24px; padding: 4px 6px; font: 500 13px/1.2 var(--display); text-align: center; }
+.cr-keys > span { display: flex; justify-content: center; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.cr-keys span span { display: inline-flex; align-items: center; gap: 5px; }
+.cr-keys kbd { font: 700 12px var(--display); border: 1.5px solid currentColor; border-radius: 5px; padding: 2px 7px; }
+.cr-keys > .cr-byTap { display: none; }
+@media (pointer: coarse) {
+  .cr-keys > .cr-byKey { display: none; }
+  .cr-keys > .cr-byTap { display: flex; }
+}
+/* A phone on its side: the track takes all the height, the rounds and the keys go to either side of it. */
+@container (max-height: 340px) and (min-aspect-ratio: 5 / 2) {
+  .cr-track { max-width: calc(100cqh * 760 / 440); }
+  .cr-bar, .cr-keys { position: absolute; top: 0; bottom: 0; width: calc((100cqw - 100cqh * 760 / 440) / 2 - 12px); box-sizing: border-box; padding: 0; }
+  .cr-bar { left: 0; flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: 8px; }
+  .cr-who { max-width: 100%; }
+  .cr-who > b { flex: 0 1 auto; min-width: 0; }
+  .cr-keys { right: 0; display: flex; align-items: center; justify-content: center; }
+}
