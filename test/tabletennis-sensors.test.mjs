@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Reader, Facing, matrix, column } from "../src/games/tabletennis/sensors.js";
 import { replay } from "../src/games/tabletennis/hand.js";
+import { BUZZ } from "../src/games/tabletennis/buzz.js";
 import { Camera } from "../src/games/tabletennis/camera.js";
 import { readings, motionOf, angles } from "../src/games/tabletennis/simulate.js";
 
@@ -151,4 +152,9 @@ test("the camera gives places while it is sure, no picture, and says when it is 
     navigator.xr.requestSession = async () => { throw new Error("refused"); };
     assert.equal(await camera.start(), false);
   } finally { for (const [k, d] of was) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+});
+
+test("a hit is long enough to feel, light, and longer the harder it is", () => {
+  const ms = [0, 3, 6, 9, 30].map(BUZZ.hit);
+  assert.ok(ms.every((v, i) => v >= 40 && v <= 80 && (!i || v > ms[i - 1])), String(ms));
 });

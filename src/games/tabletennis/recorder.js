@@ -2,13 +2,13 @@
 // played only a strip is left at the top.
 import { Recording } from "./record.js";
 import { CUES } from "./sounds.js";
+import { buzz } from "./buzz.js";
 import { saveFile, saves } from "../../save.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 import * as sound from "../../sound.js";
 
 const { t, tr } = scope("tabletennis");
-const BUZZ = { tick: 20, start: 120, end: [80, 60, 80], tap: 20 };
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/:/g, "-");
 export const saveRecording = (data, name) => saveFile(new Blob([JSON.stringify(data)], { type: "application/json" }), `${name}-${stamp()}`, "json", "application/json");
@@ -16,7 +16,7 @@ export const saveRecording = (data, name) => saveFile(new Blob([JSON.stringify(d
 // hand: where the recording is kept, as `rec`, so it outlives a match. about(): what the file says of the
 // match; tally(): how it went. centre(): the hand is in the middle now, gives which way the screen is.
 // closed(): the player is done with it.
-export function makeRecorder(hand, { about, tally, centre, buzz, closed }) {
+export function makeRecorder(hand, { about, tally, centre, closed }) {
   const root = el("div", "tt-rec"), bar = el("div", "tt-top"), count = el("div", "tt-count"), name = el("h3"), say = el("p", "tt-help"), big = el("div", "tt-big"), note = el("div", "tt-rate");
   root.append(bar, count, name, say, big, note);
   let sure = false, was = performance.now(), saved = "", open = !!hand.rec;
@@ -40,7 +40,7 @@ export function makeRecorder(hand, { about, tally, centre, buzz, closed }) {
   ].map(b => { const node = el("button", b.main ? "" : "ghost small"); node.addEventListener("click", async () => { await b.do(hand.rec); draw(); }); bar.append(node); return { ...b, node }; });
 
   function close() { hand.rec = null; open = sure = false; saved = ""; closed(); }
-  function cue(k) { sound.play(CUES[k]); buzz(BUZZ[k]); }
+  function cue(k) { sound.play(CUES[k]); buzz(k); }
   root.addEventListener("pointerdown", e => {
     if (e.target.closest("button") || !hand.rec || !hand.rec.tap(e.timeStamp)) return;
     cue("tap");

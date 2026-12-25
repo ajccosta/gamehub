@@ -7,6 +7,7 @@ import { Hand, Lift } from "./hand.js";
 import { pickSource } from "./source.js";
 import { Camera } from "./camera.js";
 import { SOUNDS } from "./sounds.js";
+import { buzz } from "./buzz.js";
 import { minute } from "./record.js";
 import { makeRecorder, saveRecording } from "./recorder.js";
 import { paddle as picture } from "./art.js";
@@ -48,7 +49,7 @@ export function makePaddle(stage, seat) {
   const name = new URLSearchParams(location.search).get("sensors");
   hand.source ||= pickSource(name);
   const source = hand.source, camera = hand.camera, line = new Timeline(net);
-  let G, ctx, raf = 0, last = 0, sent = 0, found = 0, asked = 0, told = "", heardAt = 0, drawn = 0;
+  let G, ctx, raf = 0, last = 0, sent = 0, found = 0, asked = 0, told = "", heardAt = 0, drawn = 0, felt = 0;
   let path = [], key = "", met = "", planned = "", places = [], serving = new ServeSwing(), since = 0, early = 0;      // the ball now coming, and where the paddle was of late
 
   const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), keep = el("button", "ghost small"), guide = el("button", "ghost small"), eye = el("button", "ghost small");
@@ -101,7 +102,7 @@ export function makePaddle(stage, seat) {
   eye.addEventListener("click", async () => { if (camera.on) camera.stop(); else show(await watch() ? "face" : "play"); });
   go.addEventListener("click", () => {
     if (step === "allow") allow(camera.can);
-    else if (faced()) { buzz(30); show("play"); }
+    else if (faced()) { buzz("centre"); show("play"); }
     else help.textContent = t("Hold it upright, not flat, and tap again.");
   });
   function pickFile() {
@@ -111,7 +112,7 @@ export function makePaddle(stage, seat) {
   }
   let held = 0;
   const free = () => { clearTimeout(held); again.classList.remove("on"); };
-  again.addEventListener("pointerdown", () => { again.classList.add("on"); held = setTimeout(() => { free(); if (faced()) buzz(30); }, HOLD_MS); });
+  again.addEventListener("pointerdown", () => { again.classList.add("on"); held = setTimeout(() => { free(); if (faced()) buzz("centre"); }, HOLD_MS); });
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) again.addEventListener(k, free);
   again.addEventListener("contextmenu", e => e.preventDefault());
   keep.addEventListener("click", () => saveRecording(minute(hand.log, hand.facing.f, G.tally[seat]), "swings"));
@@ -120,10 +121,9 @@ export function makePaddle(stage, seat) {
   face.addEventListener("click", poke); addEventListener("keydown", poke);
   // A tap on the paddle throws the ball up too, for a hand whose lift isn't felt.
   face.addEventListener("pointerdown", () => { if (!source.swing && places.length && step === "play") throwUp(places[places.length - 1]); });
-  const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} };
   const recorder = makeRecorder(hand, {
     about: () => ({ seat, settings: { target: G.target, help: G.help, rubber: G.rubber, level: G.robot[1 - seat] ? G.level[1 - seat] : null } }),
-    tally: () => G.tally[seat], centre: () => faced() && hand.facing.f, buzz, closed: () => ctx.redraw(),
+    tally: () => G.tally[seat], centre: () => faced() && hand.facing.f, closed: () => ctx.redraw(),
   });
   root.append(recorder.root);
   guide.addEventListener("click", () => recorder.open());
@@ -141,7 +141,13 @@ export function makePaddle(stage, seat) {
     send(now);
     return true;
   }
-  const throwUp = is => { if (line.present && holding(line.present, seat) && tell(tossing(is, is.t))) buzz(15); };
+  const throwUp = is => { if (line.present && holding(line.present, seat) && tell(tossing(is, is.t))) buzz("toss"); };
+  // The hand is at the ball now, the screen shows it FOLLOW later: the phone kicks at once, if the swing counts.
+  function kick(at) {
+    const e = net.advance(line.present, net.snap(at) + 2 * net.dt).ev.findLast(e => e.k === "hit" && e.seat === seat && Math.abs(e.at - at) <= 3 * net.dt);
+    if (e) { buzz("hit", e.v); felt = e.at; }
+  }
+
   hand.heard = (h, lifted) => {
     if (!G || step !== "play" || G.robot[seat] || !line.present) return;
     const now = ctx.now(), wait = performance.now() - h.t, age = wait >= 0 && wait <= OLD_MS ? wait : 0;
@@ -155,14 +161,14 @@ export function makePaddle(stage, seat) {
     if (thrown(line.present, seat)) {
       const from = serving.see(path, seat, is, helpOf(G.help).high);
       if (is.v[0] > 1.2 && path.length && is.t < path[0].t) { told = t("Too early: let the ball come down"); early = is.t; }
-      if (from && tell(swung({ ...from, v: fastest(from.t, from.v) }, from.t))) found = Math.round(age);
+      if (from && tell(swung({ ...from, v: fastest(from.t, from.v) }, from.t))) { found = Math.round(age); kick(from.t); }
       return;
     }
     if (met === key) return;
     const at = meets(path, seat, { t: was.t, p: was.at }, { t: is.t, p: is.at });
     if (at === null) return;
     const k = Math.max(0, Math.min(1, (at - was.t) / (is.t - was.t))), mix = n => was[n].map((v, i) => v + (is[n][i] - v) * k);
-    if (tell(swung({ p: mix("p"), v: fastest(at, mix("v")), n: mix("n") }, at))) { met = key; found = Math.round(age); }
+    if (tell(swung({ p: mix("p"), v: fastest(at, mix("v")), n: mix("n") }, at))) { met = key; found = Math.round(age); kick(at); }
   };
   function send(now) {
     const two = v => v.map(c => +c.toFixed(2)), is = places[places.length - 1];
@@ -198,7 +204,7 @@ export function makePaddle(stage, seat) {
       if (e.at <= heardAt) continue;
       heardAt = e.at;
       if (hand.rec) hand.rec.event(performance.now() - (ctx.now() - e.at), e);
-      if (e.seat === seat && SAID[e.k]) { told = SAID[e.k](e, s); if (e.k === "hit") { buzz(25); sound.play(SOUNDS.hit, Math.min(1, e.v / 12)); } }
+      if (e.seat === seat && SAID[e.k]) { told = SAID[e.k](e, s); if (e.k === "hit") { if (e.at > felt + net.dt) buzz("hit", e.v); sound.play(SOUNDS.hit, Math.min(1, e.v / 12)); } }
       if (e.k === "point") { told = e.seat === seat ? t("Your point") : t("Their point"); if (e.seat === seat) sound.play(SOUNDS.point); }
     }
   }

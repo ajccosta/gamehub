@@ -32,6 +32,11 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    Resting the hand a moment between points settles it. Either way, if it is off, bring the hand back in front of your chest and
    hold **Hold to put the paddle back in the middle**.
 
+The phone gives a **short buzz** as the hand meets the ball, a little longer the harder the hit (45 to 80 ms), a
+shorter one for the throw, and one when you tap *The screen is behind the phone*. If you don't feel that last one, the phone
+isn't letting the page vibrate: look at its vibration settings (touch feedback, silent or do-not-disturb mode) and turn battery saver off.
+iPhones can't vibrate for a web page.
+
 A phone that reloads its page, or loses it, makes the match wait until **Use this phone as the paddle** is tapped again.
 
 Start with help "Lots". Play a game to 5, then one with "Some".
@@ -49,6 +54,8 @@ The box on the table shows, for each player:
 | hit, out of reach, never met | "never met": the ball never got as deep as the paddle | few of the last |
 
 The screen's own delay (a TV's especially) comes on top and can't be measured from the page.
+
+And the buzz: can you feel each hit while swinging, is it light enough, and does it come as the paddle meets the ball?
 
 And the serve: does the ball go up when you lift the phone, only then, and is there time to swing at it?
 
