@@ -27,13 +27,18 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /** Game Hub in one WebView. Games, rooms and everything on screen are the web hub's own (../src). */
 public class MainActivity extends Activity {
-  private static final int ASK_MIC = 1, ASK_NOTES = 2;
+  private static final int ASK_LEND = 1, ASK_NOTES = 2;
+  /** What the hub's page may use of the phone, and the permission each needs from the player. */
+  private static final Map<String, String> LENDS = Map.of(
+      PermissionRequest.RESOURCE_AUDIO_CAPTURE, Manifest.permission.RECORD_AUDIO,   // voice calls
+      PermissionRequest.RESOURCE_VIDEO_CAPTURE, Manifest.permission.CAMERA);        // reading QR codes
   private static final Pattern RGB = Pattern.compile("rgb\\((\\d+), (\\d+), (\\d+)\\)");
 
   private FrameLayout root;
@@ -42,7 +47,7 @@ public class MainActivity extends Activity {
   private boolean ready;             // the page can take links
   private boolean room;              // the player is in one
   private String link;               // one it hasn't taken yet
-  private PermissionRequest micFor;  // the page's request waiting for the player's answer
+  private PermissionRequest asking;  // the page's request waiting for the player's answer
 
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
@@ -129,23 +134,26 @@ public class MainActivity extends Activity {
     @Override public void onHideCustomView() { leaveFull(); }
 
     @Override public void onPermissionRequest(PermissionRequest r) {
-      boolean mic = Site.has(r.getOrigin().buildUpon().path(Site.ROOT).build())
-          && Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
-      if (!mic) { r.deny(); return; }
-      if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { allowMic(r); return; }
-      if (micFor != null) micFor.deny();
-      micFor = r;
-      requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, ASK_MIC);
+      String[] wants = r.getResources();
+      String[] needs = Arrays.stream(wants).map(LENDS::get).toArray(String[]::new);
+      if (!Site.has(r.getOrigin().buildUpon().path(Site.ROOT).build()) || Arrays.asList(needs).contains(null)) { r.deny(); return; }
+      if (allowed(needs)) { r.grant(wants); return; }
+      if (asking != null) asking.deny();
+      asking = r;
+      requestPermissions(needs, ASK_LEND);
     }
-    @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (micFor == r) micFor = null; }
+    @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (asking == r) asking = null; }
   }
 
-  private static void allowMic(PermissionRequest r) { r.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE}); }
+  private boolean allowed(String[] permissions) {
+    for (String p : permissions) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
+    return true;
+  }
 
   @Override public void onRequestPermissionsResult(int ask, String[] names, int[] answers) {
-    if (ask != ASK_MIC || micFor == null) return;
-    if (answers.length > 0 && answers[0] == PackageManager.PERMISSION_GRANTED) allowMic(micFor); else micFor.deny();
-    micFor = null;
+    if (ask != ASK_LEND || asking == null) return;
+    if (names.length > 0 && allowed(names)) asking.grant(asking.getResources()); else asking.deny();
+    asking = null;
   }
 
   // Links: an invite, a shared game, or the browser's answer to a sign-in (readLink in src/app.js).

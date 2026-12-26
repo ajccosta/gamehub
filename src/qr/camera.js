@@ -10,7 +10,7 @@ const EVERY = 90;     // ms between looks, which leaves a slow phone time for th
 const LOOK = 640;     // pixels a side that our own reader looks at
 
 // Why there's no camera, by the name of the browser's error.
-const REFUSED = msg("The camera isn't allowed here. Allow it in the browser's settings for this page, or type the code instead.");
+const REFUSED = msg("The camera isn't allowed here. Allow it in the phone's or browser's settings, or type the code instead.");
 const NONE = msg("There's no camera to use on this device. Type the code instead.");
 const PROBLEMS = {
   NotAllowedError: REFUSED, SecurityError: REFUSED,

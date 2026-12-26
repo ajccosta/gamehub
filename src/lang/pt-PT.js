@@ -73,7 +73,7 @@ export default {
   "That isn't the code of a GameHub room. Look for the one in your friend's lobby.": "Esse código não é de uma sala do GameHub. Procura o que aparece na sala do teu amigo.",
   "Show the QR code large": "Mostrar o código QR em grande",
   "Friends scan this with Scan on GameHub's home screen, or with their phone's camera.": "Os teus amigos leem-no com «Ler código», na página inicial do GameHub, ou com a câmara do telemóvel.",
-  "The camera isn't allowed here. Allow it in the browser's settings for this page, or type the code instead.": "A câmara não está autorizada. Autoriza-a nas definições do navegador para esta página, ou escreve o código.",
+  "The camera isn't allowed here. Allow it in the phone's or browser's settings, or type the code instead.": "A câmara não está autorizada. Autoriza-a nas definições do telemóvel ou do navegador, ou escreve o código.",
   "There's no camera to use on this device. Type the code instead.": "Este dispositivo não tem câmara que se possa usar. Escreve o código.",
   "Another app is using the camera. Close it and try again, or type the code instead.": "Outra aplicação está a usar a câmara. Fecha-a e tenta outra vez, ou escreve o código.",
   "Browsers only lend the camera to pages opened over https. Type the code instead.": "Os navegadores só dão a câmara a páginas abertas por https. Escreve o código.",
