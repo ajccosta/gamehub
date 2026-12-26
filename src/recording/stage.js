@@ -1,6 +1,7 @@
 // The page inside replay.html: plays a recording on the game's own view, with the time of clock.js. The
 // hub (player.js, video.js) drives it through window.stage and draws the buttons around it.
 import { gameById, GAMES } from "../games/index.js";
+import { loadGame } from "../games/load.js";
 import { describeSettings } from "../settings.js";
 import { t, setLanguage } from "../i18n.js";
 import { swatch, playerChip, showClocks, resultTitle } from "../chips.js";
@@ -141,12 +142,12 @@ const stage = window.stage = {
   // `parts`: the log's texts. `look`: {language, theme, ui}. Throws when it can't be played here.
   async load({ gameId, parts, look }) {
     if (!GAMES.some(g => g.id === gameId)) throw new Error("no such game");
-    game = gameById(gameId);
+    game = await loadGame(gameId);
     if (look.theme) document.documentElement.dataset.theme = look.theme;
     if (look.ui) document.documentElement.style.setProperty("--ui", look.ui);
     await setLanguage(look.language);
     document.documentElement.lang = look.language;
-    // Every game's styles are in the page (games/index.js); one is enough here, and all a video has to carry.
+    // The private games' styles are always in the page (games/load.js); this game's are enough here, and all a video has to carry.
     const others = new Set(GAMES.map(g => g.css).filter(css => css && css !== game.css));
     const links = [...document.querySelectorAll("link[rel=stylesheet]")];
     for (const l of links) l.disabled = others.has(l.href);

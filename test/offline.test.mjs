@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync, readdirSync } from "node:fs";
-import { collect, update, current, named, wanted, COPIES, NOTES, SAME } from "../src/offline.js";
+import { collect, update, current, named, wanted, COPIES, NOTES } from "../src/offline.js";
+import { SAME } from "../src/version.js";
 
 const HERE = new URL("../", import.meta.url), ROOT = "https://hub.example/gamehub/";
 const TYPES = { html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png", woff2: "font/woff2" };

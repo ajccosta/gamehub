@@ -6,6 +6,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setLanguage, missing } from "../src/i18n.js";
 import { GAMES, PROTOTYPES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { TRANSLATED } from "../tools/i18n.mjs";
 
 const dice = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), seed | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };

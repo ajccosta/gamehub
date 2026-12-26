@@ -201,9 +201,9 @@ function gamePicker(t, editing) {
 }
 
 // This player hosts the match: a room for it, whose code goes to the server once it's open online.
-function playMatch(t, m) {
+async function playMatch(t, m) {
   closeSheet();
-  createGame(matchGame(t, m), { t: t.code, m: m.id });
+  if (!await createGame(matchGame(t, m), { t: t.code, m: m.id })) return;
   const start = Date.now(), code = t.code, wait = setInterval(() => {
     const room = state.room;
     if (!room || !room.match || room.match.t !== code || Date.now() - start > 60e3) { clearInterval(wait); return; }

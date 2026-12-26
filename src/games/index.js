@@ -1,5 +1,9 @@
-// The game catalogue. Adding a game is one new folder plus one entry here; the home screen, the lobby
-// picker, settings, networking and the player strip all work from this list.
+// The game catalogue. Adding a game is one new folder plus one line in LOADERS here, then
+// `node tools/cards.mjs`, which writes its card (cards.js); the home screen, the lobby picker, settings,
+// networking and the player strip all work from this list.
+//
+// The home page has only the cards. Anything else of a game (rules, view, settings, computer players) is
+// there once load.js has brought it: `await needGame(id)` before using it (loading.js).
 //
 // A game module exports:
 //   id, name, tagline, emoji, minPlayers, maxPlayers
@@ -7,8 +11,8 @@
 //   sub: an id from that category's `subs`, the smaller heading inside it (optional: the first one)
 //   added: "2026-12-24", the day it joined the hub: its card says "New!" for NEW_DAYS (optional)
 //   icon: SVG markup drawn instead of the emoji on its card (optional)
-//   css: URL of the game's stylesheet (optional). They all load together, so its classes start with a
-//     prefix no other game uses (test/styles.test.mjs)
+//   css: URL of the game's stylesheet (optional). Those of several games end up in one page, so its classes
+//     start with a prefix no other game uses (test/styles.test.mjs)
 //   rules: [html string]                      shown on the home screen and in the lobby
 //   settings: [{key, label, def, options(n), summary(v, n, st, g?), hidden?(st), group?, icon?, hint?}]
 //     a dropdown each; entries with a `group` are chips under that heading instead (modifiers to
@@ -149,58 +153,69 @@
 // `now` is the host's clock (ms), passed in so rules stay pure and every device agrees on time.
 // The hub lays the game out in #stage, which fills the screen below the player strip and is a CSS
 // size container: size boards with cqw/cqh and @container queries so they fit any screen.
-import charlatan from "./charlatan/index.js";
-import chainpop from "./chainpop/index.js";
-import settlers from "./settlers/index.js";
-import lissabonne from "./lissabonne/index.js";
-import agricouve from "./agricouve/index.js";
-import cascais from "./cascais/index.js";
-import ur from "./ur/index.js";
-import hive from "./hive/index.js";
-import snakes from "./snakes/index.js";
-import airhockey from "./airhockey/index.js";
-import touchhockey from "./touchhockey/index.js";
-import pool from "./pool/index.js";
-import realpool from "./realpool/index.js";
-import darts from "./darts/index.js";
-import soccer, { buttonSoccer } from "./soccer/index.js";
-import azulem from "./azulem/index.js";
-import cantanhede from "./cantanhede/index.js";
-import cinfaes from "./cinfaes/index.js";
-import setubal from "./setubal/index.js";
-import pandemonio from "./pandemonio/index.js";
-import ribatejo from "./ribatejo/index.js";
-import canasta from "./canasta/index.js";
-import sueca from "./sueca/index.js";
-import minigolf from "./minigolf/index.js";
-import avelar from "./avelar/index.js";
-import aldeia from "./aldeia/index.js";
-import rabisco from "./rabisco/index.js";
-import desenrasca from "./desenrasca/index.js";
-import highway from "./highway/index.js";
-import mortagua from "./mortagua/index.js";
-import cabeceiras from "./cabeceiras/index.js";
-import espinho from "./espinho/index.js";
-import bombarral from "./bombarral/index.js";
-import minhocas from "./minhocas/index.js";
-import parque from "./parque/index.js";
-import telhado from "./telhado/index.js";
-import portals from "./portals/index.js";
-import penacova from "./penacova/index.js";
-import corroios from "./corroios/index.js";
-import tabletennis from "./tabletennis/index.js";
-import { PRIVATE, privateById } from "../private/games.js";
-import { gameText } from "../i18n.js";
+import { CARDS } from "./cards.js";
+import { privateById } from "../private/games.js";
+import { cardText } from "../i18n.js";
 
-export const GAMES = [charlatan, settlers, lissabonne, cascais, agricouve, ur, hive, snakes, chainpop, airhockey, touchhockey, pool, realpool, darts, tabletennis, soccer, buttonSoccer, mortagua, bombarral, minhocas, parque, portals, penacova, telhado, cabeceiras, espinho, corroios, azulem, cantanhede, cinfaes, setubal, pandemonio, ribatejo, canasta, sueca, minigolf, avelar, aldeia, rabisco, desenrasca, highway];
-// Games still being tried out: on no list, and opened from their own link (…/?try=<id>).
-export const PROTOTYPES = [];
-for (const g of [...GAMES, ...PROTOTYPES]) gameText(g);   // its translations load with the language (i18n.js)
-if (typeof document !== "undefined") for (const css of new Set([...GAMES, ...PROTOTYPES, ...PRIVATE].map(g => g.css).filter(Boolean))) {
-  const link = document.createElement("link");
-  link.rel = "stylesheet"; link.href = css;
-  document.head.append(link);
-}
+// Where each game's code is, in the order of the cards. It loads when it's needed (load.js), so the paths are
+// written in full for offline.js to find; a module with several games exports each of them.
+export const LOADERS = {
+  charlatan: () => import("./charlatan/index.js"),
+  settlers: () => import("./settlers/index.js"),
+  lissabonne: () => import("./lissabonne/index.js"),
+  cascais: () => import("./cascais/index.js"),
+  agricouve: () => import("./agricouve/index.js"),
+  ur: () => import("./ur/index.js"),
+  hive: () => import("./hive/index.js"),
+  snakes: () => import("./snakes/index.js"),
+  chainpop: () => import("./chainpop/index.js"),
+  airhockey: () => import("./airhockey/index.js"),
+  touchhockey: () => import("./touchhockey/index.js"),
+  pool: () => import("./pool/index.js"),
+  realpool: () => import("./realpool/index.js"),
+  darts: () => import("./darts/index.js"),
+  tabletennis: () => import("./tabletennis/index.js"),
+  soccer: () => import("./soccer/index.js"),
+  buttonsoccer: () => import("./soccer/index.js"),
+  mortagua: () => import("./mortagua/index.js"),
+  bombarral: () => import("./bombarral/index.js"),
+  minhocas: () => import("./minhocas/index.js"),
+  parque: () => import("./parque/index.js"),
+  portals: () => import("./portals/index.js"),
+  penacova: () => import("./penacova/index.js"),
+  telhado: () => import("./telhado/index.js"),
+  cabeceiras: () => import("./cabeceiras/index.js"),
+  espinho: () => import("./espinho/index.js"),
+  corroios: () => import("./corroios/index.js"),
+  azulem: () => import("./azulem/index.js"),
+  cantanhede: () => import("./cantanhede/index.js"),
+  cinfaes: () => import("./cinfaes/index.js"),
+  setubal: () => import("./setubal/index.js"),
+  pandemonio: () => import("./pandemonio/index.js"),
+  ribatejo: () => import("./ribatejo/index.js"),
+  canasta: () => import("./canasta/index.js"),
+  sueca: () => import("./sueca/index.js"),
+  minigolf: () => import("./minigolf/index.js"),
+  avelar: () => import("./avelar/index.js"),
+  aldeia: () => import("./aldeia/index.js"),
+  rabisco: () => import("./rabisco/index.js"),
+  desenrasca: () => import("./desenrasca/index.js"),
+  highway: () => import("./highway/index.js"),
+};
+// Games still being tried out: on no list, and opened from their own link (…/?try=<id>). They have a line in
+// LOADERS too.
+const TRYING = [];
+
+export const gameIn = (module, id) => Object.values(module).find(g => g && g.id === id);
+export const cssOf = card => card.css && new URL(card.css, import.meta.url).href;
+// Every game, as only its card until load.js brings the rest into the same object.
+const all = Object.keys(LOADERS).map(id => {
+  const { taglines, ...card } = CARDS[id] || { id, name: id, rules: [] };   // new: tools/cards.mjs writes its card
+  for (const [lang, text] of Object.entries(taglines || {})) cardText(card.lang ?? id, lang, { [card.tagline]: text });
+  return card.css ? { ...card, css: cssOf(card) } : card;
+});
+export const GAMES = all.filter(g => !TRYING.includes(g.id));
+export const PROTOTYPES = all.filter(g => TRYING.includes(g.id));
 // The headings the game cards are grouped under, in this order. A new category is one entry here. One
 // with `subs` has smaller headings inside it: a game names its own in `sub`, or sits under the first.
 export const CATEGORIES = [

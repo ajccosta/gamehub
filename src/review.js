@@ -8,6 +8,7 @@
 // history the host records (host.js `record`): the start, then moves the game's own act replays,
 // and `entries` when the analysis comes with it (a shared game, share.js).
 import { gameById } from "./games/index.js";
+import { needGame, here } from "./loading.js";
 import { $, el } from "./utils.js";
 import { review as runReview, think, topMoves } from "./ai/client.js";
 import { CLASSES, FORCED, classify, summary, winChance } from "./ai/review.js";
@@ -35,9 +36,10 @@ function replay(game, history) {
   return states;
 }
 
-export function openReview(data) {
+export async function openReview(data) {
   const game = data && gameById(data.gameId);
   if (!reviewable(game) || !data.history) return;
+  if (!here(data.gameId, "review") && !await needGame(data.gameId, "review")) return;
   closeReview(true);
   const states = replay(game, data.history), steps = data.history.steps.slice(0, states.length - 1);
   const key = data.gameId + JSON.stringify(data.history.steps);

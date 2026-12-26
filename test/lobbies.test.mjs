@@ -10,6 +10,7 @@ globalThis.fetch = async (url, opts) => { posts.push(JSON.parse(opts.body).room)
 const { state } = await import("../src/state.js");
 const { advertise } = await import("../src/lobbies.js");
 const { default: ur } = await import("../src/games/ur/index.js");
+await (await import("../src/games/load.js")).loadGame("ur");
 
 const listed = () => posts.length ? posts[posts.length - 1] : undefined;
 const MIN = 60e3;

@@ -4,6 +4,8 @@ import "./page-stub.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GAMES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { readSettings } from "../src/settings.js";
 
 const NAME = "<img src=x onerror=alert(1)>";

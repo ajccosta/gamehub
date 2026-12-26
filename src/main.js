@@ -6,6 +6,8 @@ import { accept, createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, 
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
+import { waitingFor } from "./loading.js";
+import { loadRest, sparing } from "./games/load.js";
 import { renderHome, pickHome, homeError, onRoom, renderClocks, confirmTap, askHostLeave, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer, answerSignIn, saySeated } from "./profile.js";
@@ -70,11 +72,10 @@ onSignInAnswer(finishAccount);
 if (!resumeHost()) resumeClient();
 // Whoever a friend's link brought goes straight into the game once it's open here, unless they are in a room
 // or picked another game.
-function answerInvitation() {
+async function answerInvitation() {
   const id = waiting();
-  if (!id || state.role || state.pickedGame !== id || !ready(gameById(id))) return;
-  createGame(id);
-  startGame();
+  if (!id || state.role || waitingFor("room") || state.pickedGame !== id || !ready(gameById(id))) return;
+  if (await createGame(id)) startGame();
 }
 watch(answerInvitation);
 answerInvitation();
@@ -93,12 +94,13 @@ if (!state.role) watchRooms();
 
 $("create").addEventListener("click", () => createGame(state.pickedGame));
 // A room with one computer opponent already seated, playing the game's newest network if it has one.
-$("vs-ai").addEventListener("click", () => {
-  createGame(state.pickedGame);
-  const brains = brainsOf(gameById(state.pickedGame).ai);
-  addAIPlayer(defaultLevel(gameById(state.pickedGame).ai).id, brains[brains.length - 1].id);
+$("vs-ai").addEventListener("click", async () => {
+  const id = state.pickedGame;
+  if (!await createGame(id)) return;
+  const brains = brainsOf(gameById(id).ai);
+  addAIPlayer(defaultLevel(gameById(id).ai).id, brains[brains.length - 1].id);
 });
-$("watch-ai").addEventListener("click", () => { createGame(state.pickedGame); setWatching(true); });
+$("watch-ai").addEventListener("click", async () => { if (await createGame(state.pickedGame)) setWatching(true); });
 $("watch-on").addEventListener("change", e => setWatching(e.target.checked));
 $("watch-speed").addEventListener("change", e => setSpeed(e.target.value));
 $("join").addEventListener("click", () => joinGame($("join-code").value));
@@ -211,5 +213,9 @@ startApp({
   open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);
-// Once the page has settled: a copy of the hub, to open without internet (offline.js).
-setTimeout(keepOffline, 4000);
+// Once the page has settled: the other games' code, while nobody is playing or waiting for one, and then a copy of
+// the hub to open without internet (offline.js), which finds most of it in the browser's cache by then.
+const settled = new Promise(r => setTimeout(r, 4000));
+const busy = () => waitingFor("room") || (state.room ? state.room.phase === "game" : !!state.role);   // a role and no room yet: on the way into one
+const rest = settled.then(() => sparing() || loadRest(busy));
+Promise.race([rest, settled.then(() => new Promise(r => setTimeout(r, 60e3)))]).then(() => keepOffline());

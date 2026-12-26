@@ -375,7 +375,7 @@ button.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; s
 .fs-off, .fullscreen .fs-on { display: none; }
 .fullscreen .fs-off { display: inline; }
 .tag.off { color: var(--danger); }
-#lost { position: sticky; top: 8px; z-index: 4; }
+#lost, #loading { position: sticky; top: 8px; z-index: 4; }
 
 /* Clocks and per-player boards in the strip */
 .chips { position: relative; }
@@ -432,7 +432,7 @@ body.immersive { padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(s
    game keeps clear of notches. The exit button is for browsers without a full screen to leave. */
 body.stage-only.in-game { padding: 0; }
 body.stage-only.in-game #app { max-width: none; gap: 0; }
-body.stage-only :is(header, #lost, #chat-toast, .chips, #info, .status, .game-foot) { display: none; }
+body.stage-only :is(header, #lost, #loading, #chat-toast, .chips, #info, .status, .game-foot) { display: none; }
 body.stage-only #stage { background: #000; --fs-top: env(safe-area-inset-top, 0px); --fs-right: env(safe-area-inset-right, 0px); }
 body.stage-only #turner { inset: var(--fs-top) var(--fs-right) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   width: auto; height: auto; transform: none; transition: none; background: var(--bg); }

@@ -20,9 +20,13 @@ import { recordLive, stopRecording } from "./recording/recorder.js";
 import { t, msg as say } from "./i18n.js";
 import { gameById } from "./games/index.js";
 import { tidyMessage } from "./tidy.js";
+import { loadGame, loaded } from "./games/load.js";
+import { needGame, dropWait } from "./loading.js";
+import { inTurn } from "./held.js";
 
 const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
+const TAKE_WITHIN = 3000;    // a room handed to us is taken by then or not at all: the host waits 5 s (host.js)
 const FIRST_JOIN_TRIES = 3; // "no such room" this many times before a fresh join gives up
 
 // `link`: a link to the host that's already open (nearby/box.js), instead of finding them through the server.
@@ -31,6 +35,7 @@ export function joinGame(code, link) {
   if (!/^[A-Z0-9]{5}$/.test(code)) { homeError(say("Room codes are 5 letters or digits.")); return; }
   if (!link && typeof Peer === "undefined") { homeError(say("Online play is unavailable: PeerJS didn't load. Check your connection.")); return; }
   homeError("");
+  dropWait("room");
   state.role = "client";
   state.clock = new HostClock();
   state.joinCode = code;
@@ -92,27 +97,47 @@ function talk(conn) {
   const pong = msg => { if (Number.isFinite(msg.at) && Number.isFinite(msg.now)) state.clock.round(msg.at, msg.now, Date.now()); };
   const live = msg => liveIn(msg.seat, msg.data, msg.at);
   const heard = msg => tidyMessage(msg, state.room && gameById(state.room.gameId).view);
+  // A room and what happens in it wait for its game's code (held.js). They're cleaned when their turn comes, as how
+  // depends on the game.
+  const gameOf = msg => gameById(msg.room && msg.room.gameId);
+  const inRoom = inTurn({
+    needs: msg => msg.t === "room" && !loaded(gameOf(msg)),
+    wait: msg => needGame(gameOf(msg).id, "room", () => !!state.room),
+    gone() { if (conn === state.hostConn && state.role === "client") leave(); },
+    handle(raw) {
+      const msg = conn === state.hostConn && heard(raw);
+      if (!msg) return;
+      if (msg.t === "live") live(msg);
+      else { state.retries = 0; state.nextHost = null; setLost(null); receive(msg.room, msg.mine, msg.now); }
+    },
+  });
+  const ofRoom = raw => !!raw && (raw.t === "room" || raw.t === "live");
   conn.on("data", raw => {
-    const msg = conn === state.hostConn && heard(raw);
+    if (conn !== state.hostConn) return;
+    if (ofRoom(raw)) { state.lastHeard = Date.now(); inRoom(raw); return; }
+    const msg = heard(raw);
     if (!msg) return;
     state.lastHeard = Date.now();
-    if (msg.t === "live") live(msg);
-    else if (msg.t === "pong") {
+    if (msg.t === "pong") {
       pong(msg);
       if (msg.fast) openFast(conn, m => {
         if (conn !== state.hostConn) return;
-        heard(m);
-        if (m.t === "live") live(m); else if (m.t === "pong") pong(m);
+        if (m && m.t === "live") inRoom(m); else if (heard(m) && m.t === "pong") pong(m);
       });
     }
-    else if (msg.t === "room") { state.retries = 0; state.nextHost = null; setLost(null); receive(msg.room, msg.mine, msg.now); }
     else if (msg.t === "handover" && msg.room) {
       // We're the new host: say so, then take the room once that's on its way.
-      conn.send({ t: "took" });
-      state.hostConn = null;
-      clearTimeout(state.retryTimer);
-      try { sessionStorage.removeItem(JOIN_KEY); } catch {}
-      setTimeout(() => takeRoom(msg.room), 300);
+      const take = () => {
+        conn.send({ t: "took" });
+        state.hostConn = null;
+        dropWait("room");
+        clearTimeout(state.retryTimer);
+        try { sessionStorage.removeItem(JOIN_KEY); } catch {}
+        setTimeout(() => takeRoom(msg.room), 300);
+      };
+      const { id } = gameOf(msg), by = Date.now() + TAKE_WITHIN;
+      if (loaded(gameOf(msg))) take();
+      else loadGame(id).then(() => { if (conn === state.hostConn && Date.now() < by) take(); }, () => {});
     }
     else if (msg.t === "handover") { state.nextHost = String(msg.to || "Someone").slice(0, 16); state.retries = 0; }
     else if (msg.t === "kicked") leave(say("The host removed you from the room."));
@@ -197,6 +222,7 @@ function fail(msg) {
 }
 
 export function leave(msg) {
+  dropWait("room");
   if (state.role === "client" && state.hostConn && state.hostConn.open) try { state.hostConn.send({ t: "leave" }); } catch {}
   if (state.role === "host") closeRoom();
   try { sessionStorage.removeItem(JOIN_KEY); } catch {}

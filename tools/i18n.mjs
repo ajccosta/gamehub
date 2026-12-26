@@ -79,7 +79,7 @@ const GAMES_DIR = join(SRC, "games");
 export const folders = () => readdirSync(GAMES_DIR).filter(f => statSync(join(GAMES_DIR, f)).isDirectory());
 // The source files of a part: "" the hub (with the modules games share), else a game's folder.
 export const sources = dir => dir ? files(join(GAMES_DIR, dir))
-  : files(SRC).filter(p => !p.startsWith(GAMES_DIR) || !relative(GAMES_DIR, p).includes("/")).filter(p => p !== join(SRC, "i18n.js"));
+  : files(SRC).filter(p => !p.startsWith(GAMES_DIR) || !relative(GAMES_DIR, p).includes("/")).filter(p => p !== join(SRC, "i18n.js") && p !== join(GAMES_DIR, "cards.js"));   // what's on the cards comes from the games, and is looked for there
 
 // Every key the code of a part asks for: Map(key -> where).
 export function askedFor(dir) {
@@ -93,6 +93,7 @@ export function askedFor(dir) {
 // The texts of the tables, which stay in English there and are translated where they're shown.
 export async function tableText(dir) {
   const { GAMES, PROTOTYPES, CATEGORIES } = await import("../src/games/index.js");
+  await (await import("../src/games/load.js")).loadAll();
   if (dir) return [...GAMES, ...PROTOTYPES].filter(g => (g.lang || g.id) === dir).flatMap(g => [g.tagline, ...g.rules,
     ...g.settings.flatMap(s => [s.label, s.hint, s.group]), ...((g.ai && g.ai.levels) || []).map(l => l.name), ...((g.ai && g.ai.nets) || []).map(b => b.name)]).filter(Boolean);
   const { LEVELS, brainsOf } = await import("../src/ai/levels.js"), { CLASSES, FORCED } = await import("../src/ai/review.js");
@@ -137,6 +138,7 @@ const className = (s, before) => /\b(el|h|svg|make|div|span)\([^()]*,\s*$/.test(
 export async function stray(dir) {
   const { PRIVATE } = await import("../src/private/games.js");
   const { GAMES, PROTOTYPES } = await import("../src/games/index.js");
+  await (await import("../src/games/load.js")).loadAll();
   const known = new Set([...askedFor(dir).keys(), ...await tableText(dir), ...GAMES.map(g => g.name), ...PROTOTYPES.map(g => g.name), ...PRIVATE.map(g => g.name)]), out = [];
   for (const p of sources(dir)) {
     const src = readFileSync(p, "utf8"), file = relative(SRC, p);

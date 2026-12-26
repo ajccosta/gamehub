@@ -2,6 +2,9 @@
 // real screen's size and shrunk into a floating panel, with automatic players making a move a second
 // through the game's `demo` hook (see games/index.js). Nothing here knows any game's rules.
 import { readSettings } from "./settings.js";
+import { loadGame, loaded } from "./games/load.js";
+import { trouble } from "./loading.js";
+import { t } from "./i18n.js";
 import { $, el, colorFor } from "./utils.js";
 import { forgetView } from "./ui.js";
 import { AI_NAMES as NAMES } from "./ai/levels.js";
@@ -74,8 +77,10 @@ function startPreview(card, game) {
   // The frame is the panel less its padding.
   box.style.setProperty("--pv-scale", box.querySelector(".pv-frame").clientWidth / SCREEN.w);
   place(card);
-  run = { game, card, timer: null };
-  deal();
+  const mine = run = { game, card, timer: null }, say = s => { box.querySelector(".pv-status").textContent = s; };
+  if (loaded(game)) { deal(); return; }
+  say(t("Loading {game}…", { game: game.name }));
+  loadGame(game.id).then(() => { if (run === mine) deal(); }, e => { if (run === mine) say(trouble(game, e).text); });
 }
 
 // A fresh game with a few automatic players, on the game's own view.

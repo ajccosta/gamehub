@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeScreen } from "../src/screen.js";
 import { GAMES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 
 // Just enough of a page: elements with a parent, classes, and a stack of full screen elements.
 // `api`: "works", "ignores" (asks lead nowhere) or "none" (an iPhone).

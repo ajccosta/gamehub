@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GAMES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import * as noises from "../src/games/noises.js";
 import { HUB, cues, ending, listener } from "../src/hear.js";
 import { noisy, frames, atRim, jolt, turns, along } from "../src/games/noisy.js";

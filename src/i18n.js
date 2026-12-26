@@ -59,8 +59,14 @@ export function browserLanguage(tags = browserTags()) {
 
 const lookup = (dir, key) => {
   const cat = catalogues.get(current.id);
-  return cat && (cat.get(dir)?.[key] ?? cat.get("")?.[key]);
+  return cat && (cat.get(dir)?.[key] ?? cardTexts.get(current.id + "/" + dir)?.[key] ?? cat.get("")?.[key]);
 };
+// The few texts of a game its card shows before the game's own catalogue is here (games/cards.js).
+const cardTexts = new Map();   // "language id/folder" -> {english: translated}
+export function cardText(dir, id, texts) {
+  const at = id + "/" + dir;
+  cardTexts.set(at, { ...cardTexts.get(at), ...texts });
+}
 const DEFAULT_NAME = /^(Player|Computer)( \d+)?$/;
 // A seat's name as shown: the names the hub hands out are in the reader's language.
 export const who = name => {
@@ -98,20 +104,23 @@ function show(dir, x) {
   }).join("");
   return typeof x.k === "string" ? translate(dir, x.k, x.v) : String(x);
 }
+const speaker = dir => ({
+  t: (key, values) => translate(dir, key, values),
+  msg: (key, values) => values ? { k: key, v: values } : { k: key },
+  tr: x => show(dir, x),
+});
 export function scope(dir) {
-  if (!scopes.has(dir)) scopes.set(dir, {
-    t: (key, values) => translate(dir, key, values),
-    msg: (key, values) => values ? { k: key, v: values } : { k: key },
-    tr: x => show(dir, x),
-  });
+  if (!scopes.has(dir)) scopes.set(dir, speaker(dir));
   return scopes.get(dir);
 }
 // A list for msg or tr: "A, B & C" is many([a, b, c], ", ", " & "). Its strings are names, as in
 // placeholders; anything to translate goes in as a msg.
 export const many = (items, sep = ", ", last = sep) => ({ l: items, s: sep, e: last });
 export const { t, msg, tr } = scope("");
-// The text of a game's tables (tagline, rules, settings), for the hub to show.
-export const gameText = game => scope(game.lang ?? game.id);
+// The text of a game's tables (tagline, rules, settings), for the hub to show. It doesn't ask for the game's
+// catalogue: that comes with the game (games/load.js).
+const folder = game => game.lang ?? game.id;
+export const gameText = game => scopes.get(folder(game)) || speaker(folder(game));
 
 // Where a folder's catalogue is, from here.
 export const catalogue = (dir, id) => dir ? `./games/${dir}/lang/${id}.js` : `./lang/${id}.js`;
@@ -121,6 +130,11 @@ async function load(id) {
   if (id === LANGUAGES[0].id) return;
   await Promise.all([...scopes.keys()].filter(dir => !cat.has(dir)).map(dir =>
     import(catalogue(dir, id)).then(m => cat.set(dir, m.default), () => {})));  // none yet, or offline: English
+}
+// The catalogues of the folders that came since: of a game that's loading, and of whatever it brought along.
+export async function loadText(game) {
+  if (game) scope(folder(game));
+  await load(wanted || current.id);
 }
 // Switches everything to a language of LANGUAGES, or to the browser's with "auto".
 let wanted = null;

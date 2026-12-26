@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { t, msg, tr, many, who, num, scope, language, setLanguage, browserLanguage, missing, onLanguage, LANGUAGES } from "../src/i18n.js";
 import { GAMES, PROTOTYPES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { TRANSLATED, folders, check, stray, literals } from "../tools/i18n.mjs";
 
 const inPt = async f => { await setLanguage("pt-PT"); try { await f(); } finally { await setLanguage("en"); } };

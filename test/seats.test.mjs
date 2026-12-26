@@ -4,6 +4,8 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 const { state } = await import("../src/state.js");
 const H = await import("../src/host.js");
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 after(() => setTimeout(() => process.exit(), 100).unref());   // the room's timers would keep the test alive
 
 test("this device's players change seats among themselves, and nobody else moves", () => {

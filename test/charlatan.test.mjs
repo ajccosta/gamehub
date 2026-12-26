@@ -5,6 +5,8 @@ import {
   MAP, KNIGHTS, RES, IDLE_PENALTY,
 } from "../src/games/charlatan/rules.js";
 import { GAMES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 // rng that always returns 0 (seat 0 starts; every die shows RES[0]).

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GAMES, gameById } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { diff, patch } from "../src/recording/patch.js";
 import { GameLog, LIMITS, readPart, readRoom } from "../src/recording/log.js";
 import { tell, wallAt, posAt, stepAt, sceneAt, TAIL, endAt } from "../src/recording/story.js";

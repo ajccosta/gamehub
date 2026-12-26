@@ -4,6 +4,8 @@ import "./page-stub.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 const { GAMES, gameById } = await import("../src/games/index.js");
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 const { canWatch, ownComputers, isWatched, people, allAutomatic, moveWait, hasSpeed, SPEEDS } = await import("../src/watch.js");
 const { state } = await import("../src/state.js");
 const H = await import("../src/host.js");

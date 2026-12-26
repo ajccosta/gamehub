@@ -1,6 +1,7 @@
 // Everything the hub draws: home (game picker), lobby, the player strip around a game, chat and results.
 // The game's own board is drawn by its module's `view` (see games/index.js).
 import { GAMES, byCategory, gameById, isNew } from "./games/index.js";
+import { gameInto } from "./loading.js";
 import { PRIVATE } from "./private/games.js";
 import { lockBox } from "./private/box.js";
 import { ready } from "./private/device.js";
@@ -120,7 +121,7 @@ function gameCards(box, selected, onPick, interactive = true, preview = false) {
   }
 }
 function rulesList(box, game) {
-  box.replaceChildren(...game.rules.map(r => { const li = el("li"); li.innerHTML = gameText(game).t(r); return li; }));
+  gameInto(box, game, () => box.replaceChildren(...game.rules.map(r => { const li = el("li"); li.innerHTML = gameText(game).t(r); return li; })), "li");
 }
 
 // Another language: draw everything again, mounting the game's view afresh (the game itself carries

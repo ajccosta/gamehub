@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GAMES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import pool from "../src/games/pool/index.js";
 import real from "../src/games/realpool/index.js";
 import * as poolAI from "../src/games/pool/ai.js";

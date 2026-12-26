@@ -11,6 +11,8 @@ import { PRIVATE, privateById } from "../src/private/games.js";
 import { joiner, pieces } from "../src/private/pieces.js";
 import { giveAddress, loadGame } from "../src/private/frame.js";
 import { GAMES, CATEGORIES, gameById } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { pack } from "../tools/private/pack.mjs";
 
 // Made up, in the shape of GitHub's: 22 characters, then 53 and a checksum of them.

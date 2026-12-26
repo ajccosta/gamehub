@@ -22,6 +22,7 @@ import { AI_NAMES, reviewable, brainsOf, defaultLevel } from "./ai/levels.js";
 import { canEndGame } from "./stop.js";
 import { seenBy, hushed, newsFor } from "./seen.js";
 import { tidyMessage } from "./tidy.js";
+import { needGame, here } from "./loading.js";
 import { canWatch, fewestSeats, isWatched, people, watchSeats } from "./watch.js";
 
 const CHAT_KEEP = 60;
@@ -77,22 +78,29 @@ function save() {
 }
 export function forgetHost() { try { sessionStorage.removeItem(SAVE_KEY); } catch {} }
 
-// Reopen a room this tab was hosting before a reload. Returns false when there's nothing to resume.
+// Reopen a room this tab was hosting before a reload, once its game's code is here. False when there's nothing to resume.
 export function resumeHost() {
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem(SAVE_KEY)); } catch {}
   if (!saved || !saved.room || Date.now() - saved.at > SAVE_MAX_AGE) return false;
+  const id = saved.room.gameId;
+  if (here(id)) reopen(saved); else needGame(id).then(ok => { if (ok && !state.role) reopen(saved); });
+  return true;
+}
+function reopen(saved) {
   state.role = "host";
   state.room = saved.room;
   state.localCounter = saved.localCounter || 0;
   for (const s of people(state.room)) if (isRemote(s)) { s.online = false; if (state.room.phase === "lobby") graceDrop(s.ctrl); }
   broadcast();
   openHost(true);
-  return true;
 }
 
-// `match`: {t, m}, a tournament match this room is for (tournaments.js).
-export function createGame(gameId, match) {
+// `match`: {t, m}, a tournament match this room is for (tournaments.js). Whether the room is there: not when something
+// else was picked while the game loaded.
+export async function createGame(gameId, match) {
+  const before = state.room;
+  if (!here(gameId) && (!await needGame(gameId) || state.room !== before)) return false;
   state.role = "host";
   homeError("");
   const game = gameById(gameId);
@@ -104,6 +112,7 @@ export function createGame(gameId, match) {
   if (game.bigScreen) seatScreen(true);
   broadcast();
   openHost(false);
+  return true;
 }
 
 // A game with "bigScreen" is shown on this device while others play on theirs: its own seat is kept aside in
@@ -319,8 +328,11 @@ function addChat(name, color, text) {
   broadcast();
 }
 
-export function pickGame(id) {
+// The room stays with the game it has until the new one's code is here.
+export async function pickGame(id) {
   const room = state.room, game = gameById(id);
+  if (!here(id) && !await needGame(id)) return;
+  if (state.room !== room || state.role !== "host" || room.phase !== "lobby") return;
   room.gameId = game.id;
   room.settings[game.id] = readSettings(game.settings, room.settings[game.id]);
   if (isWatched(room)) { seatWatched(canWatch(game)); return; }

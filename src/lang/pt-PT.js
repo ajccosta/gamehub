@@ -92,6 +92,13 @@ export default {
   "Couldn't reach the matchmaking server.": "Não foi possível contactar o servidor de partidas.",
   "Retry now": "Tentar já",
 
+  // a game's code on its way
+  "Loading {game}…": "A carregar {game}…",
+  "Couldn't load {game}. Check your connection.": "Não foi possível carregar {game}. Verifica a tua ligação.",
+  "Try again": "Tentar outra vez",
+  "GameHub has a new version. Reload the page to play {game}.": "O GameHub tem uma versão nova. Recarrega a página para jogares {game}.",
+  "Reload": "Recarregar",
+
   // the Android app
   "Get the Android app": "Instala a aplicação para Android",
   "Every game in one app. Against the computer or on one phone, it works offline.": "Todos os jogos numa aplicação. Contra o computador ou num só telemóvel, funciona sem internet.",

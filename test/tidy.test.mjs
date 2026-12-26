@@ -5,6 +5,8 @@ import "./page-stub.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GAMES, gameById } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { readSettings } from "../src/settings.js";
 import { colorFor } from "../src/utils.js";
 import { safeColor, tidy, tidyMessage } from "../src/tidy.js";

@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import game from "../src/games/minhocas/index.js";
 import { GAMES } from "../src/games/index.js";
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 import { THEMES } from "../src/games/minhocas/themes.js";
 import { WEAPONS, WEAPON_KEYS, FUSES, aims, charges, targets } from "../src/games/minhocas/weapons.js";
 import { ITEMS } from "../src/games/minhocas/art.js";
@@ -44,7 +46,7 @@ const end = (g, walk = [], now = T0 + 9000) => game.act(g, g.turn, { t: "end", w
 const hp = (g, seat, i = 0) => g.worms[seat][i].hp;
 
 test("module shape: registered, numeric settings, a picture for every weapon and all that flies", () => {
-  assert.ok(GAMES.includes(game));
+  assert.ok(GAMES.some(g => g.id === game.id));
   assert.equal(game.category, "action");
   for (const s of game.settings) {
     const values = s.options().map(([v]) => v);

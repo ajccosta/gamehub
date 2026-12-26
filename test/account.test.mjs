@@ -8,6 +8,8 @@ const { FIGURES, COLOURS } = await import("../src/friends-rules.js");
 const { FACES, COLOUR, picture } = await import("../src/pictures.js");
 const { compare, countGame, totals } = await import("../src/account-sync.js");
 const { GAMES } = await import("../src/games/index.js");
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 
 test("every picture the server takes is drawn, and no others", () => {
   assert.deepEqual(Object.keys(FACES).sort(), [...FIGURES].sort());

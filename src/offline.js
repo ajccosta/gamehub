@@ -11,9 +11,10 @@
 // asked for again.
 import { LANGUAGES, catalogue } from "./i18n.js";
 import { inApp } from "./app.js";
+import { SAME, dated, local } from "./version.js";
 import { $ } from "./utils.js";
 
-export const COPIES = "hub-copy-", NOTES = "hub-offline", SAME = 30_000;   // as in sw.js
+export const COPIES = "hub-copy-", NOTES = "hub-offline";   // as in sw.js
 const PAGES = ["", "replay.html"];
 
 const all = (text, re) => [...text.matchAll(re)].map(m => m[1]);
@@ -34,7 +35,6 @@ export function named(text, type, url, root) {
   return found.map(u => u.origin + u.pathname).filter(u => u.startsWith(root) && !u.startsWith(root + "private/"));
 }
 
-const dated = r => Date.parse(r.headers.get("last-modified"));
 // Every file of the hub at `root` -> {time, files: [{url, type, data, time}]}, or null when they aren't all of
 // one version: it's being published right now, or the site doesn't date its files so.
 export async function collect(root, get = fetch) {
@@ -88,8 +88,7 @@ export async function update(root, { get = fetch, store = caches, now = Date.now
 
 // The Android app has the files in it, and a page from your own computer is one being worked on: its
 // changes must show, and it shouldn't open when its server is off.
-const local = /^(localhost|.*\.localhost|[\d.]+|\[.*\])$/;
-export const wanted = ({ app, host, secure, saveData }) => !app && secure && !saveData && !local.test(host);
+export const wanted = ({ app, host, secure, saveData }) => !app && secure && !saveData && !local(host);
 
 export async function keepOffline(root = new URL("../", import.meta.url).href) {
   if (!wanted({ app: inApp, host: location.hostname, secure: "serviceWorker" in navigator && "caches" in window, saveData: navigator.connection?.saveData })) return;

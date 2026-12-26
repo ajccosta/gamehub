@@ -41,6 +41,8 @@ const { encode } = await import("../src/qr/encode.js");
 const { state } = await import("../src/state.js");
 const client = await import("../src/client.js");
 const host = await import("../src/host.js");
+const { loadAll } = await import("../src/games/load.js");
+await loadAll();
 
 const MDNS = "0f8fad5b-d9cb-469f-a165-70867728950e.local";
 const ADDRESSES = ["10.0.0.7", "192.168.43.1", MDNS, "fe80::1", "2001:db8:0:1:1:1:1:1", "::"];
