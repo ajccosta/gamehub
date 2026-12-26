@@ -3,6 +3,7 @@
 // as a download everywhere else.
 import { el } from "./utils.js";
 import { inApp, savePicture } from "./app.js";
+import { t, tr, msg } from "./i18n.js";
 
 // A file name out of a title: letters of any language stay, anything a file system may refuse goes.
 export function fileName(title, kind = "png") {
@@ -44,3 +45,51 @@ export async function saveFile(blob, title, kind, type) {
   } catch { return false; }
 }
 export const saveImage = (blob, title) => saveFile(blob, title, "png", "image/png");
+
+// ---- Sharing ----
+// Kinds that browsers refuse to share, and the one the same text goes as instead: Chrome takes no .json.
+const SENT_AS = { json: ["txt", "text/plain"] };
+
+// A file ready to be shared or saved. Made before the tap: the browser only opens its share sheet straight from
+// one, and a large file takes longer than that to put together.
+export function readyFile(blob, title, kind, type) {
+  const [as, says] = SENT_AS[kind] || [kind, type];
+  return new File([blob], fileName(title, as), { type: says });
+}
+
+// Called straight from a tap. What came of it: "shared", "closed" (they changed their mind), "saved" (this browser can't share
+// it, so it was downloaded) or "failed".
+export async function shareFile(file, on = navigator, keep = WAYS.download) {
+  const data = { files: [file] };
+  try {
+    if (on.canShare && on.canShare(data)) { await on.share(data); return "shared"; }
+  } catch (e) {
+    // InvalidStateError: the sheet is open already.
+    if (e.name === "AbortError" || e.name === "InvalidStateError") return "closed";
+  }
+  try { keep(file); return "saved"; } catch { return "failed"; }
+}
+
+const CAME = {
+  shared: msg("Shared."),
+  closed: "",
+  kept: msg("Saved in this device's downloads."),
+  saved: msg("This browser can't share files, so it was saved in the downloads. To send it in WhatsApp, attach it from there as a document."),
+  failed: msg("That didn't work. Try again."),
+};
+const NO_WAY = msg("The Android app can't share or save this file. Open Game Hub in the phone's browser to do it.");
+
+// Share and Save for a ready file, with a line on what came of it. after(what) hears that too.
+export function offerFile(file, after = () => {}) {
+  const root = el("div", "offer"), line = el("p", "note");
+  line.setAttribute("role", "status");
+  const came = what => { line.textContent = CAME[what] && tr(CAME[what]); after(what); };
+  if (saves(file.name.split(".").pop())) {
+    const share = el("button", "", t("Share")), save = el("button", "ghost", t("Save"));
+    share.addEventListener("click", async () => came(await shareFile(file)));
+    save.addEventListener("click", () => { try { WAYS.download(file); came("kept"); } catch { came("failed"); } });
+    root.append(share, save);
+  } else line.textContent = tr(NO_WAY);
+  root.append(line);
+  return root;
+}

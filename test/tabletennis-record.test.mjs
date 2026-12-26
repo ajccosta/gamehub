@@ -5,7 +5,6 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Recording, MOVES, COUNT_MS, COLUMNS, stretches, minute } from "../src/games/tabletennis/record.js";
-import { Reader, Facing } from "../src/games/tabletennis/sensors.js";
 import { replay } from "../src/games/tabletennis/hand.js";
 import { readings, motionOf } from "../src/games/tabletennis/simulate.js";
 import * as R from "../src/games/tabletennis/rules.js";
@@ -80,9 +79,9 @@ test("a move can be done again, skipped, or all of it stopped", () => {
 });
 
 test("both kinds of file play back, and tools/swings.mjs reads them", () => {
-  const S = { Reader, Facing }, { data } = record(), old = JSON.parse(JSON.stringify(minute(readings([{ at: 2000 }], { until: 4000 }), WAY, { hit: 1 })));
-  assert.ok(replay(data, S).path.length > 1000 && replay(old, S).path.length > 100);
-  const at = t => replay(data, S).path.find(h => h.t >= t).p;
+  const { data } = record(), old = JSON.parse(JSON.stringify(minute(readings([{ at: 2000 }], { until: 4000 }), WAY, { hit: 1 })));
+  assert.ok(replay(data).path.length > 1000 && replay(old).path.length > 100);
+  const at = t => replay(data).path.find(h => h.t >= t).p;
   for (const [t] of data.faced) assert.ok(Math.hypot(...at(t)) < .02, "the middle is where the player said");
   const dir = mkdtempSync(join(tmpdir(), "tt-"));
   try {
@@ -116,7 +115,7 @@ test("a saved minute can carry the settings, the camera's state and what happene
   const list = readings([{ at: 2000 }], { until: 4000 }), more = { settings: { help: "lots" }, camera: { state: "unsupported", why: "", places: 0, changes: [{ t: 5, state: "unsupported" }] }, events: [{ t: 1234.56789, k: "lift" }] };
   const data = JSON.parse(JSON.stringify(minute(list, WAY, { hit: 1 }, more)));
   assert.deepEqual([data.v, data.settings.help, data.camera.state, data.events], [1, "lots", "unsupported", [{ t: 1234.568, k: "lift" }]]);
-  assert.equal(replay(data, { Reader, Facing }).path.length, replay(minute(list, WAY, {}), { Reader, Facing }).path.length);
+  assert.equal(replay(data).path.length, replay(minute(list, WAY, {})).path.length);
 });
 
 test("the camera says why it is off", async () => {

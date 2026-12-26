@@ -78,8 +78,8 @@ class Fake extends Played {
   }
 }
 class File extends Played {
-  // A saved recording, from now on.
-  load({ readings: list }) { const by = performance.now() + 300 - list[0][1]; this.queue = list.map(([k, t, ...v]) => [k, t + by, ...v]); }
+  // A saved recording, from now on. What was made of it then is left out: it is made anew.
+  load({ readings: list }) { const by = performance.now() + 300 - list[0][1]; this.queue = list.filter(([k]) => k !== "e" && k !== "s").map(([k, t, ...v]) => [k, t + by, ...v]); }
 }
 
 const KINDS = { fake: () => new Fake(false), auto: () => new Fake(true), file: () => new File() };

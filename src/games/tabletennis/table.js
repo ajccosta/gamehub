@@ -7,6 +7,8 @@ import { net, flight, flightKey, place, helpOf, FOLLOW, dirOf, toTable, server, 
 import { TABLE, BALL, cross, unit } from "./physics.js";
 import { COLORS, PADDLE } from "./art.js";
 import { SOUNDS } from "./sounds.js";
+import { makeFilm } from "./film.js";
+import { isId } from "./record.js";
 import { camera } from "../pool/eye.js";
 import { Timeline } from "../../shared.js";
 import { Fade } from "../../smooth.js";
@@ -43,7 +45,7 @@ export function makeTable(stage) {
   stage.append(root);
   const pen = canvas.getContext("2d"), slip = new Fade(120);
   let height = 0;                       // what is left (m) of a jump up or down, beside slip's x and y
-  let G, ctx, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
+  let G, ctx, film = null, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
   const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: [], swing: null, pull: [0, 0], served: 0 }));
   const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), heard: new Map(), sent: [], held: [], shown: [], off: [] }));
   sound.ready();
@@ -266,13 +268,14 @@ export function makeTable(stage) {
   }
 
   return {
-    render(g, c) { ctx = c; if (!G) heardAt = g.t; G = g; line.rebase(g, ctx.now()); if (!raf) raf = requestAnimationFrame(frame); },
+    render(g, c) { ctx = c; if (!film && !ctx.quiet) film = makeFilm(root, () => ctx.now(), () => ctx.redraw()); if (!G) heardAt = g.t; G = g; line.rebase(g, ctx.now()); if (!raf) raf = requestAnimationFrame(frame); },
     live(seat, data, acts) {
       const ok = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite), m = measured[seat], now = ctx.now();
       if (Number.isFinite(data.at) && [data.p, data.v, data.n, data.u].every(ok)) {
         const h = hands[seat], old = h.live[h.live.length - 1];
         if (!old || data.at > old.at) h.live = [...h.live, { at: data.at, p: data.p, v: data.v, n: data.n, u: data.u }].slice(-12);
       }
+      if (film && isId(data.id)) film.heard(seat, data.id);
       if (Number.isFinite(data.r)) m.rate = Math.round(data.r);
       if (Number.isFinite(data.f)) m.find = Math.round(data.f);
       if (G && !G.robot[seat]) for (const a of acts) {
@@ -284,6 +287,7 @@ export function makeTable(stage) {
         if (line.add(h, now)) { waits = [...waits, now - h.at + 10].slice(-8); late = Math.max(0, Math.min(150, usual(waits))); }
       }
     },
-    close() { G = null; root.remove(); },
+    busy: () => !!film && film.busy(),
+    close() { G = null; if (film) film.leave(); root.remove(); },
   };
 }

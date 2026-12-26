@@ -110,10 +110,11 @@ only counts while you hold the ball to serve. `tools/swings.mjs` prints those it
 This is what the tracking is worked out from: moves whose meaning is known. It takes about eight minutes.
 
 1. Set the game to **21 points**, so it lasts, and start it as above with one phone. Prefer the phone's browser:
-   the hub's Android app can't save this kind of file.
+   the hub's Android app can't share or save this kind of file.
 2. Turn the phone's sound up: a beep marks each start and end.
-3. If you can, have another device film you from the side, with the phone, your arm and the big screen in the
-   picture. The film is yours to keep or send; the game never sees it.
+3. On the big screen, **Film the player**, then **Start filming**, if it has a camera that sees you, your arm and the
+   phone. A red dot shows while it films; there's no sound. Another device filming from the side works too, with
+   the taps below to line it up.
 4. Phone, once the paddle is on screen: **Record how you move**, then **Start**. The match waits meanwhile.
 5. **Tap the screen firmly three times.** The sensors feel it and a film shows it (the screen flashes), so the two
    can be laid side by side.
@@ -121,15 +122,26 @@ This is what the tracking is worked out from: moves whose meaning is known. It t
    wrong? **Do the last one again**.
 7. **Play**: up to four minutes against the computer, moving the way you *want* it to work. Don't chase the
    paddle on the screen when it wanders. **Finish playing** ends it sooner, and so does the end of the match.
-8. Three taps again, then **Save the recording**, before anyone presses *Back to lobby*. An iPhone opens
-   its share sheet (*Save to Files*), others download it. Send that file, `table-tennis-….json`, a few
-   megabytes, along with the film if there is one.
+8. Three taps again, then **Share** and pick WhatsApp or anything else (**Save** keeps it in the downloads), before
+   anyone presses *Back to lobby*.
+9. On the big screen, **Stop filming**, then **Share** or **Save** there.
 
-The file holds the sensors' readings, where the camera placed the phone (numbers, no picture) if it was on, which move each stretch is, the ball, the paddle and the hits during play, all
-on one clock, the match's settings and count, and the kind of phone and browser. No sound, pictures or names.
-Nothing is sent anywhere until you share it. `record.js` has the moves (one table) and describes the file.
+The file is `table-tennis-K7QM-….txt`: JSON inside, called .txt because Chrome shares no .json. The film is
+`table-tennis-film-K7QM-….mp4` (or .webm where the browser can't make mp4). **The same four letters mean they belong together.** Where a browser
+can't share files, Share saves them instead; in WhatsApp, attach them as a *document*, which also keeps the film as it is.
 
-If only one moment went wrong, **Save the last minute** keeps the readings, the count, the settings, whether the camera was on and if not why, and what
+The phone's file holds the sensors' readings, what the camera's processing gave, which move each stretch is, the ball,
+the paddle and the hits during play, the match's settings and count, and the kind of phone and browser. No sound,
+pictures or names. Of the camera it has every frame: where the phone was, or that it was lost or only guessed, how
+old the news was, when the camera's state changed and why, and what the hand made of each place (`KINDS` in `sensors.js`
+lists them all). It is enough for `tools/swings.mjs` to work the hand out again as the phone had it. `record.js` has the moves (one
+table) and describes the file.
+
+The film has a strip under the picture with the phone's letters and the time by the match's clock, in ms. A reading at `t` in
+the phone's file is where the strip says `t - clock.page + clock.host`. It stops by itself at 60 MB, as WhatsApp's
+limit for a video is 64. Nothing is sent anywhere until you share it.
+
+If only one moment went wrong, **Share the last minute** keeps the readings, the count, the settings, the camera's part and what
 happened in the game (throws felt or asked for, swings sent, catches, hits): `minute` in `record.js` lists it.
 
 Either file plays back without a phone:

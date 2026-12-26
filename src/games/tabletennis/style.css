@@ -1,7 +1,7 @@
 /* Table tennis. Scoped under .tt: the big screen is a canvas with the score on top and the prototype's
    numbers in a corner; the phone is a plain screen with everything to press at the top, away from the hand. */
 .tt { position: relative; height: 100%; width: 100%; overflow: hidden; font-family: var(--body); user-select: none; -webkit-user-select: none; }
-.tt-table canvas { width: 100%; height: 100%; display: block; }
+.tt-table > canvas { width: 100%; height: 100%; display: block; }
 .tt-table .tt-score { position: absolute; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; pointer-events: none; }
 .tt-side { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: var(--panel); color: var(--ink); font-weight: 700; font-size: clamp(12px, 2.4cqmin, 22px); }
 .tt-side b { font: 700 1.4em/1 var(--display); }
@@ -31,6 +31,19 @@
 .tt-serve button { min-height: 56px; padding: 0 20px; font-size: 17px; }
 .tt-sight { max-width: 38ch; font-size: 14px; }
 .tt-rate { color: var(--muted); font-size: 13px; min-height: 1.4em; }
+
+.tt-kept { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); }
+.tt-kept button, .tt-rec .offer button { min-height: 48px; }
+
+/* The film of the player, in a corner of the big screen. */
+.tt-film { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(340px, calc(100% - 20px)); }
+.tt-film:not([data-stage="off"]) { padding: 12px; border-radius: 14px; background: var(--panel); color: var(--ink); }
+.tt-film p { margin: 0; font-size: 14px; text-align: center; }
+.tt-film canvas { width: 180px; max-width: 100%; border-radius: 8px; }
+.tt-film .tt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-film .tt-live { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tt-film .tt-live i { width: 14px; height: 14px; border-radius: 50%; background: #e5322d; animation: tt-blink 1.2s infinite; }
+@keyframes tt-blink { 50% { opacity: .25; } }
 
 /* The guided recording, over the paddle's screen; while the match is played, a strip at its top. */
 .tt-rec { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; background: var(--bg); overflow-y: auto; }

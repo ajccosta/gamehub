@@ -189,6 +189,7 @@ export const NOT_TEXT = [
   ["games/bombarral/rules.js", "Computer"],
   ["games/tabletennis/rules.js", "Computer"],
   ["games/tabletennis/paddle.js", "(pointer: coarse)"],
+  ["games/tabletennis/sensors.js", /./],           // what a recording's numbers are, for whoever reads the code
   ["games/mortagua/rules.js", "Computer"],
   ["games/cabeceiras/rules.js", "Computer"],
   ["games/parque/rules.js", "Computer"],

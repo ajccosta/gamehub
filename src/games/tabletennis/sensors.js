@@ -2,18 +2,47 @@
 // it moves. Browsers disagree on signs and axes, so the reader works out which kind of phone it has from
 // the readings themselves (gravity points one way; the gyroscope has to agree with the turning).
 //
-// A reading is a plain list, so a recording is only a list of them and replays through the same code:
-//   ["o", t, alpha, beta, gamma]                                   deviceorientation, degrees
-//   ["m", t, ax, ay, az, gx, gy, gz, r1, r2, r3]                    devicemotion: acceleration without and with
-//                                                                  gravity (m/s²), rotationRate (degrees/s)
-//   ["p", t, x, y, z, qx, qy, qz, qw]    where the camera saw the phone (m) and how it was turned: not for the
-//                                                                  Reader but for the hand (hand.js `look`)
-// t is in milliseconds on any steady clock. A value the phone doesn't give is null.
+// A reading is a plain list, [kind, t, ...values], so a recording is only a list of them and replays through the same
+// code (hand.js `Follow`). KINDS below has every kind. t is in milliseconds on the page's clock, performance.now().
+// A value the phone doesn't give is null.
 //
 // The phone's own axes: x to the right of its screen, y to its top, z out of the screen. The room's: any
 // two level axes and z up, both right-handed; `Facing` turns those into forward, right and up.
 
 import { cross, dot, size, unit } from "./physics.js";
+
+// Every kind of reading: what its values are, and how many decimals of them a file keeps.
+//   from   "motion" sensors, "camera" (camera.js), or the "game": what it made of them, and what the player told it
+export const KINDS = {
+  // deviceorientation, degrees
+  o: { from: "motion", values: "alpha beta gamma", digits: 3 },
+  // devicemotion: acceleration without and with gravity (m/s²), rotationRate (degrees/s)
+  m: { from: "motion", values: "ax ay az gx gy gz r1 r2 r3", digits: 3 },
+  // where the camera saw the phone (m), how it was turned, and how long before t the browser says that picture's turn was (ms)
+  p: { from: "camera", values: "x y z qx qy qz qw age", digits: 4 },
+  // the same, when tracking was lost and the browser only guessed: the game leaves it out
+  g: { from: "camera", values: "x y z qx qy qz qw age", digits: 4 },
+  // a frame of the camera's with no place at all
+  n: { from: "camera", values: "age", digits: 1 },
+  // the camera's state changed, and why (camera.js STATES)
+  c: { from: "camera", values: "state why" },
+  // what the hand made of the "p" at the same t (hand.js `look`)
+  //   how: 0 not used, the middle isn't known yet; 1 eased towards; 2 taken at once, after a while out of sight
+  //   lag: how late the camera is taken to be (ms); off: how far the hand was from where the camera saw it (m); then where the hand was put (m)
+  e: { from: "game", values: "how lag offForward offRight offUp forward right up", digits: 4 },
+  // the hand is in the middle now, with the big screen that way
+  z: { from: "game", values: "x y z", digits: 6 },
+  // all that following the hand goes by at that moment (hand.js `Follow`), so that a recording begun midway replays as it was
+  s: { from: "game", values: "state" },
+};
+export const rounded = ([kind, t, ...v]) => { const { digits = 3 } = KINDS[kind] || {}; return [kind, +t.toFixed(3), ...v.map(x => typeof x === "number" ? +x.toFixed(digits) : x)]; };
+
+// Puts readings whose sensors keep another clock (since 1970, or since the phone was turned on) on the page's.
+const APART = 10000;
+export class Clock {
+  constructor() { this.shift = {}; }
+  put([kind, t, ...v], now) { return [kind, t + (this.shift[kind] ??= Math.abs(now - t) > APART ? now - t : 0), ...v]; }
+}
 
 const RAD = Math.PI / 180, G = 9.81;
 export const orientation = e => ["o", e.timeStamp, e.alpha, e.beta, e.gamma];

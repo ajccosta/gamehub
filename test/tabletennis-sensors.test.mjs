@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Reader, Facing, matrix, column } from "../src/games/tabletennis/sensors.js";
-import { replay } from "../src/games/tabletennis/hand.js";
+import { Reader, Facing, Clock, rounded, matrix, column } from "../src/games/tabletennis/sensors.js";
+import { replay, Follow } from "../src/games/tabletennis/hand.js";
+import { sightOf } from "../src/games/tabletennis/record.js";
 import { BUZZ } from "../src/games/tabletennis/buzz.js";
 import { Camera } from "../src/games/tabletennis/camera.js";
 import { readings, motionOf, angles } from "../src/games/tabletennis/simulate.js";
 
-const S = { Reader, Facing };
 const size = v => Math.hypot(...v), nearest = (path, t) => path.reduce((a, h) => Math.abs(h.t - t) < Math.abs(a.t - t) ? h : a);
 // The hand as followed and as it was at `t`, for strokes on a made-up phone.
 function follow(strokes, o, t) {
-  const { readings, truth } = motionOf(strokes, o), out = replay({ readings }, S);
+  const { readings, truth } = motionOf(strokes, o), out = replay({ readings });
   return { ...out, is: nearest(out.path, t), was: truth.reduce((a, r) => Math.abs(r[0] - t) < Math.abs(a[0] - t) ? r : a).slice(1), fast: out.path.reduce((a, h) => h.v[0] > a[0] ? h.v : a, [0, 0, 0]) };
 }
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ""}: ${a} should be ${b} ± ${by}`);
@@ -24,7 +24,7 @@ test("the angles and the matrix undo each other", () => {
 
 test("a hand held still stays put, however noisy or wrong about the floor the phone is", () => {
   for (const o of [{}, { noise: .3 }, { tilt: 3 }, { tilt: 2, noise: .2, ios: true }]) {
-    const { path } = replay({ readings: readings([], { until: 15000, ...o }) }, S), far = Math.max(...path.map(h => size(h.p)));
+    const { path } = replay({ readings: readings([], { until: 15000, ...o }) }), far = Math.max(...path.map(h => size(h.p)));
     assert.ok(far < .2 && size(path[path.length - 1].p) < .05, `${JSON.stringify(o)}: ${far} m`);
   }
 });
@@ -57,7 +57,7 @@ test("a topspin rises, a push faces up, and a turned face looks aside", () => {
 // A slow, even move is nearly as steady as a rest: taken for one, it would stop the paddle on its way.
 test("a slow move goes on for as long as the hand does, the way the hand goes", () => {
   for (const o of [{}, { tilt: 2 }, { noise: .1 }, { ios: true, tilt: 1 }]) {
-    const { readings, truth } = motionOf([], { until: 30000, sway: .12, ...o }), { path } = replay({ readings }, S);
+    const { readings, truth } = motionOf([], { until: 30000, sway: .12, ...o }), { path } = replay({ readings });
     let same = 0, all = 0;
     for (let i = 5; i < truth.length - 5; i++) {
       const [a, b] = [truth[i - 5], truth[i + 5]], was = [2, 3].map(k => (b[k] - a[k]) / (b[0] - a[0]) * 1000), from = nearest(path, a[0]).p, to = nearest(path, b[0]).p;
@@ -74,7 +74,7 @@ const RALLIES = { "with a rest between strokes": { every: 1600 }, "with hardly a
 for (const [name, { every, sway = 0 }] of Object.entries(RALLIES)) test(`after many strokes the hand is still about where it is, ${name}`, () => {
   const strokes = Array.from({ length: 60 }, (_, i) => ({ at: 2000 + i * every, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] })), mean = l => l.reduce((a, v) => a + v, 0) / l.length;
   for (const tilt of [0, 2]) {
-    const { readings, truth } = motionOf(strokes, { until: 2000 + 60 * every, tilt, sway, noise: .15 }), { path } = replay({ readings }, S);
+    const { readings, truth } = motionOf(strokes, { until: 2000 + 60 * every, tilt, sway, noise: .15 }), { path } = replay({ readings });
     const at = strokes.map(s => [nearest(path, s.at).p, truth.reduce((x, r) => Math.abs(r[0] - s.at) < Math.abs(x[0] - s.at) ? r : x)]);
     const off = at.map(([p, b]) => Math.hypot(p[1] - b[2], p[2] - b[3])), still = at.map(([, b]) => Math.hypot(b[2], b[3])), what = `tilt ${tilt}: ${mean(off.slice(0, 30))} ${mean(off.slice(30))} ${mean(still)} ${Math.max(...off)}`;
     assert.ok(mean(off.slice(30)) < mean(off.slice(0, 30)) + .07 && mean(off) < mean(still) * .92 && Math.max(...off) < .55, what);
@@ -100,14 +100,14 @@ test("lying flat it can't tell which way the big screen is", () => {
 });
 
 test("a sharp lift from rest throws the ball up, once, on every phone; holding, blocking, driving and carrying don't", () => {
-  const lifts = (strokes, o) => replay({ readings: readings(strokes, { until: 5000, ...o }) }, S).lifts;
+  const lifts = (strokes, o) => replay({ readings: readings(strokes, { until: 5000, ...o }) }).lifts;
   for (const o of [{}, { ios: true }, { old: true }, { rate: 100 }, { noise: .3, tilt: 2 }, { heading: 130, sway: .05 }]) {
     const what = JSON.stringify(o), up = lifts([{ at: 2500, stroke: "lift" }], o);
     assert.ok(up.length === 1 && Math.abs(up[0] - 2500) < 100, `${what}: ${up}`);
     for (const s of [[], [{ stroke: "block" }], [{ stroke: "drive" }], [{ stroke: "flick" }], [{ stroke: "block", side: .4, up: .1 }]]) assert.deepEqual(lifts(s.map(k => ({ at: 2500, ...k })), o), [], what + JSON.stringify(s));
   }
   // The serve that follows is still a swing.
-  const both = replay({ readings: readings([{ at: 2500, stroke: "lift" }, { at: 3160, stroke: "drive", back: .2 }], { until: 5000 }) }, S);
+  const both = replay({ readings: readings([{ at: 2500, stroke: "lift" }, { at: 3160, stroke: "drive", back: .2 }], { until: 5000 }) });
   assert.equal(both.lifts.length, 1);
   assert.ok(Math.max(...both.path.filter(h => h.t > 3000 && h.t < 3300).map(h => h.v[0])) > 2);
 });
@@ -115,7 +115,7 @@ test("a sharp lift from rest throws the ball up, once, on every phone; holding, 
 // How far off the hand is at each of many strokes without a rest in between, [across, deep], from the nearest up.
 function rally(eye, o = {}) {
   const strokes = Array.from({ length: 24 }, (_, i) => ({ at: 2000 + i * 1100, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] }));
-  const { readings, truth } = motionOf(strokes, { until: 29000, tilt: 2, sway: .03, noise: .15, eye }), { path } = replay({ readings }, S, {}, o);
+  const { readings, truth } = motionOf(strokes, { until: 29000, tilt: 2, sway: .03, noise: .15, eye }), { path } = replay({ readings }, {}, o);
   const off = strokes.map(s => { const is = nearest(path, s.at), was = truth.reduce((a, r) => Math.abs(r[0] - s.at) < Math.abs(a[0] - s.at) ? r : a); return [Math.hypot(is.p[1] - was[2], is.p[2] - was[3]), Math.abs(is.p[0] - was[1])]; });
   return [0, 1].map(k => off.map(o => o[k]).sort((a, b) => a - b));
 }
@@ -130,7 +130,7 @@ test("a phone that sees its place doesn't wander, however late, rough or turned 
 });
 
 test("out of sight for a while it goes by motion, and is right again once it sees", () => {
-  const eye = { lost: [[10000, 13000]] }, { readings, truth } = motionOf([], { until: 20000, sway: .05, eye }), { path } = replay({ readings }, S);
+  const eye = { lost: [[10000, 13000]] }, { readings, truth } = motionOf([], { until: 20000, sway: .05, eye }), { path } = replay({ readings });
   const is = path[path.length - 1], was = truth[truth.length - 1].slice(1);
   assert.ok(size(is.p.map((v, i) => v - was[i])) < .04);
   assert.ok(path.every(h => h.p.every(Number.isFinite)));
@@ -159,9 +159,12 @@ test("the camera gives places while it is sure, no picture, and says when it is 
     const pose = emulatedPosition => ({ emulatedPosition, transform: { position: { x: 1, y: 2, z: 3 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
     for (at of [null, pose(true), pose(false)]) next(0, { getViewerPose: () => at });
     assert.equal(frames, 3);
-    assert.deepEqual(said.map(([k, , ...v]) => [k, ...v]), [["p", 1, 2, 3, 0, 0, 0, 1]]);
+    assert.deepEqual(said.filter(r => r[0] === "c").map(r => r[2]), ["ready", "starting", "on"]);
+    // Every frame is told of, the ones without a sure place too, each with how old its picture was.
+    assert.deepEqual(said.filter(r => r[0] !== "c").map(([k, , ...v]) => [k, ...v.slice(0, -1)]), [["n"], ["g", 1, 2, 3, 0, 0, 0, 1], ["p", 1, 2, 3, 0, 0, 0, 1]]);
+    assert.ok(said.every(([k, t, ...v]) => k === "c" || v.at(-1) === t));
     camera.stop();
-    assert.equal(off, 1); assert.equal(camera.on, false);
+    assert.equal(off, 1); assert.equal(camera.on, false); assert.equal(said.at(-1)[2], "off");
     navigator.xr.requestSession = async () => { throw new Error("refused"); };
     assert.equal(await camera.start(), false);
   } finally { for (const [k, d] of was) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
@@ -170,4 +173,38 @@ test("the camera gives places while it is sure, no picture, and says when it is 
 test("a hit is long enough to feel, light, and longer the harder it is", () => {
   const ms = [0, 3, 6, 9, 30].map(BUZZ.hit);
   assert.ok(ms.every((v, i) => v >= 40 && v <= 80 && (!i || v > ms[i - 1])), String(ms));
+});
+
+test("a recording begun midway replays as the phone had it, places and all", () => {
+  // As paddle.js keeps them: each reading, what was made of it, and now and then how the following stands.
+  const strokes = Array.from({ length: 8 }, (_, i) => ({ at: 2500 + i * 1100, stroke: i % 2 ? "drive" : "topspin", side: i % 3 * .2 }));
+  const { readings } = motionOf(strokes, { until: 12000, tilt: 2, noise: .15, eye: { late: 40, lost: [[6000, 7000]] } });
+  const live = new Follow(), log = [], path = []; let stated = -Infinity;
+  const keep = r => log.push(JSON.parse(JSON.stringify(r)));
+  live.take(["c", 0, "starting", ""]); live.take(["c", 0, "on", ""]);
+  for (const raw of readings) {
+    const r = rounded(raw); keep(r);
+    const { at, made } = live.take(r);
+    if (at) path.push(at);
+    if (made) keep(rounded(made));
+    if (!live.facing.f && r[1] > 600) { const z = rounded(live.centre(r[1])); keep(z); live.take(z); }
+    if (r[1] - stated > 3000) { stated = r[1]; keep(live.state(stated)); }
+  }
+  for (const from of [0, 4000, 6500]) {
+    const part = log.filter(r => r[1] >= from), again = replay({ readings: part, facing: [9, 9, 9] });
+    assert.ok(again.path.length > 100 && again.was.length > 50 && again.was.length === again.made.length, `from ${from}: ${[again.path, again.was, again.made].map(l => l.length)}`);
+    const then = new Map(path.map(h => [h.t, h]));
+    const worst = Math.max(...again.path.map(h => size(h.p.map((v, i) => v - then.get(h.t).p[i]))));
+    assert.ok(worst < .002, `from ${from}: ${worst} m`);
+  }
+  const seen = sightOf(log);
+  assert.ok(seen.sure > 100 && seen.gaps.some(([, ms]) => ms > 900) && seen.off[0] < .1, JSON.stringify(seen));
+  assert.equal(sightOf(readings.filter(r => r[0] !== "p")), null);
+});
+
+test("readings on another clock are put on the page's, each kind by the same shift", () => {
+  const c = new Clock();
+  assert.deepEqual(c.put(["m", 1.7e12, 1], 500), ["m", 500, 1]);
+  assert.deepEqual(c.put(["m", 1.7e12 + 16, 1], 530), ["m", 516, 1]);
+  assert.deepEqual(c.put(["p", 498, 2], 500), ["p", 498, 2]);
 });

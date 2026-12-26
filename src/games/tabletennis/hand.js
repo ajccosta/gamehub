@@ -11,7 +11,7 @@
 // motion then only fills in the time between two of those places and since the last one.
 
 import { cross, size } from "./physics.js";
-import { column } from "./sensors.js";
+import { Reader, Facing, column } from "./sensors.js";
 import { Eye, pose } from "./eye.js";
 
 // What there is to tune, in one place; `tools/swings.mjs` tries a recording with other numbers.
@@ -94,13 +94,15 @@ export class Hand {
   }
 
   // Takes a place from the camera, a reading of kind "p". It is of a moment ago, so what it puts right then is
-  // carried on to now, and what keeps having to be put right is the sensors' mistake.
+  // carried on to now, and what keeps having to be put right is the sensors' mistake. Gives what it made of it, a
+  // reading of kind "e".
   look(reading) {
-    if (this.t === null) return;
+    const said = (how, off, p) => ["e", reading[1], how, this.eye.lag, ...off, ...p];
+    if (this.t === null || !this.facing.f) return said(0, ZERO, ZERO);
     const now = pose(reading);
     if (Math.abs(now.t - this.t) > 1000) now.t = this.t;       // a phone whose motion carries another clock
     const at = this.eye.see(now, this.past, this.zeroed);
-    if (!at) return;
+    if (!at) return said(0, ZERO, this.p);
     const { past, tune } = this, fresh = this.t - this.looked > tune.blind, dt = Math.max(.005, Math.min(.1, at.dt / 1000));
     this.looked = this.t;
     let i = past.findIndex(e => e.t >= at.t);
@@ -113,35 +115,79 @@ export class Hand {
     this.p = past[past.length - 1].p;
     this.v = this.v.map((c, j) => c + v[j]);
     if (!fresh) this.bias = this.bias.map((c, j) => Math.max(-2, Math.min(2, c - off[j] * (1 - k) ** 3 / dt / dt)));
+    return said(fresh ? 2 : 1, off, this.p);
   }
 }
+
+// What each kind of reading does. The others only tell about it.
+const TAKES = {
+  o: (f, r) => f.move(r),
+  m: (f, r) => f.move(r),
+  p: (f, r) => ({ made: f.hand.look(r) }),
+  z: (f, [, , ...way]) => { f.face(way); f.hand.zero(); },
+  // It sees the room anew each time it starts, so the hand has to be put in the middle again.
+  c: (f, [, , state]) => { if (state === "starting") f.hand.eye.lose(); if (state === "on") f.face(null); },
+};
+// All of following a hand: it takes readings and nothing else, on a phone in play and in a recording alike, so that
+// the one comes out as the other did. take(r) gives { at: what Hand.feed says, lifted: a ball was thrown up } or
+// { made: what Hand.look says } or nothing.
+export class Follow {
+  constructor(tune) { this.reader = new Reader(); this.facing = new Facing(); this.hand = new Hand(this.facing, tune); this.lift = new Lift(); }
+  take(r) { return TAKES[r[0]] && TAKES[r[0]](this, r) || {}; }
+  face(way) { this.facing.f = way; this.facing.r = way && cross(way, [0, 0, 1]); }
+  move(r) {
+    const now = this.reader.read(r);
+    if (now && this.guess && !this.facing.f) this.facing.set(now.R);
+    const at = now && this.hand.feed(now);
+    return at && { at, lifted: this.lift.feed(at) };
+  }
+  // The player says the big screen is behind the phone: the reading that puts the hand in the middle, or null if it lies flat.
+  centre(t) {
+    const f = new Facing();
+    return this.reader.now && f.set(this.reader.now.R) ? ["z", t, ...f.f] : null;
+  }
+  // Everything it goes by, as a reading of kind "s", and back from one.
+  state(t) { return ["s", t, Object.fromEntries(KEPT.map(([name, of]) => [name, pack(of(this))]))]; }
+  restore([, , state]) {
+    for (const [name, of] of KEPT) if (state[name]) Object.assign(of(this), unpack(state[name]));
+    const { reader } = this;
+    if (reader.prev && JSON.stringify(reader.prev.R) === JSON.stringify(reader.R)) reader.prev.R = reader.R;
+  }
+}
+const KEPT = [["reader", f => f.reader], ["facing", f => f.facing], ["hand", f => f.hand], ["eye", f => f.hand.eye], ["lift", f => f.lift]];
+const APART = new Set(["facing", "eye", "tune", "now"]);            // parts kept on their own, and what comes out of the rest
+const NEVER = 1e15, plain = v => typeof v === "number" ? Number.isFinite(v) ? +v.toFixed(6) : Math.sign(v) * NEVER : Array.isArray(v) ? v.map(plain) : v && typeof v === "object" ? pack(v, new Set()) : v;
+const pack = (o, apart = APART) => Object.fromEntries(Object.entries(o).filter(([k, v]) => !apart.has(k) && v !== undefined).map(([k, v]) => [k, plain(v)]));
+const unpack = o => JSON.parse(JSON.stringify(o));
 
 // Runs a recording through the same two steps as a phone in play: { rate, path: every place of the hand,
 // moves: from one rest to the next, { from, to, far: the furthest each way, fast: its top speed, off: the
 // speed the sensors still claimed once it rested, which should be 0 }, lifts: when it threw a ball up }.
+// `made`: what it made of each of the camera's places, and `was`: what the phone had, if the recording says.
 // `blind` leaves the camera's places out, to see how far motion alone strays from them.
-export function replay({ readings, facing, faced = [] }, { Reader, Facing }, tune, { blind = false } = {}) {
-  const reader = new Reader(), f = new Facing(), hand = new Hand(f, tune), lift = new Lift(), path = [], moves = [], lifts = [];
-  const centred = [...faced];              // where the player put the hand back in the middle (record.js)
-  let rate = 0, move = null;
-  const face = way => { f.f = way; f.r = cross(way, [0, 0, 1]); };
-  if (facing) face(facing);
+export function replay({ readings, facing, faced = [] }, tune, { blind = false } = {}) {
+  const follow = new Follow(tune), { hand, reader } = follow, path = [], moves = [], lifts = [], made = [], was = [];
+  // Recordings from before the readings told where the hand was put in the middle say so on the side (record.js).
+  const told = readings.some(r => r[0] === "s"), centred = told ? [] : faced.map(([t, ...way]) => ["z", t, ...way]);
+  let rate = 0, move = null, begun = false;
+  follow.guess = !told;
+  if (facing && !told) follow.face(facing);
   for (const r of readings) {
-    while (centred.length && centred[0][0] <= r[1]) { face(centred.shift().slice(1)); hand.zero(); }
-    if (r[0] === "p") { if (!blind && f.f) hand.look(r); continue; }
-    const now = reader.read(r);
-    if (!now) continue;
-    if (!f.f) f.set(now.R);
-    const h = hand.feed(now);
+    while (centred.length && centred[0][1] <= r[1]) follow.take(centred.shift());
+    if (r[0] === "e") was.push(r);
+    if (r[0] === "s" && !begun) { begun = true; follow.restore(r); path.length = moves.length = lifts.length = made.length = was.length = 0; move = null; }
+    if (blind && r[0] === "p") continue;
+    const { at: h, lifted, made: m } = follow.take(r);
+    if (m) made.push(m);
     rate = reader.rate || rate;
     if (!h) continue;
     path.push(h);
-    if (lift.feed(h)) lifts.push(h.t);
+    if (lifted) lifts.push(h.t);
     move ||= { from: h.t, far: ZERO, fast: ZERO };
     move.far = move.far.map((v, i) => Math.abs(h.p[i]) > Math.abs(v) ? h.p[i] : v);
     if (size(h.v) > size(move.fast)) move.fast = h.v;
     if (hand.rested) { moves.push({ ...move, to: h.t, off: hand.rested.off }); move = null; }
     else if (hand.resting) move = null;
   }
-  return { rate, path, moves, lifts };
+  return { rate, path, moves, lifts, made, was };
 }

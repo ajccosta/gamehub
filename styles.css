@@ -85,6 +85,9 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 2px; background: var(--line); }
 .note { color: var(--muted); font-size: 14px; margin: 0; }
+.offer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.offer .note { flex-basis: 100%; text-align: center; }
+.offer .note:empty { display: none; }
 .error { color: var(--danger); font-weight: 600; margin: 0; }
 
 .rules { display: grid; gap: 8px; margin: 0; padding-left: 20px; color: var(--muted); }

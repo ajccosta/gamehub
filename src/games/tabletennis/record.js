@@ -5,12 +5,15 @@
 // Every time in the file is in milliseconds on one clock, the page's (performance.now()):
 //   { v: 2, made, phone, seat, settings, tally,
 //     facing          which way the big screen was as it began, as Facing keeps it (sensors.js)
-//     faced: [[t, x, y, z]]     the hand was put in the middle, with the big screen that way
-//     readings        as sensors.js lists them, all along; the camera's places ("p") only from phones that have them
+//     faced: [[t, x, y, z]]     the hand was put in the middle at a move that starts there, with the big screen that way
+//     readings        as sensors.js lists them (KINDS), all along; the camera's only from phones that have it. They hold all that
+//                     the hand was followed with, so `replay` (hand.js) gives the paths the phone had
+//     id, clock, camera     as in version 1, below
 //     marks: [{ id, from, to, redone }]   each move of MOVES; `redone`: they did it again, use the later one
 //     taps: [t]       the finger on the screen, for the sensors, a film and this clock to be laid together
 //     play: { columns, rows, events } }   what the phone knew of the game, a row a frame: see COLUMNS.
 //                     The events are the game's (rules.js `ev`), each with its own `t`
+import { Clock, rounded } from "./sensors.js";
 import { scope } from "../../i18n.js";
 
 const { msg } = scope("tabletennis");
@@ -35,6 +38,10 @@ export const MOVES = [
   { id: "tapsend", name: msg("Three taps"), taps: 3, say: msg("Last one: tap the screen firmly three times again. Then the film can stop.") },
 ];
 export const COUNT_MS = 3000;
+// Four letters and digits that name a phone's page, to tell which file goes with which film. None that look alike.
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const newId = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
+export const isId = v => typeof v === "string" && /^[A-Z2-9]{4}$/.test(v);
 const LONGEST = 20 * 60000;       // a phone left on a table stops recording by itself
 export const COLUMNS = ["t", "live", "ballX", "ballY", "ballZ", "paddleX", "paddleY", "paddleZ", "faceForward", "faceRight", "faceUp"];
 
@@ -48,7 +55,7 @@ const short = v => typeof v === "number" ? +v.toFixed(3) : v;
 export class Recording {
   constructor(now, { facing = null, ...about } = {}, moves = MOVES) {
     this.moves = moves; this.about = about; this.facing = facing; this.began = now;
-    this.readings = []; this.shift = {}; this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = [];
+    this.readings = []; this.clock = new Clock(); this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = [];
     this.enter(0, now);
   }
   get move() { return this.moves[this.i]; }
@@ -106,11 +113,7 @@ export class Recording {
   }
 
   // A reading as it comes at `now`; a phone whose sensors keep another clock is put on this one.
-  read([kind, t, ...v], now) {
-    if (this.stage === "done") return;
-    const shift = this.shift[kind] ??= Math.abs(now - t) > 1000 ? now - t : 0;
-    this.readings.push([kind, t + shift, ...v]);
-  }
+  read(r, now) { if (this.stage !== "done") this.readings.push(this.clock.put(r, now)); }
   centre(t, f) { this.facing ||= f; this.faced.push([t, ...f]); }
   // A frame of the game as shown: `ball` {x, y, z}, `paddle` { at: its place on the table, n: where it looks } or null.
   frame(t, live, { x, y, z }, paddle) { if (this.playing) this.rows.push([t, live ? 1 : 0, x, y, z, ...(paddle ? [...paddle.at, ...paddle.n] : Array(6).fill(null))]); }
@@ -121,7 +124,7 @@ export class Recording {
       v: 2, ...this.about, ...more, facing: this.facing, faced: this.faced.map(r => r.map(short)),
       marks: this.marks.filter(m => m.to !== null).map(m => ({ ...m, from: short(m.from), to: short(m.to) })), taps: this.taps.map(short),
       play: { columns: COLUMNS, rows: this.rows.map(r => r.map(short)), events: this.events.map(e => ({ ...e, t: short(e.t) })) },
-      readings: this.readings.map(r => r.map(short)),
+      readings: this.readings.map(rounded),
     };
   }
 }
@@ -130,6 +133,8 @@ export class Recording {
 export const stretches = data => (data.marks || []).filter(m => !m.redone);
 // The last minute, as a file of version 1. `more`, which older ones lack, is what makes sense of the readings:
 //   made, phone, seat, settings    as in version 2
+//   id: four letters and digits for this phone's page, also in its files' names and on a film of it (film.js)
+//   clock: { page, host }          one moment on the readings' clock and on the big screen's, which is the one a film shows
 //   camera: { state, why, places, changes: [{ t, state, why }] }   see camera.js; `places`: how many a second
 //   now: { t, step, holding, thrown, score }      how things stood as it was saved
 //   events: [{ t, k, … }]          the game's, as in version 2, and the phone's own: "lift" (felt as a throw), "asked" (a
@@ -137,5 +142,23 @@ export const stretches = data => (data.marks || []).filter(m => !m.redone);
 export const minute = (readings, facing, tally, more = {}) => ({
   v: 1, ...more, facing, tally,
   ...(more.events && { events: more.events.map(e => ({ ...e, t: short(e.t) })) }),
-  readings: readings.map(r => r.map(short)),
+  readings: readings.map(rounded),
 });
+
+// What the camera gave in a recording: { frames, sure, guessed, none: how many; rate: frames a second; gaps: [[from, ms]] with
+// no sure place for longer than GAP; used, back: places eased towards and taken at once; lag: [first, last] ms;
+// off: [usual, 9 in 10] m from the hand to where it saw it }, or null if it gave nothing. `made` is what came of the
+// places, from the recording or from replaying it.
+const GAP = 250;
+export function sightOf(readings, made = readings.filter(r => r[0] === "e")) {
+  const frames = readings.filter(([k]) => k === "p" || k === "g" || k === "n"), sure = frames.filter(r => r[0] === "p");
+  if (!frames.length) return null;
+  const many = k => frames.filter(r => r[0] === k).length, marks = [frames[0][1], ...sure.map(r => r[1]), frames[frames.length - 1][1]];
+  const steps = frames.slice(1).map((r, i) => r[1] - frames[i][1]).sort((a, b) => a - b), used = made.filter(r => r[2] > 0);
+  const off = used.filter(r => r[2] === 1).map(r => Math.hypot(...r.slice(4, 7))).sort((a, b) => a - b), at = k => off.length ? off[Math.floor((off.length - 1) * k)] : 0;
+  return {
+    frames: frames.length, sure: sure.length, guessed: many("g"), none: many("n"), rate: steps.length ? Math.round(1000 / steps[steps.length >> 1]) : 0,
+    gaps: marks.slice(1).map((t, i) => [marks[i], t - marks[i]]).filter(([, ms]) => ms > GAP),
+    used: off.length, back: used.length - off.length, lag: made.length ? [made[0][3], made[made.length - 1][3]] : null, off: [at(.5), at(.9)],
+  };
+}
