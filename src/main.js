@@ -8,7 +8,7 @@ import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./ne
 import { isFullscreen, toggleFullscreen } from "./screen.js";
 import { renderHome, pickHome, homeError, onRoom, renderClocks, confirmTap, askHostLeave, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
-import { loadPlayer, signIn, onSignInAnswer, answerSignIn } from "./profile.js";
+import { loadPlayer, signIn, onSignInAnswer, answerSignIn, saySeated } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
 import { countGame } from "./account-sync.js";
 import { openFriendLink, checkIn } from "./friends.js";
@@ -82,6 +82,7 @@ async function openShared() {
   if (data) openReview(data); else homeError(msg("That game link is damaged or from a newer version."));
 }
 onRoom(countGame);
+onRoom(saySeated);
 addEventListener("hashchange", () => { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); });
 openShared();
 if (!state.role) watchRooms();

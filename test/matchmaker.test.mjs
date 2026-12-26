@@ -46,6 +46,9 @@ test("players, results, ratings and a tournament on the server", { skip: !WebSoc
   await new Promise(r => ws.once("message", r));
   const result = { id, token, ...auth(host), key: "1", game: "ur", seats: [ana.id, "nobody", bo.id], winners: [2], match: { t: tour.code, m: match.id } };
   assert.equal((await post("/results", { ...result, token: "nope" })).status, 403);
+  // Both say they're in it: a result counts for nobody else.
+  const sit = (p, key, game) => post("/seats", { ...auth(p), room: "ABCDE", key, game });
+  for (const p of [ana, bo]) assert.equal((await sit(p, "1", "ur")).status, 204);
   assert.equal((await post("/results", result)).status, 204);
   assert.equal((await post("/results", result)).status, 409);   // once per game
   const board = await json("/ratings?game=ur");
@@ -72,6 +75,7 @@ test("players, results, ratings and a tournament on the server", { skip: !WebSoc
   mix = await json(`/tournaments/${mix.code}`, { ...auth(ana), do: "start" });
   const mm = mix.matches[0], other = mm.game === "hive" ? "pool" : "hive", mhost = mm.players[0] === ana.id ? ana : bo;
   assert.ok(["hive", "pool"].includes(mm.game));
+  for (const p of [ana, bo]) for (const [key, game] of [["2", other], ["3", mm.game]]) await sit(p, key, game);
   const mixed = { id, token, ...auth(mhost), seats: [ana.id, bo.id], winners: [0], match: { t: mix.code, m: mm.id } };
   assert.equal((await post("/results", { ...mixed, key: "2", game: other })).status, 204);
   assert.equal((await json(`/tournaments/${mix.code}`)).matches[0].winner, null);
@@ -226,10 +230,13 @@ attacked("junk on the sockets doesn't end the server", async t => {
   assert.equal(host.readyState, WebSocket.OPEN);
   assert.equal((await ask("/lobbies", { id: "phost", token: "t", room: null })).status, 204);
   const ana = await (await ask("/players", { name: "Ana" })).json(), bo = await (await ask("/players", { name: "Bo" })).json();
-  const result = { id: "phost", token: "t", pid: ana.id, secret: ana.secret, game: "ur", winners: [0] };
+  await open("peerjs?key=peerjs&id=gamehub-v1-abcde&token=t");
+  const result = { id: "gamehub-v1-abcde", token: "t", pid: ana.id, secret: ana.secret, game: "ur", winners: [0] };
   // In a result, names every object has are empty seats, and no tournament's match.
-  for (const [i, name] of NAMES.entries())
-    assert.equal((await ask("/results", { ...result, key: "n" + i, seats: [ana.id, name, bo.id], match: { t: name, m: "1" } })).status, 204, name);
+  for (const [i, name] of NAMES.entries()) {
+    assert.equal((await ask("/seats", { pid: bo.id, secret: bo.secret, room: "ABCDE", key: String(i), game: "ur" })).status, 204);
+    assert.equal((await ask("/results", { ...result, key: String(i), seats: [ana.id, name, bo.id], match: { t: name, m: "1" } })).status, 204, name);
+  }
   assert.deepEqual((await (await ask("/ratings?game=ur")).json()).map(p => [p.name, p.n]), [["Ana", 4], ["Bo", 4]]);
 });
 
@@ -273,4 +280,45 @@ attacked("reports are limited per network too", async t => {
   await new Promise(r => setTimeout(r, 100));
   assert.equal(log.text.match(/^report /gm).length, 21);
   assert.ok(log.text.includes("next door"));
+});
+
+attacked("a result counts only for players whose own device said they were in that game", async t => {
+  const { port, ask, alive } = await running(t);
+  const host = async code => {
+    const id = "gamehub-v1-" + code.toLowerCase(), ws = new WebSocket(`ws://127.0.0.1:${port}/gh/peerjs?key=peerjs&id=${id}&token=t`);
+    t.after(() => ws.terminate());
+    await new Promise(r => ws.once("message", r));
+    return id;
+  };
+  const [room, elsewhere] = [await host("AAAAA"), await host("BBBBB")];
+  const player = async name => (await ask("/players", { name })).json();
+  const mal = await player("Mal"), bo = await player("Bo"), cy = await player("Cy"), as = p => ({ pid: p.id, secret: p.secret });
+  const say = (p, more) => ask("/seats", { ...as(p), room: "AAAAA", key: "1", game: "ur", ...more });
+  const end = async more => (await ask("/results", { id: room, token: "t", ...as(mal), key: "1", game: "ur", seats: [mal.id, bo.id], winners: [0], ...more })).status;
+  const games = async p => ((await (await ask(`/players/${p.id}`)).json()).history || []).length;
+
+  // Bo never said so: nothing is recorded, for either.
+  assert.equal(await end(), 204);
+  assert.deepEqual([await games(mal), await games(bo)], [0, 0]);
+  // Nobody can say it for Bo, and only a proper request is taken.
+  assert.equal((await ask("/seats", { pid: bo.id, secret: mal.secret, room: "AAAAA", key: "1", game: "ur" })).status, 403);
+  assert.equal((await ask("/seats", { pid: bo.id, room: "AAAAA", key: "1", game: "ur" })).status, 403);
+  for (const more of [{ room: "AAAA" }, { room: ["AAAAA"] }, { room: undefined }, { key: 1 }, { key: "x" }, { key: "1".repeat(21) }, { game: "" }, { game: "U R" }, { game: { a: 1 } }])
+    assert.equal((await say(bo, more)).status, 400, JSON.stringify(more));
+  // Saying it of one game says nothing of another room, another game or a later one.
+  assert.equal((await say(bo)).status, 204);
+  assert.deepEqual([await end({ id: elsewhere }), await end({ key: "2" }), await end({ game: "hive" }), await end({ key: ["1"] }), await end({ key: null })], [204, 204, 204, 204, 204]);
+  assert.equal(await games(bo), 0);
+  // The game itself counts, once, and leaves out whoever didn't say.
+  assert.equal(await end({ seats: [mal.id, cy.id, bo.id] }), 204);
+  assert.deepEqual([await games(mal), await games(bo), await games(cy)], [1, 1, 0]);
+  assert.equal(await end(), 409);
+  assert.equal(await games(bo), 1);
+  // Only the latest few games are remembered.
+  for (const key of ["11", "12", "13", "14", "15"]) assert.equal((await say(bo, { key })).status, 204);
+  await end({ key: "11" });
+  assert.equal(await games(bo), 1);
+  await end({ key: "15" });
+  assert.equal(await games(bo), 2);
+  assert.ok(await alive());
 });

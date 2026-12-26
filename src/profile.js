@@ -100,3 +100,22 @@ export function reportResult(room, res) {
   api("/results", { id: p.id, token, ...a, key: String(room.startedAt), game: room.gameId, seats: room.seats.map(s => s.pid || null),
     winners: res.winners, ...(room.match && { match: room.match }) }).catch(() => {});
 }
+// Each player's own device tells the server which game they are sitting in, since a result counts only for
+// those who said so (the host too, who may hand the room on before the end). Called on every change of the
+// room: it speaks once a game, again now and then (the server keeps it in memory only), and after a while if
+// it couldn't. mine: the seats on this device.
+const SAY_AGAIN = 10 * 60e3, TRY_AGAIN = 15e3;
+let said = { game: "", next: 0 };
+export async function saySeated(room, mine, now = Date.now()) {
+  const a = auth();
+  if (!a || !room || room.phase !== "game" || !room.startedAt) return;
+  if (!mine.some(i => room.seats[i] && room.seats[i].pid === a.pid) || room.seats.filter(s => s.pid).length < 2) return;
+  const game = `${room.code} ${room.startedAt} ${a.pid}`;
+  if (said.game === game && now < said.next) return;
+  const mark = said = { game, next: now + TRY_AGAIN };
+  try { await api("/seats", { ...a, room: room.code, game: room.gameId, key: String(room.startedAt) }); }
+  catch (e) {   // refused, or an older server: asking again won't help. Otherwise, in a while, even if the room is quiet
+    if (!(e.status >= 400 && e.status < 429)) { setTimeout(() => saySeated(state.room, state.mine), TRY_AGAIN + 50); return; }
+  }
+  mark.next = now + SAY_AGAIN;
+}

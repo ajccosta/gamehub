@@ -23,6 +23,7 @@
 //                                                account: whether it's signed in with one (never which)
 //   GET  BASE/ratings?game=                   -> [{id, name, r, n}], best first; game=all for the overall one
 //   POST BASE/results   {id, token, pid, secret, key, game, seats: [pid], winners: [seat], match?: {t, m}}
+//   POST BASE/seats     {pid, secret, room, game, key}  a player's own device: they sit in that room's game
 //   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
 //   POST BASE/tournaments {pid, secret, name, game, games?, format}    creates one -> the tournament
 //   POST BASE/feedback  {kind, text, lang, game?, name?}  keeps a note; nothing gives them back
@@ -31,7 +32,8 @@
 //
 // A player's secret (only its hash is kept) is what lets a browser act as that player. A result comes
 // from a room's host, connected here right now, who must be one of the players in it; the server
-// can't see the game, so it takes the host's word for who won.
+// can't see the game, so it takes the host's word for who won. Who played is each player's own word: a
+// seat counts only if its player's device said, during the game, that they were in it (see "Seats").
 //
 // Only the peer that holds a room's id, connected here right now with its own PeerJS token, can list
 // it, and a listing lasts exactly as long as that peer stays connected. Browsers slow the timers of
@@ -58,6 +60,8 @@ const MAX_ROOMS = 1000;
 // arriving at once must fit.
 const REPORTS = [{ per: 60e3, each: 20, all: 600 }];
 const SIGNUPS = [{ per: 60e3, each: 40, all: 200 }, { per: 864e5, each: 500, all: 3000 }];
+const SEATS = [{ per: 60e3, each: 300, all: 6000 }];
+const RESULTS = [{ per: 60e3, each: 120, all: 3000 }];
 const MAX_PLAYERS = 50000;              // the file is rewritten whole, so it can't grow for ever
 const DATA = process.env.DATA || `${__dirname}/data.json`;
 const MAX_TOURNAMENTS = 500, MAX_RESULTS = 5000;
@@ -86,7 +90,7 @@ function tidy(room, id) {
 function prune(now = Date.now()) { for (const [id, r] of rooms) if (now - r.at > TTL || !peers.has(id)) rooms.delete(id); }
 
 // Plain-text bodies too, so a browser can post without a CORS preflight (and with sendBeacon).
-app.use(["lobbies", "report", "players", "ratings", "results", "tournaments"].map(r => `${BASE}/${r}`), (req, res, next) => {
+app.use(["lobbies", "report", "players", "ratings", "results", "seats", "tournaments"].map(r => `${BASE}/${r}`), (req, res, next) => {
   res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Cache-Control": "no-store" });
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
@@ -262,10 +266,40 @@ app.get(`${BASE}/players/:id`, (req, res) => {
 });
 app.get(`${BASE}/ratings`, ready, (req, res) => res.json(league.leaderboard(db.players, text(req.query.game, 24))));
 
+// Seats: which games each player's own device says they are in, in memory only. A game is its room (the
+// host's peer), its key (when it started) and what it is; the word is good for one result. A device says it
+// again now and then, so a restart here loses little.
+const SEATED_FOR = 12 * 3600e3, MAX_SEATED = 4;   // games at once per player; the oldest is dropped
+const seated = new Map();                         // player -> Map(game -> when it was last said)
+const gameKey = (peer, key, game) => JSON.stringify([peer, key, game]);
+const isSeated = (id, game) => { const at = seated.get(id)?.get(game); return at !== undefined && Date.now() - at < SEATED_FOR; };
+setInterval(() => {
+  for (const [id, games] of seated) {
+    for (const [g, at] of games) if (Date.now() - at >= SEATED_FOR) games.delete(g);
+    if (!games.size) seated.delete(id);
+  }
+}, 3600e3).unref();
+const maySit = limiter(SEATS), mayFinish = limiter(RESULTS);
+app.post(`${BASE}/seats`, (req, res) => {
+  const b = req.body || {}, pid = who(b);
+  if (!pid) return res.sendStatus(403);
+  if (typeof b.room !== "string" || !/^[A-Z0-9]{5}$/.test(b.room) || typeof b.key !== "string" || !/^\d{1,20}$/.test(b.key)
+    || typeof b.game !== "string" || !/^[a-z0-9-]{1,24}$/.test(b.game)) return res.sendStatus(400);
+  if (!maySit(req)) return res.sendStatus(429);
+  const games = seated.get(pid) || new Map(), g = gameKey(ID_PREFIX + b.room.toLowerCase(), b.key, b.game);
+  games.delete(g);
+  games.set(g, Date.now());
+  if (games.size > MAX_SEATED) games.delete(games.keys().next().value);
+  seated.set(pid, games);
+  res.sendStatus(204);
+});
+
 app.post(`${BASE}/results`, ready, (req, res) => {
   const b = req.body || {}, host = peers.get(b.id), pid = who(b);
   if (!host || host.getToken() !== b.token || !pid) return res.sendStatus(403);
-  const ids = Array.isArray(b.seats) ? b.seats.slice(0, 12).map(x => typeof x === "string" && own(db.players, x) ? x : null) : [];
+  if (!mayFinish(req)) return res.sendStatus(429);
+  const played = gameKey(b.id, b.key, b.game);
+  const ids = Array.isArray(b.seats) ? b.seats.slice(0, 12).map(x => typeof x === "string" && own(db.players, x) && (x === pid || isSeated(x, played)) ? x : null) : [];
   const winners = Array.isArray(b.winners) ? b.winners.filter(i => Number.isInteger(i) && i >= 0 && i < ids.length) : [];
   const key = text(b.id, 40) + ":" + text(b.key, 20), game = text(b.game, 24);
   if (!game || game === league.ALL) return res.sendStatus(400);
@@ -273,6 +307,7 @@ app.post(`${BASE}/results`, ready, (req, res) => {
   // Only registered players are rated, and each once (a seat played by nobody registered drops out).
   const seats = ids.map((id, i) => ({ id, won: winners.includes(i) })).filter((s, i) => s.id && ids.indexOf(s.id) === i);
   if (seats.length < 2) return res.sendStatus(204);
+  for (const s of seats) seated.get(s.id)?.delete(played);
   const at = Date.now(), wins = seats.flatMap((s, i) => s.won ? [i] : []);
   // A tournament match: whoever of its two players won it, or a draw.
   let m = b.match && typeof b.match === "object" && own(db.tournaments, b.match.t), match = m && m.matches.find(x => x.id === b.match.m);
