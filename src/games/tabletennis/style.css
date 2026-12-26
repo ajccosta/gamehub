@@ -48,7 +48,7 @@
 .tt-corner .tt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tt-corner .tt-row:empty { display: none; }
 .tt-film .tt-live { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.tt-film .tt-live i { width: 14px; height: 14px; border-radius: 50%; background: #e5322d; animation: tt-blink 1.2s infinite; }
+.tt-film .tt-live i, .tt-rec[data-stage="game"] .tt-count::before { width: 14px; height: 14px; border-radius: 50%; background: #e5322d; animation: tt-blink 1.2s infinite; }
 @keyframes tt-blink { 50% { opacity: .25; } }
 
 /* The guided recording, over the paddle's screen; while the match is played, a strip at its top. */
@@ -65,3 +65,17 @@
 .tt-rec[data-stage="play"] .tt-big { font-size: 22px; }
 .tt-rec[data-stage="play"] h3, .tt-rec[data-stage="play"] .tt-help, .tt-rec[data-stage="play"] .tt-count { display: none; }
 .tt-paddle:has(.tt-rec[data-stage="play"]:not([hidden])) > .tt-top { display: none; }
+/* A whole game: one line, and the buttons it doesn't need stay. */
+.tt-rec:is([data-stage="game"], [data-stage="cut"]) { position: static; order: -1; width: 100%; flex: none; flex-flow: row wrap; justify-content: center; gap: 4px 12px; padding: 0; }
+.tt-rec[data-stage="game"] .tt-top { order: 1; }
+.tt-rec[data-stage="game"] .tt-count { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.tt-rec[data-stage="game"] .tt-count::before { content: ""; }
+.tt-rec[data-stage="game"] .tt-big { font-size: 20px; min-width: 3ch; font-variant-numeric: tabular-nums; }
+.tt-rec:is([data-stage="game"], [data-stage="cut"]) :is(h3, .tt-rate), .tt-rec[data-stage="game"] .tt-help, .tt-rec[data-stage="cut"] :is(.tt-big, .tt-count, .tt-top) { display: none; }
+.tt-rec[data-stage="cut"] .tt-help { font-size: 14px; }
+.tt-paddle:has(.tt-rec:is([data-stage="game"], [data-stage="cut"]):not([hidden])) .tt-kind { display: none; }
+.tt-firsts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-firsts[hidden] { display: none; }
+.tt-firsts button { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.tt-firsts button::before { content: ""; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 50%; }
+.tt-firsts button[aria-pressed="true"]::before { border-color: #e5322d; background: #e5322d; }

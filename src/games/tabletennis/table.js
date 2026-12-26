@@ -8,7 +8,7 @@ import { TABLE, BALL, cross, unit } from "./physics.js";
 import { COLORS, PADDLE } from "./art.js";
 import { SOUNDS } from "./sounds.js";
 import { makeFilm } from "./film.js";
-import { makeFiles, heardPhone } from "./files.js";
+import { makeFiles, heardPhone, finished } from "./files.js";
 import { isId } from "./record.js";
 import { camera } from "../pool/eye.js";
 import { Timeline } from "../../shared.js";
@@ -273,7 +273,7 @@ export function makeTable(stage) {
     const corner = el("div", "tt-corner");
     root.append(corner);
     files = makeFiles(corner, () => ctx.redraw());
-    film = makeFilm(corner, () => ctx.now(), () => ctx.redraw());
+    film = makeFilm(corner, () => ctx.now(), () => ctx.redraw(), since => !!G && !!G.done && finished(since));
   }
 
   return {

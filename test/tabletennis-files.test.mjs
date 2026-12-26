@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { files, heardPhone, isRecording, MOST } from "../src/games/tabletennis/files.js";
-import { minute } from "../src/games/tabletennis/record.js";
+import { files, heardPhone, isRecording, finished, MOST } from "../src/games/tabletennis/files.js";
+import { minute, BIG, KINDS } from "../src/games/tabletennis/record.js";
 import { readings } from "../src/games/tabletennis/simulate.js";
 import { zipEntry, zipOf } from "../src/zip.js";
 
@@ -21,6 +21,21 @@ test("the big screen takes a recording only from a phone that said it records", 
     assert.equal(files.takes(1, about, 1000), false, "another seat");
     for (const a of [null, {}, { ...about, id: "AB23" }, { ...about, id: "../x" }, { ...about, kind: "constructor" }]) assert.equal(files.takes(0, a, 1000), false);
     assert.equal(files.takes(0, about, MOST + 1), false);
+  } finally { delete globalThis.document; }
+});
+
+test("a whole game that came lets a film of it end, once no phone is recording any more", async () => {
+  globalThis.document = { createElement: () => ({}) };
+  try {
+    assert.ok(BIG + 1e6 < MOST, "what a phone stops at is still taken here");
+    const since = performance.now() - 1, about = { kind: "whole", id: "K7QM" }, d = { ...minute([["a", 1, 0, 0, 0]], [1, 0, 0], {}), id: "K7QM" };
+    heardPhone(0, "K7QM", 1);
+    assert.equal(await files.took(0, about, new Blob([JSON.stringify(d)])), true);
+    assert.equal(finished(since), false, "it still says it has something");
+    heardPhone(0, "K7QM", 0);
+    assert.equal(finished(since), true);
+    assert.equal(finished(performance.now() + 1), false, "of a film begun later");
+    assert.equal(new Set(Object.values(KINDS).map(k => k.file)).size, Object.keys(KINDS).length);
   } finally { delete globalThis.document; }
 });
 

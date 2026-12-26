@@ -150,8 +150,27 @@ lists them all). It is enough for `tools/swings.mjs` to work the hand out again 
 table) and describes the file.
 
 The film has a strip under the picture with the phone's letters and the time by the match's clock, in ms. A reading at `t` in
-the phone's file is where the strip says `t - clock.page + clock.host`. It stops by itself at 60 MB, as WhatsApp's
-limit for a video is 64. Nothing is sent anywhere until you share it.
+the phone's file is where the strip says `t - clock.page + clock.host`. A file of it ends at 60 MB, as WhatsApp's
+limit for a video is 64, and the film goes on in the next (they overlap for a moment). After four, about forty minutes, it stops by itself and says so. Nothing is sent anywhere until you share it.
+
+### A whole game
+
+To record a match as it is played, without the moves:
+
+1. While the phone is being faced to the big screen, tap **Record the whole game**: it starts with the match. Or tap it any
+   time later, above the paddle; it records from then on. With two phones each records its own.
+2. **Start filming** on the big screen first, if you want the film too.
+3. Play. The phone shows a red dot and the time. It stops when the match ends, or with **Stop recording**, tapped twice.
+4. Wait until the phone says **The big screen has it**. The film stops by itself then, if the match is over. **Download everything (.zip)** has both;
+   the recording is `table-tennis-game-K7QM-….json`.
+
+It is about 0.6 MB a minute. It stops at 40 minutes or 28 MB, whichever is first; the phone says so, the match goes on, and what
+was recorded is sent at its end. The phone keeps a copy as it goes, in the browser's own storage, until the big screen has it,
+it was shared or you throw it away. So if the page is loaded again only the last few seconds are lost: the first part is sent
+(the match waits for that), and within two minutes of it the rest of the match is recorded as a second file.
+
+`tools/swings.mjs` tells such a file point by point: the score, who won it and why, hits and misses, how long the camera had no
+place, how often the room jumped, how far and how fast the hand went.
 
 If only one moment went wrong, **Share the last minute** keeps the readings, the count, the settings, the camera's part and what
 happened in the game (throws felt or asked for, swings sent, catches, hits): `minute` in `record.js` lists it.

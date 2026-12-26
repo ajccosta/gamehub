@@ -11,7 +11,8 @@ import { scope } from "../../i18n.js";
 
 const { t, msg, tr } = scope("tabletennis");
 const WIDE = 640, STRIP = 32, FPS = 30, BITS = 800000;
-export const MOST = 60e6;        // bytes: WhatsApp takes videos up to 64 MB
+export const MOST = 60e6;        // bytes, one file: WhatsApp takes videos up to 64 MB. A longer film goes on in another
+export const FILES = 4;          // so many, some forty minutes: a film nobody stops
 const LEFT_MS = 10000;           // how long it goes on without a table on the screen
 
 // What browsers can film as, best first: mp4 opens everywhere.
@@ -27,6 +28,7 @@ const PROBLEMS = {
   NotAllowedError: REFUSED, SecurityError: REFUSED, NotFoundError: NONE, OverconstrainedError: NONE,
   NotReadableError: msg("Another app is using the camera. Close it and try again."),
 };
+const FULL = msg("The film stopped by itself: it had become as long as it can be. All of it is kept.");
 const OTHER = msg("The camera didn't start.");
 
 // The size of the film for a camera's picture: even numbers, which the encoders need.
@@ -67,8 +69,8 @@ async function begin() {
 function roll(video, canvas, stream) {
   const { w, h } = sizeOf(video.videoWidth, video.videoHeight), pen = canvas.getContext("2d");
   canvas.width = w; canvas.height = h + STRIP;
-  let over = false, bytes = 0;
-  const parts = [], frames = video.requestVideoFrameCallback ? f => video.requestVideoFrameCallback(f) : f => requestAnimationFrame(f);
+  let over = false, rec = null, going = 0, full = false;
+  const files = [], frames = video.requestVideoFrameCallback ? f => video.requestVideoFrameCallback(f) : f => requestAnimationFrame(f);
   const paint = (_, info) => {
     if (over) return;
     pen.drawImage(video, 0, 0, w, h);
@@ -80,23 +82,39 @@ function roll(video, canvas, stream) {
   };
   paint();
   const [kind, type] = kindFor(k => MediaRecorder.isTypeSupported(k));
-  const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: type, videoBitsPerSecond: BITS });
+  const picture = canvas.captureStream(FPS);
   const end = () => {
     if (over) return;
     over = true;
     for (const k of stream.getTracks()) k.stop();
     if (rec.state !== "inactive") rec.stop();
   };
-  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); if ((bytes += e.data.size) > MOST) end(); };
-  rec.onerror = end;
-  rec.onstop = () => {
-    end();
-    if (bytes) { addFile(new Blob(parts, { type: type.split(";")[0] }), "table-tennis-film", phones(), kind); set({ ...OFF }); }
-    else set({ ...OFF, stage: "ask", problem: OTHER });
-  };
+  // One file of the film. The next begins before this one stops, so that nothing is missed in between.
+  function file() {
+    const mine = rec = new MediaRecorder(picture, { mimeType: type, videoBitsPerSecond: BITS }), at = files.push(null) - 1, parts = [];
+    let bytes = 0, next = false;
+    going++;
+    mine.ondataavailable = e => {
+      if (e.data.size) parts.push(e.data);
+      if ((bytes += e.data.size) < MOST || next || over) return;
+      next = true;
+      if (files.length < FILES) { file(); mine.stop(); } else { full = true; end(); }
+    };
+    mine.onerror = end;
+    mine.onstop = () => {
+      if (!next) end();
+      if (bytes) files[at] = new Blob(parts, { type: type.split(";")[0] });
+      if (--going) return;
+      // Handed over together: packing one in the middle of a match would be felt.
+      const all = files.filter(Boolean);
+      for (const f of all) addFile(f, "table-tennis-film", phones(), kind);
+      set(all.length && !full ? { ...OFF } : { ...OFF, stage: "ask", problem: full ? FULL : OTHER });
+    };
+    mine.start(1000);
+  }
   // The camera unplugged, or taken away in the browser's own controls.
   stream.getVideoTracks()[0].addEventListener("ended", end);
-  rec.start(1000);
+  file();
   set({ stage: "on", stop: end, canvas, since: performance.now() });
 }
 
@@ -115,7 +133,8 @@ const STAGES = {
 };
 
 // Its part of the corner of a table's screen. now(): the host's clock. told(): `busy` may have changed.
-export function makeFilm(corner, now, told) {
+// ended(since): what it was begun for is over, so it can stop by itself.
+export function makeFilm(corner, now, told, ended = () => false) {
   const root = el("div", "tt-film");
   let time = null, ticking = 0;
   clearTimeout(left);
@@ -131,7 +150,7 @@ export function makeFilm(corner, now, told) {
     row.append(...buttons.map(([text, act, main]) => { const b = el("button", main ? "small" : "ghost small", text); b.addEventListener("click", act); return b; }));
     root.replaceChildren(...[sign, film.canvas, ...lines.filter(Boolean).map(x => el("p", "", x)), row].filter(Boolean));
   }
-  if (canFilm()) { changed = () => { draw(); told(); }; draw(); corner.append(root); ticking = setInterval(tick, 500); }
+  if (canFilm()) { changed = () => { draw(); told(); }; draw(); corner.append(root); ticking = setInterval(() => { tick(); if (film.stage === "on" && ended(film.since)) film.stop(); }, 500); }
   return {
     heard(seat, id) { ids[seat] = id; },
     busy: () => film.stage === "on" || film.stage === "asking",

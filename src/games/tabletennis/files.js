@@ -5,20 +5,17 @@
 // A phone is believed as little as any other device: only a player's, only while it said it records (`k` in its
 // live data), only so much, and only if what came is a recording. The names are made here.
 import { named } from "./recorder.js";
-import { isId } from "./record.js";
+import { isId, KINDS } from "./record.js";
 import { zipEntry, zipOf } from "../../zip.js";
 import { fileName, offerFile, saves } from "../../save.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
 const { t } = scope("tabletennis");
-export const MOST = 30e6;               // bytes, one recording: ten times a long one
+export const MOST = 30e6;               // bytes, one recording; a phone stops at a little less (record.js BIG)
 const ALL = 300e6, MANY = 40;           // everything here together
 const STALLED = 15000;                  // ms: one that stopped coming isn't waited for
 const QUIET = 5000;                     // ms without a word from a phone: it isn't recording as far as we know
-
-// What a phone may send, and what the file is called here.
-const KINDS = { guided: "table-tennis", minute: "table-tennis-minute" };
 
 // Kept here so that it outlives the table it came to.
 let list = [], zip = null, making = 0, failed = false, safe = true, sure = false, changed = () => {};
@@ -43,11 +40,12 @@ async function pack() {
   }
   changed();
 }
-export function addFile(blob, what, ids, kind) {
+// of: the kind of recording it is.
+export function addFile(blob, what, ids, kind, of = "") {
   const title = named(what, ids);
   let name = fileName(title, kind);
   for (let n = 2; list.some(f => f.name === name); n++) name = fileName(`${title}-${n}`, kind);
-  list = [...list, { name, blob, ids, film: kind !== "json" }];
+  list = [...list, { name, blob, ids, film: kind !== "json", of, at: performance.now() }];
   safe = sure = false;
   pack();
   changed();
@@ -72,12 +70,14 @@ export const files = {
     let ok = false;
     try { ok = isRecording(JSON.parse(await blob.text()), about.id); } catch { /* not one */ }
     coming.delete(seat);
-    if (ok) addFile(blob, KINDS[about.kind], [about.id], "json"); else changed();
+    if (ok) addFile(blob, KINDS[about.kind].file, [about.id], "json", about.kind); else changed();
     return ok;
   },
 };
 // The phone in `seat` spoke: its letters, and whether it has a recording going or to send.
 export function heardPhone(seat, id, on) { phones[seat] = isId(id) ? { id, on: !!on, when: performance.now() } : null; }
+// A whole game was recorded since then, and all of it is here: a film of it can end too.
+export const finished = since => list.some(f => f.of === "whole" && f.at > since) && !recording() && !arriving().length;
 
 // Its part of the corner of a table's screen. told(): `busy` may have changed.
 export function makeFiles(corner, told) {
