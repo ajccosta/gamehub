@@ -2,7 +2,7 @@
 // the calls, league.js the rules). Matches are ordinary rooms: a match's first player opens one and
 // tells the server its code, the other joins it, and the host reports how it ended like any game.
 // Everything here stays hidden while the server has no tournaments (an older one).
-import { FORMATS, matchOf, standings, champion, gamesOf, mixed, matchGame, ALL } from "./league.js";
+import { FORMATS, matchOf, standings, champion, gamesOf, mixed, matchGame, ALL, isGone } from "./league.js";
 import { api, auth, myPid, signIn } from "./profile.js";
 import { createGame } from "./host.js";
 import { joinGame } from "./client.js";
@@ -128,7 +128,7 @@ function roundName(t, r) {
 }
 
 function renderTournament() {
-  const t = shown, me = myPid(), game = gameById(t.game), name = id => shownName((t.players.find(p => p.id === id) || {}).name) || "—";
+  const t = shown, me = myPid(), game = gameById(t.game), name = id => isGone(id) ? tx("Deleted player") : shownName((t.players.find(p => p.id === id) || {}).name) || "—";
   const mine = t.players.some(p => p.id === me), owner = t.owner === me;
   $("t-title").textContent = cupName(t.name);
   const out = [el("p", "note", [mixed(t) ? tx("{n} games, a random one each round", { n: gamesOf(t).length }) : game.name, tr(FORMATS[t.format].name), tx("code {code}", { code: t.code })].join(" · "))];

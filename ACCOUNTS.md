@@ -1,7 +1,7 @@
-# Accounts and friends: the plan
+# Accounts and friends
 
-Status: decided. People sign in with Google only, and the data lives on the VM the hub already uses.
-The comparisons below are kept to show why.
+Status: built. People sign in with Google only, and the data lives on the VM the hub already uses.
+The comparisons below are kept to show why. Copying the data off the VM is not set up yet.
 
 ## What exists today
 
@@ -153,7 +153,7 @@ Players also get a "Download my data" button: one JSON file with everything the 
   account and progress is merged. Ratings are never merged, since that could be used to cheat.
 - The last 5 recordings stay on the device.
 
-## How it would be built
+## How it is built
 
 One table each, so a new case is one entry: `SYNCED` (what follows the account and how two copies are merged),
 `FRIEND_ACTIONS` (add, accept, decline, remove, block, unblock), `STATUSES` and `PICTURES`.

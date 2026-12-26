@@ -89,7 +89,7 @@ function gameRow(g) {
   vs.append(t("vs") + " ");
   g.vs.forEach((o, i) => {
     if (i) vs.append(", ");
-    if (!o.id) return vs.append(who(o.name));
+    if (!o.id) return vs.append(o.name ? who(o.name) : t("Deleted player"));
     const b = el("button", "link", who(o.name));
     b.type = "button";
     b.onclick = () => openPlayer(o.id, o.name);

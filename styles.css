@@ -261,8 +261,8 @@ button.link:hover { filter: none; color: var(--accent); }
 .chat-form { display: flex; gap: 8px; flex: none; }
 .chat-form input { flex: 1; min-width: 0; padding: 8px 12px; }
 .badge:not(:empty) { background: var(--danger); color: #fff; border-radius: 999px; padding: 2px 6px; font: 700 11px/1.2 var(--body); }
-#chat-btn { position: relative; }
-#chat-btn .badge { position: absolute; top: -6px; right: -6px; }
+#chat-btn, #friends-btn { position: relative; }
+:is(#chat-btn, #friends-btn) .badge { position: absolute; top: -6px; right: -6px; }
 .toast { position: fixed; z-index: 6; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); right: max(8px, env(safe-area-inset-right, 0px));
   max-width: min(calc(340px * var(--ui, 1)), calc(100vw - 16px)); background: var(--panel); border: 2px solid var(--line); border-radius: 14px;
   padding: 8px 12px; box-shadow: 0 6px 24px rgb(0 0 0 / .2); cursor: pointer; overflow-wrap: anywhere; animation: toast-in .2s ease-out; }
@@ -278,7 +278,27 @@ button.link:hover { filter: none; color: var(--accent); }
 #account-btn:not(.icon) { padding-inline: 12px; }
 #account-btn:not(.icon) svg { display: none; }
 /* Not during a game: the strip stays small, and signing in may take the page away to the provider. */
-body.in-game #account-btn { display: none; }
+body.in-game :is(#account-btn, #friends-btn) { display: none; }
+/* People (pictures.js, friends.js): a face, a name, how they are and what you can do about them. */
+.face { width: 36px; height: 36px; flex: none; display: block; }
+.fr-part { display: flex; flex-direction: column; gap: 8px; }
+.fr-part:empty { display: none; }
+.fr-part h3 { margin: 6px 0 0; font-size: 15px; }
+.person { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--bg); }
+.person.off .face { opacity: .55; }
+.person .or-what { flex: 1 1 90px; }
+.person .or-info.on::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #2f9e5b; }
+.person-do { display: flex; flex-wrap: wrap; gap: 6px; }
+.person-more { flex: 1 1 100%; }
+.fr-code { font: 700 20px/1.2 var(--body); letter-spacing: .08em; user-select: all; }
+.fr-hint { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--cell); }
+.pick-face { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-face button { padding: 3px; border-width: 2px; line-height: 0; }
+.pick-face button.on { border-color: var(--accent); }
+.pick-face .dot { width: 24px; height: 24px; border-radius: 50%; display: block; }
+.totals { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.totals li { display: flex; align-items: center; gap: 8px; }
+.totals li span:nth-child(2) { flex: 1; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .slider { display: flex; align-items: center; gap: 12px; }
 .slider input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--accent); }

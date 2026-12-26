@@ -6,10 +6,12 @@ import { createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHo
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
-import { renderHome, pickHome, homeError, renderClocks, confirmTap, askHostLeave, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
+import { renderHome, pickHome, homeError, onRoom, renderClocks, confirmTap, askHostLeave, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer, answerSignIn } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
+import { countGame } from "./account-sync.js";
+import { openFriendLink, checkIn } from "./friends.js";
 import "./tournaments.js";
 import "./feedback.js";
 import { onSheet, openSheet, closeSheet, sheetOpen } from "./sheets.js";
@@ -58,7 +60,8 @@ renderHome();
 await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 // This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
 // or the account's player when coming back from signing in (src/account-box.js).
-if (!(await finishAccount())) signIn(myName()).then(renderAccount);
+if (!(await finishAccount())) signIn(myName()).then(() => { renderAccount(); checkIn(); });
+openFriendLink();
 onSignInAnswer(finishAccount);
 if (!resumeHost()) resumeClient();
 // Whoever a friend's link brought goes straight into the game once it's open here, unless they are in a room
@@ -78,7 +81,8 @@ async function openShared() {
   const data = await decodeGame(code);
   if (data) openReview(data); else homeError(msg("That game link is damaged or from a newer version."));
 }
-addEventListener("hashchange", () => { openInvite(); answerInvitation(); openShared(); });
+onRoom(countGame);
+addEventListener("hashchange", () => { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); });
 openShared();
 if (!state.role) watchRooms();
 
@@ -186,6 +190,6 @@ startApp({
     [shown("lobby"), leaving("leave-lobby")],
   ],
   signIn(got) { answerSignIn(got); finishAccount(); },
-  open(hash) { if (location.hash.slice(1) === hash) { openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
+  open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);

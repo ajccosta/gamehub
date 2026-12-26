@@ -76,7 +76,10 @@ export function receive(room, mine, now) {
   // Only what this device may see: a recording can be passed on.
   recordRoom({ ...room, game: seenGame(room, mine) }, mine, hostNow());
   render();
+  for (const fn of onRoomChange) fn(room, mine);
 }
+const onRoomChange = [];
+export const onRoom = fn => onRoomChange.push(fn);   // called with (room, the seats on this device) on every change
 // Another device's live data for the game on screen (see ctx.live), sent at `when` by the host's clock.
 const inbox = new LiveInbox();
 export function liveIn(seat, data, when) {

@@ -23,6 +23,10 @@
       </button>
       <button class="ghost small icon" id="call-btn" type="button" hidden></button>
       <button class="ghost small icon" id="mic-btn" type="button" aria-pressed="false" hidden></button>
+      <button class="ghost small icon" id="friends-btn" type="button" data-sheet="friends" aria-controls="friends" aria-expanded="false" aria-label="Friends" title="Friends" hidden data-t="attrs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>
+        <span class="badge" id="friends-count"></span>
+      </button>
       <button class="ghost small" id="account-btn" type="button" data-sheet="account" aria-controls="account" aria-expanded="false" hidden></button>
       <button class="ghost small icon" id="language-btn" type="button" data-sheet="language" aria-controls="language" aria-expanded="false" aria-label="Language" title="Language" data-t="attrs"></button>
       <button class="ghost small icon" id="prefs-btn" type="button" data-sheet="prefs" aria-controls="prefs" aria-expanded="false" aria-label="Settings" title="Settings" data-t="attrs">
@@ -69,6 +73,10 @@
       <button id="join" class="ghost" data-t>Join</button>
     </div>
     <p class="error" id="home-error" hidden></p>
+    <div class="field" id="friends-now" hidden>
+      <label data-t>Friends online</label>
+      <ul class="open-rooms" id="friends-online"></ul>
+    </div>
     <div class="field" id="open-rooms-box">
       <label data-t>Open rooms</label>
       <ul class="open-rooms" id="open-rooms"></ul>
@@ -289,6 +297,22 @@
     <div class="pref" id="account-box"></div>
   </div>
 </section>
+<section class="sheet" id="friends" role="dialog" aria-label="Friends" hidden data-t="attrs">
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 data-t>Friends</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
+    <div class="fr-part" id="friends-list"></div>
+    <form class="pref" id="friend-form">
+      <label for="friend-code" data-t>Add a friend</label>
+      <div class="row">
+        <input id="friend-code" maxlength="200" placeholder="Friend code" autocomplete="off" autocapitalize="characters" spellcheck="false" data-t="attrs">
+        <button class="ghost" data-t>Find</button>
+      </div>
+    </form>
+    <div class="fr-part" id="friend-found"></div>
+    <p class="note" id="friends-note" role="status" hidden></p>
+    <div class="fr-part" id="friends-mine"></div>
+  </div>
+</section>
 <section class="sheet" id="language" role="dialog" aria-label="Language" hidden data-t="attrs">
   <div class="sheet-in" id="language-box"></div>
 </section>
@@ -296,7 +320,7 @@
   <div class="sheet-in">
     <div class="sheet-head"><h2 data-t>Settings</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <div class="prefs-list" id="prefs-list"></div>
-    <p class="note" data-t>Saved on this device.</p>
+    <p class="note" id="prefs-note"></p>
     <button class="ghost small" type="button" data-sheet="feedback" aria-controls="feedback" aria-expanded="false" data-t>Send feedback</button>
   </div>
 </section>

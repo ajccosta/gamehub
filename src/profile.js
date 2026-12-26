@@ -19,7 +19,7 @@ export async function api(route, body) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
   try {
     const r = await fetch(serverURL(route), body ? { method: "POST", body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal, cache: "no-store" });
-    if (!r.ok) throw Object.assign(new Error(`server said ${r.status}`), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(`server said ${r.status}`), { status: r.status, why: ((await r.json().catch(() => null)) || {}).why });
     return r.status === 204 ? null : r.json();
   } finally { clearTimeout(t); }
 }
@@ -27,7 +27,13 @@ export async function api(route, body) {
 export async function loadPlayer() { me = await idbGet(KEY, null); }
 // Registers this browser's player the first time, and tells the server its name when it changes.
 // A test page keeps a player it already has but doesn't register a new one (net.js, mayRegister).
-export async function signIn(name) {
+// Asking again while the first time is still on its way waits for that one, so nobody gets two players.
+let starting = null;
+export function signIn(name) {
+  if (me) return register(name);
+  return starting ||= register(name).finally(() => { starting = null; });
+}
+async function register(name) {
   if (!me && !mayRegister()) {
     console.info("Test page: not registering a player on the live server. Add ?players=live to the address to do it.");
     return null;

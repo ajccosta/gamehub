@@ -14,6 +14,7 @@ import { sync as syncVoice, setVolumes } from "./voice.js";
 import { RANGE as VOLUME } from "./voice-volume.js";
 import { setSoundVolume } from "./sound.js";
 import { closeSheet } from "./sheets.js";
+import { signedInWith } from "./profile.js";
 import { setRecording } from "./recording/recorder.js";
 import { t, tr, language, LANGUAGES, flagSvg, setLanguage, onLanguage } from "./i18n.js";
 
@@ -43,6 +44,8 @@ export const PREFS = [
 
 const KEY = "gh-prefs";
 const saved = (() => { try { return JSON.parse(store.get(KEY)) || {}; } catch { return {}; } })();
+const changed = [];
+export const onPref = fn => changed.push(fn);   // called with the key of each preference set
 const byKey = k => PREFS.find(p => p.key === k);
 
 export function pref(key) {
@@ -59,6 +62,7 @@ export function setPref(key, v) {
   else { saved[key] = v; store.set(KEY, JSON.stringify(saved)); }
   if (p.apply) p.apply(v);
   renderPrefs();
+  for (const fn of changed) fn(key);
 }
 export const applyPrefs = () => Promise.all(PREFS.filter(p => p.apply).map(p => p.apply(pref(p.key)))).then(renderPrefs);
 onLanguage(renderPrefs);
@@ -66,6 +70,7 @@ onLanguage(renderPrefs);
 export function renderPrefs() {
   $("language-btn").innerHTML = flagSvg(language());
   for (const p of PREFS) if (p.box) $(p.box).replaceChildren(prefControl(p.key));
+  $("prefs-note").textContent = signedInWith() ? t("Your language, colours, game sounds and voice calls follow your account. The rest is saved on this device.") : t("Saved on this device.");
   $("prefs-list").replaceChildren(...PREFS.filter(p => p.label && !p.box).map(p => {
     const box = el("div", "pref");
     box.append(el("label", null, t(p.label)), prefControl(p.key));
