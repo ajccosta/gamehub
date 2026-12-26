@@ -18,7 +18,7 @@ const { t: tx, tr } = scope("minigolf");
 const PULL = 0.006;   // putt speed per course unit pulled back
 const MSG_MS = 1600;
 
-let root, B, courseEl, cupEl, barEls, ballEls, ringEl, shot, hudEl, msgEl, ctx, G, raf = 0;
+let root, B, courseEl, cupEl, barEls, ballEls, ringEl, shot, hudEl, hudKey, msgEl, ctx, G, raf = 0;
 let seen, shown, anim, msg;
 const sound = noisy(SOUNDS);
 
@@ -35,7 +35,7 @@ export const view = {
       fire: (seat, vx, vy) => ctx.act({ t: "putt", vx, vy }, seat),
       grab: 12, pull: PULL, max: MAX_PUTT, dead: 1.5, color: COLORS.aim,
     });
-    hudEl = el("div", "mg-hud ui-scale");
+    hudEl = el("div", "mg-hud ui-scale"); hudKey = null;
     msgEl = el("div", "mg-msg");
     root.append(B.svg, hudEl, msgEl);
     stage.append(root);
@@ -114,6 +114,26 @@ function frame() {
   raf = requestAnimationFrame(frame);
 }
 
+// The hole, and the computers' strokes (the player strip only lists people). Drawn every frame, so
+// it's rebuilt only when what it says has changed. Names go in as text.
+function drawHud(g) {
+  const cpus = g.players.map((p, i) => ({ color: p.color, text: `${who(p.name)}: ${total(g, i)}`, on: p.cpu && !p.out })).filter(c => c.on);
+  const lines = g.done ? [] : [tx("Hole {n}", { n: g.hole + 1 }), `/${g.holes.length}`,
+    tx("{hole} · par {par}", { hole: tr(HOLES[holeOf(g)].name), par: HOLES[holeOf(g)].par })];
+  const key = JSON.stringify([lines, cpus]);
+  if (hudKey === key) return;
+  hudKey = key;
+  if (g.done) return hudEl.replaceChildren();
+  const holeLine = el("b", "", lines[0]);
+  holeLine.append(el("small", "", lines[1]));
+  hudEl.replaceChildren(holeLine, el("span", "", lines[2]), ...cpus.map(c => {
+    const row = el("i"), dot = el("em");
+    dot.style.background = c.color;
+    row.append(dot, c.text);
+    return row;
+  }));
+}
+
 function draw(at, now) {
   const g = G, h = at ? anim.from.h : holeOf(g) ?? anim?.from.h;
   if (h === undefined) return;
@@ -131,10 +151,7 @@ function draw(at, now) {
   if (on >= 0 && !at) { B.layer.append(ballEls[on]); put(ringEl, g.balls[on].x, g.balls[on].y); }
   ringEl.classList.toggle("on", mySeat() >= 0);
   shot.draw();
-  // The hole, and the computers' strokes (the player strip only lists people).
-  const cpus = g.players.map((p, i) => p.cpu && !p.out ? `<i><em style="background:${p.color}"></em>${who(p.name)}: ${total(g, i)}</i>` : "").join("");
-  const hud = g.done ? "" : `<b>${tx("Hole {n}", { n: g.hole + 1 })}<small>/${g.holes.length}</small></b><span>${tx("{hole} · par {par}", { hole: tr(HOLES[holeOf(g)].name), par: HOLES[holeOf(g)].par })}</span>${cpus}`;
-  if (hudEl.innerHTML !== hud) hudEl.innerHTML = hud;
+  drawHud(g);
   const text = at ? "" : msg && msg.text && now - msg.at < MSG_MS ? msg.text : "";
   if (msgEl.textContent !== text) msgEl.textContent = text;
   root.classList.toggle("mg-thinking", !at && computerTurn(g));
