@@ -18,6 +18,8 @@ import { LiveOutbox } from "./live.js";
 import { openFast, sendFast, tryFast } from "./fast.js";
 import { recordLive, stopRecording } from "./recording/recorder.js";
 import { t, msg as say } from "./i18n.js";
+import { gameById } from "./games/index.js";
+import { tidyMessage } from "./tidy.js";
 
 const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
@@ -89,14 +91,17 @@ function talk(conn) {
   if (conn.open) opened(); else conn.on("open", opened);
   const pong = msg => { if (Number.isFinite(msg.at) && Number.isFinite(msg.now)) state.clock.round(msg.at, msg.now, Date.now()); };
   const live = msg => liveIn(msg.seat, msg.data, msg.at);
-  conn.on("data", msg => {
-    if (conn !== state.hostConn || !msg) return;
+  const heard = msg => tidyMessage(msg, state.room && gameById(state.room.gameId).view);
+  conn.on("data", raw => {
+    const msg = conn === state.hostConn && heard(raw);
+    if (!msg) return;
     state.lastHeard = Date.now();
     if (msg.t === "live") live(msg);
     else if (msg.t === "pong") {
       pong(msg);
       if (msg.fast) openFast(conn, m => {
         if (conn !== state.hostConn) return;
+        heard(m);
         if (m.t === "live") live(m); else if (m.t === "pong") pong(m);
       });
     }

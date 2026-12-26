@@ -68,6 +68,7 @@ export function roomView(game) {
 
   return {
     keep: true,   // a new language mustn't load the game again
+    exact: true,  // what the pages say to each other isn't the hub's to change (tidy.js)
     mount(stage, c) {
       ctx = c; frame = null; tried = false; alone = false; heard = new Map();
       root = el("div", "private-stage");

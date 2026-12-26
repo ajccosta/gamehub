@@ -133,7 +133,7 @@ function panel(g, acts) {
     <div class="pd-who">${pic("pawn", pl.color)}<b>${nameOf(pl)}</b><span title="${esc(tr(ROLES[g.roles[q]].text))}">${tr(ROLES[g.roles[q]].name)}</span><em>${tr(cityName(g.at[q]))}</em></div>
     <div class="pd-cards">${g.hands[q].slice().sort((a, b) => cityColor(a) - cityColor(b) || a - b).map(c => {
       const disc = g.phase === "discard" && q === g.discarder && mineNow(g);
-      return `<${disc ? "button" : "span"} class="pd-card" style="--hue:${HUES[cityColor(c)]}"${disc ? ` data-act='${JSON.stringify({ t: "discard", card: c })}'` : ""}>${esc(tr(cityName(c)))}</${disc ? "button" : "span"}>`;
+      return `<${disc ? "button" : "span"} class="pd-card" style="--hue:${HUES[cityColor(c)]}"${disc ? ` data-act="${esc(JSON.stringify({ t: "discard", card: c }))}"` : ""}>${esc(tr(cityName(c)))}</${disc ? "button" : "span"}>`;
     }).join("") || `<small>${tx("no cards")}</small>`}</div></div>`).join("")}</div>`);
   if (g.log.length) h.push(`<div class="pd-log">${g.log.slice(-4).map(s => `<div>${esc(tr(s))}</div>`).join("")}</div>`);
   if (t >= 0 && !mineNow(g) && !g.done && g.phase === "act") h.push(`<div class="pd-hint">${tx("Tap a city to see its cubes.")}</div>`);
@@ -142,7 +142,7 @@ function panel(g, acts) {
 
 // The action buttons: the ways to the selected city first, then everything done where you stand.
 function buttons(g, acts) {
-  const b = (a, inner, cls = "") => `<button class="pd-btn ${cls}" data-act='${JSON.stringify(a)}'>${inner}</button>`, out = [];
+  const b = (a, inner, cls = "") => `<button class="pd-btn ${cls}" data-act="${esc(JSON.stringify(a))}">${inner}</button>`, out = [];
   if (sel >= 0) {
     out.push(`<div class="pd-pick">${cityLine(g, sel)}</div>`);
     const ways = acts.filter(a => a.to === sel && MOVES.includes(a.t));

@@ -4,6 +4,7 @@
 // thinking again). JSON, deflated, in URL-safe base64.
 import { gameById, GAMES } from "./games/index.js";
 import { reviewable } from "./ai/levels.js";
+import { safeColor, tidy } from "./tidy.js";
 
 const VERSION = 1, MAX = 400_000;   // characters of code we accept back
 
@@ -27,10 +28,10 @@ export async function encodeGame({ gameId, seats, history }, entries) {
 export async function decodeGame(code) {
   try {
     if (!code || code.length > MAX || !/^[A-Za-z0-9_-]+$/.test(code)) return null;
-    const d = JSON.parse(new TextDecoder().decode(await pipe(fromB64(code), new DecompressionStream("deflate-raw"))));
+    const d = tidy(JSON.parse(new TextDecoder().decode(await pipe(fromB64(code), new DecompressionStream("deflate-raw")))));
     if (d.v !== VERSION || !GAMES.some(g => g.id === d.g) || !reviewable(gameById(d.g))) return null;
     if (!Array.isArray(d.s) || !d.h || typeof d.h.start !== "object" || !Array.isArray(d.h.steps)) return null;
-    const seats = d.s.map(s => ({ name: String(s && s.name || "?").slice(0, 16), color: /^[#\w(). %,-]{0,40}$/.test(s && s.color) ? s.color : "" }));
+    const seats = d.s.map(s => ({ name: String(s && s.name || "?").slice(0, 16), color: safeColor(s && s.color) }));
     const entries = Array.isArray(d.e) && d.e.length === d.h.steps.length ? d.e.map(entry) : null;
     return { gameId: d.g, seats, history: d.h, entries };
   } catch { return null; }

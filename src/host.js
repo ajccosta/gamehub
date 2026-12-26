@@ -21,6 +21,7 @@ import { driveAI } from "./ai/driver.js";
 import { AI_NAMES, reviewable, brainsOf, defaultLevel } from "./ai/levels.js";
 import { canEndGame } from "./stop.js";
 import { seenBy, hushed, newsFor } from "./seen.js";
+import { tidyMessage } from "./tidy.js";
 import { canWatch, fewestSeats, isWatched, people, watchSeats } from "./watch.js";
 
 const CHAT_KEEP = 60;
@@ -167,7 +168,7 @@ const FAST = new Set(["ping", "live"]);
 // `fast`: it came over the fast lane (fast.js).
 function onHostData(conn, msg, fast = false) {
   const room = state.room;
-  if (!msg || typeof msg !== "object") return;
+  if (!tidyMessage(msg, gameById(room.gameId).view)) return;
   // `at` comes back as it was, for the guest to time the trip (clock.js).
   if (msg.t === "ping") (fast ? tryFast : send)(conn, { t: "pong", at: msg.at, now: Date.now(), fast: !!conn.fast });
   else if (msg.t === "took" && state.handover && conn.token === state.handover.token) handedOver();

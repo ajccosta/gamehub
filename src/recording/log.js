@@ -13,6 +13,7 @@
 //
 // Pure: no page, no storage. It hands each finished part to `out(n, text, {at, until}, done)`.
 import { diff, patch } from "./patch.js";
+import { safeColor, tidy } from "../tidy.js";
 
 // Changes whenever old logs can't be read any more: they're then refused with a clear message.
 export const FORMAT = 1;
@@ -99,16 +100,15 @@ export class GameLog {
 }
 
 const num = v => { if (!Number.isFinite(v)) throw new Error("not a time"); return v; };
-const colour = c => /^[#\w(). %,-]{1,40}$/.test(c) ? c : "";
 // Who played, made safe: a recording may come from a file somebody sent.
 export function readRoom(r) {
-  const seats = r.seats.slice(0, 60).map(s => ({ name: String(s.name || "?").slice(0, 24), color: colour(s.color), online: s.online !== false, ai: s.ai ? true : undefined }));
+  const seats = r.seats.slice(0, 60).map(s => ({ name: String(s.name || "?").slice(0, 24), color: safeColor(s.color), online: s.online !== false, ai: s.ai ? true : undefined }));
   return { seats, mine: r.mine.filter(i => Number.isInteger(i) && i >= 0 && i < seats.length), settings: r.settings && typeof r.settings === "object" ? r.settings : {} };
 }
 // A part's text as its start and what followed: [{at, state} | {at, room} | {at, live: {seat, data, when}}],
 // the first holding both a room and a state. Throws when it isn't one.
 export function readPart(text) {
-  const [head, ...rest] = text.split("\n").map(l => JSON.parse(l));
+  const [head, ...rest] = text.split("\n").map(l => tidy(JSON.parse(l)));
   let at = num(head.at), state = head.state, room = readRoom(head.room);
   if (!state || typeof state !== "object") throw new Error("no state");
   const steps = [{ at, state, room }];

@@ -42,6 +42,8 @@
 //     calls ctx.redraw() when it's done.
 //     quiet: true in ctx where the view must make no sound (the hover preview, a review, a recording).
 //     keep: true for a view that can't be mounted again mid-game: a change of language only renders it
+//     exact: true for a view that needs live data just as it was sent and never draws it: otherwise the
+//     characters of markup in what other devices send are swapped for lookalikes (src/tidy.js).
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
 //     rules, a setting's label, hint and group, ai level and net names. What functions return (options,
