@@ -1,6 +1,6 @@
 // A guided recording of a player's phone, to learn from how they really move: named moves one after
 // another, then a few minutes of play. recorder.js shows it on the phone; here is what it goes through and
-// what the file holds. A saved minute (paddle.js) is version 1 of the same file, with the readings only.
+// what the file holds. A saved minute (paddle.js) is version 1 of the same file: see minute() below.
 //
 // Every time in the file is in milliseconds on one clock, the page's (performance.now()):
 //   { v: 2, made, phone, seat, settings, tally,
@@ -128,5 +128,14 @@ export class Recording {
 
 // The stretches of a recording of either version, the ones done again left out.
 export const stretches = data => (data.marks || []).filter(m => !m.redone);
-// The last minute, as a file of version 1.
-export const minute = (readings, facing, tally) => ({ v: 1, facing, tally, readings: readings.map(r => r.map(short)) });
+// The last minute, as a file of version 1. `more`, which older ones lack, is what makes sense of the readings:
+//   made, phone, seat, settings    as in version 2
+//   camera: { state, why, places, changes: [{ t, state, why }] }   see camera.js; `places`: how many a second
+//   now: { t, step, holding, thrown, score }      how things stood as it was saved
+//   events: [{ t, k, … }]          the game's, as in version 2, and the phone's own: "lift" (felt as a throw), "asked" (a
+//                                  throw, with what asked for it), "swing" (sent for a serve), "early", "unthrown", "centre", "step"
+export const minute = (readings, facing, tally, more = {}) => ({
+  v: 1, ...more, facing, tally,
+  ...(more.events && { events: more.events.map(e => ({ ...e, t: short(e.t) })) }),
+  readings: readings.map(r => r.map(short)),
+});

@@ -25,6 +25,11 @@
 .tt-face svg { height: 100%; max-width: 100%; }
 .tt-help { margin: 0; max-width: 34ch; font-size: 17px; }
 .tt-go { min-height: 56px; padding: 0 22px; font-size: 17px; }
+.tt-serve { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; visibility: hidden; }
+.tt-serve.on { visibility: visible; }
+.tt-serve[hidden] { display: none; }
+.tt-serve button { min-height: 56px; padding: 0 20px; font-size: 17px; }
+.tt-sight { max-width: 38ch; font-size: 14px; }
 .tt-rate { color: var(--muted); font-size: 13px; min-height: 1.4em; }
 
 /* The guided recording, over the paddle's screen; while the match is played, a strip at its top. */

@@ -23,17 +23,19 @@ const EARLY = 500, LATE = 3000, FOLD_LAG = 1000, FOLD_EVERY = 3000;
 const START_MS = 2500, POINT_MS = 1800;    // before the first serve, and between points
 const TOSS_MS = 700;                       // the ball is held up this long before the computer serves
 // A player's own throw.
-//   up       m/s it leaves the hand with: it is back down in about three quarters of a second
+//   up       m/s it leaves the hand with: it is back down in about a second, time to draw back and swing
 //   ahead    it comes down this far (m) in front of where the paddle was
 //   behind   but always between these two distances (m) behind the table's end
 //   caught   the height (m) at which a ball nobody hit is caught again
-//   swing    m/s forward the paddle needs to serve it
-export const TOSS = { up: 3.8, ahead: .12, behind: [.06, .6], caught: -.1, swing: .5 };
+//   swing    m/s the hand needs, forward or across (swingOf), to serve it
+export const TOSS = { up: 5, ahead: .12, behind: [.06, .6], caught: -.25, swing: .9 };
 // The paddle in the game is where the hand was this long ago. Hearing of the hand takes about that long, so
 // the paddle can be drawn where it is in the game, and the ball leaving it on time.
 export const FOLLOW = 80;
 const HAND = 1.3;                          // the paddle goes this much further, and so faster, than the hand
 export const HOME = { back: .3, up: .24 }; // the paddle with the hand in the middle: behind the table's end, above it
+const SLOWING = .8;                        // a swing this much below its fastest is past it
+const LOW = .15;                           // m above the table from which a serve can still be made good
 const DEEP = .45;                          // a phone may be this far off (m) about how deep the ball was met
 const TOP_V = 22, TOP_W = 900;
 const CLOCK_KEEP = 8;                      // the last things that happened, for the view's sounds and numbers
@@ -45,7 +47,8 @@ export const TARGETS = [5, 11, 21];
 //   reach   how far (m) from the paddle's middle, across and up, it still hits the ball; a real one's is .08
 //   serve   the same as k, for a serve
 //   high    how far (m) above the paddle a thrown ball can still be served: more is more time to hit it
-export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3, serve: 1, high: .45, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .34, reach: .2, serve: .9, high: .3 }, { id: "none", name: msg("None"), k: 0, fly: 0, reach: .12, serve: 0, high: .2 }];
+//   wide    the same as reach, for a serve: a hand that just threw is not where the phone thinks it is
+export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3, serve: 1, high: .45, wide: .6, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .34, reach: .2, serve: .9, high: .42, wide: .4 }, { id: "none", name: msg("None"), k: 0, fly: 0, reach: .12, serve: 0, high: .3, wide: .2 }];
 
 // The computer's levels, weakest first.
 //   fly     seconds its ball takes to the other side: less is faster
@@ -202,18 +205,23 @@ export function meets(path, seat, a, b) {
   return g1 > 0 ? null : from + (b.t - from) * g0 / (g0 - g1);
 }
 
-// When a serve's swing hits the ball they threw: it is through the ball's depth, or already past it, going
-// forward, and the ball has come down far enough. One swing gives one moment: where the paddle was then, or
-// at the end of the swing if the ball never came down to it (which the rules call too early).
+// How fast (m/s) a hand going at v swings at a thrown ball. People swing across as much as forward; drawing back is no swing.
+export const swingOf = ([f, r]) => { const v = Math.hypot(f, r); return f < -v / 2 ? 0 : v; };
+
+// When a serve's swing hits the ball they threw, once it has come down far enough: as the paddle gets through
+// the ball's depth, or, if it never quite does, as the swing slows down again. One swing gives one moment: where
+// the paddle was then, or at the end of the swing if the ball never came down to it (which the rules call too early).
 export class ServeSwing {
-  constructor() { this.last = null; this.done = false; }
+  constructor() { this.end(); }
+  end() { this.last = null; this.done = false; this.top = 0; }
   // The paddle's next place, { t, at: place(), v }; gives the place it hit from, or null.
   see(path, seat, is, high) {
-    const b = onPath(path, is.t), on = b && is.v[0] >= TOSS.swing && (is.at[0] - b.x) * dirOf(seat) >= 0;
-    if (!on) { const early = this.done ? null : this.last; this.last = null; this.done = false; return early; }
+    const b = onPath(path, is.t), v = swingOf(is.v);
+    if (!b || v < TOSS.swing) { const early = this.done ? null : this.last; this.end(); return early; }
     if (this.done) return null;
-    this.last = is;
-    if (b.z - is.at[2] > high) return null;
+    this.last = is; this.top = Math.max(this.top, v);
+    const through = is.v[0] > 0 && (is.at[0] - b.x) * dirOf(seat) >= 0;
+    if (b.z - is.at[2] > high || !through && v > this.top * SLOWING) return null;
     this.done = true;
     return is;
   }
@@ -232,40 +240,43 @@ function toss(s, h) {
 
 // The way to hit a ball at b towards d so that it bounces on this side, clears the net and bounces on the other:
 // of the speeds down, the one with most to spare. `fast`: m/s along the table; `line`: m across for each along.
-const DOWN = Array.from({ length: 23 }, (_, i) => 1 - i * .25);
+const DOWN = Array.from({ length: 31 }, (_, i) => 3 - i * .25);
 export function serveAim(b, d, fast, line) {
   let best = null;
-  for (const f of [fast, fast - 1, fast + 1, fast - 2, fast + 2]) {
+  for (const f of [0, -1, 1, -2, 2, -3, 3, -4, 4].map(o => fast + o)) {
     for (const vz of DOWN) {
       const a = { ...b, y: 0, vx: d * f, vy: 0, vz };
       let spare = Infinity, own = false, t = 0;
-      for (; t < 1.5; t += .006) {
-        const { x } = a, met = move(a, .006);
+      for (; t < 1.5; t += DT / 1000) {
+        const { x } = a, met = move(a, DT / 1000);
+        if (x * d < -HALF && a.x * d >= -HALF) spare = Math.min(spare, a.z - BALL.R);   // over the table's end, not under it
         if (x * d < 0 && a.x * d >= 0) spare = Math.min(spare, own ? a.z - TABLE.NET - BALL.R : -1);
         if (met === "table" && !own && a.x * d < 0) { own = true; spare = Math.min(spare, HALF + a.x * d, -a.x * d); }
         else if (met === "table") { spare = Math.min(spare, a.x * d < 0 ? -1 : (HALF - a.x * d) / 2, a.x * d); break; }
         else if (met || a.z < -.1) { spare = -1; break; }
       }
-      if (t < 1.5 && (!best || spare > best.spare)) best = { spare, vx: d * f, vz, t };
+      if (t < 1.5 && (!best || spare > best.spare)) best = { spare, vx: d * f, vz, t, off: a.y };
     }
     if (best && best.spare > .04) break;
   }
   const side = TABLE.W / 2 - .15, y = clamp(b.y + line * best.vx * best.t, -side, side);
-  return [best.vx, (y - b.y) / best.t, best.vz];
+  return [best.vx, (y - b.y - best.off) / best.t, best.vz];   // `off`: how far its spin takes it aside
 }
 
 // The server's paddle goes through the ball they threw.
 function serve(s, h) {
-  const { seat } = h, b = s.ball, help = helpOf(s.help), at = place(seat, [h.pf, h.pr, h.pu]), d = dirOf(seat), sw = h.at - FOLLOW;
-  if (b.vz > 0 || h.vf < TOSS.swing) return;                 // still going up, or not a swing
+  const { seat } = h, b = s.ball, help = h.toss ? HELPS[0] : helpOf(s.help), at = place(seat, [h.pf, h.pr, h.pu]), d = dirOf(seat), sw = h.at - FOLLOW;
+  const fast = swingOf([h.vf, h.vr]);
+  if (b.vz > 0 || fast < TOSS.swing) return;                 // still going up, or not a swing
   const right = (b.y - at[1]) * d, up = b.z - at[2];
-  if (Math.abs(right) > help.reach || up > help.high || up < -help.reach || Math.abs(b.x - at[0]) > DEEP) { note(s, "air", seat, { right: Number(right.toFixed(2)), up: Number(up.toFixed(2)) }); return; }
+  if (Math.abs(right) > help.wide || up > help.high || up < -help.wide || Math.abs(b.x - at[0]) > Math.max(DEEP, help.wide)) { note(s, "air", seat, { right: Number(right.toFixed(2)), up: Number(up.toFixed(2)) }); return; }
   const v = [h.vf, h.vr, h.vu], n = [h.nf, h.nr, h.nu], next = { ...b };
   strike(next, toTable(seat, n), toTable(seat, v).map(c => c * HAND), rubberOf(s.rubber));
   if (help.serve) {
+    next.z = Math.max(next.z, LOW);                          // dug out from below the table's edge
     const spin = spinOf(next), most = Math.min(1, 120 / Math.max(1, spin));
     for (const k of ["wx", "wy", "wz"]) next[k] *= 1 - (1 - most) * help.serve;
-    const aim = serveAim(next, d, clamp(4.5 + .45 * HAND * h.vf, 5, 7.5), next.vx * d > .5 ? clamp(next.vy / next.vx, -.4, .4) : 0);
+    const aim = serveAim(next, d, clamp(4.5 + .45 * HAND * fast, 5, 7.5), next.vx * d > .5 ? clamp(next.vy / next.vx, -.4, .4) : 0);
     ["vx", "vy", "vz"].forEach((k, i) => { next[k] += (aim[i] - next[k]) * help.serve; });
   }
   s.ball = next;
@@ -342,7 +353,7 @@ function step(s) {
 
 function apply(s, h) {
   if (s.robot[h.seat]) return false;
-  (h.toss ? toss : meet)(s, h);
+  (h.toss === 1 ? toss : meet)(s, h);
   return true;
 }
 
@@ -352,11 +363,14 @@ export const { stepTo, advance } = net;
 // clock, in the game's time (FOLLOW after the hand).
 export const swung = ({ p, v, n }, at) => ({ t: "hit", at, pf: p[0], pr: p[1], pu: p[2], vf: v[0], vr: v[1], vu: v[2], nf: n[0], nr: n[1], nu: n[2], toss: 0 });
 export const tossing = (hand, at) => ({ ...swung(hand, at), toss: 1 });
+// The serve the game makes for a player who asks: the ball b of the path, hit from right there, an easy one.
+export const served = (seat, b) => ({ ...swung({ p: reach(seat, b), v: [3, 0, .5], n: [1, 0, 0] }, b.t), toss: 2 });
 
 // Actions, all from the seat whose side it is:
 //   {t: "hit", at, pf, pr, pu, vf, vr, vu, nf, nr, nu}  the ball got as deep as that player's paddle at `at`,
 //                                with the hand at p, the paddle at velocity v and looking along n
 //   the same with toss: 1        they threw the ball up for their serve then
+//   the same with toss: 2        the serve is hit for them, with all the help there is
 //   {t: "ready"}                 their phone is allowed and faced: the serve waits for both
 //   {t: "wait"}                  not any more: the point is played again once they are
 //   {t: "robot"}                 the computer takes that side over

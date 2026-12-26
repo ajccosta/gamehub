@@ -1,21 +1,44 @@
 // The phone's place in the room as its own camera sees it, on phones whose browser offers it (WebXR's
 // "immersive-ar": Chrome on Android phones with ARCore). The browser and the phone do the looking and give the
 // page only the place, never a picture. Elsewhere `able()` says no, and the paddle goes by motion alone.
+//   state, why: whether it is on, and if not what keeps it off (STATES); `changes` lists them as they came
 //   able(): whether this phone can
 //   start(): from a tap; true once the camera is on
 //   to(f): f(["p", t, x, y, z, qx, qy, qz, qw]) for each place it is sure of (eye.js); onframe() at each of its frames
 //   onend(): it is off, whoever turned it off
-//   stop()
+//   stop(state)
+//
+// checking     not known yet               insecure     the page isn't https
+// missing      a browser without WebXR     unsupported  one with it, on a phone that can't
+// ready        it can, and is off          starting     asked for
+// refused      the player or the browser's settings said no      failed   it didn't start; `why` is the browser's word for it
+// on           on                          ended        the phone closed it (Android's back does)
+// off          the player turned it off    motion       turned off because it kept the motion sensors away
+export const STATES = ["checking", "insecure", "missing", "unsupported", "ready", "starting", "refused", "failed", "on", "ended", "off", "motion"];
+const NO = { NotAllowedError: "refused", NotSupportedError: "unsupported" };
 export class Camera {
-  constructor() { this.session = null; this.lost = true; this.count = 0; this.rate = 0; this.from = 0; }
+  constructor() { this.changes = []; this.become("checking"); this.session = null; this.lost = true; this.count = 0; this.rate = 0; this.from = 0; }
   get on() { return !!this.session; }
+  become(state, why = "") {
+    if (state === this.state && why === this.why) return;
+    this.state = state; this.why = why;
+    this.changes = [...this.changes, { t: performance.now(), state, ...(why && { why }) }].slice(-40);
+  }
   async able() {
-    try { return this.can = !!(isSecureContext && navigator.xr && await navigator.xr.isSessionSupported("immersive-ar")); } catch { return this.can = false; }
+    this.can = false;
+    if (!isSecureContext) this.become("insecure");
+    else if (!navigator.xr) this.become("missing");
+    else try {
+      this.can = await navigator.xr.isSessionSupported("immersive-ar");
+      if (!this.can) this.become("unsupported"); else if (this.state === "checking") this.become("ready");
+    } catch (e) { this.become("failed", e.name); }
+    return this.can;
   }
   to(f) { this.f = f; }
   async start() {
     if (this.session) return true;
     let session = null;
+    this.become("starting");
     try {
       // The page stays on top, buttons and all.
       session = await navigator.xr.requestSession("immersive-ar", { requiredFeatures: ["dom-overlay"], domOverlay: { root: document.body } });
@@ -23,7 +46,7 @@ export class Camera {
       const layer = new XRWebGLLayer(session, gl, { framebufferScaleFactor: .25, antialias: false, depth: false });
       session.updateRenderState({ baseLayer: layer });
       const space = await session.requestReferenceSpace("local");
-      session.addEventListener("end", () => { this.session = null; this.lost = true; this.rate = 0; if (this.onend) this.onend(); });
+      session.addEventListener("end", () => { this.session = null; this.lost = true; this.rate = 0; this.become(this.leaving || "ended"); this.leaving = ""; if (this.onend) this.onend(); });
       this.session = session; this.lost = true; this.count = 0; this.from = performance.now();
       const frame = (_, xr) => {
         if (this.session !== session) return;
@@ -42,12 +65,13 @@ export class Camera {
         if (this.onframe) this.onframe();
       };
       session.requestAnimationFrame(frame);
+      this.become("on");
       return true;
-    } catch {
-      this.session = null;
+    } catch (e) {
+      this.session = null; this.become(NO[e.name] || "failed", e.name);
       if (session) session.end().catch(() => {});
       return false;
     }
   }
-  stop() { if (this.session) this.session.end().catch(() => {}); }
+  stop(state = "off") { if (this.session) { this.leaving = state; this.session.end().catch(() => {}); } }
 }
