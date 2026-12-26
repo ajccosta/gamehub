@@ -95,8 +95,9 @@ is worth the most: `tools/swings.mjs` says how far motion alone strays from it. 
 
 A real phone does lose its place: held close to the body or swung fast, ARCore sometimes takes the room to be elsewhere and turned
 another way from one frame to the next, or drifts off and then sees nothing for seconds. The hand now stays where the motion says
-it is when the room jumps, places further than an arm reaches are not believed, and after such a slip a hand that waits with the
-phone upright is taken to be in the middle. The limits for that (`jump`, `reach`, `home` in `hand.js`) come from one player's
+it is when the room jumps. A hand that would get further than an arm reaches shows that the middle was in the wrong place, so the
+middle comes along, and the hand is still followed. After such a slip a hand that waits with the phone upright is taken to be in the
+middle. The limits for that (`jump`, `reach`, `home` in `hand.js`) come from one player's
 recording with the camera on. While the camera sees nothing the paddle still goes by motion alone.
 
 ## Why a lift throws the ball

@@ -5,7 +5,7 @@ import { replay, Follow } from "../src/games/tabletennis/hand.js";
 import { sightOf } from "../src/games/tabletennis/record.js";
 import { BUZZ } from "../src/games/tabletennis/buzz.js";
 import { Camera } from "../src/games/tabletennis/camera.js";
-import { readings, motionOf, angles } from "../src/games/tabletennis/simulate.js";
+import { readings, motionOf, angles, STROKES } from "../src/games/tabletennis/simulate.js";
 
 const size = v => Math.hypot(...v), nearest = (path, t) => path.reduce((a, h) => Math.abs(h.t - t) < Math.abs(a.t - t) ? h : a);
 // The hand as followed and as it was at `t`, for strokes on a made-up phone.
@@ -136,6 +136,17 @@ test("out of sight for a while it goes by motion, and is right again once it see
   assert.ok(path.every(h => h.p.every(Number.isFinite)));
 });
 
+test("what the camera was putting right in the stroke it lost sight in is not kept", () => {
+  const { readings } = motionOf([], { until: 8000, sway: .02, eye: { lost: [[4000, 9000]] } }), f = new Follow(); let far = 0, set = false;
+  for (const r of readings) {
+    if (!f.facing.f && r[1] > 600) f.take(f.centre(r[1]));
+    f.take(r);
+    if (!set && r[1] > 4000) { set = true; f.hand.bias = [-.6, .5, -.5]; }
+    if (set) far = Math.max(far, size(f.hand.p));
+  }
+  assert.ok(far < .053, String(far));
+});
+
 test("when the camera's idea of the room jumps, the hand doesn't", () => {
   // Turned and moved, and back again; and moved only. One in mid-stroke costs a few centimetres.
   for (const jumps of [[[10010, 85, [.5, .1, -.5]], [18010, 0, [0, 0, 0]]], [[7710, -50, [0, 0, .9]]], [[7710, 0, [.4, 0, .3]]]]) {
@@ -170,6 +181,26 @@ test("further off than an arm reaches, the camera is not believed", () => {
   // It drifts away at a metre a second, too evenly for a jump.
   const { path } = replay({ readings: readings.map(r => r[0] === "p" && r[1] > 4000 ? r.with(2, r[2] + (r[1] - 4000) / 1000) : r) });
   assert.ok(path.every(h => h.p.every(v => Math.abs(v) < 1)));
+});
+
+test("left far aside by a jump, a move past an arm's reach doesn't let the hand run away", () => {
+  // The room jumps in mid-game and leaves the hand a metre ahead of where it is, and the next stroke goes on from
+  // there, past what an arm reaches. The motion alone is a little off all the while, as it is in a real phone.
+  const { readings } = motionOf([{ at: 6000, ...STROKES.smash }], { until: 14000, sway: .02, tilt: 4, eye: {} });
+  const f = new Follow(), made = []; let far = 0, fast = 0, moved = false;
+  for (const r of readings) {
+    if (!f.facing.f && r[1] > 600) f.take(f.centre(r[1]));
+    const got = f.take(r);
+    if (got.made && r[1] > 5700) made.push(got.made);
+    if (!moved && r[1] > 5700 && r[0] === "p") {
+      moved = true;
+      f.hand.shift([1, .3, -.55]); f.hand.eye.hold(f.hand.p); f.hand.eye.doubt = true; f.hand.bias = [-.6, -.3, 0];
+    }
+    if (moved) { far = Math.max(far, size(f.hand.p)); fast = Math.max(fast, size(f.hand.v)); }
+  }
+  assert.ok(far < 1.8 && fast < 9, `${far} m away at ${fast} m/s`);
+  assert.ok(size(f.hand.p) < .1, `waiting in the middle it is taken back there: ${size(f.hand.p)}`);
+  assert.ok(made.some(m => m[2] === 4) && made.every(m => m[2] !== 3), "every place is used");
 });
 
 test("places can be left out of a recording, and one without them is followed as ever", () => {

@@ -167,19 +167,21 @@ export const minute = (readings, facing, tally, more = {}) => ({
 });
 
 // What the camera gave in a recording: { frames, sure, guessed, none: how many; rate: frames a second; gaps: [[from, ms]] with
-// no sure place for longer than GAP; used, back, moved: places eased towards, taken at once, and seen after the room had jumped; lag: [first, last] ms;
-// off: [usual, 9 in 10] m from the hand to where it saw it }, or null if it gave nothing. `made` is what came of the
-// places, from the recording or from replaying it.
+// no sure place for longer than GAP; used, back, moved: places eased towards, taken at once, and seen after the room had
+// jumped; far: those of the used that were further off than an arm reaches; lag: [first, last] ms; off: [usual, 9 in 10] m
+// from the hand to where it saw it }, or null if it gave nothing. `made` is what came of the places, from the recording or
+// from replaying it.
 const GAP = 250;
 export function sightOf(readings, made = readings.filter(r => r[0] === "e")) {
   const frames = readings.filter(([k]) => k === "p" || k === "g" || k === "n"), sure = frames.filter(r => r[0] === "p");
   if (!frames.length) return null;
   const many = k => frames.filter(r => r[0] === k).length, marks = [frames[0][1], ...sure.map(r => r[1]), frames[frames.length - 1][1]];
   const steps = frames.slice(1).map((r, i) => r[1] - frames[i][1]).sort((a, b) => a - b), used = made.filter(r => r[2] > 0);
-  const off = used.filter(r => r[2] === 1).map(r => Math.hypot(...r.slice(4, 7))).sort((a, b) => a - b), at = k => off.length ? off[Math.floor((off.length - 1) * k)] : 0;
+  const off = used.filter(r => r[2] === 1 || r[2] === 4).map(r => Math.hypot(...r.slice(4, 7))).sort((a, b) => a - b), at = k => off.length ? off[Math.floor((off.length - 1) * k)] : 0;
   return {
     frames: frames.length, sure: sure.length, guessed: many("g"), none: many("n"), rate: steps.length ? Math.round(1000 / steps[steps.length >> 1]) : 0,
     gaps: marks.slice(1).map((t, i) => [marks[i], t - marks[i]]).filter(([, ms]) => ms > GAP),
-    used: off.length, back: used.filter(r => r[2] === 2).length, moved: used.filter(r => r[2] === 3).length, lag: made.length ? [made[0][3], made[made.length - 1][3]] : null, off: [at(.5), at(.9)],
+    used: off.length, back: used.filter(r => r[2] === 2).length, moved: used.filter(r => r[2] === 3).length, far: used.filter(r => r[2] === 4).length,
+    lag: made.length ? [made[0][3], made[made.length - 1][3]] : null, off: [at(.5), at(.9)],
   };
 }
