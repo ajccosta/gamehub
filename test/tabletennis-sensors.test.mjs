@@ -136,6 +136,42 @@ test("out of sight for a while it goes by motion, and is right again once it see
   assert.ok(path.every(h => h.p.every(Number.isFinite)));
 });
 
+test("when the camera's idea of the room jumps, the hand doesn't", () => {
+  // Turned and moved, and back again; and moved only. One in mid-stroke costs a few centimetres.
+  for (const jumps of [[[10010, 85, [.5, .1, -.5]], [18010, 0, [0, 0, 0]]], [[7710, -50, [0, 0, .9]]], [[7710, 0, [.4, 0, .3]]]]) {
+    const [across, deep] = rally({ jumps });
+    assert.ok(middle(across) < .08 && middle(deep) < .08 && most(across) < .15, `${JSON.stringify(jumps)}: ${middle(across)} ${most(across)} ${middle(deep)}`);
+    const { made } = replay({ readings: motionOf([], { until: 20000, sway: .02, eye: { jumps } }).readings });
+    assert.equal(made.filter(m => m[2] === 3).length, jumps.length);
+    assert.ok(made.every(m => size(m.slice(7)) < .06), "a hand at rest stays where it is");
+  }
+});
+
+test("lost in mid-stroke, the hand is taken back to the middle when it waits there, and not when it is held flat", () => {
+  const { readings } = motionOf([], { until: 9000, eye: {} });
+  // As if the camera's slip had left the hand out to one side, with the phone upright or its back up.
+  const after = (n, doubt) => {
+    const f = new Follow({ home: [n, .7] }); let last = null, moved = false;
+    for (const r of readings) {
+      if (!f.facing.f && r[1] > 600) f.take(f.centre(r[1]));
+      const { at } = f.take(r);
+      if (at) last = at;
+      if (!moved && r[1] > 4000) { moved = true; f.hand.shift([.1, .5, -.2]); f.hand.eye.doubt = doubt; }
+    }
+    return size(last.p);
+  };
+  assert.ok(after(.8, true) < .06, String(after(.8, true)));
+  assert.ok(after(.8, false) > .4, "nothing was in doubt");
+  assert.ok(after(1.1, true) > .4, "the phone isn't as it was in the middle");
+});
+
+test("further off than an arm reaches, the camera is not believed", () => {
+  const { readings } = motionOf([], { until: 9000, sway: .02, eye: {} });
+  // It drifts away at a metre a second, too evenly for a jump.
+  const { path } = replay({ readings: readings.map(r => r[0] === "p" && r[1] > 4000 ? r.with(2, r[2] + (r[1] - 4000) / 1000) : r) });
+  assert.ok(path.every(h => h.p.every(v => Math.abs(v) < 1)));
+});
+
 test("places can be left out of a recording, and one without them is followed as ever", () => {
   assert.deepEqual(rally({}, { blind: true }), rally(null));
 });

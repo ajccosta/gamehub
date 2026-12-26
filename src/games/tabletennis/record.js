@@ -167,7 +167,7 @@ export const minute = (readings, facing, tally, more = {}) => ({
 });
 
 // What the camera gave in a recording: { frames, sure, guessed, none: how many; rate: frames a second; gaps: [[from, ms]] with
-// no sure place for longer than GAP; used, back: places eased towards and taken at once; lag: [first, last] ms;
+// no sure place for longer than GAP; used, back, moved: places eased towards, taken at once, and seen after the room had jumped; lag: [first, last] ms;
 // off: [usual, 9 in 10] m from the hand to where it saw it }, or null if it gave nothing. `made` is what came of the
 // places, from the recording or from replaying it.
 const GAP = 250;
@@ -180,6 +180,6 @@ export function sightOf(readings, made = readings.filter(r => r[0] === "e")) {
   return {
     frames: frames.length, sure: sure.length, guessed: many("g"), none: many("n"), rate: steps.length ? Math.round(1000 / steps[steps.length >> 1]) : 0,
     gaps: marks.slice(1).map((t, i) => [marks[i], t - marks[i]]).filter(([, ms]) => ms > GAP),
-    used: off.length, back: used.length - off.length, lag: made.length ? [made[0][3], made[made.length - 1][3]] : null, off: [at(.5), at(.9)],
+    used: off.length, back: used.filter(r => r[2] === 2).length, moved: used.filter(r => r[2] === 3).length, lag: made.length ? [made[0][3], made[made.length - 1][3]] : null, off: [at(.5), at(.9)],
   };
 }

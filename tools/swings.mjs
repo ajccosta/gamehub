@@ -36,10 +36,10 @@ function tell(data) {
   if (data.camera) console.log(`camera: ${data.camera.state}${data.camera.why ? ` (${data.camera.why})` : ""}, ${data.camera.places} places a second;`, data.camera.changes.map(c => `${sec(c.t).trim()} ${c.state}`).join(", "));
   const sight = sightOf(data.readings, made);
   if (sight) {
-    const { frames, sure, guessed, none, gaps, used, back, lag, off } = sight, cm = v => `${(v * 100).toFixed(1)} cm`;
+    const { frames, sure, guessed, none, gaps, used, back, moved, lag, off } = sight, cm = v => `${(v * 100).toFixed(1)} cm`;
     console.log(`camera frames: ${frames}, ${sight.rate} a second; sure ${sure}, guessed ${guessed}, no place ${none}`);
     console.log(`  without a sure place: ${gaps.length ? gaps.map(([t, ms]) => `${sec(t).trim()} for ${(ms / 1000).toFixed(1)} s`).join(", ") : "never for long"}`);
-    if (lag) console.log(`  places eased towards ${used}, taken at once ${back}; the hand was ${cm(off[0])} from them usually, ${cm(off[1])} for 9 in 10; taken to be ${Math.round(lag[0])} ms late at first, ${Math.round(lag[1])} at the end`);
+    if (lag) console.log(`  places eased towards ${used}, taken at once ${back}, the room had jumped ${moved}; the hand was ${cm(off[0])} from them usually, ${cm(off[1])} for 9 in 10; taken to be ${Math.round(lag[0])} ms late at first, ${Math.round(lag[1])} at the end`);
     if (was.length && was.length === made.length) console.log(`  this run puts the hand within ${cm(Math.max(...was.map((r, i) => Math.hypot(...r.slice(7).map((v, k) => v - made[i][7 + k])))))} of where the phone had it`);
   }
   for (const [, t, state, why] of data.readings.filter(r => r[0] === "c")) console.log(`${sec(t)}  camera ${state}${why ? ` (${why})` : ""}`);

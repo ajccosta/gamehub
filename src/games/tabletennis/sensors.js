@@ -27,7 +27,8 @@ export const KINDS = {
   // the camera's state changed, and why (camera.js STATES)
   c: { from: "camera", values: "state why" },
   // what the hand made of the "p" at the same t (hand.js `look`)
-  //   how: 0 not used, the middle isn't known yet; 1 eased towards; 2 taken at once, after a while out of sight
+  //   how: 0 not used, the middle isn't known yet; 1 eased towards; 2 taken at once, after a while out of sight;
+  //   3 the camera's idea of the room had jumped, so the hand stayed and the room was taken over anew
   //   lag: how late the camera is taken to be (ms); off: how far the hand was from where the camera saw it (m); then where the hand was put (m)
   e: { from: "game", values: "how lag offForward offRight offUp forward right up", digits: 4 },
   // the hand is in the middle now, with the big screen that way

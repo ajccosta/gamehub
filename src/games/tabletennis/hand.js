@@ -28,6 +28,10 @@ export const TUNE = {
   while: 1.5,      // s: how long that last while is
   trust: .1,       // s in which the hand follows what the camera says of its place
   blind: 250,      // ms without a word from the camera after which it is motion alone again
+  jump: .2,        // m between two of the camera's frames that the motion knows nothing of: the room moved, not the hand
+  reach: 1.2,      // m from the middle, further than which no hand gets: the camera has lost its way
+  home: [.8, .7],  // after a jump in mid-stroke the middle is a guess: a hand about still, with the phone's back this much to
+                   // the screen as when it was put in the middle, is waiting there, and taken there in about so many s
   blade: .08,      // m from the phone's middle to the paddle's, towards its top
 };
 export const BOX = [[-.6, .6], [-.8, .8], [-.5, .7]];     // as far as an arm goes from the middle: forward, right, up
@@ -81,6 +85,9 @@ export class Hand {
     const resting = this.quiet >= tune.rest && (seen || size(this.v) < tune.slow);
     if (resting && !this.resting) this.rested = { off: size(this.v) };
     this.resting = resting;
+    // What the camera had put right may have been its own mistake: motion alone starts from no more than a rest would show.
+    if (!seen && this.sighted) this.bias = this.modest();
+    this.sighted = seen;
     if (resting && !seen) {
       this.v = this.v.map(v => v * Math.exp(-dt / tune.stop));
       this.bias = this.bias.map((b, i) => b + (this.push[i] - b) * Math.min(1, dt / tune.learn));
@@ -88,14 +95,26 @@ export class Hand {
     const inside = (p, i) => Math.max(BOX[i][0], Math.min(BOX[i][1], p));
     if (!seen) this.p = this.p.map(inside);
     const n = this.facing.see(column(now.R, 2).map(c => -c)), u = this.facing.see(column(now.R, 1)), swung = cross(this.facing.see(now.spin), u).map(c => -c * tune.blade);
+    if (size(this.v) < tune.slow && seen && this.eye.doubt && n[0] > tune.home[0]) this.shift(this.p.map(c => -c * Math.min(1, dt / tune.home[1])));
     this.past.push({ t: now.t, p: this.p, u, n, spin: now.spin });
     if (this.past.length > 2 && this.past[1].t < now.t - 400) this.past.shift();
     return this.now = { t: now.t, p: this.p.map((p, i) => inside(p, i) + (u[i] - (i === 2)) * tune.blade), v: this.v.map((v, i) => v + swung[i]), n, u };
   }
 
+  modest() { const far = size(this.bias); return far > this.tune.wrong ? this.bias.map(b => b * this.tune.wrong / far) : this.bias; }
+  // The hand was elsewhere all along, by this much, and so was the room.
+  shift(by) {
+    const add = p => p.map((v, i) => v + by[i]);
+    this.p = add(this.p);
+    this.past = this.past.map(e => ({ ...e, p: add(e.p) }));
+    this.eye.from = this.eye.from.map((v, i) => v - by[i]);
+    if (size(this.p) < .03) this.eye.doubt = false;
+  }
+
   // Takes a place from the camera, a reading of kind "p". It is of a moment ago, so what it puts right then is
   // carried on to now, and what keeps having to be put right is the sensors' mistake. Gives what it made of it, a
-  // reading of kind "e".
+  // reading of kind "e": [.., how: 0 nothing, 1 followed it, 2 back in sight and there at once, 3 the room had moved and
+  // the hand stays where it was, ..].
   look(reading) {
     const said = (how, off, p) => ["e", reading[1], how, this.eye.lag, ...off, ...p];
     if (this.t === null || !this.facing.f) return said(0, ZERO, ZERO);
@@ -108,7 +127,14 @@ export class Hand {
     let i = past.findIndex(e => e.t >= at.t);
     if (i < 0) i = past.length - 1;
     const a = past[Math.max(0, i - 1)], b = past[i], part = b.t > a.t ? Math.max(0, Math.min(1, (at.t - a.t) / (b.t - a.t))) : 1;
-    const off = at.p.map((v, k) => v - (a.p[k] + (b.p[k] - a.p[k]) * part)), k = Math.exp(-dt / tune.trust);
+    const own = a.p.map((v, k) => v + (b.p[k] - v) * part), off = at.p.map((v, k) => v - own[k]);
+    if (at.turned || size(at.p) > tune.reach || !fresh && size(off) > tune.jump) {
+      this.eye.hold(own);
+      this.eye.doubt ||= !this.resting;            // a jump during a rest leaves no doubt about where the hand is
+      this.bias = this.modest();
+      return said(3, off, this.p);
+    }
+    const k = Math.exp(-dt / tune.trust);
     // Back in sight after a while: there at once. Otherwise as evenly as can be without overshooting.
     const p = off.map(v => fresh ? v : v * (1 - k ** 3)), v = off.map(v => fresh ? 0 : v * 1.5 * (1 - k) ** 2 * (1 + k) / dt);
     for (const e of past) e.p = e.p.map((c, j) => c + p[j] + v[j] * Math.max(0, e.t - at.t) / 1000);

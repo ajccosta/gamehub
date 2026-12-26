@@ -53,7 +53,7 @@ const BACK = .35, HOME = .5;
 export const readings = (strokes, o) => motionOf(strokes, o).readings;
 // The same with where the hand really was at each: { readings, truth: [[t, forward, right, up]] }.
 // eye: what its camera makes of it: { every: ms, late: ms, noise: m, north: degrees its forward is off, lost: [[from, to]] ms,
-// fast: m/s from which it sees nothing }.
+// fast: m/s from which it sees nothing, jumps: [[ms, degrees, [x, y, z] m]], from when on its room is turned and moved so }.
 export function motionOf(strokes, { until = 3000, rate = 60, from = 0, heading = 0, ios = false, old = false, noise = 0, tilt = 0, sway = 0, seed = 1, eye = null } = {}) {
   const plans = strokes.map(s => {
     const o = { ...STROKES[s.stroke || "drive"], ...s }, peak = o.at / 1000, t0 = peak - o.time / 2 - BACK, t1 = t0 + BACK, t2 = t1 + o.time, t3 = t2 + HOME;
@@ -92,11 +92,11 @@ export function motionOf(strokes, { until = 3000, rate = 60, from = 0, heading =
     out.push(["o", ms, ...angles(b.R)], ["m", ms, ...A, ...H, ...(old ? [r[2], r[0], r[1]] : r)]);
   }
   if (eye) for (let ms = from + 300; ms <= from + until; ms += eye.every || 33) {
-    const { late = 50, noise = .002, north = 40, lost = [], fast = Infinity } = eye, was = ms - late, t = (was - from) / 1000, a = pose(t), b = pose(t + e), top = col(a.R, 1);
+    const { late = 50, noise = .002, north = 40, lost = [], fast = Infinity, jumps = [] } = eye, was = ms - late, t = (was - from) / 1000, a = pose(t), b = pose(t + e), top = col(a.R, 1);
     if (lost.some(([x, y]) => was > x && was < y) || Math.hypot(...a.p.map((v, i) => (b.p[i] - v) / e)) > fast) continue;
     // The lens is above the middle; the camera's y is up, and its nought and its north are its own.
-    const T = about.z(north / DEG), R = mul(T, a.R), p = T.map(r => [0, 1, 2].reduce((s, i) => s + r[i] * (a.p[i] + top[i] * .06), 0) + rough(noise));
-    out.push(["p", ms, p[0] + 1, p[2] - .4, -p[1] + 2, ...quaternion([R[0], R[2], R[1].map(v => -v)])]);
+    const [, turn, moved] = jumps.filter(([at]) => ms >= at).pop() || [0, 0, [0, 0, 0]], T = about.z((north + turn) / DEG), R = mul(T, a.R), p = T.map(r => [0, 1, 2].reduce((s, i) => s + r[i] * (a.p[i] + top[i] * .06), 0) + rough(noise));
+    out.push(["p", ms, p[0] + 1 + moved[0], p[2] - .4 + moved[1], -p[1] + 2 + moved[2], ...quaternion([R[0], R[2], R[1].map(v => -v)])]);
   }
   out.sort((a, b) => a[1] - b[1]);
   return { readings: out, truth };

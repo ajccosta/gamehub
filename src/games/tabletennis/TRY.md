@@ -93,6 +93,12 @@ The numbers of the motion-only way were set by one recording of one person, so a
 much a swing's speed should count is still a guess. A recording made with the camera on has the true place beside the motion, so it
 is worth the most: `tools/swings.mjs` says how far motion alone strays from it. Ones without it are read as before.
 
+A real phone does lose its place: held close to the body or swung fast, ARCore sometimes takes the room to be elsewhere and turned
+another way from one frame to the next, or drifts off and then sees nothing for seconds. The hand now stays where the motion says
+it is when the room jumps, places further than an arm reaches are not believed, and after such a slip a hand that waits with the
+phone upright is taken to be in the middle. The limits for that (`jump`, `reach`, `home` in `hand.js`) come from one player's
+recording with the camera on. While the camera sees nothing the paddle still goes by motion alone.
+
 ## Why a lift throws the ball
 
 There is one phone, and it is in the racket hand, so the free hand's throw can't be felt. A lift was picked because
