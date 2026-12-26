@@ -1,6 +1,7 @@
 # Accounts and friends: the plan
 
-Status: a plan. Nothing here is built. Two choices need the owner's answer first (at the end).
+Status: decided. People sign in with Google only, and the data lives on the VM the hub already uses.
+The comparisons below are kept to show why.
 
 ## What exists today
 
@@ -46,20 +47,18 @@ someone gets it back on another phone, or after losing one.
 
 | Way | Effort for players | Security | A lost phone | What we store | Work |
 |---|---|---|---|---|---|
-| **Device key and recovery code** | None to start. Write one code down to move or recover | Strong if the code is long and random. Whoever finds the code has the account | Type the code on the new phone, then sign the old one out. No code: gone | Hashes of the keys and of the code | Small |
+| Device key and a recovery code | None to start. Write one code down to move or recover | Strong if the code is long and random. Whoever finds the code has the account | Type the code on the new phone, then sign the old one out. No code: gone | Hashes of the keys and of the code | Small |
 | **Google, as now** | Two taps, needs a Google account | Strong; Google handles passwords and theft | Sign in again | Google's id for the person | Already done |
 | **Passkey** | One tap on newer phones; confusing across brands | Strongest, cannot be phished | Comes back if Apple or Google syncs it | A public key per device | Large. Tied to the site's address, so moving the hub breaks them all; the Android app needs extra set-up |
 | **Email link** | Type an email, wait, open the link | As good as the person's email | Sign in again | **Email addresses** | Medium, plus a mail service to run and spam folders |
 | **Google through Firebase** | As Google now | As Google now | Sign in again | Google's id and usually the email, held by Firebase | Medium, for nothing Google does not already give us |
 
-**Recommended: keep Google as it is and add a recovery code.** No email is stored, no new company is
-involved, and someone without a Google account can also keep their friends.
+**Decided: Google, as now, and nothing else.** No email is stored and no new company is involved.
 
-- Friends work without signing in. After the first friend, the hub says once that this device alone holds
-  the account, and offers the two ways to keep it. This matters most on iPhones, where Safari can clear a
-  site's data after a week without a visit.
-- The code is 128 random bits, shown in short groups. The server keeps only its hash. A new code replaces
-  the old one, and using a code replaces it too.
+- Friends work without signing in. After the first friend, the hub suggests signing in, since until then this
+  device alone holds the account. This matters most on iPhones, where Safari can clear a site's data after a
+  week without a visit.
+- Somebody without a Google account keeps their account on that device only. If it is lost, so is the account.
 - The account sheet can sign out every other device.
 - Playing without an account stays exactly as now. If the server has no friends feature, or cannot be
   reached, nothing about friends shows.
@@ -74,15 +73,15 @@ involved, and someone without a Google account can also keep their friends.
 | Personal data | On one machine the owner controls | Also with Google |
 | If it breaks | Friends stop. Rooms are separate code in the same service | Friends stop, rooms carry on |
 
-**Recommended: the VM.** The data would be a new file, `friends.json`, beside `data.json`:
+**Decided: the VM.** The data is a new file, `friends.json`, beside `data.json`:
 
 - There is **no database and no SQL**, so there is no query to inject into, as with feedback. Ids from a
   request are looked up only with `Object.hasOwn` or in a `Map`, so a name like `__proto__` finds nothing.
 - A separate file, because today's server sends everything in a player's record to anyone who asks for
   their profile. Friends must never be in that record, and going back to the old server must not expose them.
 - Only the service can read it, and it is written to a temporary file and renamed, so a crash leaves a whole one.
-- A backup command, `relay/deploy-matchmaker.sh --backup`, copies both files to the owner's computer over
-  SSH. There is none today: losing the VM loses every rating.
+- It is small and capped. Because every write replaces the whole file at once, copying it at any moment gives a
+  consistent copy, with the server running. How copies are made and where they go is being decided apart from this.
 
 If there are ever tens of thousands of active players, the file should become SQLite, with parameterized
 queries only. The storage sits behind one small module so that is one change.
@@ -123,13 +122,13 @@ a short row of online friends on the home screen, only for people who have frien
 |---|---|
 | Injection | No database. Strict shape for every field; anything unexpected is refused, not cleaned up |
 | Reading or changing somebody else's account | Every request carries the id and secret, checked first. The account acted on is always the caller's, never one named in the request |
-| Guessing codes | Friend code about 49 bits, recovery code 128 bits, both random, with limits per network and in all |
+| Guessing friend codes | About 49 random bits, with limits per network and in all. A code only lets you ask |
 | Listing users | No search or list. An unknown code and a malformed one get the same answer |
 | Finding out you are blocked, or that someone appears offline | The answers are the same as for "waiting" and "offline"; tests compare them |
 | Request spam | Needs the code, which can be replaced. Daily limits, a cap on requests waiting, blocking |
-| Stolen server file | Secrets and recovery codes are only there as hashes of long random values |
+| Stolen server file | Secrets are only there as hashes of long random values. Friend codes are readable, and can be replaced |
 | Names or pictures carrying HTML | Names go in as text (`textContent`) only; pictures are ids from a table |
-| A stolen device secret | Sign out other devices, new recovery code. Secrets go in the body, never in an address or a log |
+| A stolen device secret | Sign out the other devices. Secrets go in the body, never in an address or a log |
 | Another website using a visitor's account | No cookies, so nothing is sent by itself; only the hub's own pages may call these routes |
 | Another page on the same address reading the device's secret | The browser treats all of `ajccosta.github.io` as one site. Any other project published there must be trusted; an address of the hub's own would remove this |
 | Flooding or filling the disk | Small bodies, limits per network and per account, a cap on accounts and on the file |
@@ -138,7 +137,7 @@ a short row of online friends on the home screen, only for people who have frien
 ## Deleting an account
 
 "Delete my account" in the account sheet, confirmed in a second step. At once, the server removes the player,
-secrets, recovery code, Google link, ratings, history, friends on both sides, requests, blocks, settings,
+secrets, Google link, ratings, history, friends on both sides, requests, blocks, settings,
 totals and status. In other people's games and in tournaments they become "Deleted player", without an id. The
 device then forgets its secret. Backups the owner made earlier still have the data until those are deleted,
 and the page says so. Signing out only leaves the device.
@@ -161,13 +160,8 @@ One table each, so a new case is one entry: `SYNCED` (what follows the account a
 
 - `src/friends-rules.js`: pure rules for friends, status and checking input, used by both sides.
 - `relay/friends.cjs`: the routes and the file, attached to the matchmaker the way `relay/feedback.cjs` is.
-- `src/friends.js`: the sheet and the home row. `src/account-box.js` gains the code, picture and delete.
+- `src/friends.js`: the sheet and the home row. `src/account-box.js` gains the picture, data download and delete.
 - Tests of the rules, and of the real server: one user against another's data, bad input, blocks, expired status,
   limits, deletion.
 - Deploying: the server first, since the site hides friends until the server has them, then the site. Undoing:
   put back the previous server files; `friends.json` stays unused and `data.json` keeps its shape.
-
-## The two choices
-
-1. **Signing in**: keep Google and add a recovery code (recommended), or something else from the table.
-2. **Where the data lives**: the VM we already use (recommended), or Firebase.
