@@ -111,3 +111,30 @@ test("the match waits while a player isn't ready, and plays the point again afte
   assert.equal(next.ev.filter(e => e.k === "serve").length, 2);
   assert.ok(R.waiting(held) && !R.waiting(again));
 });
+
+test("a saved minute can carry the settings, the camera's state and what happened, and reads as before", () => {
+  const list = readings([{ at: 2000 }], { until: 4000 }), more = { settings: { help: "lots" }, camera: { state: "unsupported", why: "", places: 0, changes: [{ t: 5, state: "unsupported" }] }, events: [{ t: 1234.56789, k: "lift" }] };
+  const data = JSON.parse(JSON.stringify(minute(list, WAY, { hit: 1 }, more)));
+  assert.deepEqual([data.v, data.settings.help, data.camera.state, data.events], [1, "lots", "unsupported", [{ t: 1234.568, k: "lift" }]]);
+  assert.equal(replay(data, { Reader, Facing }).path.length, replay(minute(list, WAY, {}), { Reader, Facing }).path.length);
+});
+
+test("the camera says why it is off", async () => {
+  const { Camera, STATES } = await import("../src/games/tabletennis/camera.js"), nav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const withXR = async (secure, xr, start) => {
+    Object.defineProperty(globalThis, "navigator", { value: { xr }, configurable: true }); globalThis.isSecureContext = secure;
+    globalThis.document ||= { body: {} };
+    const c = new Camera(); await c.able(); if (start) await c.start();
+    assert.ok(c.changes.every(o => STATES.includes(o.state)));
+    return [c.state, c.can];
+  };
+  const no = name => ({ isSessionSupported: async () => true, requestSession: async () => { throw Object.assign(new Error(), { name }); } });
+  try {
+    assert.deepEqual(await withXR(false, undefined), ["insecure", false]);
+    assert.deepEqual(await withXR(true, undefined), ["missing", false]);
+    assert.deepEqual(await withXR(true, { isSessionSupported: async () => false }), ["unsupported", false]);
+    assert.deepEqual(await withXR(true, no("x")), ["ready", true]);
+    assert.deepEqual(await withXR(true, no("NotAllowedError"), true), ["refused", true]);
+    assert.deepEqual(await withXR(true, no("InvalidStateError"), true), ["failed", true]);
+  } finally { if (nav) Object.defineProperty(globalThis, "navigator", nav); delete globalThis.isSecureContext; }
+});

@@ -47,7 +47,7 @@ class Played {
   more() {}
   stop() { clearInterval(this.timer); this.timer = 0; }
 }
-const RATE = 60, LEAD = 520, FALL = 660;     // a made-up swing needs this long from drawing back to its fastest
+const RATE = 60, LEAD = 520, FALL = 940;     // a made-up swing needs this long from drawing back to its fastest, a thrown ball this long to come down
 class Fake extends Played {
   constructor(auto) { super(); this.auto = auto; this.made = 0; this.busy = 0; }
   more(now) { if (this.made < now) { this.made = Math.max(this.made, now - 100); this.make([], 100); } }

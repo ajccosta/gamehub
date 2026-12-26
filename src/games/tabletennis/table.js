@@ -118,7 +118,7 @@ export function makeTable(stage) {
     h.to = up ? path.find(p => p.z < SERVE_AT) || null : s.by === seat ? null : (ahead && ahead.t > s.t ? ahead : meet(at[0])) || high[high.length - 1] || null;
     h.n = now.n; h.u = now.u;
     const off = h.to && [h.to.y - at[1], h.to.z - at[2]], left = h.to && h.to.t - s.t;
-    h.near = !!off && (up ? Math.abs(off[0]) : Math.hypot(...off)) <= helpOf(s.help).reach;
+    h.near = !!off && (up ? Math.abs(off[0]) : Math.hypot(...off)) <= helpOf(s.help)[up ? "wide" : "reach"];
     if (hit && hit.at > h.served && s.serve && s.by === seat) { h.served = hit.at; h.pull = [s.ball.y - at[1], s.ball.z - at[2]]; }
     else if (h.near && !up && left >= 0 && left < PULL_MS) h.pull = off.map(v => v * (1 - left / PULL_MS));
     else h.pull = h.pull.map(v => v * Math.exp(-ms / 80));
@@ -168,6 +168,15 @@ export function makeTable(stage) {
     pen.beginPath(); pen.arc(cx + o.x, cy + o.y, Math.max(1.5, r * CM * o.k), 0, 7);
     if (line) { pen.strokeStyle = style; pen.lineWidth = line; pen.stroke(); } else { pen.fillStyle = style; pen.fill(); }
   }
+  // A ball thrown up out of the picture or behind the score: an arrow under it, at `y`, over where it is.
+  function above(eye, p, y, size) {
+    const o = eye.see(p.map(v => v * CM));
+    if (!o || cy + o.y > y) return;
+    const x = cx + o.x;
+    pen.fillStyle = COLORS.ball;
+    pen.beginPath(); pen.moveTo(x, y + size * .4); pen.lineTo(x + size * .6, y + size * 1.3); pen.lineTo(x - size * .6, y + size * 1.3); pen.fill();
+    pen.beginPath(); pen.arc(x, y + size * 1.9, size * .4, 0, 7); pen.fill();
+  }
   function shade(eye, [x, y, z]) {
     const on = Math.abs(x) < HALF && Math.abs(y) < SIDE && z > -.02, h = on ? .002 : FLOOR, r = BALL.R * (1.1 + Math.max(0, z) * .8);
     if (path(eye, Array.from({ length: 14 }, (_, i) => [(x + r * Math.cos(i * .449)) * CM, (y + r * Math.sin(i * .449)) * CM, h * CM]))) { pen.fillStyle = `rgba(0,0,0,${on ? .38 : .2})`; pen.fill(); }
@@ -213,6 +222,7 @@ export function makeTable(stage) {
     const { to, near } = hands[side], left = !s.robot[side] && to ? to.t - FOLLOW - s.t : -1e3;
     if (!under && !beyond) paint();
     drawPaddle(eye, side);
+    if (s.tossed) above(eye, ball, y || (score.offsetTop + score.offsetHeight) * high / canvas.clientHeight, 18 * line2);
     if (left > -FOLLOW) {
       const p = [to.x, to.y, to.z];
       pen.globalAlpha = left > 0 ? .4 + .6 * Math.max(0, 1 - left / RING_MS) : 1 + left / FOLLOW;

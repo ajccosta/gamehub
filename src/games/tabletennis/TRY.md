@@ -22,11 +22,13 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    blocks; turning the wrist alone does little. **Hold the phone firmly**, with a strap or a case if there is
    one, and keep clear of people and the tablet.
 6. **Your serve**: hold the hand still for a moment, then **lift the phone sharply** and the ball goes up. Let it come
-   down and swing through it when it reaches the ring. Tapping the paddle on the phone throws it too. Nothing is lost
+   down and swing, about a second later, as it reaches the ring; forward or across, both count. An arrow at the top of the
+   picture shows where the ball is while it is above it. If the lift isn't felt, **Throw the ball up** on the phone throws
+   it, and **Serve for me** makes the whole serve. Nothing is lost
    by a bad throw, or by leaving the ball: it is caught, and you throw again. The computer serves by itself.
 7. **An Android phone with ARCore** (most of recent years) is asked for its camera too (Chrome asks for "AR" or "3D map").
    Allow it, and don't cover the lens with your fingers: the phone then sees where in the room it is, and the paddle
-   shouldn't wander. The line at the bottom of the phone says how many places a second it gives, or that it can't tell.
+   shouldn't wander. A line at the bottom of the phone always says whether the camera is in use, and if not, why.
    *Without the camera* turns it off; leaving the full screen (Android's back) does too, and play goes on by motion.
 8. Without the camera the phone has no way to know its place but by adding up its own motion. The paddle
    then goes the way your hand goes, though not as far on a slow or long reach, and drifts back to the middle within a couple of
@@ -96,7 +98,10 @@ is worth the most: `tools/swings.mjs` says how far motion alone strays from it. 
 There is one phone, and it is in the racket hand, so the free hand's throw can't be felt. A lift was picked because
 it is the nearest thing to a throw the phone can feel, it is short and starts from rest, which is what the sensors
 measure best, and the eyes stay on the big screen. A lift felt by mistake costs nothing. A tap is surer but takes a look at the
-phone and a thumb off the grip, so it is the second way. How sharp a lift has to be (`LIFT` in `hand.js`)
+phone and a thumb off the grip, so it is the second way.
+
+The ball goes up higher than a hand's throw would send it, about 1.3 m, because the hand that threw it also has to draw back and
+swing: recorded swings came about a second after the throw, and the ball used to be down before that. How sharp a lift has to be (`LIFT` in `hand.js`)
 was a guess that heard every serve of the first real recording. Strokes in play sometimes look like one too, which is why it
 only counts while you hold the ball to serve. `tools/swings.mjs` prints those it hears.
 
@@ -124,7 +129,8 @@ The file holds the sensors' readings, where the camera placed the phone (numbers
 on one clock, the match's settings and count, and the kind of phone and browser. No sound, pictures or names.
 Nothing is sent anywhere until you share it. `record.js` has the moves (one table) and describes the file.
 
-If only one moment went wrong, **Save the last minute** keeps just the readings and the count.
+If only one moment went wrong, **Save the last minute** keeps the readings, the count, the settings, whether the camera was on and if not why, and what
+happened in the game (throws felt or asked for, swings sent, catches, hits): `minute` in `record.js` lists it.
 
 Either file plays back without a phone:
 

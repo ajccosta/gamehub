@@ -20,9 +20,13 @@ if (data.readings.some(r => r[0] === "p")) {
 const row = v => v.map(c => c.toFixed(2).padStart(6)).join(" ");
 console.log(`${data.readings.length} readings over ${((data.readings.at(-1)[1] - t0) / 1000).toFixed(1)} s, ${rate} a second; ${moves.length} moves from rest to rest`);
 if (data.tally) console.log("in the game:", JSON.stringify(data.tally));
+if (data.settings) console.log("settings:", JSON.stringify(data.settings));
 const sec = t => ((t - t0) / 1000).toFixed(2).padStart(7);
 if (data.taps && data.taps.length) console.log("taps on the screen at", data.taps.map(t => sec(t).trim()).join(" "));
 if (data.play && data.play.rows.length) console.log(`in play: ${data.play.rows.length} frames,`, ["serve", "toss", "caught", "hit", "whiff", "point"].map(k => `${k} ${data.play.events.filter(e => e.k === k).length}`).join(", "));
+if (data.camera) console.log(`camera: ${data.camera.state}${data.camera.why ? ` (${data.camera.why})` : ""}, ${data.camera.places} places a second;`, data.camera.changes.map(c => `${sec(c.t).trim()} ${c.state}`).join(", "));
+if (data.now) console.log("as it was saved:", JSON.stringify(data.now));
+for (const { t, k, at, ...e } of data.events || []) console.log(`${sec(t)}  ${k} ${Object.keys(e).length ? JSON.stringify(e) : ""}`);
 if (lifts.length) console.log("lifts that would throw the ball up at", lifts.map(t => sec(t).trim()).join(" "));
 const parts = stretches(data), all = [...parts.map(p => ({ ...p, at: p.from })), ...moves.map(m => ({ ...m, at: m.from }))].sort((a, b) => a.at - b.at);
 console.log("   from      to   furthest (forward right up, m)   fastest (m/s)          still claimed at rest (m/s; 0 is right)");
