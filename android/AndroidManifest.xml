@@ -6,12 +6,16 @@
   <!-- Voice calls. The microphone is asked for when a call starts. -->
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+  <!-- Reading a room's QR code. The camera is asked for when the scanner opens. -->
+  <uses-permission android:name="android.permission.CAMERA"/>
   <!-- Staying in a room while the app is off the screen (RoomService). -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
 
   <application android:label="@string/app_name" android:icon="@mipmap/icon" android:theme="@style/Hub"

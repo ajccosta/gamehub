@@ -2,7 +2,7 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
+import { accept, createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
@@ -26,8 +26,12 @@ import { brainsOf, defaultLevel } from "./ai/levels.js";
 import { gameById } from "./games/index.js";
 import { people } from "./watch.js";
 import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
+import { roomIn, readRoom, inviteLink } from "./room-code.js";
+import { scan, showCode } from "./qr/box.js";
+import { hostNearby, joinNearby } from "./nearby/box.js";
 import { ready, watch } from "./private/device.js";
 import { PRIVATE } from "./private/games.js";
+import { keepOffline } from "./offline.js";
 import { t, msg } from "./i18n.js";
 
 await applyPrefs();
@@ -46,8 +50,8 @@ function openInvite() {
     pickHome(invitation.game.id);
     return sent;
   }
-  const code = location.hash.slice(1).toUpperCase();
-  if (!/^[A-Z0-9]{5}$/.test(code)) return null;
+  const code = roomIn(location.hash.slice(1));
+  if (!code) return null;
   $("join-code").value = code;
   $("name").focus();
   return code;
@@ -99,6 +103,19 @@ $("watch-on").addEventListener("change", e => setWatching(e.target.checked));
 $("watch-speed").addEventListener("change", e => setSpeed(e.target.value));
 $("join").addEventListener("click", () => joinGame($("join-code").value));
 $("join-code").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("join-code").value); });
+// A room's QR code, read with the camera (src/qr).
+$("scan").addEventListener("click", async () => {
+  const room = await scan({ title: t("Scan a room's code"), hint: msg("Point the camera at the QR code in your friend's lobby."),
+    wrong: msg("That isn't the code of a GameHub room. Look for the one in your friend's lobby."), read: readRoom });
+  if (!room) return;
+  $("join-code").value = room.code;
+  if (!room.ticket) { joinGame(room.code); return; }
+  const link = await joinNearby(room.ticket);
+  if (link) joinGame(room.code, link);
+});
+$("nearby").addEventListener("click", () => hostNearby(state.room.code, accept));
+$("lobby-qr").addEventListener("click", () => showCode({ title: state.room.code, text: inviteLink(state.room.code),
+  hint: msg("Friends scan this with Scan on GameHub's home screen, or with their phone's camera.") }));
 $("add-local").addEventListener("click", () => {
   const name = $("local-name").value;
   $("local-name").value = "";
@@ -138,7 +155,7 @@ $("home-link").addEventListener("click", () => {
   if ($("home").hidden) askLeave($("home-ask"), t("Leave? Tap again")); else scrollTo({ top: 0, behavior: "smooth" });
 });
 $("copy-link").addEventListener("click", async () => {
-  const url = location.href.split("#")[0] + "#" + state.room.code;
+  const url = inviteLink(state.room.code);
   try { await navigator.clipboard.writeText(url); $("copy-link").textContent = t("Link copied"); }
   catch { $("copy-link").textContent = url; }
   setTimeout(() => $("copy-link").textContent = t("Copy invite link"), 2500);
@@ -194,3 +211,5 @@ startApp({
   open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);
+// Once the page has settled: a copy of the hub, to open without internet (offline.js).
+setTimeout(keepOffline, 4000);

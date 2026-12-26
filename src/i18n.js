@@ -113,13 +113,14 @@ export const { t, msg, tr } = scope("");
 // The text of a game's tables (tagline, rules, settings), for the hub to show.
 export const gameText = game => scope(game.lang ?? game.id);
 
-const path = (dir, id) => dir ? `./games/${dir}/lang/${id}.js` : `./lang/${id}.js`;
+// Where a folder's catalogue is, from here.
+export const catalogue = (dir, id) => dir ? `./games/${dir}/lang/${id}.js` : `./lang/${id}.js`;
 async function load(id) {
   if (!catalogues.has(id)) catalogues.set(id, new Map());
   const cat = catalogues.get(id);
   if (id === LANGUAGES[0].id) return;
   await Promise.all([...scopes.keys()].filter(dir => !cat.has(dir)).map(dir =>
-    import(path(dir, id)).then(m => cat.set(dir, m.default), () => {})));  // none yet, or offline: English
+    import(catalogue(dir, id)).then(m => cat.set(dir, m.default), () => {})));  // none yet, or offline: English
 }
 // Switches everything to a language of LANGUAGES, or to the browser's with "auto".
 let wanted = null;

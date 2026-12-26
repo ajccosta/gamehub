@@ -27,6 +27,8 @@ import { voiceBadge } from "./voice.js";
 import { holdStage } from "./screen.js";
 import { hear, deaf } from "./hear.js";
 import { swatch, playerChip, showClocks, resultTitle } from "./chips.js";
+import { inviteLink } from "./room-code.js";
+import { qrSvg } from "./qr/encode.js";
 import { recordRoom, recordLive, hasRecording } from "./recording/recorder.js";
 import { t, tr, who, language, gameText, onLanguage } from "./i18n.js";
 
@@ -199,12 +201,17 @@ function renderOpenRooms(list) {
   }));
 }
 
+let drawnQr = null;
+function drawQr(link) {
+  if (link !== drawnQr) $("lobby-qr").innerHTML = qrSvg(drawnQr = link);
+}
 function renderLobby() {
   const room = state.room, mine = state.mine, game = gameById(room.gameId);
   const host = state.role === "host";
   $("lobby-code").textContent = room.code;
   $("share").hidden = host && !state.peer;
-  $("net-note").hidden = !host;
+  drawQr(inviteLink(room.code));
+  $("nearby").hidden = $("net-note").hidden = !host;
   $("host-controls").hidden = !host;
   $("public-on").checked = roomsPublic();
   $("screen-row").hidden = !game.bigScreen || isWatched(room);

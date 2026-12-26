@@ -71,6 +71,7 @@
     <div class="row">
       <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Room code" data-t="attrs">
       <button id="join" class="ghost" data-t>Join</button>
+      <button id="scan" class="ghost scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path class="fill" d="M7 7h4v4H7zM13 7h4v4h-4zM7 13h4v4H7zM13 13h2v2h-2zM15 15h2v2h-2z"/></svg><span data-t>Scan</span></button>
     </div>
     <p class="error" id="home-error" hidden></p>
     <div class="field" id="friends-now" hidden>
@@ -124,9 +125,11 @@
         <label data-t>Room code</label>
         <div class="big-code" id="lobby-code">-----</div>
       </div>
+      <button class="qr small" id="lobby-qr" title="Show the QR code large" data-t="attrs"></button>
       <button class="ghost small" id="copy-link" data-t>Copy invite link</button>
     </div>
     <p class="note" id="net-note"></p>
+    <button class="ghost small" id="nearby" title="Link up over the same Wi-Fi or a phone hotspot, without the server" data-t="attrs"><span data-t>Play nearby</span></button>
     <h2 id="seat-count" data-t>Players</h2>
     <label class="check" id="watch-row" hidden><input type="checkbox" id="watch-on"> <span data-t>Just watch: computers play every seat</span></label>
     <ul class="seats" id="seats"></ul>
@@ -322,6 +325,7 @@
     <div class="prefs-list" id="prefs-list"></div>
     <p class="note" id="prefs-note"></p>
     <button class="ghost small" type="button" data-sheet="feedback" aria-controls="feedback" aria-expanded="false" data-t>Send feedback</button>
+    <p class="note" id="offline-note" hidden data-t>GameHub is kept on this device, so it opens without internet.</p>
   </div>
 </section>
 <section class="sheet" id="recordings" role="dialog" aria-label="Recorded games" hidden data-t="attrs">

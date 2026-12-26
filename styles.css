@@ -132,6 +132,25 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 
 /* Lobby */
 .share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.qr { background: #fff; border-radius: 12px; overflow: hidden; }
+.qr svg { display: block; width: 100%; }
+button.qr.small { width: 92px; padding: 0; border: 2px solid var(--line); }
+.scan { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.scan svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.scan svg .fill { fill: currentColor; stroke: none; }
+/* A box over the page with a QR code, or the camera looking for one (src/qr/box.js). */
+.qr-box { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; overflow-y: auto; padding: 18px;
+  border: 2px solid var(--line); border-radius: 18px; background: var(--panel); color: var(--ink); text-align: center; }
+.qr-box[open] { display: grid; gap: 14px; }
+.qr-box::backdrop { background: rgb(10 12 20 / .6); }
+.qr-box h2 { margin: 0; }
+.qr-box > .qr { width: min(100%, 60dvh); margin: auto; }
+.qr-camera { position: relative; aspect-ratio: 1; width: min(100%, 60dvh); margin: auto; border-radius: 12px; overflow: hidden; background: #000; }
+/* Playing nearby: the code to scan and the camera for the reply, both in sight at once. */
+.qr-box.nearby > .qr { width: min(100%, 42dvh); }
+.qr-box.nearby > .qr-camera { width: min(100%, 24dvh); }
+.qr-camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qr-camera::after { content: ""; position: absolute; inset: 14%; border: 3px solid #fff; border-radius: 16px; opacity: .8; }
 .big-code { font: 800 40px/1 var(--display); letter-spacing: 6px; }
 .open-rooms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
 .open-rooms:empty { display: none; }
