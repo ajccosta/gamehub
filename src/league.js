@@ -191,12 +191,40 @@ export function startTournament(t, seed) {
   if (t.phase !== "open" || t.players.length < 2) return null;
   return nextRound({ ...t, phase: "play", round: 0, seed, order: shuffle(t.players.map(p => p.id), seed) });
 }
+// A player whose account was deleted leaves only this id, which no real one looks like, and no name. Whoever
+// meets them in a tournament goes through.
+const GONE = "gone:";
+export const isGone = id => typeof id === "string" && id.startsWith(GONE);
+// Takes a player out of the server's store ({players, secrets, accounts, tournaments, results}). Games they
+// played stay in the others' histories, against nobody in particular. mark: random, unlike any other's.
+export function forgetPlayer(db, id, mark) {
+  const gone = GONE + mark, swap = x => x === id ? gone : x;
+  delete db.players[id];
+  delete db.secrets[id];
+  for (const [account, pid] of Object.entries(db.accounts)) if (pid === id) delete db.accounts[account];
+  for (const p of Object.values(db.players)) for (const g of p.history || [])
+    if (g.vs.some(o => o.id === id)) g.vs = g.vs.map(o => o.id === id ? { id: null, name: "" } : o);
+  for (const r of db.results) if (r.ids.includes(id)) r.ids = r.ids.map(x => x === id ? null : x);
+  for (const [code, t] of Object.entries(db.tournaments)) {
+    if (t.owner !== id && !t.players.some(p => p.id === id)) continue;
+    if (t.phase === "open") {   // not started: as if they had left, or cancelled their own
+      if (t.owner === id) delete db.tournaments[code]; else db.tournaments[code] = leaveTournament(t, id);
+      continue;
+    }
+    let next = { ...t, owner: swap(t.owner), players: t.players.map(p => p.id === id ? { id: gone, name: "" } : p), order: t.order.map(swap),
+      matches: t.matches.map(m => ({ ...m, players: m.players.map(swap), winner: swap(m.winner) })) };
+    const left = next.phase === "play" && next.matches.find(m => !m.winner && m.players.includes(gone));
+    if (left) next = reportMatch(next, left.id, left.players.find(x => x !== gone));
+    db.tournaments[code] = next;
+  }
+}
+
 // Pairs the next round, or ends the tournament when its format says it's over.
 function nextRound(t) {
   const round = t.round + 1, pairs = FORMATS[t.format].pairs({ ...t, round });
   if (!pairs) return { ...t, phase: "done" };
   const game = roundGame(t, round);
-  const made = pairs.map(([a, b], i) => ({ id: `${round}-${i + 1}`, round, game, players: [a, b], winner: b ? null : a, room: null }));
+  const made = pairs.map(([a, b], i) => ({ id: `${round}-${i + 1}`, round, game, players: [a, b], winner: !b || isGone(b) ? a : isGone(a) ? b : null, room: null }));
   const next = { ...t, round, matches: [...t.matches, ...made] };
   return made.every(m => m.winner) ? nextRound(next) : next;
 }

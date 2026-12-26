@@ -1,5 +1,5 @@
 // Who a request counts as, and how many it may make, for the matchmaking server (matchmaker-server.cjs,
-// feedback.cjs).
+// feedback.cjs, friends.cjs).
 
 // The addresses one person can easily switch between count as one: an IPv6 network is a /64.
 function network(ip) {
@@ -16,12 +16,12 @@ function network(ip) {
 
 // Counts what each network does, in memory only. rules: [{per: ms, each: from one network, all: from
 // everyone}], every one of which must hold. The function it gives says whether a request may go ahead,
-// and counts it if so.
-function limiter(rules) {
+// and counts it if so. keyOf: who what it's given counts as, if not its network.
+function limiter(rules, keyOf = req => network(req.ip)) {
   const windows = rules.map(rule => ({ ...rule, counts: new Map(), total: 0 }));
   for (const w of windows) setInterval(() => { w.counts = new Map(); w.total = 0; }, w.per).unref();
   return req => {
-    const from = network(req.ip);
+    const from = keyOf(req);
     if (windows.some(w => w.total >= w.all || (w.counts.get(from) || 0) >= w.each)) return false;
     for (const w of windows) { w.total++; w.counts.set(from, (w.counts.get(from) || 0) + 1); }
     return true;

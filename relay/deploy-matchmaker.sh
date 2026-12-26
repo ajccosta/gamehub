@@ -2,7 +2,7 @@
 #
 # Puts the hub's matchmaking server (relay/matchmaker-server.cjs, with the files in FILES below: a
 # PeerJS server, the home screen's list of open rooms, pipes for players who
-# can't link up any other way, and players' notes) on the same Linux VM as the TURN relay.
+# can't link up any other way, players' notes, and friends) on the same Linux VM as the TURN relay.
 # Players' browsers meet there to find each other's rooms before they link
 # up directly. PeerJS's free server is blocked on some networks (eduroam), so
 # the hub runs its own.
@@ -37,8 +37,10 @@ FILES=(
   "relay/matchmaker-server.cjs server.cjs"
   "relay/network.cjs network.cjs"
   "relay/feedback.cjs feedback.cjs"
+  "relay/friends.cjs friends.cjs"
   "src/league.js league.mjs"
   "src/feedback-rules.js feedback-rules.mjs"
+  "src/friends-rules.js friends-rules.mjs"
 )
 
 while [ $# -gt 0 ]; do
@@ -123,7 +125,7 @@ After=network-online.target
 DynamicUser=yes
 WorkingDirectory=/opt/gamehub-peer
 ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
-# Players, ratings and tournaments are kept in /var/lib/gamehub-peer, and players' notes beside them.
+# Players, ratings and tournaments are kept in /var/lib/gamehub-peer, and players' notes and friends beside them.
 StateDirectory=gamehub-peer
 Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_ DATA=/var/lib/gamehub-peer/data.json GOOGLE_CLIENT_ID=$GOOGLE_ID
 Restart=always

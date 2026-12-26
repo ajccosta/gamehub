@@ -9,7 +9,8 @@
 // - players, their ratings and recent games, and tournaments, kept in a file (DATA) so they outlive a
 //   restart. Games themselves still run in their host's tab: a host only tells the server how one
 //   ended. The rules for ratings and brackets are src/league.js, which the hub draws them with too;
-// - players' notes to the hub's owner, kept in a file of their own (relay/feedback.cjs).
+// - players' notes to the hub's owner, kept in a file of their own (relay/feedback.cjs);
+// - friends, who of them is online, and what else hangs off an account (relay/friends.cjs), in another.
 //
 //   GET  BASE/lobbies   -> [{code, game, host, players, max, phase}]
 //   POST BASE/lobbies   {id, token, room}  lists or refreshes that host's room; room: null unlists it
@@ -25,6 +26,7 @@
 //   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
 //   POST BASE/tournaments {pid, secret, name, game, games?, format}    creates one -> the tournament
 //   POST BASE/feedback  {kind, text, lang, game?, name?}  keeps a note; nothing gives them back
+//   POST BASE/friends   {pid, secret, do, ...}  see relay/friends.cjs
 //   POST BASE/tournaments/:code {pid, secret, do, match?, room?, games?}  join, leave, start, cancel, room, games
 //
 // A player's secret (only its hash is kept) is what lets a browser act as that player. A result comes
@@ -126,12 +128,18 @@ let league = null;   // src/league.js, loaded below
 // accounts: "google:<sub>" -> pid, for players who signed in with an account.
 let db = { players: {}, secrets: {}, accounts: {}, tournaments: {}, results: [] };
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA, "utf8")) }; } catch (e) { if (e.code !== "ENOENT") console.error("data: " + e.message); }
-let saving = null;
-function save() {
-  saving ||= setTimeout(() => {
-    saving = null;
-    fs.writeFile(DATA + ".tmp", JSON.stringify(db), e => e ? console.error("data: " + e.message) : fs.rename(DATA + ".tmp", DATA, () => {}));
-  }, 2000);
+let saving = null, writing = Promise.resolve();
+function save() { saving ||= setTimeout(() => saveNow().catch(e => console.error("data: " + e.message)), 2000); }
+// One write at a time, since they share the temporary file. The promise is kept once it's on disk.
+function saveNow() {
+  clearTimeout(saving);
+  saving = null;
+  const done = writing.then(async () => {
+    await fs.promises.writeFile(DATA + ".tmp", JSON.stringify(db));
+    await fs.promises.rename(DATA + ".tmp", DATA);
+  });
+  writing = done.catch(() => {});
+  return done;
 }
 const hash = s => crypto.createHash("sha256").update(String(s)).digest("hex");
 const newId = n => crypto.randomBytes(n).toString("base64url").slice(0, n);
@@ -232,6 +240,8 @@ app.post(`${BASE}/players/signin`, ready, safely(async (req, res) => {
   const account = via + ":" + sub, linked = new Set(Object.values(db.accounts));
   const known = own(db.accounts, account);
   let id = own(db.players, known) ? known : null;
+  // The account wins: the player this browser had can't be anyone's again, so it leaves its friends' lists.
+  if (id && b.id !== id && owns(b.id, b.secret) && !linked.has(b.id) && secretsOf(b.id).length === 1 && friends) friends.forget(b.id);
   if (!id && owns(b.id, b.secret) && !linked.has(b.id)) id = b.id;
   if (!id) { const no = refused(req); if (no) return res.sendStatus(no); id = newPlayer(name); }
   db.accounts[account] = id;
@@ -336,6 +346,29 @@ try {
   require("./feedback.cjs").feedback(app, `${BASE}/feedback`, { file: process.env.FEEDBACK || path.join(path.dirname(DATA), "feedback.jsonl"),
     origins: (process.env.ORIGINS || "https://ajccosta.github.io").split(" "), load: loadFeedback });
 } catch (e) { console.error("feedback: off: " + e.message); }
+
+// Friends and accounts' extras. Like the notes, whatever fails here leaves the rest running.
+const loadFriends = async () => {
+  const known = async () => { try { return JSON.parse(fs.readFileSync(`${__dirname}/known.json`, "utf8")); } catch { return (await import(`${__dirname}/known.mjs`)).known; } };
+  const rules = await import(`${__dirname}/friends-rules.mjs`).catch(() => import(`${__dirname}/../src/friends-rules.js`));
+  return { rules, games: (await known()).games };
+};
+// Everything there is on a player in this file, for them alone.
+const dataOf = id => ({ id, ...db.players[id], signedInWith: Object.keys(db.accounts).filter(a => db.accounts[a] === id), browsers: secretsOf(id).length,
+  tournaments: Object.values(db.tournaments).filter(t => t.players.some(p => p.id === id)).map(t => ({ code: t.code, name: t.name, game: t.game, owner: t.owner === id })) });
+let friends = null;
+try {
+  friends = require("./friends.cjs").friends(app, `${BASE}/friends`, { file: process.env.FRIENDS || path.join(path.dirname(DATA), "friends.json"),
+    origins: (process.env.ORIGINS || "https://ajccosta.github.io").split(" "), load: loadFriends,
+    hub: {
+      who, dataOf, nameOf: id => (own(db.players, id) || {}).name,
+      hosting: (id, token) => { const c = peers.get(id), code = id.slice(ID_PREFIX.length).toUpperCase();
+        return c && c.getToken() === token && id.startsWith(ID_PREFIX) && /^[A-Z0-9]{5}$/.test(code) ? code : null; },
+      peerIsOn: id => peers.has(id), listed: id => rooms.has(id),
+      signOutOthers: (id, secret) => { db.secrets[id] = [hash(secret)]; save(); },
+      erase: id => { league.forgetPlayer(db, id, newId(10)); return saveNow(); },
+    } });
+} catch (e) { console.error("friends: off: " + e.message); }
 
 app.use((err, req, res, next) => res.sendStatus(err.status || 400));
 
