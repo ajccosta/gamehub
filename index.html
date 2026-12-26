@@ -67,6 +67,7 @@
     <div class="row">
       <input id="join-code" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Room code" data-t="attrs">
       <button id="join" class="ghost" data-t>Join</button>
+      <button id="scan" class="ghost scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path class="fill" d="M7 7h4v4H7zM13 7h4v4h-4zM7 13h4v4H7zM13 13h2v2h-2zM15 15h2v2h-2z"/></svg><span data-t>Scan</span></button>
     </div>
     <p class="error" id="home-error" hidden></p>
     <div class="field" id="open-rooms-box">
@@ -116,6 +117,7 @@
         <label data-t>Room code</label>
         <div class="big-code" id="lobby-code">-----</div>
       </div>
+      <button class="qr small" id="lobby-qr" title="Show the QR code large" data-t="attrs"></button>
       <button class="ghost small" id="copy-link" data-t>Copy invite link</button>
     </div>
     <p class="note" id="net-note"></p>
