@@ -9,6 +9,7 @@
 // days since 1970: nothing here needs to know more about when.
 export const MAX = { friends: 200, asked: 50, asks: 50, blocked: 200, kept: 200, games: 100 };
 export const ASK_DAYS = 30;                       // then a request nobody answered goes
+export const IDLE_DAYS = 180;
 export const HERE_EVERY = 45e3, AWAY_AFTER = 150e3;   // how often a device says it's here; after how long without, it isn't
 export const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", CODE_LENGTH = 10;
 export const FIGURES = ["cat", "fox", "frog", "owl", "bear", "robot", "ghost", "rocket"];   // drawn in pictures.js
@@ -27,7 +28,8 @@ export const SYNCED = {
   theme: { read: oneOf("auto", "light", "dark") },
   sound: { read: v => typeof v === "number" && v >= 0 && v <= 1 ? v : undefined },
   talk: { read: oneOf("toggle", "hold") },
-  portals: {   // the chambers finished
+  portals: {   // the chambers finished. Only those the server knows of are kept (known.mjs), so nothing else fills it
+    known: "chambers",
     read: v => Array.isArray(v) && v.length <= MAX.kept && v.every(id => typeof id === "string" && /^[a-z0-9-]{1,32}$/.test(id)) ? [...new Set(v)] : undefined,
     merge: (a, b) => [...new Set([...a, ...b])].slice(0, MAX.kept),
   },
@@ -99,7 +101,8 @@ export function readRequest(sent) {
 }
 
 export const newBook = () => ({ people: {} });
-export const newPerson = code => ({ code, friends: [], asked: {}, asks: {}, blocked: [], hidden: false, open: false, pic: null, kept: {}, played: {} });
+// seen: the day they last opened the hub, to tell who has gone for good (idle, below).
+export const newPerson = (code, today = 0) => ({ code, seen: today, friends: [], asked: {}, asks: {}, blocked: [], hidden: false, open: false, pic: null, kept: {}, played: {} });
 export const personOf = (book, id) => own(book.people, id);
 
 const without = (list, id) => list.filter(x => x !== id);
@@ -174,10 +177,11 @@ export const FRIEND_ACTIONS = {
 };
 
 // Keeps synced things, merged with what was there. Totals of games only ever grow.
-export function keep(person, kept) {
+export function keep(person, kept, known = {}) {
   for (const k of Object.keys(kept)) {
-    const { merge } = SYNCED[k], old = own(person.kept, k);
-    person.kept[k] = merge && old !== undefined ? merge(old, kept[k]) : kept[k];
+    const { merge, known: list } = SYNCED[k], old = own(person.kept, k);
+    const fresh = list ? kept[k].filter(x => (known[list] || []).includes(x)) : kept[k];
+    person.kept[k] = merge && old !== undefined ? merge(old, fresh) : fresh;
   }
 }
 export function addPlayed(person, played, games) {
@@ -230,6 +234,10 @@ export function tidy(book, today) {
     for (const id of Object.keys(list)) if (today - list[id] >= ASK_DAYS) { delete list[id]; gone++; }
   return gone;
 }
+
+// Players who never signed in with an account and haven't been back for IDLE_DAYS: their browser has most
+// likely forgotten them, and nobody else can be them. signedIn: a Set of players.
+export const idle = (book, today, signedIn) => Object.keys(book.people).filter(id => !signedIn.has(id) && today - book.people[id].seen >= IDLE_DAYS);
 
 // A typed code or a friend link as the code alone, or "" when it can't be one.
 export function codeIn(s) {

@@ -26,6 +26,7 @@ const REFUSED = {
   many: msg("Your list is full. Remove someone first."),
   full: msg("Their list is full, so they can't get your request."),
   none: msg("That request is no longer there."),
+  signedout: msg("This device was signed out, so nothing was done. It has a new player now."),
 };
 const PROBLEM = {
   404: msg("No player has that friend code."),

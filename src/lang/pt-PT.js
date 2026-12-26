@@ -527,6 +527,7 @@ export default {
   "Delete everything": "Apagar tudo",
   "Friends, ratings and settings go for good. Tap again": "Amigos, pontuações e definições desaparecem de vez. Toca outra vez",
   "Deleted. This device has a new, unrated player.": "Apagado. Este dispositivo tem um perfil novo, sem pontuação.",
+  "This device was signed out, so nothing was done. It has a new player now.": "A sessão neste dispositivo foi terminada, por isso nada foi feito. Tem agora um perfil novo.",
   "That's your own friend code.": "Esse é o teu próprio código de amigo.",
   "You're already friends.": "Já são amigos.",
   "You blocked this player. Unblock them first.": "Bloqueaste esta pessoa. Desbloqueia-a primeiro.",

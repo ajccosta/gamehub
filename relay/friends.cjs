@@ -29,8 +29,12 @@ const LIMITS = {
   requests: [{ per: 60e3, each: 600, all: 6000 }],                                   // per network
   own: [{ per: 60e3, each: 60, all: 6000 }],                                         // per account, from here on
   codes: [{ per: 3600e3, each: 30, all: 3000 }, { per: 864e5, each: 100, all: 20000 }],
-  heavy: [{ per: 3600e3, each: 10, all: 300 }],
-  starts: [{ per: 864e5, each: 500, all: 3000 }],                                    // per network
+  data: [{ per: 3600e3, each: 10, all: 600 }],
+  // The same for a network, well under what everyone may do, so that one can't use it all up.
+  codesFrom: [{ per: 3600e3, each: 200, all: 3000 }, { per: 864e5, each: 1000, all: 20000 }],
+  dataFrom: [{ per: 3600e3, each: 40, all: 600 }],
+  deletes: [{ per: 3600e3, each: 10, all: Infinity }],                               // nobody else can use up someone's leaving
+  starts: [{ per: 864e5, each: 100, all: 3000 }],                                    // per network
 };
 
 // The book in its file. A file that can't be read stops this feature rather than being written over.
@@ -61,18 +65,23 @@ async function openStore(file, rules, limits, problem) {
 // Adds POST path to the server's app. What the rest of the server lends it:
 //   who({pid, secret}): the player they are, or null.   nameOf(id): undefined when there's no such player
 //   hosting(peer, token): the code of the room that peer hosts here, or null.   peerIsOn(peer), listed(peer)
+//   signedIn(): a Set of the players with an account
 //   signOutOthers(id, secret), erase(id): a promise, once it's on disk.   dataOf(id): all it keeps on a player
-// load(): a promise of {rules, games: [id]}. Gives {forget(id)}, for a player nobody can be any more.
+// load(): a promise of {rules, games: [id], chambers: [id]}. Gives {forget(id)}, for a player nobody can be any more.
 function friends(app, path, { file, origins, load, hub, limits: some, now = Date.now }) {
   const limits = { ...LIMITS, ...some };
   const problem = (what, e) => console.error(`friends: ${what} (${(e && e.code) || (e && e.name) || "error"})`);   // never who or what
   const here = new Map();                         // player -> Map(page -> {at, playing?, peer?, code?})
   let ready = null, codes = new Map();            // friend code -> player
-  load().then(async ({ rules, games }) => {
+  load().then(async ({ rules, ...known }) => {
     const store = await openStore(file, rules, limits, problem);
     for (const [id, p] of Object.entries(store.book.people)) codes.set(p.code, id);
-    ready = { rules, games, ...store };
-    const tidy = () => { if (rules.tidy(store.book, rules.dayOf(now()))) store.save(); };
+    ready = { rules, known, games: known.games, ...store };
+    const tidy = () => {
+      const today = rules.dayOf(now()), gone = rules.idle(store.book, today, hub.signedIn());
+      gone.forEach(forget);
+      if (rules.tidy(store.book, today) || gone.length) store.save();
+    };
     tidy();
     setInterval(tidy, 6 * 3600e3).unref();
     setInterval(() => {
@@ -84,7 +93,10 @@ function friends(app, path, { file, origins, load, hub, limits: some, now = Date
   }).catch(e => problem("off", e));
 
   const same = key => key, may = { requests: limiter(limits.requests), starts: limiter(limits.starts),
-    own: limiter(limits.own, same), codes: limiter(limits.codes, same), heavy: limiter(limits.heavy, same) };
+    own: limiter(limits.own, same), deletes: limiter(limits.deletes, same) };
+  const both = (own, from) => { const a = limiter(own, same), b = limiter(from); return (id, req) => a(id) && b(req); };
+  may.codes = both(limits.codes, limits.codesFrom);
+  may.data = both(limits.data, limits.dataFrom);
   const newCode = () => {
     const { CODE_CHARS, CODE_LENGTH } = ready.rules;
     let code;
@@ -125,7 +137,7 @@ function friends(app, path, { file, origins, load, hub, limits: some, now = Date
       if (ready.full() || Object.keys(ready.book.people).length >= limits.people) return 507;
       if (!may.starts(req)) return 429;
       const code = newCode();
-      ready.book.people[id] = ready.rules.newPerson(code);
+      ready.book.people[id] = ready.rules.newPerson(code, ready.rules.dayOf(now()));
       codes.set(code, id);
       ready.save();
       return view(id);
@@ -147,24 +159,24 @@ function friends(app, path, { file, origins, load, hub, limits: some, now = Date
       if (tabs && tabs.delete(tab) && !tabs.size) here.delete(id);
       return 204;
     },
-    code(id) {
+    code(id, b, req) {
       const p = ready.rules.personOf(ready.book, id);
       if (!p) return 404;
-      if (!may.codes(id)) return 429;
+      if (!may.codes(id, req)) return 429;
       codes.delete(p.code);
       p.code = newCode();
       codes.set(p.code, id);
       ready.save();
       return view(id);
     },
-    peek(id, b) {
-      if (!may.codes(id)) return 429;
+    peek(id, b, req) {
+      if (!may.codes(id, req)) return 429;
       const them = byCode(b.code), p = them && ready.rules.personOf(ready.book, them), name = p && hub.nameOf(them);
       return name === undefined ? 404 : { name, pic: p.pic };
     },
-    add(id, b) {
+    add(id, b, req) {
       if (!ready.rules.personOf(ready.book, id)) return 404;
-      if (!may.codes(id)) return 429;
+      if (!may.codes(id, req)) return 429;
       if (ready.full()) return 507;
       const them = byCode(b.code);
       return them && hub.nameOf(them) !== undefined ? act("add", id, them) : 404;
@@ -181,7 +193,7 @@ function friends(app, path, { file, origins, load, hub, limits: some, now = Date
       const p = ready.rules.personOf(ready.book, id);
       if (!p) return 404;
       if (ready.full()) return 507;
-      ready.rules.keep(p, b.kept);
+      ready.rules.keep(p, b.kept, ready.known);
       ready.save();
       return view(id);
     },
@@ -193,16 +205,16 @@ function friends(app, path, { file, origins, load, hub, limits: some, now = Date
       ready.save();
       return view(id);
     },
-    data(id) {
-      if (!may.heavy(id)) return 429;
+    data(id, b, req) {
+      if (!may.data(id, req)) return 429;
       const { none, ...mine } = view(id);
       // The friends' status now isn't data about this player.
       if (!none) mine.friends = mine.friends.map(({ id, name, pic }) => ({ id, name, pic }));
-      return { ...hub.dataOf(id), friends: none ? null : mine };
+      return { ...hub.dataOf(id), friends: none ? null : { ...mine, lastDay: new Date(ready.book.people[id].seen * 864e5).toISOString().slice(0, 10) } };
     },
     others(id, b) { hub.signOutOthers(id, b.secret); here.delete(id); return 204; },
     async delete(id) {
-      if (!may.heavy(id)) return 429;
+      if (!may.deletes(id)) return 429;
       forget(id);
       await Promise.all([hub.erase(id), ready.saveNow().catch(e => { ready.save(); throw e; })]);
       return 204;
@@ -231,6 +243,8 @@ function friends(app, path, { file, origins, load, hub, limits: some, now = Date
       const id = hub.who(b);
       if (!id) return res.sendStatus(403);
       if (!may.own(id)) return res.sendStatus(429);
+      const p = ready.rules.personOf(ready.book, id), today = ready.rules.dayOf(now());
+      if (p && p.seen !== today) { p.seen = today; ready.save(); }
       const got = await DO[b.do](id, b, req);
       if (typeof got === "number") return res.sendStatus(got);
       if (got.status) return res.status(got.status).json({ why: got.why });

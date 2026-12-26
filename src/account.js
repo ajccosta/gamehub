@@ -25,10 +25,17 @@ export async function ask(what, fields = {}, again = true) {
   let got;
   try { got = await api("/friends", { ...who, do: what, ...fields }); }
   catch (e) {
-    // Signed out from another device, or deleted there: this browser gets a player of its own again.
+    // Signed out from another device, or deleted there: this browser gets a player of its own again. What was
+    // meant for the old one (deleting it, say) is never done to the new one.
     if (e.status === 403 && again) {
       await signIn(myName());
-      if (auth() && auth().pid !== who.pid) { tell(); return ask(what === "here" ? "look" : what, what === "here" ? {} : fields, false); }
+      if (auth() && auth().pid !== who.pid) {
+        tell();
+        const look = ask("look", {}, false);
+        if (what === "here" || what === "look") return look;
+        look.catch(() => {});
+        throw Object.assign(new Error("signed out"), { status: 403, why: "signedout" });
+      }
     }
     if (e.status === 403 || (e.status === 404 && what === "look")) { lacks = true; tell(); }
     throw e;

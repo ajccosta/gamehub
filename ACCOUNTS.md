@@ -131,7 +131,9 @@ a short row of online friends on the home screen, only for people who have frien
 | A stolen device secret | Sign out the other devices. Secrets go in the body, never in an address or a log |
 | Another website using a visitor's account | No cookies, so nothing is sent by itself; only the hub's own pages may call these routes |
 | Another page on the same address reading the device's secret | The browser treats all of `ajccosta.github.io` as one site. Any other project published there must be trusted; an address of the hub's own would remove this |
-| Flooding or filling the disk | Small bodies, limits per network and per account, a cap on accounts and on the file |
+| Flooding or filling the disk | Small bodies, limits per network and per account, a cap on accounts and on the file. Only chambers and games that exist are kept. Accounts without Google end after 180 days unused |
+| One network using up what everyone shares | Each network's limits are well under the total. Deleting an account has no shared limit |
+| The next person on a shared device | What the last account finished or changed there is not sent to the next one. A device that was signed out acts for nobody until it asks again |
 | A crash in the friends code | Loaded like feedback: if it cannot start, rooms and ratings carry on |
 
 ## Deleting an account
@@ -143,6 +145,13 @@ device then forgets its secret. Backups the owner made earlier still have the da
 and the page says so. Signing out only leaves the device.
 
 Players also get a "Download my data" button: one JSON file with everything the server has on them.
+
+## Accounts nobody uses
+
+Someone who never signed in with Google and hasn't opened the hub for 180 days loses their friends, picture and
+totals: only that browser could be them, and it has most likely forgotten. Ratings and game history stay as they
+are today. Accounts with Google don't end. For this the server keeps the day (not the time) each player was last
+there; friends don't see it.
 
 ## Moving what is already on a device
 
@@ -163,5 +172,41 @@ One table each, so a new case is one entry: `SYNCED` (what follows the account a
 - `src/friends.js`: the sheet and the home row. `src/account-box.js` gains the picture, data download and delete.
 - Tests of the rules, and of the real server: one user against another's data, bad input, blocks, expired status,
   limits, deletion.
-- Deploying: the server first, since the site hides friends until the server has them, then the site. Undoing:
-  put back the previous server files; `friends.json` stays unused and `data.json` keeps its shape.
+- Deploying and undoing: see below.
+
+## Putting it live, and undoing it
+
+The server goes first: the page hides friends until the server has them, and older pages work with the new
+server. It restarts in a few seconds; rooms being hosted reconnect by themselves.
+
+1. Keep what's there now, on the VM (`ssh -i ~/.ssh/thehighway-oracle.key ubuntu@<host>`), readable by root only:
+
+   ```bash
+   sudo sh -c 'umask 077; d=/root/gamehub-before-friends; mkdir "$d" && cp -a /var/lib/private/gamehub-peer "$d/data" && mkdir "$d/server" && cp -a /opt/gamehub-peer/*.cjs /opt/gamehub-peer/*.mjs /opt/gamehub-peer/known.json /etc/systemd/system/gamehub-peer.service "$d/server/"'
+   ```
+
+2. From the merged commit, look at what it would do, then do it:
+
+   ```bash
+   relay/deploy-matchmaker.sh --dry-run
+   ```
+
+   ```bash
+   relay/deploy-matchmaker.sh
+   ```
+
+3. Check it: `relay/deploy-matchmaker.sh --status` says active, with no error in its log, and the live site still
+   opens rooms and shows ratings.
+4. Push `main`, which publishes the page. With two browsers: add each other, see each other online, play a game
+   and see it in both histories. Then sign in with Google once.
+
+Undoing, whichever part is wrong:
+
+- **The page:** `git revert` the merge and push. The server can stay.
+- **The server:** run `relay/deploy-matchmaker.sh` from a checkout of the commit that was live before, or put the
+  files from `/root/gamehub-before-friends/server` back and `sudo systemctl restart gamehub-peer`. A new page with
+  the old server just hides friends.
+- **The data** needs no undoing: `data.json` keeps its shape and the old server never opens `friends.json`. Put
+  the saved `data.json` back only if it is damaged, with the service stopped, since games played since are lost.
+  If friends won't come back, delete `/var/lib/private/gamehub-peer/friends.json`: it is personal data.
+- Once all is well, delete `/root/gamehub-before-friends`: it holds players' data, and accounts deleted since.

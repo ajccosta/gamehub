@@ -386,7 +386,7 @@ try {
 const loadFriends = async () => {
   const known = async () => { try { return JSON.parse(fs.readFileSync(`${__dirname}/known.json`, "utf8")); } catch { return (await import(`${__dirname}/known.mjs`)).known; } };
   const rules = await import(`${__dirname}/friends-rules.mjs`).catch(() => import(`${__dirname}/../src/friends-rules.js`));
-  return { rules, games: (await known()).games };
+  return { rules, ...await known() };
 };
 // Everything there is on a player in this file, for them alone.
 const dataOf = id => ({ id, ...db.players[id], signedInWith: Object.keys(db.accounts).filter(a => db.accounts[a] === id), browsers: secretsOf(id).length,
@@ -401,7 +401,8 @@ try {
         return c && c.getToken() === token && id.startsWith(ID_PREFIX) && /^[A-Z0-9]{5}$/.test(code) ? code : null; },
       peerIsOn: id => peers.has(id), listed: id => rooms.has(id),
       signOutOthers: (id, secret) => { db.secrets[id] = [hash(secret)]; save(); },
-      erase: id => { league.forgetPlayer(db, id, newId(10)); return saveNow(); },
+      erase: id => { league.forgetPlayer(db, id, newId(10)); return saveNow().catch(e => { save(); throw e; }); },
+      signedIn: () => new Set(Object.values(db.accounts)),
     } });
 } catch (e) { console.error("friends: off: " + e.message); }
 

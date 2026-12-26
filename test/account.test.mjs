@@ -70,3 +70,63 @@ test("registering twice at once makes one player", async () => {
     assert.equal(a.id, b.id);
   } finally { globalThis.fetch = real; }
 });
+
+// A server with players and an account's extras, enough to sign in and out of. It knows two chambers.
+function pretendServer() {
+  const people = {}, asked = [], refuse = new Set();
+  let n = 0;
+  const answer = (route, b) => {
+    if (route === "/players") return b.id && !refuse.has(b.id) ? { id: b.id, secret: b.secret } : { id: "new" + ++n, secret: "s" };
+    if (route === "/players/signin") return { id: b.token, secret: "s", name: "X" };
+    if (route !== "/friends") return {};
+    asked.push([b.do, b.pid, b.kept || b.played]);
+    if (refuse.has(b.pid)) return 403;
+    const p = people[b.pid] ||= { code: "c", kept: {}, played: {}, friends: [], asks: [], asked: [], blocked: [] };
+    if (b.do === "keep") Object.assign(p.kept, b.kept, b.kept.portals && { portals: b.kept.portals.filter(id => ["1-a", "1-b"].includes(id)) });
+    return structuredClone(p);
+  };
+  globalThis.fetch = async (url, o) => {
+    const got = answer(new URL(url).pathname.replace(/^.*?(?=\/(players|friends))/, ""), JSON.parse(o.body));
+    return { ok: typeof got === "object", status: typeof got === "object" ? 200 : got, json: async () => got };
+  };
+  return { people, asked, refuse };
+}
+
+test("one account's things don't go into the next, and a signed-out device acts for nobody", async () => {
+  const profile = await import("../src/profile.js"), account = await import("../src/account.js");
+  const { markCleared } = await import("../src/games/portals/progress.js"), { setPref } = await import("../src/prefs.js");
+  const real = globalThis.fetch, { people, asked, refuse } = pretendServer();
+  const settled = () => new Promise(r => setTimeout(r, 40)), kept = id => people[id].kept;
+  const enter = async id => {
+    localStorage.setItem("gh-signin", JSON.stringify({ via: "google", state: "st", nonce: "n" }));
+    profile.answerSignIn({ token: id, state: "st" });
+    assert.equal((await profile.finishSignIn("X")).ok, true);
+    await account.ask("look"); await settled();
+  };
+  try {
+    // Someone without an account brings what they have along. What the server doesn't know is sent once only.
+    await profile.signIn("X"); await account.ask("look"); await settled();
+    markCleared(["1-a", "unknown"]);
+    await enter("ana");
+    assert.deepEqual(kept("ana").portals, ["1-a"]);
+    for (let i = 0; i < 3; i++) { await account.ask("look"); await settled(); }
+    assert.equal(asked.filter(([what, who]) => what === "keep" && who === "ana").length, 1);
+    setPref("theme", "dark"); await settled();
+    assert.equal(kept("ana").theme, "dark");
+
+    // Signed out from another device: deleting or downloading is refused, and not done to the new player.
+    refuse.add("ana"); asked.length = 0;
+    await assert.rejects(account.ask("delete"), e => e.why === "signedout");
+    await settled();
+    const fresh = profile.myPid();
+    assert.notEqual(fresh, "ana");
+    assert.deepEqual(asked.filter(([, who]) => who !== "ana").map(([what]) => what), ["look"]);
+    assert.ok(account.available());
+
+    // The next one to sign in there gets nothing of Ana's, but what they do themselves is kept.
+    await enter("bo");
+    assert.deepEqual(kept("bo"), {});
+    markCleared(["1-b"]); await account.ask("look"); await settled();
+    assert.deepEqual(kept("bo"), { portals: ["1-b"] });
+  } finally { globalThis.fetch = real; }
+});

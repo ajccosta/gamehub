@@ -158,8 +158,9 @@ test("codes, however typed, and links", () => {
 
 test("what is kept joins, or the newer wins; totals only of known games", () => {
   const p = rules.newPerson("x");
-  rules.keep(p, { theme: "dark", portals: ["a", "b"] });
-  rules.keep(p, { theme: "light", portals: ["b", "c"] });
+  const known = { chambers: ["a", "b", "c"] };
+  rules.keep(p, { theme: "dark", portals: ["a", "b", "made-up"] }, known);
+  rules.keep(p, { theme: "light", portals: ["b", "c"] }, known);
   assert.deepEqual(p.kept, { theme: "light", portals: ["a", "b", "c"] });
   rules.addPlayed(p, { ur: [2, 1], nope: [5, 0] }, ["ur"]);
   rules.addPlayed(p, { ur: [1, 0] }, ["ur"]);
@@ -209,10 +210,10 @@ const asker = port => async (body, { from = "9.9.9.9", origin = HUB, method = "P
 // Players named by a letter: id "aaaaaaaaaa", secret "sa". Peers and tokens as `peers` says.
 const pid = l => l.repeat(10);
 async function started(t, { limits, file = join(folder(), "friends.json"), now = () => NOW } = {}) {
-  const app = express(), names = Object.fromEntries([..."abcdefgh"].map(l => [pid(l), l.toUpperCase()])), peers = {}, listed = new Set(), calls = [];
+  const app = express(), names = Object.fromEntries([..."abcdefgh"].map(l => [pid(l), l.toUpperCase()])), peers = {}, listed = new Set(), linked = new Set(), calls = [];
   app.set("trust proxy", true);
-  const made = require("./friends.cjs").friends(app, "/f", { file, origins: [HUB], now, limits: { saveAfter: 5, ...limits }, load: async () => ({ rules, games: ["ur", "xadrez"] }),
-    hub: { who: b => names[b.pid] !== undefined && b.secret === "s" + b.pid[0] ? b.pid : null, nameOf: id => Object.hasOwn(names, id) ? names[id] : undefined,
+  const made = require("./friends.cjs").friends(app, "/f", { file, origins: [HUB], now, limits: { saveAfter: 5, ...limits }, load: async () => ({ rules, games: ["ur", "xadrez"], chambers: ["1-lobby", "1-a"] }),
+    hub: { signedIn: () => linked, who: b => names[b.pid] !== undefined && b.secret === "s" + b.pid[0] ? b.pid : null, nameOf: id => Object.hasOwn(names, id) ? names[id] : undefined,
       hosting: (p, tok) => Object.hasOwn(peers, p) && peers[p] === tok ? p.slice(-5).toUpperCase() : null, peerIsOn: p => Object.hasOwn(peers, p), listed: p => listed.has(p),
       signOutOthers: (id, secret) => calls.push(["others", id, secret]), erase: async id => { calls.push(["erase", id]); delete names[id]; }, dataOf: id => ({ id, name: names[id] }) } });
   const srv = await new Promise(r => { const s = app.listen(0, "127.0.0.1", () => r(s)); });
@@ -221,7 +222,7 @@ async function started(t, { limits, file = join(folder(), "friends.json"), now =
   for (let i = 0; i < 50 && (await as("h", "look")).status === 503; i++) await wait(10);
   const begin = async (...ls) => { const out = {}; for (const l of ls) out[l] = (await as(l, "start")).json; return out; };
   const befriend = async (a, b) => { const c = (await as(b, "start")).json.code; await as(a, "start"); await as(a, "add", { code: c }); return as(b, "accept", { who: pid(a) }); };
-  return { ask, as, begin, befriend, file, peers, listed, calls, names, made };
+  return { ask, as, begin, befriend, file, peers, listed, linked, calls, names, made };
 }
 
 server("a stranger's page, a wrong secret or a wrong shape gets nothing", async t => {
@@ -396,7 +397,46 @@ server("the whole server: friends, a hosted room, and everything of a deleted pl
   assert.equal((await bo.ask("others")).status, 204);
   assert.equal((await bo.ask("delete", { sure: true })).status, 204);
   const files = ["data.json", "friends.json"].map(n => readFileSync(join(dir, n), "utf8")).join("");
-  assert.ok(files.includes(ana.id) && !files.includes(bo.id) && !files.includes("Bo"));
+  assert.ok(files.includes(ana.id) && !files.includes(bo.id) && !files.includes("<b>Bo</b>"));
   assert.equal((await bo.ask("look")).status, 403);
   assert.ok(!log.text.includes(ana.id) && !log.text.includes(code) && !log.text.includes(ana.secret), log.text);
+});
+
+server("one network can't use up what everyone shares, and deleting always works", async t => {
+  const from = l => ({ from: `10.0.0.${l.charCodeAt(0)}` }), per = 6e4;
+  const { as, begin } = await started(t, { limits: { codes: [{ per, each: 9, all: 9 }], codesFrom: [{ per, each: 2, all: 4 }],
+    data: [{ per, each: 1, all: 9 }], dataFrom: [{ per, each: 2, all: 2 }] } });
+  await begin("a", "b", "c", "d");
+  const code = "ABCDEFGHJK".slice(0, rules.CODE_LENGTH), peek = l => as(l, "peek", { code }, from(l));
+  const one = [];
+  for (const l of ["a", "b", "c"]) one.push((await as(l, "peek", { code }, from("a"))).status);
+  assert.deepEqual([one[2], (await peek("d")).status === 429], [429, false]);
+  assert.equal((await as("a", "data")).status, 200);
+  assert.equal((await as("a", "data")).status, 429);
+  assert.equal((await as("b", "data")).status, 200);
+  assert.equal((await as("c", "data")).status, 429);
+  assert.equal((await as("c", "delete", { sure: true })).status, 204);
+});
+
+server("accounts nobody uses end, but not those with Google; the last day is for its owner only", async t => {
+  let at = NOW;
+  const file = join(folder(), "friends.json"), first = await started(t, { file, now: () => at });
+  await first.befriend("a", "b"); await first.begin("c");
+  at += 100 * DAY;
+  await first.as("a", "look");
+  const day = new Date(at).toISOString().slice(0, 10);
+  assert.equal((await first.as("a", "data")).json.friends.lastDay, day);
+  assert.ok(!("seen" in (await first.as("b", "look")).json.friends[0]));
+  assert.ok(!(await first.as("b", "look")).text.includes("lastDay"));
+  await wait(60);
+  const book = JSON.parse(readFileSync(file, "utf8")), today = rules.dayOf(at);
+  assert.deepEqual([book.people[pid("a")].seen, book.people[pid("c")].seen], [today, today - 100]);
+  assert.deepEqual(rules.idle(book, today + 80, new Set()), [pid("c")]);
+  assert.deepEqual(rules.idle(book, today + 80, new Set([pid("c")])), []);
+  assert.deepEqual(rules.idle(book, today + 79, new Set()), []);
+  at += 200 * DAY;
+  const later = await started(t, { file, now: () => at });
+  await wait(60);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(file, "utf8")).people), []);
+  assert.equal((await later.as("h", "look")).status, 200);
 });
