@@ -26,6 +26,8 @@ set("localStorage", store());
 set("sessionStorage", store());
 for (const k of ["innerWidth", "innerHeight", "devicePixelRatio"]) set(k, 1);
 set("addEventListener", () => {});
+set("removeEventListener", () => {});
+set("isSecureContext", false);
 set("matchMedia", () => ({ matches: false, addEventListener() {} }));
 set("requestAnimationFrame", () => 0);
 set("cancelAnimationFrame", () => {});

@@ -155,10 +155,10 @@ function drawLog(g) {
   ui.log.open = open;
   for (const p of g.proposals) {
     const r = p.ok && g.results.find(r => r.quest === p.quest), yes = p.votes.filter(Boolean).length;
-    const line = el("p", "note");
-    line.innerHTML = t("Quest {q}: {name} → {names} · {yes}–{no}", { q: p.quest + 1, name: g.players[p.leader].name, names: names(g, p.team), yes, no: p.votes.length - yes }) + " "
-      + p.votes.map(v => token(v ? "approve" : "reject", "av-tok-s")).join("")
-      + (r ? " · " + (r.fails ? t("{n} {n|fail|fails}", { n: r.fails }) : t("success")) : "");
+    // Names go in as text; only the tokens are markup.
+    const line = el("p", "note", t("Quest {q}: {name} → {names} · {yes}–{no}", { q: p.quest + 1, name: g.players[p.leader].name, names: names(g, p.team), yes, no: p.votes.length - yes }) + " ");
+    line.insertAdjacentHTML("beforeend", p.votes.map(v => token(v ? "approve" : "reject", "av-tok-s")).join(""));
+    if (r) line.append(" · " + (r.fails ? t("{n} {n|fail|fails}", { n: r.fails }) : t("success")));
     ui.log.append(line);
   }
   for (const c of g.checks) ui.log.append(el("p", "note", t("The Lady: {a} looked at {b}.", { a: g.players[c.by].name, b: g.players[c.of].name })));
