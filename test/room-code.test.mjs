@@ -13,7 +13,7 @@ test("a room's code is read from a bare code, this page's links, the site's and 
   for (const text of ["K7PQ2", "k7pq2", " K7PQ2\n", inviteLink("K7PQ2", HERE), HERE + "index.html#k7pq2", HERE + "?net=pipe#K7PQ2",
     "https://ajccosta.github.io/gamehub/#K7PQ2", "HTTPS://AJCCOSTA.GITHUB.IO/gamehub/#K7PQ2",
     "gamehub://open?go=" + encodeURIComponent("K7PQ2")])
-    assert.equal(readRoom(text, HERE), "K7PQ2", text);
+    assert.deepEqual(readRoom(text, HERE), { code: "K7PQ2", ticket: null }, text);
 });
 test("anything else in a QR code is refused", () => {
   for (const text of ["", null, undefined, "K7PQ", "K7PQ23", "K7 Q2", "https://example.com/#K7PQ2", "https://ajccosta.github.io.example.com/gamehub/#K7PQ2",

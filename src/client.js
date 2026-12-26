@@ -23,10 +23,11 @@ const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
 const FIRST_JOIN_TRIES = 3; // "no such room" this many times before a fresh join gives up
 
-export function joinGame(code) {
+// `link`: a link to the host that's already open (nearby/box.js), instead of finding them through the server.
+export function joinGame(code, link) {
   code = (code || "").toUpperCase().trim();
   if (!/^[A-Z0-9]{5}$/.test(code)) { homeError(say("Room codes are 5 letters or digits.")); return; }
-  if (typeof Peer === "undefined") { homeError(say("Online play is unavailable: PeerJS didn't load. Check your connection.")); return; }
+  if (!link && typeof Peer === "undefined") { homeError(say("Online play is unavailable: PeerJS didn't load. Check your connection.")); return; }
   homeError("");
   state.role = "client";
   state.clock = new HostClock();
@@ -36,8 +37,11 @@ export function joinGame(code) {
   $("join").disabled = true;
   $("join").textContent = t("Joining…");
   keepAwake(true);
-  openPeer();
+  if (link) talk(link); else openPeer();
 }
+// Linked to the host without the server. A peer still opens beside it when there's internet, for voice chat and
+// for coming back through the server if the link is lost.
+const linkedNearby = () => !!state.hostConn && !!state.hostConn.nearby && state.hostConn.open;
 
 // Rejoin the room this tab was in before a reload.
 export function resumeClient() {
@@ -51,7 +55,7 @@ export function resumeClient() {
 function openPeer() {
   if (state.peer) state.peer.destroy();
   const peer = state.peer = new Peer(peerOptions());
-  peer.on("open", () => { if (peer === state.peer) { peerHealthy(); connectToHost(); } });
+  peer.on("open", () => { if (peer === state.peer) { peerHealthy(); if (!linkedNearby()) connectToHost(); } });
   peer.on("error", e => {
     if (peer !== state.peer || state.role !== "client") return;
     if (e.type === "peer-unavailable") linkLost("no-room");
@@ -67,9 +71,13 @@ export const rebuildClientPeer = openPeer;
 function connectToHost() {
   clearTimeout(state.retryTimer);
   if (state.hostConn) { const old = state.hostConn; state.hostConn = null; old.close(); }
-  const conn = state.hostConn = dial(state.peer, peerId(state.joinCode));
+  talk(dial(state.peer, peerId(state.joinCode)));
+}
+// Makes `conn` the link to the host, and says hello once it's open.
+function talk(conn) {
+  state.hostConn = conn;
   const opening = setTimeout(() => { if (conn === state.hostConn && !conn.open) linkLost(); }, OPEN_TIMEOUT);
-  conn.on("open", () => {
+  const opened = () => {
     clearTimeout(opening);
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
@@ -77,7 +85,8 @@ function connectToHost() {
     conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true });
     state.clock.relink();
     for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);
-  });
+  };
+  if (conn.open) opened(); else conn.on("open", opened);
   const pong = msg => { if (Number.isFinite(msg.at) && Number.isFinite(msg.now)) state.clock.round(msg.at, msg.now, Date.now()); };
   const live = msg => liveIn(msg.seat, msg.data, msg.at);
   conn.on("data", msg => {
@@ -113,7 +122,7 @@ export const NO_SERVER = say("Couldn't reach the matchmaking server. Check your 
 // Lost the host: retry with backoff. Before we've ever been in the room, "no such room" is final
 // after a few tries (the code is wrong, or the host left while we were away).
 function linkLost(why) {
-  if (state.role !== "client") return;
+  if (state.role !== "client" || linkedNearby()) return;
   if (why === "no-room" && !state.room && state.retries >= FIRST_JOIN_TRIES - 1) {
     fail(say("No room found with code {code}. Check the code, or ask the host if their room is still open.", { code: state.joinCode }));
     return;
@@ -171,6 +180,12 @@ export function clientWake() {
   if (!c || !c.open || Date.now() - state.lastHeard > PING_EVERY * 2) retryNow();
 }
 
+// Leaving takes the peer down and its links with it; nearby ones are on their own. What was just said to them
+// goes out first.
+export function dropNearby(...conns) {
+  for (const c of conns) if (c && c.nearby) setTimeout(() => c.close(), 150);
+}
+
 function fail(msg) {
   leave();
   homeError(msg);
@@ -185,6 +200,7 @@ export function leave(msg) {
   keepAwake(false);
   const p = state.peer;
   setTimeout(() => p && p.destroy(), 150);
+  dropNearby(state.hostConn, ...state.conns.values());
   state.peer = state.hostConn = null;
   state.conns.clear();
   stopRecording();

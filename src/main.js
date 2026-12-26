@@ -2,7 +2,7 @@
 // wire up the static buttons, and run the timers that keep connections alive.
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
-import { createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
+import { accept, createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
 import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
@@ -26,6 +26,7 @@ import { people } from "./watch.js";
 import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
 import { roomIn, readRoom, inviteLink } from "./room-code.js";
 import { scan, showCode } from "./qr/box.js";
+import { hostNearby, joinNearby } from "./nearby/box.js";
 import { ready, watch } from "./private/device.js";
 import { PRIVATE } from "./private/games.js";
 import { t, msg } from "./i18n.js";
@@ -98,12 +99,15 @@ $("join").addEventListener("click", () => joinGame($("join-code").value));
 $("join-code").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("join-code").value); });
 // A room's QR code, read with the camera (src/qr).
 $("scan").addEventListener("click", async () => {
-  const code = await scan({ title: t("Scan a room's code"), hint: msg("Point the camera at the QR code in your friend's lobby."),
+  const room = await scan({ title: t("Scan a room's code"), hint: msg("Point the camera at the QR code in your friend's lobby."),
     wrong: msg("That isn't the code of a GameHub room. Look for the one in your friend's lobby."), read: readRoom });
-  if (!code) return;
-  $("join-code").value = code;
-  joinGame(code);
+  if (!room) return;
+  $("join-code").value = room.code;
+  if (!room.ticket) { joinGame(room.code); return; }
+  const link = await joinNearby(room.ticket);
+  if (link) joinGame(room.code, link);
 });
+$("nearby").addEventListener("click", () => hostNearby(state.room.code, accept));
 $("lobby-qr").addEventListener("click", () => showCode({ title: state.room.code, text: inviteLink(state.room.code),
   hint: msg("Friends scan this with Scan on GameHub's home screen, or with their phone's camera.") }));
 $("add-local").addEventListener("click", () => {

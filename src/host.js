@@ -12,7 +12,7 @@ import { dealTeams, emptyTeam } from "./teams.js";
 import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
 import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
-import { becomeClient, leave, NO_SERVER } from "./client.js";
+import { becomeClient, dropNearby, leave, NO_SERVER } from "./client.js";
 import { msg as say } from "./i18n.js";
 import { advertise, relist, unlist } from "./lobbies.js";
 import { myPid, reportResult } from "./profile.js";
@@ -149,10 +149,14 @@ function openHost(resumed) {
   peer.on("close", () => { if (peer === state.peer) healPeer(rebuild); });
   peer.on("connection", accept);
 }
-// A player's link, over WebRTC or a pipe (pipe.js).
-function accept(conn) {
+// A player's link, over WebRTC, a pipe (pipe.js) or straight between the devices (nearby/).
+export function accept(conn) {
   conn.lastSeen = Date.now();
-  conn.on("data", msg => { conn.lastSeen = Date.now(); onHostData(conn, msg); });
+  conn.on("data", msg => {
+    if (state.role !== "host") { conn.close(); return; }   // the room closed while this was on its way
+    conn.lastSeen = Date.now();
+    onHostData(conn, msg);
+  });
   conn.on("close", () => onHostClose(conn));
   conn.on("error", () => onHostClose(conn));
 }
@@ -508,6 +512,7 @@ function letGo() {
   clearTimeout(state.handover.timer);
   for (const t of state.dropTimers.values()) clearTimeout(t);
   state.dropTimers.clear();
+  dropNearby(...state.conns.values());
   state.conns.clear();
   state.hostOpened = false;
   unlist();

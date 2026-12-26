@@ -208,7 +208,7 @@ function renderLobby() {
   $("lobby-code").textContent = room.code;
   $("share").hidden = host && !state.peer;
   drawQr(inviteLink(room.code));
-  $("net-note").hidden = !host;
+  $("nearby").hidden = $("net-note").hidden = !host;
   $("host-controls").hidden = !host;
   $("public-on").checked = roomsPublic();
   $("screen-row").hidden = !game.bigScreen || isWatched(room);
