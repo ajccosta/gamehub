@@ -9,7 +9,7 @@ import { Camera } from "./camera.js";
 import { SOUNDS } from "./sounds.js";
 import { buzz } from "./buzz.js";
 import { minute, newId } from "./record.js";
-import { makeRecorder, offerRecording } from "./recorder.js";
+import { makeRecorder, handOver } from "./recorder.js";
 import { paddle as picture } from "./art.js";
 import { Timeline } from "../../shared.js";
 import { el } from "../../utils.js";
@@ -28,7 +28,9 @@ const UNTHROWN = 2.5;     // m/s: a swing this fast with the ball still in the h
 const CARRY_MS = 120;     // a swing that was fastest this long before it met the ball still counts as that fast
 
 // Kept from one game to the next, so a phone is allowed and faced to the screen once.
-const hand = { id: newId(), source: null, on: false, follow: new Follow(), clock: new Clock(), camera: new Camera(), log: [], events: [], heard: null, rec: null, stated: -Infinity };
+const hand = { id: newId(), source: null, on: false, follow: new Follow(), clock: new Clock(), camera: new Camera(), log: [], events: [], heard: null, rec: null, kept: null, quiet: () => true, stated: -Infinity };
+// There is something the big screen should wait for: being recorded, or not there yet.
+const owing = () => [hand.rec, hand.kept].some(r => r && !(r.over && r.over.there)) || !!hand.last && hand.last.going;
 hand.camera.to(read);
 // What happened, for a saved minute.
 const jot = (k, more, t = performance.now()) => { hand.events = [...hand.events.filter(e => e.t > performance.now() - KEEP_MS), { t, k, ...more }]; };
@@ -141,16 +143,23 @@ export function makePaddle(stage, seat) {
   for (const k of ["pointerup", "pointercancel", "pointerleave"]) again.addEventListener(k, free);
   again.addEventListener("contextmenu", e => e.preventDefault());
   // The minute before the tap, held while they choose what to do with it.
-  let kept = null;
-  const letGo = () => { if (kept) kept.remove(); kept = null; };
+  // It outlives this match, like a recording; closed, it still goes on its way.
+  const letGo = () => { if (hand.kept) hand.kept.box.remove(); hand.kept = null; };
   keep.addEventListener("click", () => {
     letGo();
-    kept = el("div", "tt-kept");
+    const box = el("div", "tt-kept"), data = minute(hand.log, hand.follow.facing.f, G.tally[seat], story());
     const shut = el("button", "ghost small", t("Close"));
-    shut.addEventListener("click", letGo);
-    kept.append(el("p", "tt-help", t("The last minute is ready.")), offerRecording(minute(hand.log, hand.follow.facing.f, G.tally[seat], story()), "swings"), shut);
-    top.after(kept);
+    shut.addEventListener("click", () => { letGo(); ctx.redraw(); });
+    // The big screen hears first that there is one: it takes nothing unannounced.
+    hand.kept = { box }; send(ctx.now());
+    hand.last = hand.kept.over = handOver(data, { kind: "minute", name: "swings", give });
+    box.append(el("p", "tt-help", t("The last minute is ready.")), hand.last.root, shut);
+    top.after(box);
   });
+  if (hand.kept) top.after(hand.kept.box);
+  // Files wait while a ball may be on its way.
+  hand.quiet = () => !G || G.done || G.robot[seat] || recorder.holds || !!hand.kept || unready(line.present);
+  const give = (blob, what) => ctx.give ? ctx.give(blob, what, seat, () => hand.quiet()) : null;
   // A made-up phone swings from the keyboard or a tap on the picture.
   const poke = e => { if (source.swing && !source.auto && (e.type === "click" || e.key === " ")) { e.preventDefault(); if (line.present && holding(line.present, seat)) { source.serve(); return; } const to = target(); source.swing(to && to.ms, to && to.stroke); } };
   face.addEventListener("click", poke); addEventListener("keydown", poke);
@@ -163,12 +172,12 @@ export function makePaddle(stage, seat) {
   const about = () => ({ id: hand.id, clock: { page: performance.now(), host: ctx.now() }, camera: { state: camera.state, why: camera.why, places: camera.rate, changes: camera.changes }, seat, settings: { target: G.target, help: G.help, rubber: G.rubber, level: G.robot[1 - seat] ? G.level[1 - seat] : null } });
   const story = () => ({
     made: new Date().toISOString(), phone: navigator.userAgent, ...about(),
-    now: { t: performance.now(), step, holding: holding(line.present, seat), thrown: thrown(line.present, seat), score: G.score },
+    now: { t: performance.now(), step, holding: !!line.present && holding(line.present, seat), thrown: !!line.present && thrown(line.present, seat), score: G.score },
     events: hand.events,
   });
   const recorder = makeRecorder(hand, {
     about, began: keepState,
-    tally: () => G && G.tally[seat], centre: () => faced() && hand.follow.facing.f, closed: () => ctx.redraw(),
+    tally: () => G && G.tally[seat], centre: () => faced() && hand.follow.facing.f, give, closed: () => ctx.redraw(),
   });
   root.append(recorder.root);
   guide.addEventListener("click", () => recorder.open());
@@ -232,7 +241,7 @@ export function makePaddle(stage, seat) {
   function send(now) {
     const two = v => v.map(c => +c.toFixed(2)), is = places[places.length - 1];
     sent = now;
-    ctx.live({ ...(is && { at: Math.round(is.t), p: two(is.p), v: two(is.v), n: two(is.n), u: two(is.u) }), id: hand.id, r: hand.follow.reader.rate, f: found, h: net.pack(line.recent(seat, now)) }, seat);
+    ctx.live({ ...(is && { at: Math.round(is.t), p: two(is.p), v: two(is.v), n: two(is.n), u: two(is.u) }), id: hand.id, ...(owing() && { k: 1 }), r: hand.follow.reader.rate, f: found, h: net.pack(line.recent(seat, now)) }, seat);
   }
 
   // How a made-up hand gets to the ball that is coming: { ms: until it should be there, stroke }.
@@ -273,7 +282,7 @@ export function makePaddle(stage, seat) {
   // The match waits until this phone is a paddle, also for one whose page was loaded anew, and while the
   // player is shown a move.
   function attend() {
-    const want = step === "play" && !recorder.holds, now = ctx.now();
+    const want = step === "play" && !recorder.holds && !hand.kept, now = ctx.now();
     if (G.done || G.robot[seat] || G.ready[seat] === want || now - asked < 1000) return;
     asked = now; ctx.act({ t: want ? "ready" : "wait" }, seat);
   }
@@ -293,7 +302,7 @@ export function makePaddle(stage, seat) {
     }
     news(s);
     serve.classList.toggle("on", holding(line.present, seat));
-    recorder.frame(G.done);
+    recorder.frame(G.done); if (hand.kept) hand.kept.over.draw();
     if (hand.rec) hand.rec.frame(performance.now(), !s.dead && !s.robot[seat] && s.t > s.serveAt && !unready(s), s.ball, places.findLast(o => o.t <= now) || null);
     score.textContent = `${s.score[seat]} : ${s.score[1 - seat]}`;
     what.textContent = told;
@@ -314,7 +323,7 @@ export function makePaddle(stage, seat) {
     render(g, c) { ctx = c; if (!G) heardAt = g.t; G = g; line.rebase(g, ctx.now()); face.style.setProperty("--own", g.players[seat].color || "#888"); if (!raf) raf = requestAnimationFrame(frame); setTimeout(() => G && attend()); },   // a page out of sight draws no frames
     live(who, data, acts) { if (who !== seat && G && !G.robot[who]) for (const a of acts) line.add(net.hit(who, a), ctx.now()); },
     // The result would cover a recording that is not saved yet.
-    busy: () => recorder.shown,
-    close() { removeEventListener("keydown", poke); hand.heard = null; camera.onframe = camera.onend = null; hand.leaving = setTimeout(() => camera.stop(), LEAVE_MS); G = null; root.remove(); },
+    busy: () => recorder.shown || !!hand.kept,
+    close() { recorder.leave(); removeEventListener("keydown", poke); hand.heard = null; camera.onframe = camera.onend = null; hand.leaving = setTimeout(() => camera.stop(), LEAVE_MS); G = null; root.remove(); },
   };
 }

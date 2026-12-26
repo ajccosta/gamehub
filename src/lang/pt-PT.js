@@ -505,7 +505,7 @@ export default {
   "Save": "Guardar",
   "Shared.": "Partilhado.",
   "Saved in this device's downloads.": "Guardado nas transferências deste aparelho.",
-  "This browser can't share files, so it was saved in the downloads. To send it in WhatsApp, attach it from there as a document.": "Este navegador não consegue partilhar ficheiros, por isso ficou guardado nas transferências. Para o enviar no WhatsApp, anexa-o a partir daí como documento.",
+  "This browser can't share this file, so it was saved in the downloads. To send it in WhatsApp, attach it from there as a document.": "Este navegador não consegue partilhar ficheiros, por isso ficou guardado nas transferências. Para o enviar no WhatsApp, anexa-o a partir daí como documento.",
   "That didn't work. Try again.": "Não resultou. Tenta outra vez.",
   "The Android app can't share or save this file. Open Game Hub in the phone's browser to do it.": "A app Android não consegue partilhar nem guardar este ficheiro. Abre o Game Hub no navegador do telemóvel para o fazer.",
   "Delete": "Apagar",

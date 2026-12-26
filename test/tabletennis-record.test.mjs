@@ -60,7 +60,7 @@ test("a move can be done again, skipped, or all of it stopped", () => {
   const r = new Recording(0);
   assert.equal(r.canRedo, false);
   for (const t of [1, 2, 3]) assert.ok(r.tap(t));
-  assert.equal(r.tap(4), false);
+  assert.equal(r.tap(4), "");
   r.go(10); r.step(10 + COUNT_MS); r.step(10 + COUNT_MS + 6000);
   assert.equal(r.move.id, "side");
   r.redo(10000);
@@ -136,4 +136,32 @@ test("the camera says why it is off", async () => {
     assert.deepEqual(await withXR(true, no("NotAllowedError"), true), ["refused", true]);
     assert.deepEqual(await withXR(true, no("InvalidStateError"), true), ["failed", true]);
   } finally { if (nav) Object.defineProperty(globalThis, "navigator", nav); delete globalThis.isSecureContext; }
+});
+
+test("three quick taps end a move, and aren't part of it", () => {
+  const r = new Recording(0, {}), at = id => MOVES.findIndex(m => m.id === id), begin = (id, t) => { r.enter(at(id), t); r.go(t); r.step(t + COUNT_MS, t); return t + COUNT_MS; };
+  const last = () => r.file().marks.at(-1);
+  let t = begin("side", 10000);
+  for (const d of [1000, 1300, 2000, 2700]) assert.equal(r.tap(t + d), "", "too slow to count together");
+  assert.equal(r.tap(t + 3000), "");
+  assert.equal(r.tap(t + 3300), "end");
+  assert.deepEqual(last(), { id: "side", from: t, to: t + 2600, by: "taps", taps: [t + 2700, t + 3000, t + 3300] });
+  assert.deepEqual([r.move.id, r.stage, r.taps], ["up", "say", []]);
+  // Straight after the start: never ends before it began.
+  t = begin("up", 30000);
+  for (const d of [10, 20, 30]) r.tap(t + d);
+  assert.equal(last().to, t);
+  // Time still ends one.
+  t = begin("wrist", 40000);
+  assert.equal(r.step(t + 12000, t + 11980), "end");
+  assert.equal(last().by, "time");
+  // In play: what the game knew after the taps began is left out, and a fourth tap isn't a closing one.
+  t = begin("play", 60000);
+  for (const d of [1000, 4950, 5050]) { r.frame(t + d, true, { x: 0, y: 0, z: 0 }, null); r.event(t + d, { k: "hit" }); }
+  for (const d of [5000, 5200, 5400]) r.tap(t + d);
+  const { play } = r.file();
+  assert.deepEqual([play.rows.length, play.events.length, r.move.id], [1, 1, "tapsend"]);
+  assert.equal(r.tap(t + 5600), "");
+  for (const d of [7000, 7500, 8000]) assert.equal(r.tap(t + d), "tap");
+  assert.deepEqual([r.stage, r.taps.length, last().by], ["done", 3, undefined]);
 });

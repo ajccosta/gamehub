@@ -3,10 +3,11 @@
 import { net } from "./rules.js";
 import { makeTable } from "./table.js";
 import { makePaddle } from "./paddle.js";
+import { files } from "./files.js";
 
 let stage, shown = null, kind = "";
 export const view = {
-  latest: true,
+  latest: true, files,
   mount(s) { if (shown) shown.close(); stage = s; shown = null; kind = ""; },
   render(g, ctx) {
     const seat = ctx.mine.find(i => i < 2 && !g.robot[i]), want = seat === undefined ? "table" : "paddle" + seat;

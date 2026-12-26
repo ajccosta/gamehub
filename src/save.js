@@ -74,21 +74,22 @@ const CAME = {
   shared: msg("Shared."),
   closed: "",
   kept: msg("Saved in this device's downloads."),
-  saved: msg("This browser can't share files, so it was saved in the downloads. To send it in WhatsApp, attach it from there as a document."),
+  saved: msg("This browser can't share this file, so it was saved in the downloads. To send it in WhatsApp, attach it from there as a document."),
   failed: msg("That didn't work. Try again."),
 };
 const NO_WAY = msg("The Android app can't share or save this file. Open Game Hub in the phone's browser to do it.");
 
-// Share and Save for a ready file, with a line on what came of it. after(what) hears that too.
-export function offerFile(file, after = () => {}) {
+// Share and Save for a ready file, with a line on what came of it. after(what) hears that too. `save`: other
+// words for that button; `first`: which of the two leads.
+export function offerFile(file, after = () => {}, { save: words = t("Save"), first = "share" } = {}) {
   const root = el("div", "offer"), line = el("p", "note");
   line.setAttribute("role", "status");
   const came = what => { line.textContent = CAME[what] && tr(CAME[what]); after(what); };
   if (saves(file.name.split(".").pop())) {
-    const share = el("button", "", t("Share")), save = el("button", "ghost", t("Save"));
+    const look = is => first === is ? "" : "ghost", share = el("button", look("share"), t("Share")), save = el("button", look("save"), words);
     share.addEventListener("click", async () => came(await shareFile(file)));
     save.addEventListener("click", () => { try { WAYS.download(file); came("kept"); } catch { came("failed"); } });
-    root.append(share, save);
+    root.append(...(first === "save" ? [save, share] : [share, save]));
   } else line.textContent = tr(NO_WAY);
   root.append(line);
   return root;

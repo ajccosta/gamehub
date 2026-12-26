@@ -1,11 +1,11 @@
 // A film of the player, from the big screen's own camera, to lay beside what their phone recorded. Only when
-// asked for on this screen, without sound, with a sign while it runs; it stays here until it is shared.
+// asked for on this screen, without sound, with a sign while it runs. Done, it joins the recordings (files.js).
 //
 // Under each picture is a strip with the letters of the phone that plays (`id` in its file) and the time by
 // the host's clock, in ms. The phone's file has both clocks (`clock: { page, host }`), so a reading's moment on
 // the film is where the strip says t - clock.page + clock.host.
-import { named } from "./recorder.js";
-import { offerFile, readyFile, saves } from "../../save.js";
+import { addFile } from "./files.js";
+import { saves } from "../../save.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
@@ -41,7 +41,7 @@ export const takenAt = (host, page, info) => {
 };
 
 // One film at a time, kept here so that it outlives the table it was begun on.
-const OFF = { stage: "off", stop: null, file: null, canvas: null, since: 0, problem: "", sure: false, safe: false };
+const OFF = { stage: "off", stop: null, canvas: null, since: 0, problem: "" };
 let film = { ...OFF }, ids = ["", ""], clock = Date.now, left = 0, changed = () => {};
 const set = more => { film = { ...film, ...more }; changed(); };
 const phones = () => ids.filter(Boolean);
@@ -91,7 +91,7 @@ function roll(video, canvas, stream) {
   rec.onerror = end;
   rec.onstop = () => {
     end();
-    if (bytes) set({ stage: "done", stop: null, canvas: null, file: readyFile(new Blob(parts), named("table-tennis-film", phones()), kind, type.split(";")[0]) });
+    if (bytes) { addFile(new Blob(parts, { type: type.split(";")[0] }), "table-tennis-film", phones(), kind); set({ ...OFF }); }
     else set({ ...OFF, stage: "ask", problem: OTHER });
   };
   // The camera unplugged, or taken away in the browser's own controls.
@@ -104,7 +104,6 @@ const canFilm = () => saves("mp4") && !!(navigator.mediaDevices && navigator.med
   && !!HTMLCanvasElement.prototype.captureStream && !!kindFor(k => MediaRecorder.isTypeSupported(k));
 
 // What the corner shows at each stage: its lines, and its buttons as [text, what it does, main].
-const throwAway = () => film.sure || film.safe ? set({ ...OFF }) : set({ sure: true });
 const STAGES = {
   off: () => ({ buttons: [[t("Film the player"), () => set({ stage: "ask" })]] }),
   ask: () => ({
@@ -113,38 +112,29 @@ const STAGES = {
   }),
   asking: () => ({ lines: [t("Starting the camera…")], buttons: [[t("Not now"), () => set({ ...OFF })]] }),
   on: () => ({ live: true, buttons: [[t("Stop filming"), () => film.stop(), true]] }),
-  done: () => ({
-    lines: [t("The film is ready: {mb} MB.", { mb: (film.file.size / 1e6).toFixed(1) }),
-      phones().length ? t("Share the phone's recording too, from the phone. Files that go together have the same letters in their names: {id}.", { id: phones().join(", ") }) : t("Share the phone's recording too, from the phone.")],
-    file: film.file,
-    buttons: [[film.safe ? t("Back to the game") : film.sure ? t("Tap again to throw it away") : t("Throw it away"), throwAway]],
-  }),
 };
 
-// The corner of a table's screen. now(): the host's clock. told(): `busy` may have changed.
-export function makeFilm(table, now, told) {
+// Its part of the corner of a table's screen. now(): the host's clock. told(): `busy` may have changed.
+export function makeFilm(corner, now, told) {
   const root = el("div", "tt-film");
-  let time = null, offer = null, ticking = 0;
+  let time = null, ticking = 0;
   clearTimeout(left);
   clock = now;
   if (film.stage === "off") ids = ["", ""];
   const tick = () => { if (time) { const s = Math.floor((performance.now() - film.since) / 1000); time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; } };
   function draw() {
-    const { lines = [], buttons, live, file } = STAGES[film.stage]();
+    const { lines = [], buttons, live } = STAGES[film.stage]();
     root.dataset.stage = film.stage;
     time = null;
-    // Made once for each film, so that what came of a tap stays to be read.
-    if (!file) offer = null;
-    else if (!offer) offer = offerFile(file, what => { if (what !== "closed" && what !== "failed") set({ safe: true }); });
     const row = el("div", "tt-row"), sign = live && el("div", "tt-live");
     if (sign) { time = el("span"); sign.append(el("i"), el("span", "", t("Filming")), time); tick(); }
     row.append(...buttons.map(([text, act, main]) => { const b = el("button", main ? "small" : "ghost small", text); b.addEventListener("click", act); return b; }));
-    root.replaceChildren(...[sign, film.canvas, ...lines.filter(Boolean).map(x => el("p", "", x)), offer, row].filter(Boolean));
+    root.replaceChildren(...[sign, film.canvas, ...lines.filter(Boolean).map(x => el("p", "", x)), row].filter(Boolean));
   }
-  if (canFilm()) { changed = () => { draw(); told(); }; draw(); table.append(root); ticking = setInterval(tick, 500); }
+  if (canFilm()) { changed = () => { draw(); told(); }; draw(); corner.append(root); ticking = setInterval(tick, 500); }
   return {
     heard(seat, id) { ids[seat] = id; },
-    busy: () => film.stage === "on" || film.stage === "asking" || film.stage === "done" && !film.safe,
+    busy: () => film.stage === "on" || film.stage === "asking",
     // Another table may take over at once. If none does, nobody can see that it films.
     leave() {
       clearInterval(ticking); changed = () => {};

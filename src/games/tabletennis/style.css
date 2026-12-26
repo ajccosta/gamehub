@@ -34,13 +34,19 @@
 
 .tt-kept { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); }
 .tt-kept button, .tt-rec .offer button { min-height: 48px; }
+.tt-hand { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tt-hand p { margin: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.tt-hand [hidden] { display: none; }
 
-/* The film of the player, in a corner of the big screen. */
-.tt-film { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: min(340px, calc(100% - 20px)); }
-.tt-film:not([data-stage="off"]) { padding: 12px; border-radius: 14px; background: var(--panel); color: var(--ink); }
-.tt-film p { margin: 0; font-size: 14px; text-align: center; }
+/* The film of the player and what was recorded, in a corner of the big screen. */
+.tt-corner { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: min(340px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow-y: auto; }
+.tt-film, .tt-files { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.tt-film:not([data-stage="off"]), .tt-files { padding: 12px; border-radius: 14px; background: var(--panel); color: var(--ink); }
+.tt-files[hidden] { display: none; }
+.tt-corner p { margin: 0; font-size: 14px; text-align: center; }
 .tt-film canvas { width: 180px; max-width: 100%; border-radius: 8px; }
-.tt-film .tt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-corner .tt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-corner .tt-row:empty { display: none; }
 .tt-film .tt-live { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tt-film .tt-live i { width: 14px; height: 14px; border-radius: 50%; background: #e5322d; animation: tt-blink 1.2s infinite; }
 @keyframes tt-blink { 50% { opacity: .25; } }
@@ -57,5 +63,5 @@
 @keyframes tt-flash { from { background: #fff; } }
 .tt-rec[data-stage="play"] { position: static; order: -1; width: 100%; flex: none; gap: 4px; padding: 0; }
 .tt-rec[data-stage="play"] .tt-big { font-size: 22px; }
-.tt-rec[data-stage="play"] h3, .tt-rec[data-stage="play"] .tt-help, .tt-rec[data-stage="play"] .tt-count, .tt-rec[data-stage="play"] .tt-rate { display: none; }
+.tt-rec[data-stage="play"] h3, .tt-rec[data-stage="play"] .tt-help, .tt-rec[data-stage="play"] .tt-count { display: none; }
 .tt-paddle:has(.tt-rec[data-stage="play"]:not([hidden])) > .tt-top { display: none; }

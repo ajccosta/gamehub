@@ -119,14 +119,19 @@ This is what the tracking is worked out from: moves whose meaning is known. It t
 5. **Tap the screen firmly three times.** The sensors feel it and a film shows it (the screen flashes), so the two
    can be laid side by side.
 6. For each move: read it, press **Start**, get ready during the three beeps, move until the double beep. Went
-   wrong? **Do the last one again**.
+   wrong? **Do the last one again**. Done before the time is up? **Tap the screen three times, quickly**: the phone
+   buzzes and the next move comes. The taps themselves are left out of the move. That ends *Play* too.
 7. **Play**: up to four minutes against the computer, moving the way you *want* it to work. Don't chase the
    paddle on the screen when it wanders. **Finish playing** ends it sooner, and so does the end of the match.
-8. Three taps again, then **Share** and pick WhatsApp or anything else (**Save** keeps it in the downloads), before
-   anyone presses *Back to lobby*.
-9. On the big screen, **Stop filming**, then **Share** or **Save** there.
+8. Three taps again. The recording goes to the big screen by itself; wait until the phone says **The big screen has
+   it**. If it can't, **Share** and **Save** on the phone still work.
+9. On the big screen, **Stop filming**, then **Download everything (.zip)**: every phone's recordings, saved last
+   minutes too, and the films. They are only in that page until then, so don't close it first. **Share** is there for
+   browsers that share zip files; Chrome doesn't, and downloads it instead.
 
-The file is `table-tennis-K7QM-….txt`: JSON inside, called .txt because Chrome shares no .json. The film is
+The zip is `table-tennis-K7QM-….zip`, which `node tools/swings.mjs` reads as it is. In it, a recording is
+`table-tennis-K7QM-….json` (shared from the phone it is .txt, because Chrome shares no .json), a last minute
+`table-tennis-minute-K7QM-….json`, and the film
 `table-tennis-film-K7QM-….mp4` (or .webm where the browser can't make mp4). **The same four letters mean they belong together.** Where a browser
 can't share files, Share saves them instead; in WhatsApp, attach them as a *document*, which also keeps the film as it is.
 

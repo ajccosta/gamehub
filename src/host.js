@@ -22,6 +22,7 @@ import { AI_NAMES, reviewable, brainsOf, defaultLevel } from "./ai/levels.js";
 import { canEndGame } from "./stop.js";
 import { seenBy, hushed, newsFor } from "./seen.js";
 import { tidyMessage } from "./tidy.js";
+import { fileCame, forgetFiles } from "./giving.js";
 import { needGame, here } from "./loading.js";
 import { canWatch, fewestSeats, isWatched, people, watchSeats } from "./watch.js";
 
@@ -207,6 +208,8 @@ function onHostData(conn, msg, fast = false) {
     hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
   } else if (msg.t === "live" && conn.token && room.phase === "game") {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) hostLive(msg.seat, msg.data, conn, Number.isFinite(msg.at) ? msg.at : undefined);
+  } else if (msg.t === "file" && conn.token) {
+    fileCame(conn.token, msg, answer => send(conn, answer));
   } else if (msg.t === "name" && conn.token) {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) renameSeat(msg.seat, String(msg.name || ""));
   } else if (msg.t === "chat" && conn.token) {
@@ -218,6 +221,7 @@ function onHostData(conn, msg, fast = false) {
     if (canEndGame({ host: false, seated, over: !!gameById(room.gameId).result(room.game) })) backToLobby();
   } else if (msg.t === "leave" && conn.token) {
     state.conns.delete(conn.token);
+    forgetFiles(conn.token);
     dropSeat(conn.token);
     conn.close();
   }

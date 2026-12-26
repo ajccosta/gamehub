@@ -16,6 +16,7 @@ import { myName, homeError, show, receive, setLost, render, liveIn, hostNow } fr
 import { HostClock, PING_BURST } from "./clock.js";
 import { LiveOutbox } from "./live.js";
 import { openFast, sendFast, tryFast } from "./fast.js";
+import { fileAnswered, giveAgain, dropFiles } from "./giving.js";
 import { recordLive, stopRecording } from "./recording/recorder.js";
 import { t, msg as say } from "./i18n.js";
 import { gameById } from "./games/index.js";
@@ -91,6 +92,7 @@ function talk(conn) {
     deaf(state.room && state.room.game);  // what happened while away isn't news
     conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true });
     state.clock.relink();
+    giveAgain();
     for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);
   };
   if (conn.open) opened(); else conn.on("open", opened);
@@ -125,6 +127,7 @@ function talk(conn) {
         if (m && m.t === "live") inRoom(m); else if (heard(m) && m.t === "pong") pong(m);
       });
     }
+    else if (msg.t === "file") fileAnswered(msg);
     else if (msg.t === "handover" && msg.room) {
       // We're the new host: say so, then take the room once that's on its way.
       const take = () => {
@@ -235,6 +238,7 @@ export function leave(msg) {
   state.peer = state.hostConn = null;
   state.conns.clear();
   stopRecording();
+  dropFiles();
   state.role = state.room = state.nextHost = null;
   state.mine = [];
   state.retries = 0;

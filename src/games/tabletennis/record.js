@@ -9,8 +9,10 @@
 //     readings        as sensors.js lists them (KINDS), all along; the camera's only from phones that have it. They hold all that
 //                     the hand was followed with, so `replay` (hand.js) gives the paths the phone had
 //     id, clock, camera     as in version 1, below
-//     marks: [{ id, from, to, redone }]   each move of MOVES; `redone`: they did it again, use the later one
-//     taps: [t]       the finger on the screen, for the sensors, a film and this clock to be laid together
+//     marks: [{ id, from, to, redone, by, taps }]   each move of MOVES; `redone`: they did it again, use the later one.
+//                     by: what ended it, "time", "button", "taps" (three quick ones, listed in `taps` here; the move
+//                     is taken to end before the first) or "stop". Files from before 27 December 2026 have neither
+//     taps: [t]       the opening and closing taps, the finger on the screen, for the sensors, a film and this clock to be laid together
 //     play: { columns, rows, events } }   what the phone knew of the game, a row a frame: see COLUMNS.
 //                     The events are the game's (rules.js `ev`), each with its own `t`
 import { Clock, rounded } from "./sensors.js";
@@ -38,6 +40,9 @@ export const MOVES = [
   { id: "tapsend", name: msg("Three taps"), taps: 3, say: msg("Last one: tap the screen firmly three times again. Then the film can stop.") },
 ];
 export const COUNT_MS = 3000;
+// Three taps anywhere end a move early: each this soon (ms) after the one before. The move ends BEFORE ms ahead of the
+// first, as the hand is already on its way then; for DEAF ms after any end a tap counts for nothing.
+export const QUICK = { taps: 3, apart: 600, before: 100, deaf: 1000 };
 // Four letters and digits that name a phone's page, to tell which file goes with which film. None that look alike.
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const newId = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join("");
@@ -55,7 +60,7 @@ const short = v => typeof v === "number" ? +v.toFixed(3) : v;
 export class Recording {
   constructor(now, { facing = null, ...about } = {}, moves = MOVES) {
     this.moves = moves; this.about = about; this.facing = facing; this.began = now;
-    this.readings = []; this.clock = new Clock(); this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = [];
+    this.readings = []; this.clock = new Clock(); this.marks = []; this.taps = []; this.faced = []; this.rows = []; this.events = []; this.quick = []; this.deaf = -Infinity;
     this.enter(0, now);
   }
   get move() { return this.moves[this.i]; }
@@ -64,15 +69,21 @@ export class Recording {
   left(now) { return this.stage === "count" ? this.since + COUNT_MS - now : this.stage === "do" && this.move.secs ? this.since + this.move.secs * 1000 - now : null; }
 
   enter(i, now) {
-    this.i = i; this.got = 0; this.since = now;
+    this.i = i; this.got = 0; this.quick = []; this.since = now;
     this.stage = i >= this.moves.length ? "done" : this.move.taps ? "do" : "say";
     if (this.stage === "do") this.open(now);
   }
   open(now) { this.stage = "do"; this.since = now; this.marks.push({ id: this.move.id, from: now, to: null }); }
-  shut(now) { const m = this.marks[this.marks.length - 1]; if (m && m.to === null) m.to = now; }
+  shut(now, how) { const m = this.marks[this.marks.length - 1]; if (m && m.to === null) Object.assign(m, { to: now }, how); }
 
   go(now) { if (this.stage === "say") { this.stage = "count"; this.since = now; } }
-  finish(now) { if (this.stage === "do") { this.shut(now); this.enter(this.i + 1, now); } }
+  finish(now, by = "button") {
+    if (this.stage !== "do") return;
+    const own = !!this.move.taps;
+    this.shut(now, own ? {} : { by });
+    if (!own) this.deaf = now + QUICK.deaf;
+    this.enter(this.i + 1, now);
+  }
   skip(now) {
     if (this.stage === "do") this.marks.pop();      // taps that never came
     if (this.stage !== "done") this.enter(this.i + 1, now);
@@ -88,15 +99,25 @@ export class Recording {
   }
   stop(now) {
     if (this.stage === "done") return;
-    this.shut(now);
+    this.shut(now, { by: "stop" });
     this.i = this.moves.length; this.stage = "done";
   }
-  // The screen was tapped: true if that counted.
+  // The screen was tapped: "tap" if that counted, "end" if it ended a move early, or "".
   tap(t) {
-    if (this.stage !== "do" || !this.move.taps) return false;
+    if (this.stage !== "do" || t < this.deaf) return "";
+    if (!this.move.taps) return this.early(t);
     this.taps.push(t);
     if (++this.got >= this.move.taps) this.finish(t);
-    return true;
+    return "tap";
+  }
+  early(t) {
+    this.quick = t - this.quick[this.quick.length - 1] <= QUICK.apart ? [...this.quick, t] : [t];
+    if (this.quick.length < QUICK.taps) return "";
+    const taps = this.quick, m = this.marks[this.marks.length - 1], to = Math.max(m.from, taps[0] - QUICK.before);
+    if (this.move.play) { this.rows = this.rows.filter(r => r[0] <= to); this.events = this.events.filter(e => e.t <= to); }
+    this.shut(to, { by: "taps", taps });
+    this.finish(t);
+    return "end";
   }
   // Lets time pass; says what to sound: "tick" for each second of the countdown, "start", "end", or "".
   step(now, was = now) {
@@ -106,7 +127,7 @@ export class Recording {
     if (left === null) return "";
     if (left <= 0) {
       if (this.stage === "count") { this.open(now); return "start"; }
-      this.finish(now);
+      this.finish(now, "time");
       return "end";
     }
     return this.stage === "count" && (this.since > was || Math.ceil(left / 1000) < Math.ceil(this.left(was) / 1000)) ? "tick" : "";
@@ -122,7 +143,7 @@ export class Recording {
   file(more) {
     return {
       v: 2, ...this.about, ...more, facing: this.facing, faced: this.faced.map(r => r.map(short)),
-      marks: this.marks.filter(m => m.to !== null).map(m => ({ ...m, from: short(m.from), to: short(m.to) })), taps: this.taps.map(short),
+      marks: this.marks.filter(m => m.to !== null).map(m => ({ ...m, from: short(m.from), to: short(m.to), ...(m.taps && { taps: m.taps.map(short) }) })), taps: this.taps.map(short),
       play: { columns: COLUMNS, rows: this.rows.map(r => r.map(short)), events: this.events.map(e => ({ ...e, t: short(e.t) })) },
       readings: this.readings.map(rounded),
     };

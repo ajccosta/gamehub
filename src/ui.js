@@ -16,6 +16,7 @@ import { canWatch, isWatched, ownComputers, fewestSeats, people, SPEEDS, speedOf
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
+import { giveFile } from "./giving.js";
 import { canEndGame, endButton } from "./stop.js";
 import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
@@ -431,6 +432,8 @@ function renderGame() {
     act: (action, seat = game.turnOf(state.room.game)) => { if (mine.includes(seat)) sendAction(seat, action); },
     // Passes `data` to the other devices' view.live without changing the game (where a mallet is).
     live: (data, seat) => { if (mine.includes(seat)) sendLive(seat, data, !!game.view.latest); },
+    // Sends a file to the host's device; its view.files takes it. Gives back how that is going (parcels.js).
+    give: (blob, about, seat, ready) => mine.includes(seat) ? giveFile(blob, about, seat, ready) : null,
   };
   const st = $("status");
   st.replaceChildren();

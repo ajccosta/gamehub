@@ -33,7 +33,7 @@
 //   needsAll: true when the game can't go on without everybody, though it's nobody's turn: the host can
 //     then take out any player who is offline (otherwise only the one whose turn it is)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
-//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw(), quiet?}
+//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw(), quiet?, give?()}
 //     act sends as `seat` (default: turnOf), if it's one of this device's seats (`mine`): games where
 //     players act off-turn (discarding, answering a trade) pass the seat.
 //     live(data, seat) hands view.live?(seat, data) on every other device the data, small and plain
@@ -48,6 +48,12 @@
 //     keep: true for a view that can't be mounted again mid-game: a change of language only renders it
 //     exact: true for a view that needs live data just as it was sent and never draws it: otherwise the
 //     characters of markup in what other devices send are swapped for lookalikes (src/tidy.js).
+//     give(blob, about, seat, ready?) sends a file to the host's device, for what is too big for a move and isn't
+//     part of the game (a recording). It goes in small pieces, only while ready() says so, is checked, and
+//     goes on by itself after a lost connection. Gives { state, part, drop() } to look at (src/parcels.js).
+//     files: { takes(seat, about, size), took(seat, about, blob), coming?(seat, about, part) } on the view takes
+//     them there: without it, or when takes() says no, nothing is accepted. took() gives false (or a promise of
+//     it) for a file that isn't what it should be. Everything about it is another device's word.
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
 //     rules, a setting's label, hint and group, ai level and net names. What functions return (options,
