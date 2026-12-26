@@ -27,8 +27,10 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    it, and **Serve for me** makes the whole serve. Nothing is lost
    by a bad throw, or by leaving the ball: it is caught, and you throw again. The computer serves by itself.
 7. **An Android phone with ARCore** (most of recent years) is asked for its camera too (Chrome asks for "AR" or "3D map").
-   Allow it, and don't cover the lens with your fingers: the phone then sees where in the room it is, and the paddle
-   shouldn't wander. A line at the bottom of the phone always says whether the camera is in use, and if not, why.
+   Allow it, and don't cover the lens with your fingers: the phone then sees where in the room it is.
+   The camera does lose its way at times, so the paddle also comes back to the middle by itself: in about a second when you hold
+   still, slower while you move. **Reach when the ball comes and go back to the front of your chest**, rather than waiting with
+   the hand held out: a paddle held out to the side creeps back in. A line at the bottom of the phone always says whether the camera is in use, and if not, why.
    *Without the camera* turns it off; leaving the full screen (Android's back) does too, and play goes on by motion.
 8. Without the camera the phone has no way to know its place but by adding up its own motion. The paddle
    then goes the way your hand goes, though not as far on a slow or long reach, and drifts back to the middle within a couple of
@@ -94,11 +96,14 @@ much a swing's speed should count is still a guess. A recording made with the ca
 is worth the most: `tools/swings.mjs` says how far motion alone strays from it. Ones without it are read as before.
 
 A real phone does lose its place: held close to the body or swung fast, ARCore sometimes takes the room to be elsewhere and turned
-another way from one frame to the next, or drifts off and then sees nothing for seconds. The hand now stays where the motion says
-it is when the room jumps. A hand that would get further than an arm reaches shows that the middle was in the wrong place, so the
-middle comes along, and the hand is still followed. After such a slip a hand that waits with the phone upright is taken to be in the
-middle. The limits for that (`jump`, `reach`, `home` in `hand.js`) come from one player's
-recording with the camera on. While the camera sees nothing the paddle still goes by motion alone.
+another way from one frame to the next, or drifts off and then sees nothing for seconds, and later finds its first room again. The
+hand stays where the motion says it is when the room jumps (`jump`), but whatever it was carried by meanwhile stays with it, and
+nothing in the readings tells that from a hand held out on purpose. So the paddle is drawn to the middle all the time (`drawn`, and `quick`, the speed
+from which a hand is going somewhere), and no error lasts more than a couple of seconds. It costs the paddle its place when the hand is held
+out, and about a quarter of a reach that takes a third of a second and is then held. All of it is in `hand.js`. While the camera sees nothing the paddle still goes by motion alone.
+
+What is left the help makes up for: in the last 0.4 s before the ball is there, the paddle leans towards it, half of the way with "Lots",
+a quarter with "Some", not at all with "None" (`lean` in `rules.js`). When you swing, which way and with what face stays yours.
 
 ## Why a lift throws the ball
 

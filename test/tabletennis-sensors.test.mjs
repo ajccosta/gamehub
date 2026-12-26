@@ -112,10 +112,12 @@ test("a sharp lift from rest throws the ball up, once, on every phone; holding, 
   assert.ok(Math.max(...both.path.filter(h => h.t > 3000 && h.t < 3300).map(h => h.v[0])) > 2);
 });
 
+// Without the steady pull to the middle, to see how right the camera's part is on its own.
+const UNDRAWN = { drawn: [1e9, 1e9] };
 // How far off the hand is at each of many strokes without a rest in between, [across, deep], from the nearest up.
-function rally(eye, o = {}) {
+function rally(eye, o = {}, tune = UNDRAWN) {
   const strokes = Array.from({ length: 24 }, (_, i) => ({ at: 2000 + i * 1100, stroke: ["drive", "topspin", "push"][i % 3], side: [-.4, .3, 0][i % 3], up: [.1, -.1, .2][i % 3] }));
-  const { readings, truth } = motionOf(strokes, { until: 29000, tilt: 2, sway: .03, noise: .15, eye }), { path } = replay({ readings }, {}, o);
+  const { readings, truth } = motionOf(strokes, { until: 29000, tilt: 2, sway: .03, noise: .15, eye }), { path } = replay({ readings }, tune, o);
   const off = strokes.map(s => { const is = nearest(path, s.at), was = truth.reduce((a, r) => Math.abs(r[0] - s.at) < Math.abs(a[0] - s.at) ? r : a); return [Math.hypot(is.p[1] - was[2], is.p[2] - was[3]), Math.abs(is.p[0] - was[1])]; });
   return [0, 1].map(k => off.map(o => o[k]).sort((a, b) => a - b));
 }
@@ -130,7 +132,7 @@ test("a phone that sees its place doesn't wander, however late, rough or turned 
 });
 
 test("out of sight for a while it goes by motion, and is right again once it sees", () => {
-  const eye = { lost: [[10000, 13000]] }, { readings, truth } = motionOf([], { until: 20000, sway: .05, eye }), { path } = replay({ readings });
+  const eye = { lost: [[10000, 13000]] }, { readings, truth } = motionOf([], { until: 20000, sway: .05, eye }), { path } = replay({ readings }, UNDRAWN);
   const is = path[path.length - 1], was = truth[truth.length - 1].slice(1);
   assert.ok(size(is.p.map((v, i) => v - was[i])) < .04);
   assert.ok(path.every(h => h.p.every(Number.isFinite)));
@@ -158,25 +160,48 @@ test("when the camera's idea of the room jumps, the hand doesn't", () => {
   }
 });
 
-test("lost in mid-stroke, the hand is taken back to the middle when it waits there, and not when it is held flat", () => {
-  const { readings } = motionOf([], { until: 9000, eye: {} });
-  // As if the camera's slip had left the hand out to one side, with the phone upright or its back up.
-  const after = (n, doubt) => {
-    const f = new Follow({ home: [n, .7] }); let last = null, moved = false;
-    for (const r of readings) {
-      if (!f.facing.f && r[1] > 600) f.take(f.centre(r[1]));
-      const { at } = f.take(r);
-      if (at) last = at;
-      if (!moved && r[1] > 4000) { moved = true; f.hand.shift([.1, .5, -.2]); f.hand.eye.doubt = doubt; }
-    }
-    return size(last.p);
-  };
-  assert.ok(after(.8, true) < .06, String(after(.8, true)));
-  assert.ok(after(.8, false) > .4, "nothing was in doubt");
-  assert.ok(after(1.1, true) > .4, "the phone isn't as it was in the middle");
+test("the paddle follows a rally with the steady pull to the middle too", () => {
+  const [across, deep] = rally({}, {}, {});
+  assert.ok(middle(across) < .08 && most(across) < .12 && middle(deep) < .06, `${middle(across)} ${most(across)} ${middle(deep)}`);
 });
 
-test("further off than an arm reaches, the camera is not believed", () => {
+// A Follow that has heard `readings`, whose hand was put `by` off at 4000; tells(m from the middle, ms since then, place) of each after.
+function put(by, readings, tells) {
+  const f = new Follow(); let moved = false;
+  for (const r of readings) {
+    if (!f.facing.f && r[1] > 600) f.take(f.centre(r[1]));
+    const { at } = f.take(r);
+    if (moved && at) tells(size(f.hand.p), r[1] - 4000, f.hand.p);
+    if (!moved && r[1] > 4000) { moved = true; f.hand.shift(by); }
+  }
+}
+
+test("whatever a jump leaves the hand off by is gone within two seconds of waiting or three of playing, any way the phone is held", () => {
+  const strokes = Array.from({ length: 8 }, (_, i) => ({ at: 4300 + i * 1100, stroke: "drive" }));
+  for (const by of [[0, .8, 0], [.3, -.8, .2], [0, 0, -.7]]) for (const angle of [0, 60, 85]) {
+    const { readings } = motionOf([], { until: 9000, eye: {}, held: angle });
+    put(by, readings, (off, ms) => assert.ok(ms < 2000 || off < .06, `${by} at ${angle}: ${off} m off after ${ms} ms`));
+  }
+  for (const by of [[0, .8, 0], [0, -.8, .2]]) {
+    const { readings, truth } = motionOf(strokes, { until: 13000, eye: {} });
+    put(by, readings, (_, ms, p) => {
+      const was = truth.reduce((a, r) => Math.abs(r[0] - ms - 4000) < Math.abs(a[0] - ms - 4000) ? r : a), off = Math.hypot(p[1] - was[2], p[2] - was[3]);
+      assert.ok(ms < 3000 || off < .2, `${by} in play: ${off} m off after ${ms} ms`);
+    });
+  }
+});
+
+test("the pull to the middle takes little of a quick reach, and nothing of a stroke's speed or moment", () => {
+  for (const side of [-.5, .5]) for (const stroke of ["block", "drive"]) {
+    const { readings, truth } = motionOf([{ at: 4000, stroke, side }], { until: 6000, eye: {} });
+    const [drawn, free] = [{}, UNDRAWN].map(tune => replay({ readings }, tune).path), was = truth.reduce((a, r) => Math.abs(r[0] - 4000) < Math.abs(a[0] - 4000) ? r : a);
+    assert.ok(nearest(drawn, 4000).p[1] / was[2] > .7, `${stroke} ${side}: ${nearest(drawn, 4000).p[1]} of ${was[2]}`);
+    const top = l => l.filter(h => h.t > 3700 && h.t < 4300).reduce((a, h) => h.v[0] > a.v[0] ? h : a), [a, b] = [top(drawn), top(free)];
+    assert.ok(Math.abs(a.t - b.t) <= 20 && Math.abs(a.v[0] - b.v[0]) < .15 + .05 * b.v[0], `${stroke} ${side}: ${a.v[0]} at ${a.t}, was ${b.v[0]} at ${b.t}`);
+  }
+});
+
+test("a room that drifts away takes the paddle no further than an arm", () => {
   const { readings } = motionOf([], { until: 9000, sway: .02, eye: {} });
   // It drifts away at a metre a second, too evenly for a jump.
   const { path } = replay({ readings: readings.map(r => r[0] === "p" && r[1] > 4000 ? r.with(2, r[2] + (r[1] - 4000) / 1000) : r) });
@@ -194,13 +219,13 @@ test("left far aside by a jump, a move past an arm's reach doesn't let the hand 
     if (got.made && r[1] > 5700) made.push(got.made);
     if (!moved && r[1] > 5700 && r[0] === "p") {
       moved = true;
-      f.hand.shift([1, .3, -.55]); f.hand.eye.hold(f.hand.p); f.hand.eye.doubt = true; f.hand.bias = [-.6, -.3, 0];
+      f.hand.shift([1, .3, -.55]); f.hand.eye.hold(f.hand.p); f.hand.bias = [-.6, -.3, 0];
     }
     if (moved) { far = Math.max(far, size(f.hand.p)); fast = Math.max(fast, size(f.hand.v)); }
   }
   assert.ok(far < 1.8 && fast < 9, `${far} m away at ${fast} m/s`);
   assert.ok(size(f.hand.p) < .1, `waiting in the middle it is taken back there: ${size(f.hand.p)}`);
-  assert.ok(made.some(m => m[2] === 4) && made.every(m => m[2] !== 3), "every place is used");
+  assert.ok(made.length && made.every(m => m[2] !== 3), "every place is used");
 });
 
 test("places can be left out of a recording, and one without them is followed as ever", () => {

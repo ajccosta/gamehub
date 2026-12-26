@@ -29,7 +29,7 @@ const between = (list, t, get) => {
 
 export class Eye {
   constructor() { this.miss = LAGS.map(() => 0); this.seen = 0; this.last = null; this.lag = LATE; this.lose(); }
-  lose() { this.f = null; this.from = null; this.doubt = false; }
+  lose() { this.f = null; this.from = null; }
   get placed() { return !!this.f; }
 
   // One pose, and what the hand was like of late: [{ t, p, u, n, spin }]. Gives { t: when that was, dt: ms since the

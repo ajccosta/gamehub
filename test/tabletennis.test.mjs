@@ -80,6 +80,25 @@ test("the ball is only hit where the paddle is, and a miss says which way to rea
   }
 });
 
+test("the paddle leans towards the ball just before they meet, as much as the help says, without a jump", () => {
+  for (const seat of [0, 1]) for (const help of R.HELPS) for (const off of [[.4, 0], [-.3, .3], [0, -.4]]) {
+    const s = R.advance(served(seat), NOW + 300); let g = s;
+    while (!R.flight(g, seat).length && g.t < NOW + 5000) g = R.advance(g, g.t + 10);
+    const path = R.flight(g, seat), deep = R.place(seat, [.1, 0, 0])[0], to = path.find(p => (p.x - deep) * R.dirOf(seat) <= 0), ball = R.reach(seat, to);
+    const hand = [.1, ball[1] - off[0], ball[2] - off[1]], is = { at: R.place(seat, hand) };
+    let now = [0, 0], most = 0;
+    for (let t = to.t - 1000; t < to.t - 2; t += 16) {
+      const next = R.lean(now, path, seat, { ...is, t }, 16, help.lean);
+      if (t < to.t - 450) assert.deepEqual(next.map(Math.abs), [0, 0], "not yet");
+      most = Math.max(most, Math.hypot(...next.map((v, i) => v - now[i]))); now = next;
+    }
+    now.forEach((v, i) => assert.ok(Math.abs(v - off[i] * help.lean) < .02, `${seat} ${help.id} ${off}: ${now}`));
+    assert.ok(most < .05, `${most} m at once`);
+    for (let t = to.t + 1; t < to.t + 500; t += 16) now = R.lean(now, [], seat, { ...is, t }, 16, help.lean);
+    assert.ok(Math.hypot(...now) < .01, "and back to the hand afterwards");
+  }
+});
+
 test("a serve can be reached without leaning over the table, and the middle of the hand's place is near it", () => {
   for (const seat of [0, 1]) for (let k = 0; k < 12; k++) {
     const g = served(seat); g.t += k * 1234; g.serveAt += k * 1234;

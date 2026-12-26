@@ -1,7 +1,7 @@
 // The phone in a player's hand. It reads its sensors, follows the hand with them (hand.js) and runs the
 // game along (shared.js), so it sees for itself when the ball gets to the paddle and sends that at once. Some
 // thirty times a second it also sends where the paddle is, for the table to draw.
-import { net, swung, tossing, served, swingOf, stepTo, flight, flightKey, meets, place, reach, helpOf, FOLLOW, ServeSwing, dirOf, holding, thrown, waiting as unready } from "./rules.js";
+import { net, swung, tossing, served, swingOf, stepTo, flight, flightKey, meets, lean, place, reach, helpOf, FOLLOW, ServeSwing, dirOf, holding, thrown, waiting as unready } from "./rules.js";
 import { Clock, rounded } from "./sensors.js";
 import { Follow } from "./hand.js";
 import { pickSource } from "./source.js";
@@ -88,7 +88,7 @@ export function makePaddle(stage, seat) {
   hand.source ||= pickSource(name);
   const source = hand.source, camera = hand.camera, line = new Timeline(net);
   let G, ctx, raf = 0, last = 0, sent = 0, found = 0, asked = 0, told = "", heardAt = 0, drawn = 0, felt = 0;
-  let path = [], key = "", met = "", planned = "", places = [], serving = new ServeSwing(), since = 0, early = 0, forThem = 0;      // the ball now coming, and where the paddle was of late
+  let path = [], key = "", met = "", planned = "", places = [], serving = new ServeSwing(), since = 0, early = 0, forThem = 0, leant = [0, 0];      // the ball now coming, and where the paddle was of late
 
   const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), eye = el("button", "ghost small");
   const score = el("div", "tt-score"), what = el("div", "tt-what"), face = el("div", "tt-face"), help = el("p", "tt-help"), go = el("button", "tt-go"), bare = el("button", "ghost small"), rate = el("div", "tt-rate"), sight = el("div", "tt-sight"), serve = el("div", "tt-serve"), up = el("button"), easy = el("button", "ghost"), firsts = el("div", "tt-firsts");
@@ -257,12 +257,15 @@ export function makePaddle(stage, seat) {
     if (!G || step !== "play" || G.robot[seat] || !line.present) return;
     const now = ctx.now(), wait = performance.now() - h.t, age = wait >= 0 && wait <= OLD_MS ? wait : 0;
     const was = places[places.length - 1], is = { ...h, t: Math.max(now - age + FOLLOW, was ? was.t + 1 : 0), at: null };
+    look(line.present);
     is.at = place(seat, h.p);
+    leant = lean(leant, met === key || thrown(line.present, seat) ? [] : path, seat, is, was ? is.t - was.t : 0, helpOf(G.help).lean);
+    is.p = h.p.map((v, i) => i ? v + leant[i - 1] : v);
+    is.at = place(seat, is.p);
     places = [...places.filter(o => o.t > is.t - 400), is];
     if (!was || is.t - was.t > 200) return;
     if (lifted) { jot("lift"); throwUp(is, "lift"); }
     else if (holding(line.present, seat) && swingOf(is.v) > UNTHROWN && told !== NOT_THROWN()) { told = NOT_THROWN(); jot("unthrown"); }
-    look(line.present);
     const fastest = (at, v, of = v => v[0]) => places.filter(o => o.t > at - CARRY_MS).reduce((a, o) => of(o.v) > of(a) ? o.v : a, v);
     if (thrown(line.present, seat)) {
       const from = serving.see(path, seat, is, helpOf(G.help).high);

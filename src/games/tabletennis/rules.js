@@ -45,10 +45,11 @@ export const TARGETS = [5, 11, 21];
 //   k       how much it steers the ball on to the table: 0 leaves it all to the physics
 //   fly     seconds a steered ball takes over the net at the very fastest, so there's time to answer it
 //   reach   how far (m) from the paddle's middle, across and up, it still hits the ball; a real one's is .08
+//   lean    how much of the way from the hand to where the ball gets to the paddle goes there by itself
 //   serve   the same as k, for a serve
 //   high    how far (m) above the paddle a thrown ball can still be served: more is more time to hit it
 //   wide    the same as reach, for a serve: a hand that just threw is not where the phone thinks it is
-export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3, serve: 1, high: .45, wide: .6, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .34, reach: .2, serve: .9, high: .42, wide: .4 }, { id: "none", name: msg("None"), k: 0, fly: 0, reach: .12, serve: 0, high: .3, wide: .2 }];
+export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3, lean: .5, serve: 1, high: .45, wide: .6, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .34, reach: .2, lean: .25, serve: .9, high: .42, wide: .4 }, { id: "none", name: msg("None"), k: 0, fly: 0, reach: .12, lean: 0, serve: 0, high: .3, wide: .2 }];
 
 // The computer's levels, weakest first.
 //   fly     seconds its ball takes to the other side: less is faster
@@ -203,6 +204,18 @@ export function meets(path, seat, a, b) {
   const g0 = (first.x - at(from)) * d, g1 = (last.x - b.p[0]) * d;
   if (g0 <= 0) return a.t <= path[0].t ? from : null;
   return g1 > 0 ? null : from + (b.t - from) * g0 / (g0 - g1);
+}
+
+// Where a phone thinks the hand is can be off by more than a ball is wide, so the paddle leans towards the ball for the
+// last moments before they meet, across and up only: when it is hit, how hard and which way it faces stay the player's.
+// `now` is how far it leans already, [right, up] in m, `is` the hand's next place { t, at: place() } and dt the ms since
+// the one before; gives how far it leans then. Smooth, so that it is never seen to jump.
+const LEAN = { soon: 400, takes: 80 };       // ms before the ball is there that it starts, and in which it gets most of the way
+export function lean(now, path, seat, is, dt, share) {
+  const d = dirOf(seat), to = share ? path.find(p => (p.x - is.at[0]) * d <= 0) : null, near = to && to.t > is.t && to.t - is.t < LEAN.soon;
+  const [, right, up] = near ? reach(seat, to) : [], [, r, u] = reach(seat, { x: is.at[0], y: is.at[1], z: is.at[2] });
+  const aim = near ? [(right - r) * share, (up - u) * share] : [0, 0], k = 1 - Math.exp(-dt / LEAN.takes);
+  return now.map((v, i) => v + (aim[i] - v) * k);
 }
 
 // How fast (m/s) a hand going at v swings at a thrown ball. People swing across as much as forward; drawing back is no swing.

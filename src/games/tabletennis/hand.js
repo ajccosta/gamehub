@@ -8,7 +8,10 @@
 // moves the paddle either.
 //
 // However well that is tuned, it is rough. A phone that can see its place with its camera (eye.js) isn't: the
-// motion then only fills in the time between two of those places and since the last one.
+// motion then only fills in the time between two of those places and since the last one. But a camera loses its way
+// in the room too, for seconds, and what that leaves the hand off by nothing can tell from a hand held out there. So
+// the place it gives is drawn to the middle as well (`draw`): slowly enough for a reach, soon enough that no error
+// stays. The draw moves the place only, never the speed, so a stroke's strength and moment are untouched.
 
 import { cross, size } from "./physics.js";
 import { Reader, Facing, column } from "./sensors.js";
@@ -28,10 +31,10 @@ export const TUNE = {
   while: 1.5,      // s: how long that last while is
   trust: .1,       // s in which the hand follows what the camera says of its place
   blind: 250,      // ms without a word from the camera after which it is motion alone again
+  back: 1,         // m it may be off when back in sight after that; more is another room
   jump: .2,        // m between two of the camera's frames that the motion knows nothing of: the room moved, not the hand
-  reach: 1.2,      // m from the middle, further than which no hand gets: where the room is was wrong, by what is over
-  home: [.8, .7],  // after a jump in mid-stroke the middle is a guess: a hand about still, with the phone's back this much to
-                   // the screen as when it was put in the middle, is waiting there, and taken there in about so many s
+  drawn: [.7, 3],  // s in which the paddle comes back to the middle on its own: with the hand still, and going at `quick`
+  quick: .8,       // m/s or faster
   blade: .08,      // m from the phone's middle to the paddle's, towards its top
 };
 export const BOX = [[-.6, .6], [-.8, .8], [-.5, .7]];     // as far as an arm goes from the middle: forward, right, up
@@ -96,7 +99,7 @@ export class Hand {
     const inside = (p, i) => Math.max(BOX[i][0], Math.min(BOX[i][1], p));
     if (!seen) this.p = this.p.map(inside);
     const n = this.facing.see(column(now.R, 2).map(c => -c)), u = this.facing.see(column(now.R, 1)), swung = cross(this.facing.see(now.spin), u).map(c => -c * tune.blade);
-    if (size(this.v) < tune.slow && this.eye.doubt && n[0] > tune.home[0]) this.shift(this.p.map(c => -c * Math.min(1, dt / tune.home[1])));
+    if (seen) this.draw(dt);
     this.past.push({ t: now.t, p: this.p, u, n, spin: now.spin });
     if (this.past.length > 2 && this.past[1].t < now.t - 400) this.past.shift();
     return this.now = { t: now.t, p: this.p.map((p, i) => inside(p, i) + (u[i] - (i === 2)) * tune.blade), v: this.v.map((v, i) => v + swung[i]), n, u };
@@ -108,14 +111,20 @@ export class Hand {
     const add = p => p.map((v, i) => v + by[i]);
     this.p = add(this.p);
     this.past = this.past.map(e => ({ ...e, p: add(e.p) }));
-    this.eye.from = this.eye.from.map((v, i) => v - by[i]);
-    if (size(this.p) < .03) this.eye.doubt = false;
+    if (this.eye.placed) this.eye.from = this.eye.from.map((v, i) => v - by[i]);
+  }
+  // Where the camera has the hand can be wrong by any amount after its room jumped, and nothing tells by how much. So
+  // the middle is always on its way to where the hand is: slowly while the hand goes somewhere, faster while it waits.
+  // Only the place is drawn, not the speed: a stroke is as hard and as early as it was.
+  draw(dt) {
+    const { drawn: [still, going], quick } = this.tune, idle = Math.max(0, 1 - size(this.v) / quick), rate = 1 / going + (1 / still - 1 / going) * idle;
+    this.shift(this.p.map(c => -c * Math.min(1, dt * rate)));
   }
 
   // Takes a place from the camera, a reading of kind "p". It is of a moment ago, so what it puts right then is
   // carried on to now, and what keeps having to be put right is the sensors' mistake. Gives what it made of it, a
   // reading of kind "e": [.., how: 0 nothing, 1 followed it, 2 back in sight and there at once, 3 the room had moved and
-  // the hand stays where it was, 4 followed it, but no further from the middle than an arm reaches, ..].
+  // the hand stays where it was, ..].
   look(reading) {
     const said = (how, off, p) => ["e", reading[1], how, this.eye.lag, ...off, ...p];
     if (this.t === null || !this.facing.f) return said(0, ZERO, ZERO);
@@ -128,18 +137,14 @@ export class Hand {
     if (i < 0) i = past.length - 1;
     const a = past[Math.max(0, i - 1)], b = past[i], part = b.t > a.t ? Math.max(0, Math.min(1, (at.t - a.t) / (b.t - a.t))) : 1;
     const own = a.p.map((v, k) => v + (b.p[k] - v) * part), off = at.p.map((v, k) => v - own[k]);
-    const far = size(at.p);
-    if (at.turned || fresh && far > tune.reach || !fresh && size(off) > tune.jump) {
+    if (at.turned || size(off) > (fresh ? tune.back : tune.jump)) {
       // The room is taken over from where the motion has the hand, so this says nothing of whether the motion is right:
       // it doesn't count as seeing the hand, and when nothing else comes for a while it is motion alone, brakes and all.
       this.eye.hold(own);
-      this.eye.doubt ||= !this.resting;            // a jump during a rest leaves no doubt about where the hand is
       this.bias = this.modest();
       return said(3, off, this.p);
     }
     this.looked = this.t;
-    // Past an arm's reach the middle was taken to be in the wrong place: it comes along, and the hand is still followed.
-    if (far > tune.reach) { this.shift(at.p.map(v => v * (tune.reach / far - 1))); this.eye.doubt = true; }
     const k = Math.exp(-dt / tune.trust);
     // Back in sight after a while: there at once. Otherwise as evenly as can be without overshooting.
     const p = off.map(v => fresh ? v : v * (1 - k ** 3)), v = off.map(v => fresh ? 0 : v * 1.5 * (1 - k) ** 2 * (1 + k) / dt);
@@ -147,7 +152,7 @@ export class Hand {
     this.p = this.past[this.past.length - 1].p;
     this.v = this.v.map((c, j) => c + v[j]);
     if (!fresh) this.bias = this.bias.map((c, j) => Math.max(-2, Math.min(2, c - off[j] * (1 - k) ** 3 / dt / dt)));
-    return said(fresh ? 2 : far > tune.reach ? 4 : 1, off, this.p);
+    return said(fresh ? 2 : 1, off, this.p);
   }
 }
 
