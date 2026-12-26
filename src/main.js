@@ -36,62 +36,8 @@ import { PRIVATE } from "./private/games.js";
 import { keepOffline } from "./offline.js";
 import { t, msg } from "./i18n.js";
 
-await applyPrefs();
-
-$("name").value = store.get("gh-name") || "";
-// Remembered in this browser as it's typed, so it's there next visit even if you never joined.
-$("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
-$("name").addEventListener("change", () => signIn(myName()));
-// An invite link (…/#CODE) fills in the room's code. A game's own invitation (invite.js) picks the game and
-// waits until it's open on this device.
-function openInvite() {
-  const sent = invitationIn(location.href), invitation = readInvitation(sent, PRIVATE);
-  if (invitation) {
-    keepInvitation(invitation);
-    history.replaceState(history.state, "", withoutInvitation(location.href, invitation));
-    pickHome(invitation.game.id);
-    return sent;
-  }
-  const code = roomIn(location.hash.slice(1));
-  if (!code) return null;
-  $("join-code").value = code;
-  $("name").focus();
-  return code;
-}
-const invited = openInvite();
-// A link can pick the game (…/?try=<id>); a prototype has no card, so that is its only way in.
-const trying = new URLSearchParams(location.search).get("try");
-if (gameById(trying).id === trying) state.pickedGame = trying;
-renderHome();
-await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
-// This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
-// or the account's player when coming back from signing in (src/account-box.js).
-if (!(await finishAccount())) signIn(myName()).then(() => { renderAccount(); checkIn(); });
-openFriendLink();
-onSignInAnswer(finishAccount);
-if (!resumeHost()) resumeClient();
-// Whoever a friend's link brought goes straight into the game once it's open here, unless they are in a room
-// or picked another game.
-async function answerInvitation() {
-  const id = waiting();
-  if (!id || state.role || waitingFor("room") || state.pickedGame !== id || !ready(gameById(id))) return;
-  if (await createGame(id)) startGame();
-}
-watch(answerInvitation);
-answerInvitation();
-// A shared game (…/#game=<code>, share.js) opens in the review.
-async function openShared() {
-  const code = codeInHash();
-  if (!code) return;
-  const data = await decodeGame(code);
-  if (data) openReview(data); else homeError(msg("That game link is damaged or from a newer version."));
-}
-onRoom(countGame);
-onRoom(saySeated);
-addEventListener("hashchange", () => { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); });
-openShared();
-if (!state.role) watchRooms();
-
+// The buttons first, before anything is waited for. A tap made even earlier is kept by early.js and done at the end
+// of this file, once the player's language, choices and room are back.
 $("create").addEventListener("click", () => createGame(state.pickedGame));
 // A room with one computer opponent already seated, playing the game's newest network if it has one.
 $("vs-ai").addEventListener("click", async () => {
@@ -174,6 +120,64 @@ onSheet("account", { open: renderAccount });
 $("chat-toast").addEventListener("click", () => openSheet("chat"));
 addEventListener("beforeunload", e => { if (state.role === "host" && state.room && people(state.room).some(s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !s.ai)) e.preventDefault(); });
 
+await applyPrefs();
+
+// A name typed while the page was still loading counts too.
+if ($("name").value.trim()) store.set("gh-name", $("name").value.trim().slice(0, 16));
+else $("name").value = store.get("gh-name") || "";
+// Remembered in this browser as it's typed, so it's there next visit even if you never joined.
+$("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
+$("name").addEventListener("change", () => signIn(myName()));
+// An invite link (…/#CODE) fills in the room's code. A game's own invitation (invite.js) picks the game and
+// waits until it's open on this device.
+function openInvite() {
+  const sent = invitationIn(location.href), invitation = readInvitation(sent, PRIVATE);
+  if (invitation) {
+    keepInvitation(invitation);
+    history.replaceState(history.state, "", withoutInvitation(location.href, invitation));
+    pickHome(invitation.game.id);
+    return sent;
+  }
+  const code = roomIn(location.hash.slice(1));
+  if (!code) return null;
+  $("join-code").value = code;
+  $("name").focus();
+  return code;
+}
+const invited = openInvite();
+// A link can pick the game (…/?try=<id>); a prototype has no card, so that is its only way in.
+const trying = new URLSearchParams(location.search).get("try");
+if (gameById(trying).id === trying) state.pickedGame = trying;
+renderHome();
+await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
+// This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
+// or the account's player when coming back from signing in (src/account-box.js).
+if (!(await finishAccount())) signIn(myName()).then(() => { renderAccount(); checkIn(); });
+openFriendLink();
+onSignInAnswer(finishAccount);
+const resumed = resumeHost() || resumeClient();
+// Whoever a friend's link brought goes straight into the game once it's open here, unless they are in a room
+// or picked another game.
+async function answerInvitation() {
+  const id = waiting();
+  if (!id || state.role || waitingFor("room") || state.pickedGame !== id || !ready(gameById(id))) return;
+  if (await createGame(id)) startGame();
+}
+watch(answerInvitation);
+answerInvitation();
+// A shared game (…/#game=<code>, share.js) opens in the review.
+async function openShared() {
+  const code = codeInHash();
+  if (!code) return;
+  const data = await decodeGame(code);
+  if (data) openReview(data); else homeError(msg("That game link is damaged or from a newer version."));
+}
+onRoom(countGame);
+onRoom(saySeated);
+addEventListener("hashchange", () => { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); });
+openShared();
+if (!state.role) watchRooms();
+
 // Heartbeats and game clocks. The host also runs the game's `tick` here (e.g. a player running out of time).
 let lastPing = 0;
 setInterval(() => {
@@ -213,6 +217,8 @@ startApp({
   open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);
+// An early tap on the home page doesn't count when this tab goes back to the room it was in.
+if (window.earlyTaps) earlyTaps.replay(on => !resumed || !$("home").contains(on));
 // Once the page has settled: the other games' code, while nobody is playing or waiting for one, and then a copy of
 // the hub to open without internet (offline.js), which finds most of it in the browser's cache by then.
 const settled = new Promise(r => setTimeout(r, 4000));

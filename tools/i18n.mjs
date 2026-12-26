@@ -160,6 +160,7 @@ const pieceOf = (text, known) => {
 export const NOT_TEXT = [
   ["accounts.js", "Google"],
   ["ai/levels.js", /^[A-Z]\w+$/],                  // the computer players' names
+  ["early.js", "Enter"],                           // a key
   ["main.js", "(pointer: fine)"],
   ["feedback.js", "(pointer: fine)"],
   ["facing.js", "(pointer: coarse)"],

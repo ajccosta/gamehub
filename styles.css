@@ -75,6 +75,10 @@ button {
 button:hover { filter: brightness(1.08); }
 button:active { transform: translateY(1px); }
 button:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
+/* Tapped before the hub was ready (src/early.js): it's on its way. */
+button[aria-busy] { animation: busy 1s ease-in-out infinite alternate; }
+@keyframes busy { from { opacity: .75; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy] { animation: none; opacity: .5; } }
 button.ghost { background: transparent; color: var(--ink); border: 2px solid var(--line); }
 button.small { font-size: 14px; padding: 8px 12px; border-radius: 10px; }
 button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
