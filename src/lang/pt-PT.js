@@ -22,6 +22,7 @@ export default {
   // account
   "Account": "Conta",
   "Saved on this device.": "Guardado neste dispositivo.",
+  "GameHub is kept on this device, so it opens without internet.": "O GameHub fica guardado neste dispositivo, por isso abre sem internet.",
   "Signed in with {name}": "Sessão iniciada com {name}",
   "Sign in (optional)": "Iniciar sessão (opcional)",
   "Sign in": "Iniciar sessão",

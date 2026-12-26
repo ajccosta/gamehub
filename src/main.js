@@ -29,6 +29,7 @@ import { scan, showCode } from "./qr/box.js";
 import { hostNearby, joinNearby } from "./nearby/box.js";
 import { ready, watch } from "./private/device.js";
 import { PRIVATE } from "./private/games.js";
+import { keepOffline } from "./offline.js";
 import { t, msg } from "./i18n.js";
 
 await applyPrefs();
@@ -205,3 +206,5 @@ startApp({
   open(hash) { if (location.hash.slice(1) === hash) { openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);
+// Once the page has settled: a copy of the hub, to open without internet (offline.js).
+setTimeout(keepOffline, 4000);
