@@ -10,8 +10,8 @@
 // However well that is tuned, it is rough. A phone that can see its place with its camera (eye.js) isn't: the
 // motion then only fills in the time between two of those places and since the last one. But a camera loses its way
 // in the room too, for seconds, and what that leaves the hand off by nothing can tell from a hand held out there. So
-// the place it gives is drawn to the middle as well (`draw`): slowly enough for a reach, soon enough that no error
-// stays. The draw moves the place only, never the speed, so a stroke's strength and moment are untouched.
+// the place it gives is drawn to the middle as well (`draw`), so that no error stays: gently while there is no reason to
+// doubt the camera, for that takes the paddle from where the hand is, and firmly after its room jumped. The draw moves the place only, never the speed, so a stroke's strength and moment are untouched.
 
 import { cross, size } from "./physics.js";
 import { Reader, Facing, column } from "./sensors.js";
@@ -33,8 +33,10 @@ export const TUNE = {
   blind: 250,      // ms without a word from the camera after which it is motion alone again
   back: 1,         // m it may be off when back in sight after that; more is another room
   jump: .2,        // m between two of the camera's frames that the motion knows nothing of: the room moved, not the hand
-  drawn: [.7, 3],  // s in which the paddle comes back to the middle on its own: with the hand still, and going at `quick`
-  quick: .8,       // m/s or faster
+  drawn: [1, 6],   // s in which the paddle comes back to the middle on its own: with the hand still, and going at `quick`
+  quick: .8,       // m/s or faster,
+  unsure: [.4, 1.5], // and the same when its place is in doubt
+  doubt: [.2, .15], // m the place may be off for each time the room jumped, and from how much on it is as unsure as that
   blade: .08,      // m from the phone's middle to the paddle's, towards its top
 };
 export const BOX = [[-.6, .6], [-.8, .8], [-.5, .7]];     // as far as an arm goes from the middle: forward, right, up
@@ -63,7 +65,7 @@ export class Lift {
 export class Hand {
   constructor(facing, tune = {}) { this.facing = facing; this.tune = { ...TUNE, ...tune }; this.bias = ZERO; this.eye = new Eye(); this.zero(); }
   // The hand is in the middle, now.
-  zero() { this.v = ZERO; this.p = ZERO; this.push = null; this.acc = null; this.t = null; this.quiet = 0; this.effort = 0; this.resting = false; this.rested = null; this.past = []; this.zeroed = null; this.looked = -Infinity; this.eye.lose(); }
+  zero() { this.v = ZERO; this.p = ZERO; this.push = null; this.acc = null; this.t = null; this.quiet = 0; this.effort = 0; this.resting = false; this.rested = null; this.past = []; this.zeroed = null; this.looked = -Infinity; this.doubt = 0; this.eye.lose(); }
   // Whether the camera says where it is.
   get seen() { return this.t !== null && this.t - this.looked < this.tune.blind; }
 
@@ -114,11 +116,15 @@ export class Hand {
     if (this.eye.placed) this.eye.from = this.eye.from.map((v, i) => v - by[i]);
   }
   // Where the camera has the hand can be wrong by any amount after its room jumped, and nothing tells by how much. So
-  // the middle is always on its way to where the hand is: slowly while the hand goes somewhere, faster while it waits.
+  // the middle is always on its way to where the hand is: slowly while the hand goes somewhere, faster while it waits,
+  // and faster still while there is reason to doubt the place. What has been drawn is no longer in doubt.
   // Only the place is drawn, not the speed: a stroke is as hard and as early as it was.
   draw(dt) {
-    const { drawn: [still, going], quick } = this.tune, idle = Math.max(0, 1 - size(this.v) / quick), rate = 1 / going + (1 / still - 1 / going) * idle;
-    this.shift(this.p.map(c => -c * Math.min(1, dt * rate)));
+    const { drawn, unsure, quick, doubt: [, full] } = this.tune, idle = Math.max(0, 1 - size(this.v) / quick);
+    const [sure, not] = [drawn, unsure].map(([still, going]) => 1 / going + (1 / still - 1 / going) * idle);
+    const part = Math.min(1, dt * (sure + (not - sure) * Math.min(1, this.doubt / full)));
+    this.doubt *= 1 - part;
+    this.shift(this.p.map(c => -c * part));
   }
 
   // Takes a place from the camera, a reading of kind "p". It is of a moment ago, so what it puts right then is
@@ -142,6 +148,7 @@ export class Hand {
       // it doesn't count as seeing the hand, and when nothing else comes for a while it is motion alone, brakes and all.
       this.eye.hold(own);
       this.bias = this.modest();
+      this.doubt = Math.min(1, this.doubt + tune.doubt[0]);
       return said(3, off, this.p);
     }
     this.looked = this.t;

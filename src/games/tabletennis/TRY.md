@@ -28,9 +28,9 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    by a bad throw, or by leaving the ball: it is caught, and you throw again. The computer serves by itself.
 7. **An Android phone with ARCore** (most of recent years) is asked for its camera too (Chrome asks for "AR" or "3D map").
    Allow it, and don't cover the lens with your fingers: the phone then sees where in the room it is.
-   The camera does lose its way at times, so the paddle also comes back to the middle by itself: in about a second when you hold
-   still, slower while you move. **Reach when the ball comes and go back to the front of your chest**, rather than waiting with
-   the hand held out: a paddle held out to the side creeps back in. A line at the bottom of the phone always says whether the camera is in use, and if not, why.
+   The camera does lose its way at times, so the paddle also comes back to the middle by itself: within a couple of seconds when you
+   hold still, much slower while you move, and faster for a moment after the camera lost its way. **Reach when the ball comes and go back to the front of your chest**, rather than waiting with
+   the hand held out: a paddle held out to the side still creeps back in. A line at the bottom of the phone always says whether the camera is in use, and if not, why.
    *Without the camera* turns it off; leaving the full screen (Android's back) does too, and play goes on by motion.
 8. Without the camera the phone has no way to know its place but by adding up its own motion. The paddle
    then goes the way your hand goes, though not as far on a slow or long reach, and drifts back to the middle within a couple of
@@ -99,8 +99,9 @@ A real phone does lose its place: held close to the body or swung fast, ARCore s
 another way from one frame to the next, or drifts off and then sees nothing for seconds, and later finds its first room again. The
 hand stays where the motion says it is when the room jumps (`jump`), but whatever it was carried by meanwhile stays with it, and
 nothing in the readings tells that from a hand held out on purpose. So the paddle is drawn to the middle all the time (`drawn`, and `quick`, the speed
-from which a hand is going somewhere), and no error lasts more than a couple of seconds. It costs the paddle its place when the hand is held
-out, and about a quarter of a reach that takes a third of a second and is then held. All of it is in `hand.js`. While the camera sees nothing the paddle still goes by motion alone.
+from which a hand is going somewhere). That itself takes the paddle from where the hand is when it is held out, so it is gentle as long as
+nothing speaks against the camera, and firm (`unsure`) after each jump, until as much is drawn as the jump may have left (`doubt`). An error
+the phone noticed is gone in about a second of waiting, one it didn't in about three. All of it is in `hand.js`. While the camera sees nothing the paddle still goes by motion alone.
 
 What is left the help makes up for: in the last 0.4 s before the ball is there, the paddle leans towards it, half of the way with "Lots",
 a quarter with "Some", not at all with "None" (`lean` in `rules.js`). When you swing, which way and with what face stays yours.
