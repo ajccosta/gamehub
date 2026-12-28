@@ -1,13 +1,14 @@
 // Playing with someone in the same place, without the matchmaking server: the host's box shows an offer and
 // watches for the reply, the guest's shows the reply. Two scans a guest, then the next guest gets a new offer.
 // The two can also cross as sound (talk.js): the host turns it on in the same box, the guest taps Listen.
-import { t, msg } from "../i18n.js";
+import { t, tr, msg } from "../i18n.js";
 import { el } from "../utils.js";
 import { openBox, qrPicture, cameraView } from "../qr/box.js";
 import { watchCodes } from "../qr/camera.js";
 import { offerLink, answerLink } from "./link.js";
 import { hostTalk, guestTalk } from "./talk.js";
 import { talkAloud, micProblem } from "./aloud.js";
+import { details, finding, meter } from "./hearing.js";
 import { inviteLink, replyText, readReply } from "../room-code.js";
 
 const HOST_HINT = msg("Your friend taps Scan on GameHub's home screen and reads this code. Then hold the code they get up to this camera. You both need to be on the same Wi-Fi or phone hotspot.");
@@ -25,7 +26,7 @@ const FAILED_SOUND = msg("Couldn't link up. Check that you're both on the same W
 const GUEST_SOUND = msg("Calling the host… Turn the volume up on both and keep them close.");
 const NOTHING = msg("Nobody has answered yet. The host opens Play nearby in the room's lobby and turns on Pair by sound.");
 const HEARD = code => msg("Heard room {code}. Linking up…", { code });
-const LOST = msg("The host didn't hear the answer. Trying again: hold the two closer.");
+const LOST = msg("The link didn't open. Trying again: hold the two closer, and check that both are on the same Wi-Fi.");
 
 const QUIET = 20000;      // ms without an answer before the guest is told what the host has to do
 
@@ -34,6 +35,30 @@ export function soundIcon() {
   const icon = el("span", "sound-icon");
   icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18.5 6.5a8 8 0 0 1 0 11"/></svg>';
   return icon;
+}
+
+// What this device hears, under a box's note: a meter, what it means in a sentence, and a line of details to read
+// out when it won't work. {el, show(s, about), failed(error)}
+function hearingView() {
+  const root = el("div", "hearing"), bar = el("div", "level"), fill = el("i"), line = el("p"), small = el("small");
+  bar.setAttribute("aria-hidden", "true");
+  bar.append(fill);
+  root.append(bar, line, small);
+  root.hidden = true;
+  let last = null;
+  return {
+    el: root,
+    show(s, about) {
+      const f = finding(s);
+      root.hidden = bar.hidden = line.hidden = false;
+      fill.style.width = 100 * meter(s.level) + "%";
+      if (f !== last) { line.textContent = tr(f.say); root.dataset.finding = f.id; }
+      last = f;
+      small.textContent = details(s, about);
+    },
+    failed(e) { root.hidden = false; bar.hidden = line.hidden = true; small.textContent = [e && e.name, e && e.message].filter(Boolean).join(": "); },
+    hide() { root.hidden = true; last = null; },
+  };
 }
 
 // Host: lets guests into room `code`, handing `accept` each link before it opens.
@@ -48,12 +73,15 @@ export function hostNearby(code, accept) {
   aloud.addEventListener("click", () => sound ? quiet() : listen());
   b.box.classList.add("nearby");
   b.box.insertBefore(view, b.note);
-  b.note.after(aloud);
+  const hearing = hearingView();
+  b.note.after(aloud, hearing.el);
+  b.box.addEventListener("click", () => sound && sound.wake());
   b.say(HOST_HINT);
 
   async function next(line) {
     offer = null;
     linking = false;
+    if (sound) sound.linking(false);
     making = true;
     const made = await offerLink().catch(() => null);
     making = false;
@@ -72,6 +100,7 @@ export function hostNearby(code, accept) {
     const { conn } = offer;
     if (!offer.answer(reply)) return false;
     linking = true;
+    if (sound) sound.linking(true);
     accept(conn);
     b.say(LINKING);
     let linked = false;
@@ -89,9 +118,9 @@ export function hostNearby(code, accept) {
   async function listen() {
     if (opening) return;
     opening = true;
-    const got = await talkAloud(seconds => hostTalk({ code, seconds,
+    const got = await talkAloud("host", seconds => hostTalk({ code, seconds,
       offer: () => offer && !linking ? offer.ticket : null,
-      take: reply => link(reply, NEXT_SOUND, FAILED_SOUND) })).catch(e => { if (!over) b.say(micProblem(e)); return null; });
+      take: reply => link(reply, NEXT_SOUND, FAILED_SOUND) }), hearing.show).catch(e => { if (!over) { b.say(micProblem(e)); hearing.failed(e); } return null; });
     opening = false;
     if (!got) return;
     if (over) { got.close(); return; }
@@ -102,6 +131,7 @@ export function hostNearby(code, accept) {
   function hush() {
     if (sound) sound.close();
     sound = null;
+    hearing.hide();
     aloud.setAttribute("aria-pressed", "false");
   }
   function quiet() { hush(); if (!linking) b.say(view.hidden ? NO_CAMERA : HOST_HINT); }
@@ -137,7 +167,10 @@ export function joinBySound() {
       if (conn && !conn.open) conn.close();
       done(conn && conn.open ? { code: room, link: conn } : null);
     }, { stays: true });
-    const drop = () => { if (conn) conn.close(); conn = null; };
+    const hearing = hearingView();
+    b.note.after(hearing.el);
+    b.box.addEventListener("click", () => sound && sound.wake());
+    const drop = () => { if (conn) conn.close(); conn = null; if (sound) sound.linking(false); };
     async function offered(code, ticket) {
       clearTimeout(hint);
       drop();
@@ -148,13 +181,14 @@ export function joinBySound() {
       room = code;
       conn = made.conn;
       conn.on("open", b.close);
+      if (sound) sound.linking(true);
       talker.answer(made.ticket);
     }
     b.say(GUEST_SOUND);
-    talkAloud(seconds => talker = guestTalk({ seconds, offered, lost: () => { drop(); b.say(LOST); } })).then(got => {
+    talkAloud("guest", seconds => talker = guestTalk({ seconds, offered, lost: () => { drop(); b.say(LOST); } }), hearing.show).then(got => {
       if (over) { got.close(); return; }
       sound = got;
       hint = setTimeout(() => b.say(NOTHING), QUIET);
-    }).catch(e => { if (!over) b.say(micProblem(e)); });
+    }).catch(e => { if (!over) { b.say(micProblem(e)); hearing.failed(e); } });
   });
 }
