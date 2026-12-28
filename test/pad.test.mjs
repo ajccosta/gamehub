@@ -1,7 +1,7 @@
 // The game controller layer (src/pad/), fed made-up controllers.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makePads, settle, valueAt, pressedNow, restOf, DEAD } from "../src/pad/pads.js";
+import { makePads, settle, valueAt, pressedNow, restOf, letGo, DEAD } from "../src/pad/pads.js";
 import { makeDirect, seatFor } from "../src/pad/direct.js";
 import { BUTTONS, NAMES, STICKS, KINDS, kindOf, glyph } from "../src/pad/layouts.js";
 import { toward, nearest } from "../src/pad/nav.js";
@@ -95,6 +95,15 @@ test("one the browser doesn't know says nothing until its buttons are assigned",
   const [p] = makePads(id => id === "USB Gamepad" ? map : null).read([strange], 0);
   assert.ok(p.known && p.on("a"));
   assert.equal(p.stick("move").x, -1, "the other way of an assigned stick");
+});
+
+test("the button that opened the assigning can be assigned too, once it's been let go", () => {
+  const r = raw(), held = { pressed: true, value: 1 };
+  r.buttons[1] = held;
+  const rest = restOf(r);
+  letGo(rest, r); assert.equal(pressedNow(r, rest), null);
+  r.buttons[1] = { pressed: false, value: 0 }; letGo(rest, r);
+  r.buttons[1] = held; letGo(rest, r); assert.deepEqual(pressedNow(r, rest), { b: 1 });
 });
 
 // --- a game played directly ---------------------------------------------------------------------------------------

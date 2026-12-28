@@ -339,7 +339,7 @@ function turnOver(time) {
     if (fresh && !directNow(layerNow())) pads.quiet();
   }
   const p = onStage(), g = shown("game") && p ? p.game : null;
-  if (g !== game) { game = g; menu = false; feel(g); }
+  if (g !== game) { game = g; menu = false; at = rect = null; feel(g); }   // the highlight starts afresh, not where Start was
   if (!inUse) return;
   let play = directNow(layerNow());
   if (play && inUse.down("select")) { menu = !menu; pads.quiet(); direct.release(); at = rect = null; }

@@ -4,7 +4,7 @@
 import { el, store } from "../utils.js";
 import { t, tr } from "../i18n.js";
 import { BUTTONS, NAMES, STICKS, glyph, kindOf } from "./layouts.js";
-import { pressedNow, restOf } from "./pads.js";
+import { letGo, pressedNow, restOf } from "./pads.js";
 
 const KEY = "gh-pads", WAIT = 7000;
 const maps = (() => { try { return JSON.parse(store.get(KEY)) || {}; } catch { return {}; } })();
@@ -51,6 +51,7 @@ export function assign(raw, look, done = () => {}) {
     frame = requestAnimationFrame(watch);
     const now = look(raw.index), t = performance.now();
     if (!now) return finish(false);
+    letGo(rest, now);
     const got = pressedNow(now, rest);
     if (!got) free = true;
     else if (free) { map[list[at][0]] = got; return next(); }

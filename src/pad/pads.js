@@ -52,6 +52,8 @@ export function pressedNow(raw, rest) {
   return { a, from, to: Math.abs(from) > 1.05 ? v : Math.sign(v - from) };
 }
 export const restOf = raw => ({ axes: [...raw.axes], buttons: raw.buttons.map(b => b.value) });
+// The button that opened the dialog is held when that look is taken: once let go, it can be assigned like any other.
+export const letGo = (rest, raw) => { raw.buttons.forEach((b, i) => { if (!b.pressed && b.value < rest.buttons[i]) rest.buttons[i] = b.value; }); };
 
 // `mapOf(id)` gives the player's own assignment for a controller, or null: {name: {b} or {a, from, to}}, the
 // sticks being lx+, ly+, rx+, ry+ (right and down).
