@@ -133,6 +133,27 @@ test("a computer knocks a dead puck out of the corners by its goal", () => {
   }
 });
 
+test("a computer gets to a dead puck anywhere beside its side rims", () => {
+  // It used to hover a few points short of some of these for good, so the game never ended.
+  const stuck = [];
+  for (const level of LEVELS.map(l => l.id)) for (const off of [0, 1, 2, 3, 5, 8]) for (const x of [PR + off, W - PR - off]) for (let y = PR; y < H / 2; y += 12) {
+    const g = hockey.newGame([{ name: "a", color: "" }, { name: "b", color: "", ai: { level } }], {}, 0);
+    stepTo(g, 3000);
+    g.puck = { x, y, vx: 0, vy: 0 }; g.serveAt = g.t - DT;
+    const still = () => !g.score[1] && Math.hypot(g.puck.x - x, g.puck.y - y) < 1;
+    for (let i = 0; i < 20 && still(); i++) stepTo(g, g.t + 500);
+    if (still()) stuck.push(`${level} ${x},${y}`);
+  }
+  assert.deepEqual(stuck, []);
+});
+
+test("computers finish games that used to stall beside a rim", () => {
+  for (const at of [1798506320987, 1798501876543, 1798542567901]) {
+    const g = hockey.newGame([0, 1].map(i => ({ name: "c" + i, color: "", ai: { level: "easy" } })), { target: 7 }, at);
+    assert.ok(stepTo(g, at + 20 * 60e3).done, `${at}: ${g.score}`);
+  }
+});
+
 test("the last goal ends it; a player who leaves hands their side to the computer", () => {
   const g = live(W / 2, 420, 0, 1, 1);
   g.score = [0, g.target - 1];
