@@ -8,6 +8,7 @@
 //   do     button: (seat, true or false); with `amount`, (seat, 0..1) each time it changes
 //          stick: (seat, {x, y}, {dt}) on every frame it's held out, and once with zeros when it's back
 //   every  a button's `do` too on every frame it's held: (seat, true, {dt}), dt being seconds
+//   gone   in the last argument when it ends without being let go (the controller dropped out, the tab was left)
 //   again  a button's `do(seat, true)` repeats while it's held
 import { STICKS } from "./layouts.js";
 
@@ -24,8 +25,8 @@ export function seatFor(spec, n, game, state, ctx) {
 
 export function makeDirect() {
   const live = new Map();   // "pad/control" -> () => end it
-  const drop = key => { const end = live.get(key); live.delete(key); if (end) end(); };
-  const release = (of = () => true) => { for (const key of [...live.keys()]) if (of(key)) drop(key); };
+  const drop = (key, gone) => { const end = live.get(key); live.delete(key); if (end) end(gone); };
+  const release = (of = () => true) => { for (const key of [...live.keys()]) if (of(key)) drop(key, true); };
   return {
     release,
     // pads as read, spec: view.pad, dt in seconds
@@ -37,22 +38,22 @@ export function makeDirect() {
         spec.controls.forEach((c, i) => {
           if (!c.do) return;
           const key = pad.index + "/" + i, held = live.get(key);
-          if (held && held.seat !== seat) drop(key);
+          if (held && held.seat !== seat) drop(key, true);
           if (seat < 0) return;
           const more = { dt, game: state, ctx, pad };
           const start = end => live.set(key, Object.assign(end, { seat }));
           if (isStick(c.on)) {
             const v = pad.stick(c.on);
-            if (v.x || v.y) { if (!live.has(key)) start(() => c.do(seat, { x: 0, y: 0 }, { ...more, dt: 0 })); c.do(seat, v, more); }
+            if (v.x || v.y) { if (!live.has(key)) start(gone => c.do(seat, { x: 0, y: 0 }, { ...more, dt: 0, gone })); c.do(seat, v, more); }
             else drop(key);
           } else if (c.amount) {
             const v = Math.max(...list(c.on).map(b => pad.amount(b) < .04 ? 0 : pad.amount(b)));
             const h = live.get(key);
-            if (v > 0) { if (!h) start(() => c.do(seat, 0, more)); if (!h || Math.abs(h.v - v) > .01) { live.get(key).v = v; c.do(seat, v, more); } }
+            if (v > 0) { if (!h) start(gone => c.do(seat, 0, { ...more, gone })); if (!h || Math.abs(h.v - v) > .01) { live.get(key).v = v; c.do(seat, v, more); } }
             else drop(key);
           } else {
             const on = list(c.on).some(b => pad.on(b)), was = live.has(key);
-            if (on && !was) { start(() => c.do(seat, false, more)); c.do(seat, true, more); }
+            if (on && !was) { start(gone => c.do(seat, false, { ...more, gone })); c.do(seat, true, more); }
             else if (on && (c.every || c.again && list(c.on).some(b => pad.again(b)))) c.do(seat, true, more);
             else if (!on) drop(key);
           }

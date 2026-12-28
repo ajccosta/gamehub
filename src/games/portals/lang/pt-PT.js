@@ -153,4 +153,6 @@ export default {
   "Two on the buttons, where no portal lasts. The other two have two beams and a door between them.": "Dois nos botões, onde nenhum portal dura. Os outros dois têm dois feixes e uma porta para tratar.",
   "All for One": "Um por Todos",
   "One lets the light through, one makes the step, one opens the bars. And one for all.": "Um deixa passar a luz, outro faz o degrau, outro abre as grades. E um por todos.",
+  "Walk": "Andar",
+  "Aim": "Apontar",
 };

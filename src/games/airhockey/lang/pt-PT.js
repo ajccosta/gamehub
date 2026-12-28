@@ -28,4 +28,5 @@ export default {
   "Goal!": "Golo!",
   "Conceded": "Golo sofrido",
   "{name} scores": "Golo de {name}",
+  "Move the mallet": "Mexer o batente",
 };

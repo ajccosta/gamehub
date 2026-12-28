@@ -7,13 +7,13 @@ import { DT, R, MAX_PUTT, roll, bar as barAt } from "./course.js";
 import { turnOf, holeOf, computerTurn, total } from "./rules.js";
 import { hole, cup, ball, bar, COLORS } from "./art.js";
 import { makeBoard, orient, group, put } from "../board.js";
-import { slingshot, replay } from "../slingshot.js";
+import { slingshot, replay, flickPad } from "../slingshot.js";
 import { noisy, turns, along } from "../noisy.js";
 import { SOUNDS } from "./sounds.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 
-const { t: tx, tr } = scope("minigolf");
+const { t: tx, msg: say, tr } = scope("minigolf");
 
 const PULL = 0.006;   // putt speed per course unit pulled back
 const MSG_MS = 1600;
@@ -156,3 +156,8 @@ function draw(at, now) {
   if (msgEl.textContent !== text) msgEl.textContent = text;
   root.classList.toggle("mg-thinking", !at && computerTurn(g));
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = flickPad(() => shot, { aim: say("Aim"), fine: say("Turn a little, harder or softer"), fire: say("Putt"), cancel: say("Stop aiming") },
+  { rumble: { putt: [.3, .4, 60], wall: [0, .3, 40], wet: [.4, .2, 250], in: [.2, .6, 160], ace: [.8, .8, 400] } });

@@ -6,13 +6,13 @@ import { FR, BR, MAX_FLICK, roll, turnOf, teamColor, computerTurn } from "./flic
 import { ball, player, COLORS } from "./art.js";
 import { DT } from "./pitch.js";
 import { makePitch, orient, group, put } from "./stage.js";
-import { slingshot, replay } from "../slingshot.js";
+import { slingshot, replay, flickPad } from "../slingshot.js";
 import { noisy, turns, along } from "../noisy.js";
 import { BUTTON_SOUNDS } from "./sounds.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
-const { t: tx } = scope("soccer");
+const { t: tx, msg: say } = scope("soccer");
 
 const FRAME_STEPS = 4;          // the replay keeps every 4th step of the roll
 const PULL = 0.008;             // flick speed per pitch unit pulled back
@@ -125,3 +125,9 @@ function draw(at, now) {
   if (msgEl.textContent !== text) msgEl.textContent = text;
   root.classList.toggle("sc-thinking", !anim && computerTurn(g));
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = flickPad(() => shot, {
+  aim: say("Aim"), fine: say("Turn a little, harder or softer"), next: say("Choose a disc"), fire: say("Flick"), cancel: say("Stop aiming"),
+}, { rumble: { flick: [.3, .4, 60], hit: [.2, .4, 50], goal: [.9, .9, 450], miss: [.2, .2, 150] } });

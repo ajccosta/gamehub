@@ -67,6 +67,7 @@
 //       seats(game, ctx) -> the seats controllers can have, when not all of this device's
 //       pick: a selector (or (game, ctx) -> one) for what the highlight goes between, when the hand doesn't say it
 //       rumble: {sound: [strong, weak, ms]}: the game's sounds that shake the controller (0..1)
+//       sounds: the table those are in, when the game has no `sounds` of its own here
 //       note: msg with what else there is to know, for the overview
 //       none: why it can't be played with a controller, in words (test/pad-games.test.mjs)
 //     What the board says about keys or touch gets the class `pad-swap`: hidden while a controller plays.

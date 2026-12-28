@@ -9,8 +9,10 @@ let felt = new Map(), pads = () => [];
 export function startRumble(active) { pads = active; onPlay(make => { const how = felt.get(make); if (how) shake(...how); }); }
 export function feel(game) {
   felt = new Map();
-  const table = game && game.view.pad && game.view.pad.rumble;
-  for (const id in table) if (game.sounds && game.sounds[id]) felt.set(game.sounds[id].make, table[id]);
+  const pad = game && game.view.pad;
+  if (!pad || !pad.rumble) return;
+  const all = pad.sounds || game.sounds || {};
+  for (const id in pad.rumble) if (all[id]) felt.set(all[id].make || all[id], pad.rumble[id]);
 }
 export function shake(strong, weak, ms) {
   if (!pref("rumble")) return;

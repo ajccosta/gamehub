@@ -13,7 +13,7 @@ import { ready, play } from "../../sound.js";
 import { el } from "../../utils.js";
 import { scope, who, num } from "../../i18n.js";
 
-const { t, tr } = scope("darts");
+const { t, msg, tr } = scope("darts");
 
 const FLY = 430, FALL = 380;               // ms in the air, and down the wall for a miss
 const DRAW = 620;                          // the arm going back, for a dart nobody here threw
@@ -276,7 +276,7 @@ function key(e) {
   words(); wake();
 }
 function keyUp(e) {
-  if (e.key !== " " || !held || !held.keys) return;
+  if (e.key !== " " || !held || !held.keys || held.pad) return;
   e.preventDefault();
   const now = ctx.now();
   send(marked(now), { push: needlePush(needle(now - held.t0), feel().k), side: 0 }, eyeAt(eye));
@@ -325,7 +325,33 @@ function line() {
   if (G.done || waiting) return "";
   if (!playing()) return "";
   if (off && off.again) return t("Faster: flick the dart up at the board and let go");
+  if (held && held.pad) return t("Let go of the button when the needle is in the green");
   if (held && held.keys) return t("Let go of space when the needle is in the green");
   if (held && held.mode === "throw") return t("Flick it up at the mark and let go");
   return G.n > 8 && G.visit.length ? "" : t("Drag on the board to aim. Then pull the dart back and flick it up.");
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+const point = (_, v, { dt }) => {
+  if (!myThrow() || held && !held.keys) return;
+  aim = { x: clamp(aim.x + v.x * dt * 170, -230, 230), y: clamp(aim.y - v.y * dt * 170, -230, 230) };
+  wake();
+};
+view.pad = {
+  turns: true,
+  controls: [
+    { on: "move", name: msg("Aim"), do: point },
+    { on: "aim", name: msg("Aim slowly"), more: true, do: (seat, v, more) => point(seat, { x: v.x * .3, y: v.y * .3 }, more) },
+    { on: ["a", "r2"], name: msg("Hold, let go in the green to throw"), do(_, on, { gone }) {
+      if (on) { if (myThrow() && !held) { held = { mode: "throw", keys: true, pad: true, t0: ctx.now() }; wake(); } return; }
+      if (!held || !held.pad) return;
+      const now = ctx.now();
+      if (myThrow() && eye && !gone) send(marked(now), { push: needlePush(needle(now - held.t0), feel().k), side: 0 }, eyeAt(eye));
+      else { held = null; wake(); }
+    } },
+    { on: "b", name: msg("Take the arm back"), more: true, do(_, on) { if (on && held && held.pad) { held = null; wake(); } } },
+  ],
+  sounds: SOUNDS,
+  rumble: { throw: [0, .3, 60], stick: [.5, .5, 70], drop: [.2, .1, 200], bust: [.5, .1, 200], won: [.8, .8, 500] },
+};

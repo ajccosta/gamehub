@@ -57,4 +57,9 @@ export default {
   "double out": "fecha-se com um duplo",
   "first to {n} legs": "ganha quem fizer {n} partidas",
   "no checkout hints": "sem ajuda para fechar",
+  "Aim": "Apontar",
+  "Aim slowly": "Apontar devagar",
+  "Hold, let go in the green to throw": "Mantém e larga no verde para lançar",
+  "Take the arm back": "Desistir do lançamento",
+  "Let go of the button when the needle is in the green": "Larga o botão quando a agulha estiver no verde",
 };

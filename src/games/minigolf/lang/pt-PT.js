@@ -56,4 +56,8 @@ export default {
   "Par": "Par",
   "Bogey": "Bogey",
   "In": "Entrou",
+  "Aim": "Apontar",
+  "Turn a little, harder or softer": "Rodar um pouco, mais ou menos força",
+  "Putt": "Bater",
+  "Stop aiming": "Deixar de apontar",
 };

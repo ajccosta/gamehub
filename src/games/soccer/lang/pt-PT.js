@@ -45,4 +45,9 @@ export default {
   "Again!": "Joga outra vez!",
   "Run": "Correr",
   "Kick": "Rematar",
+  "Aim": "Apontar",
+  "Turn a little, harder or softer": "Rodar um pouco, mais ou menos força",
+  "Choose a disc": "Escolher um botão",
+  "Flick": "Chutar",
+  "Stop aiming": "Deixar de apontar",
 };

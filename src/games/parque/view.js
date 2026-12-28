@@ -287,5 +287,6 @@ view.pad = {
     { on: "b", more: true, name: msg("Brake and back up"), do: (seat, on) => hold("back", on) },
     { on: "x", name: msg("Only brake"), do: (seat, on) => hold("stop", on) },
   ],
+  sounds: SOUNDS,
   rumble: { bump: [.8, .4, 200], park: [.1, .4, 90] },
 };

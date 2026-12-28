@@ -13,6 +13,7 @@
 // finger's mallet that far ahead of it, towards the other end, so the finger doesn't hide it.
 import * as rules from "./rules.js";
 import * as art from "./art.js";
+import { screenDir } from "../board.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 import { Fade, Track } from "../../smooth.js";
@@ -20,7 +21,7 @@ import { Timeline } from "../../shared.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, snap as heard } from "./sounds.js";
 
-const { t: tx } = scope("airhockey");
+const { t: tx, msg } = scope("airhockey");
 
 export const view = makeView(rules, art, SOUNDS);
 
@@ -82,6 +83,12 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
       remote[seat].add(when, p.x, p.y, ctx.now());
       if (G && !G.robot[seat]) for (const a of net.acts(data)) line.add(net.hit(seat, a), ctx.now());
     },
+    // The controller (src/pad): either stick slides the mallet, the faster the further it's pushed.
+    pad: {
+      seats: () => mySides(),
+      controls: ["move", "aim"].map((on, i) => ({ on, name: msg("Move the mallet"), more: i > 0, do: slide })),
+      rumble: { mallet: [.5, .5, 60], wall: [0, .2, 40], goal: [.8, .8, 350] },
+    },
   };
 
   // Table units to the screen: standing or lying, turned so this device's goal is nearest.
@@ -108,6 +115,15 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
     const k = keepIn(side, p.x, p.y);
     mal[side].tx = k.x; mal[side].ty = k.y;
     if (e.type === "pointerdown") e.preventDefault();
+  }
+
+  // A stick moves it on the screen's directions, at up to PUSH table lengths a second.
+  const PUSH = 1.5;
+  function slide(side, v, { dt }) {
+    const d = screenDir({ layer }, v.x, v.y), len = Math.hypot(d.x, d.y), m = mal[side];
+    if (!len) return;
+    const far = Math.hypot(v.x, v.y) * PUSH * H * dt / len, k = keepIn(side, m.tx + d.x * far, m.ty + d.y * far);
+    m.tx = k.x; m.ty = k.y;
   }
 
   const goals = s => s.score[0] + s.score[1];

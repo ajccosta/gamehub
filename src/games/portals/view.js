@@ -19,7 +19,7 @@ import { Fade } from "../../smooth.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
-const { t: tx, tr } = scope("portals");
+const { t: tx, msg, tr } = scope("portals");
 
 const NS = "http://www.w3.org/2000/svg";
 const EDGE = 8;              // of the steel round the chamber, left out of the picture
@@ -61,7 +61,7 @@ const walking = () => [...held.values()].pop() || 0;
 
 export const view = {
   mount(stage, c) {
-    ctx = c; G = null; sim = null; pending = []; drawn = null; held = new Map(); aim = null; picked = 0; padSeat = -1; saidAt = 0;
+    ctx = c; G = null; sim = null; pending = []; drawn = null; held = new Map(); aim = null; dir = { x: 1, y: 0 }; picked = 0; padSeat = -1; saidAt = 0;
     slides = new Map(); heard = null;
     if (!c.quiet) ready();
     root = el("div", "pt");
@@ -126,7 +126,7 @@ function button(c) {
 // The pictures on the buttons, the portals in this player's colours.
 function dress(seat) {
   padSeat = seat;
-  CONTROLS.forEach((c, i) => { buttons[i].innerHTML = pic(c.id, seat, G.players.length > 1) + (c.cap ? `<span class="pt-key">${c.cap()}</span>` : ""); });
+  CONTROLS.forEach((c, i) => { buttons[i].innerHTML = pic(c.id, seat, G.players.length > 1) + (c.cap ? `<span class="pt-key pad-swap">${c.cap()}</span>` : ""); });
   pick(picked);
 }
 function pick(slot) {
@@ -182,7 +182,7 @@ function toChamber(e) {
   return [p.x, p.y];
 }
 // Which portals a click could open here: the left button's and the right one's, or the only one.
-const slotsOf = a => a.touch ? [picked] : a.shift ? [1] : [picked, 1];
+const slotsOf = a => a.pad ? [0, 1] : a.touch ? [picked] : a.shift ? [1] : [picked, 1];
 
 function aiming() {
   const point = e => { const at = toChamber(e); aim = at && { at, touch: e.pointerType === "touch", id: e.pointerId, shift: e.shiftKey }; return at; };
@@ -211,6 +211,7 @@ function frame() {
   if (!root.isConnected || !G) return;
   const now = ctx.now(), to = Math.min(snap(now), G.t + MAX_RUN);
   run(to);
+  if (aim && aim.pad) follow();
   listen(sim);
   // A new chamber starts everyone standing still, and a word that came too late never counted: say
   // again which way this player walks.
@@ -306,3 +307,32 @@ function draw(g) {
   const hint = g.done ? "" : tr(ch.hint);
   if (hintEl.textContent !== hint) hintEl.textContent = hint;
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+let dir = { x: 1, y: 0 };    // where a stick points, kept when it's let go
+// The aim goes along with the player, unlike a mouse's.
+function follow() {
+  const b = sim && sim.bodies[mySeat()];
+  if (b) aim = { pad: true, at: [b.x + dir.x * (W + H), b.y - 2 + dir.y * (W + H)] };
+}
+const deed = d => (_, on) => { if (on) send(d); };
+const open = slot => (_, on) => {
+  if (!on) return;
+  if (!aim) follow();
+  if (aim) send("portal", { slot, x: aim.at[0], y: aim.at[1] });
+};
+view.pad = {
+  seats: () => mySeat() < 0 ? [] : [mySeat()],
+  controls: [
+    { on: "move", name: msg("Walk"), do(_, v) { if (Math.abs(v.x) > .3) held.set("pad", Math.sign(v.x)); else held.delete("pad"); steer(); } },
+    { on: "aim", name: msg("Aim"), do(_, v) { const l = Math.hypot(v.x, v.y); if (l > .3) { dir = { x: v.x / l, y: v.y / l }; follow(); } } },
+    { on: ["l2", "l1"], name: msg("First portal"), do: open(0) },
+    { on: ["r2", "r1"], name: msg("Second portal"), do: open(1) },
+    { on: "a", name: msg("Jump"), do: deed("jump") },
+    { on: "x", name: msg("Pick up or put down a cube"), do: deed("grab") },
+    { on: "y", name: msg("Start the chamber again"), more: true, do: deed("reset") },
+  ],
+  sounds: SOUNDS,
+  rumble: { open: [.1, .4, 60], fizzle: [0, .3, 80], bounce: [.4, .3, 100], pad: [.7, .4, 160], drop: [.4, .1, 70], transit: [.4, .5, 120], clear: [.6, .8, 350], won: [.8, .8, 500] },
+};
