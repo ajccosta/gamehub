@@ -2,7 +2,7 @@
 // and rooms are usually said to do, not measurements: real phones decide.
 //
 //   makePath(place, rate, random) -> { carry(samples) -> what arrives (echoes and all), noise(n) -> the room's own }
-import { fft, powerOf2 } from "../../soundlink/dsp.js";
+import { fft, powerOf2 } from "../../src/nearby/sound/dsp.js";
 
 export function makeRandom(seed) {
   let x = seed >>> 0 || 1;

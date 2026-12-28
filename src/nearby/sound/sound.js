@@ -27,6 +27,10 @@ export async function openSound(onBlock) {
       source.connect(ctx.destination);
       source.start();
     },
-    close() { mic.getTracks().forEach(t => t.stop()); return ctx.close(); },
+    close() {
+      mic.getTracks().forEach(t => t.stop());
+      if (navigator.audioSession) navigator.audioSession.type = "auto";       // the games' sounds go back to the loud speaker
+      return ctx.close();
+    },
   };
 }

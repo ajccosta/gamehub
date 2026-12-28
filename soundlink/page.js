@@ -1,7 +1,7 @@
-// The test page (soundlink.html): sends, listens and measures. Nothing in the hub uses it.
-import { LONGEST, makeModem, WAYS } from "./modem.js";
+// The test page (soundlink.html): sends, listens and measures. The hub itself only pairs by sound (src/nearby/talk.js).
+import { LONGEST, makeModem, WAYS } from "../src/nearby/sound/modem.js";
 import { makeLink } from "./link.js";
-import { openSound } from "./sound.js";
+import { openSound } from "../src/nearby/sound/sound.js";
 
 const $ = id => document.getElementById(id), MOST_PHONES = 4, TIMES = 20;
 const TEXT = 1, SAMPLE = 2, COUNT = 3;                       // a message's first byte: what it is

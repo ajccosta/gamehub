@@ -1,7 +1,7 @@
 // Several pretend phones in one pretend room, each with its own link, hearing each other and themselves.
 //   node tools/soundlink/air.mjs [--ways sure,bulk] [--place table] [--times 6]     how long the hub's kinds of message take, and what happens when all speak at once
 import { makeLink, MOST } from "../../soundlink/link.js";
-import { makeModem } from "../../soundlink/modem.js";
+import { makeModem } from "../../src/nearby/sound/modem.js";
 import { arg, inWorker, isMain, runJobs, serve } from "./jobs.mjs";
 import { makePath, makeRandom, PLACES } from "./channel.mjs";
 

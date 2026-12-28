@@ -1,6 +1,6 @@
 // How well each way of the modem gets through each pretend room.
 //   node tools/soundlink/measure.mjs [--ways sure,fast] [--places table,talk] [--bytes 7,40,120] [--times 20] [--rate 48000]
-import { makeModem, WAYS } from "../../soundlink/modem.js";
+import { makeModem, WAYS } from "../../src/nearby/sound/modem.js";
 import { arg, inWorker, isMain, runJobs, serve } from "./jobs.mjs";
 import { makePath, makeRandom, PLACES } from "./channel.mjs";
 

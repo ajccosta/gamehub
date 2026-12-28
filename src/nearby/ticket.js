@@ -4,7 +4,7 @@
 //
 //   version, flags | ICE name and password | fingerprint of the certificate | addresses | for a reply, which offer
 //
-// A ticket comes from a camera, so nothing in it is trusted: whatever doesn't fit exactly is refused, and no
+// A ticket comes from a camera or a microphone, so nothing in it is trusted: whatever doesn't fit exactly is refused, and no
 // text of it reaches the SDP except the ICE name and password, whose letters are checked.
 const VERSION = 1;
 const PRINT = 32, TAG = 4;      // bytes: a SHA-256 fingerprint, and the mark of an offer
@@ -97,9 +97,9 @@ function tagOf(ticket) {
   return [h >>> 24, h >>> 16 & 255, h >>> 8 & 255, h & 255];
 }
 
-// Bytes as text that a link can hold.
-const toText = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-function toBytes(text) {
+// Bytes as text that a link can hold, and back (null when it isn't such a text).
+export const toText = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function toBytes(text) {
   if (typeof text !== "string" || !/^[\w-]{1,600}$/.test(text)) return null;
   try { return [...atob(text.replace(/-/g, "+").replace(/_/g, "/"))].map(c => c.charCodeAt(0)); } catch { return null; }
 }

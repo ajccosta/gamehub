@@ -8,7 +8,7 @@
 // Nothing here knows of clocks, speakers or microphones: `t` is seconds, from anywhere.
 //
 // A frame is two bytes and what's being said: from | to, kind | number. The number tells a repeat from news.
-import { LONGEST } from "./modem.js";
+import { LONGEST } from "../src/nearby/sound/modem.js";
 
 const SAY = 0, GOT = 1, LETGO = 2;       // LETGO: news nobody answers, as good as the last of its kind
 export const MOST = LONGEST - 2;         // bytes in one go

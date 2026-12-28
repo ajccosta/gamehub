@@ -1,14 +1,15 @@
 # Sending data between phones by sound: an experiment
 
-The question: could phones play sounds to each other instead of using wifi or bluetooth? Nothing in the hub uses
-this, and no menu leads to it. The page is `soundlink.html`.
+The question: could phones play sounds to each other instead of using wifi or bluetooth? The hub now
+uses it for pairing: **Pair by sound** in Play nearby (`src/nearby/talk.js`), with the modem in `src/nearby/sound/`.
+The rest is the test page, `soundlink.html`, which no menu leads to.
 
 **Answer: yes for pairing, just about for slow turn-based games, no for anything live.**
 Everything below was measured in a simulated room. No real phone has played or heard any of it yet.
 
 ## How fast
 
-Five ways of sending, one line each in `WAYS` (`modem.js`). Time to send, and the share that arrived at the first
+Five ways of sending, one line each in `WAYS` (`src/nearby/sound/modem.js`). Time to send, and the share that arrived at the first
 try with phones 50 cm apart on a table (20 tries each):
 
 | Way | A code, 7 bytes | A ticket, 75 bytes | 250 bytes | Arrived |
@@ -105,6 +106,6 @@ Compare with the tables above. If `sure` gets 7 bytes over at least 9 times in 1
 
 ## The files
 
-`modem.js` bytes to samples and back, `code.js` mending wrong bits, `dsp.js` the sums, `link.js` taking turns and
-answers, `sound.js` and `ear.js` speaker and microphone, `page.js` the page. Everything but the last three is plain functions.
+In `src/nearby/sound/`, `modem.js` bytes to samples and back, `code.js` mending wrong bits, `dsp.js` the sums, `link.js` taking turns and
+answers, `sound.js` and `ear.js` speaker and microphone, `page.js` the page (`link.js` and `page.js` are here). Everything but the last three is plain functions.
 Measure again with `node tools/soundlink/measure.mjs` (1.5 min), `air.mjs` (phones together) and `sizes.mjs`.

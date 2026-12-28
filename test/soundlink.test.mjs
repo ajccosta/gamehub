@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LONGEST, makeModem, WAYS } from "../soundlink/modem.js";
-import { protect, recover } from "../soundlink/code.js";
+import { LONGEST, makeModem, WAYS } from "../src/nearby/sound/modem.js";
+import { protect, recover } from "../src/nearby/sound/code.js";
 import { MOST } from "../soundlink/link.js";
 import { makePath, makeRandom, PLACES } from "../tools/soundlink/channel.mjs";
 import { makeRoom } from "../tools/soundlink/air.mjs";

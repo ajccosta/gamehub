@@ -30,7 +30,7 @@ import { people } from "./watch.js";
 import { invitationIn, readInvitation, keepInvitation, withoutInvitation, waiting } from "./invite.js";
 import { roomIn, readRoom, inviteLink } from "./room-code.js";
 import { scan, showCode } from "./qr/box.js";
-import { hostNearby, joinNearby } from "./nearby/box.js";
+import { hostNearby, joinBySound, joinNearby, soundIcon } from "./nearby/box.js";
 import { ready, watch } from "./private/device.js";
 import { PRIVATE } from "./private/games.js";
 import { startPads } from "./pad/start.js";
@@ -61,6 +61,13 @@ $("scan").addEventListener("click", async () => {
   if (!room.ticket) { joinGame(room.code); return; }
   const link = await joinNearby(room.ticket);
   if (link) joinGame(room.code, link);
+});
+$("listen").prepend(soundIcon());
+$("listen").addEventListener("click", async () => {
+  const got = await joinBySound();
+  if (!got) return;
+  $("join-code").value = got.code;
+  joinGame(got.code, got.link);
 });
 $("nearby").addEventListener("click", () => hostNearby(state.room.code, accept));
 $("lobby-qr").addEventListener("click", () => showCode({ title: state.room.code, text: inviteLink(state.room.code),
