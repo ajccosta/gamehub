@@ -79,7 +79,14 @@ export function choices(layer, { pick = null, stage = null, skip = null } = {}) 
 }
 
 // The best of `all` ([{r}]) from `from` (a rect) going (dx, dy), or null. Things in line come first, then near.
-export function toward(from, all, dx, dy) {
+// Sideways from a button (`at`), the others of its own row come before all else, however far apart they are: a
+// board just above them is nearer.
+export function toward(from, all, dx, dy, at = null) {
+  if (dx && at && at.tagName === "BUTTON") {
+    const row = all.filter(({ e, r }) => e && e.tagName === "BUTTON" && e.parentElement === at.parentElement && r.top < from.bottom && r.bottom > from.top);
+    const next = row.length ? toward(from, row, dx, 0) : null;
+    if (next) return next;
+  }
   let best = null, least = Infinity;
   const c = mid(from);
   for (const it of all) {

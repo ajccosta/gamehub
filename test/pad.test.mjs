@@ -180,6 +180,19 @@ test("the highlight goes to the next thing in line, then to what's near", () => 
   assert.equal(nearest(all, 110, 10), c);
 });
 
+test("sideways from a button stays in its row, not up to a board just above it", () => {
+  const foot = {}, board = {}, btn = (parentElement, x, y, w, h) => ({ e: { tagName: "BUTTON", parentElement }, r: { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h } });
+  const play = btn(foot, 0, 110, 120, 44), clear = btn(foot, 320, 110, 70, 44), done = btn(foot, 1100, 110, 70, 44);
+  const cells = Array.from({ length: 16 }, (_, i) => btn(board, 110 + i * 67, 40, 63, 60)), all = [play, clear, done, ...cells];
+  const go = (it, dx, dy) => toward(it.r, all.filter(i => i !== it), dx, dy, it.e);
+  assert.equal(go(clear, -1, 0), play);
+  assert.equal(go(clear, 1, 0), done);
+  assert.equal(go(done, -1, 0), clear);
+  assert.ok(cells.includes(go(clear, 0, -1)), "up still goes to the board");
+  assert.ok(cells.includes(go(play, 0, -1)));
+  assert.equal(go(cells[4], 1, 0), cells[5]);
+});
+
 test("from any place in a grid, every other can be reached", () => {
   const all = [];
   for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) all.push(box(x * 44 + (y % 2) * 22, y * 38));

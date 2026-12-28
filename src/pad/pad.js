@@ -121,7 +121,7 @@ function go(dx, dy) {
   const all = look().filter(it => it.e !== at);
   // Scrolled away from it: on from what's on screen now.
   if (rect.bottom < 0 || rect.top > innerHeight) { choose(nearest(all.filter(it => it.at), rect.left + rect.width / 2, rect.top < 0 ? 0 : innerHeight)); return; }
-  if (!choose(toward(rect, all, dx, dy)) && !(at && at.isConnected) && !choose(nearest(all, rect.left, rect.top))) return;
+  if (!choose(toward(rect, all, dx, dy, at)) && !(at && at.isConnected) && !choose(nearest(all, rect.left, rect.top))) return;
 }
 // The next or the one before, as they come on the page.
 function step(way) {
