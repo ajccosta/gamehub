@@ -72,6 +72,12 @@ function forPointer() {
   const e = spec && $("turner").querySelector(spec.at);
   return e && rectOf(e) ? { e, spec } : null;
 }
+// Its words: what holding A does there only once the pointer is on it, as A still chooses the tools beside it.
+function pointerWords() {
+  const f = forPointer(), r = f && rectOf(f.e);
+  return f && (pointing && inside(r) ? f.spec : { ...f.spec, a: null });
+}
+const inside = r => hand.x >= r.left && hand.x < r.right && hand.y >= r.top && hand.y < r.bottom;
 let spot = null;        // where the pointer last was there
 // Where the pointer comes up: there, where it was left or else in the middle; otherwise from the highlight.
 function comeUp() {
@@ -185,7 +191,7 @@ function choosing(pad, dt, time) {
     const fast = Math.hypot(aim.x, aim.y) * wide * .85 * dt;
     hand.move(Math.max(1, Math.min(innerWidth - 2, hand.x + aim.x * fast)), Math.max(1, Math.min(innerHeight - 2, hand.y + aim.y * fast)));
     const on = forPointer(), r = on && rectOf(on.e);
-    if (r && hand.x >= r.left && hand.x < r.right && hand.y >= r.top && hand.y < r.bottom) spot = { e: on.e, x: hand.x - r.left, y: hand.y - r.top };
+    if (r && inside(r)) spot = { e: on.e, x: hand.x - r.left, y: hand.y - r.top };
     const box = !hand.pressing && scrollerOf(document.elementFromPoint(hand.x, hand.y));
     if (box && (hand.y < 12 && aim.y < 0 || hand.y > innerHeight - 14 && aim.y > 0)) box.scrollTop += aim.y * 900 * dt;
   }
@@ -248,7 +254,7 @@ strip.setAttribute("aria-hidden", "true");
 function hints(p) {
   const kind = inUse ? inUse.kind : "other", tr = p ? wordsOf(p.game) : null, hub = x => t(x.k);
   const rows = typing() ? TYPING.map(c => line(c, hub, kind))
-    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kind, p)) : moves(MOVES.filter(c => !c.more), kind, forPointer()?.spec);
+    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kind, p)) : moves(MOVES.filter(c => !c.more), kind, pointerWords());
   const spec = !p && menu;
   if (!typing()) {
     if (p || spec) rows.push(line({ on: "select", name: p ? msg("Other buttons") : msg("Back to playing") }, hub, kind));
