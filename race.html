@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The High Way's race, in the frame its view opens (src/games/highway). The page is the hub's, so phones can be
+     controllers in it; the race itself comes from its own server (race.js). It fills the page and follows its size. -->
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The High Way</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #231F20; }
+  #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; outline: none; background: #231F20; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #231F20; transition: opacity .4s; }
+  #loading img { width: min(70vw, 560px); height: auto; }
+  #bar { width: min(60vw, 420px); height: 8px; border-radius: 4px; background: #3a3536; overflow: hidden; }
+  #fill { width: 0; height: 100%; background: #f2c230; transition: width .2s; }
+  #message { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 90vw; padding: 10px 16px; border-radius: 6px; font: 15px sans-serif; color: #fff; background: #a33; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading"><img id="logo" alt="The High Way"><div id="bar"><div id="fill"></div></div></div>
+<div id="message" role="alert" hidden></div>
+<script type="module" src="src/games/highway/race.js"></script>
+</body>
+</html>

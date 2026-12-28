@@ -19,7 +19,7 @@ min=26 target=36
 key="${GAMEHUB_KEYSTORE:-$HOME/.android/gamehub.keystore}"
 
 # What of the hub goes in the app. A new game in src/ needs nothing here.
-bundle=(index.html signin.html styles.css icon.svg icon-tab.svg icon.png src vendor)
+bundle=(index.html signin.html race.html styles.css icon.svg icon-tab.svg icon.png src vendor)
 
 fail() { echo "$*" >&2; exit 1; }
 newest() { ls -d "$1"/* 2>/dev/null | sort -V | tail -1; }

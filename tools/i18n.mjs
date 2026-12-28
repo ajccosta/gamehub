@@ -197,6 +197,7 @@ export const NOT_TEXT = [
   ["games/parque/rules.js", "Computer"],
   ["games/penacova/rules.js", "Computer"],
   ["games/penacova/rules.js", /^(Nel|Mimi|Zita|Rolo|Lurdes|Chispa|Lata)$/],   // the characters' names
+  ["games/highway/race.js", "The HighWay"],          // what the race calls itself, for its saved settings
   ["games/telhado/rules.js", "Computer"],
   ["games/bombarral/view.js", "Enter"],            // keys on the keyboard
   ["games/mortagua/view.js", "Enter"],

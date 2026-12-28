@@ -8,6 +8,9 @@ export default {
     "Conduz com as setas do teclado ou, no telemóvel, inclinando-o e tocando no ecrã. Ganha quem cortar a meta primeiro.",
   "The host picks the track and the car everyone drives in the lobby, where you can see both.":
     "O anfitrião escolhe na sala a pista e o carro que todos conduzem, e aí podes ver os dois.",
+  // the race's page
+  "The race couldn't start. Leave the game and try again, or try another browser.":
+    "A corrida não arrancou. Sai do jogo e tenta outra vez, ou experimenta outro navegador.",
   // settings
   "Track": "Pista",
   "Type": "Tipo",

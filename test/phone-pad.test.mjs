@@ -111,6 +111,12 @@ test("in the menus and in games of choosing a phone has the D-pad, press and bac
 // Every game with controller support, whatever its kind. A new one is here by itself.
 const ALL = [...[...GAMES, ...PROTOTYPES].map(g => gameById(g.id)), ...PRIVATE].filter(g => !(g.view.pad && g.view.pad.none));
 const LENT = {};
+test("a race that had to open on another site leaves the phone the hub's buttons, and says so", async () => {
+  const g = ALL.find(g => g.id === "highway"), spec = g.view.pad;
+  const face = W.readFace(overLink(faceOf({ g, play: { spec: { ...spec, own: () => ({}) }, controls: spec.controls }, menu: false, writing: false, spec, lent: () => false })));
+  assert.deepEqual(Object.keys(keysOf(face)), ["select"]);
+  assert.ok(face.note);
+});
 for (const g of ALL) test(`${g.id}: a phone can play it`, async () => {
   const spec = g.view.pad || {}, direct = typeof spec.controls !== "function" && spec.controls;
   const frame = {}, seen = [];
@@ -121,15 +127,13 @@ for (const g of ALL) test(`${g.id}: a phone can play it`, async () => {
   for (const lang of ["pt-PT", "en"]) {
     await setLanguage(lang);
     const before = new Set(missing);
-    const lent = () => g.id !== "highway";   // its page is on another site
-    const made = faceOf({ g, play, menu: false, writing: false, point: spec.point, spec, lent });
+    const made = faceOf({ g, play, menu: false, writing: false, point: spec.point, spec, lent: () => true });
     assert.deepEqual([...missing].filter(m => !before.has(m)), [], "translated");
     const face = W.readFace(overLink(made));
     assert.ok(face, "the phone takes it");
     assert.equal(face.controls.length, made.controls.length, "with every control");
     made.controls.forEach((c, i) => assert.equal(face.controls[i].text, c.text, "whole"));
     const keys = keysOf(face);
-    if (g.id === "highway") { assert.deepEqual(Object.keys(keys), ["select"]); assert.ok(face.note); continue; }
     if (!direct) { for (const part of ["cross", "a", "b"]) assert.ok(keys[part], part); continue; }
     // Touch each part that's drawn, alone, and see which controls hear it.
     if (spec.own) { for (const part of ["left", "a", "start"]) assert.ok(keys[part], part); continue; }

@@ -1,4 +1,4 @@
-// The High Way on the hub's stage: the web build in a frame, in the lobby the first seat's device asks
+// The High Way on the hub's stage: the web build in a frame (race.html), in the lobby the first seat's device asks
 // the race server for. Devices without a player (spectators, the home screen's preview) see the
 // picture and how the race stands instead.
 import { HIGHWAY } from "./config.js";
@@ -8,6 +8,7 @@ import { scope, who } from "../../i18n.js";
 
 const { t, tr, msg: say } = scope("highway");
 
+const PAGE = new URL("../../../race.html", import.meta.url).href;
 let root, frame, msg, ctx, G, asked = null, shown = null;
 
 // Asks the race server for a lobby for this game, once per game (keyed by its id).
@@ -69,7 +70,7 @@ export const view = {
     }
     const me = ctx.mine.find(i => !g.players[i].out);
     if (me === undefined || g.a === "demo") return picture(t("{n} {n|driver is|drivers are} racing.", { n: g.players.filter(p => !p.out).length }));
-    const url = `${HIGHWAY.web}index.html?a=${encodeURIComponent(g.a)}&room=${g.room}&name=${encodeURIComponent(g.players[me].name)}&seed=${g.seed}${g.race?.car ? `&car=${g.race.car}` : ""}`;
+    const url = `${PAGE}?a=${encodeURIComponent(g.a)}&room=${g.room}&name=${encodeURIComponent(g.players[me].name)}&seed=${g.seed}${g.race?.car ? `&car=${g.race.car}` : ""}`;
     if (shown === url) return;
     root.replaceChildren();
     frame = el("iframe", "hw-frame");

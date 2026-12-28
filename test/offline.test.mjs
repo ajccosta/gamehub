@@ -47,7 +47,7 @@ test("every file the hub runs on is kept, but for the ones left out on purpose",
   assert.ok(have.length > 500);
   assert.deepEqual(have.filter(f => !kept.has(f) && !OUT.some(o => o.test(f))), []);
   assert.deepEqual([...kept].filter(f => OUT.some(o => o.test(f)) || f.startsWith("private/")), []);
-  for (const f of ["", "replay.html", "controller.html", "hand.html", "styles.css", "icon-tab.svg"]) assert.ok(kept.has(f), f);
+  for (const f of ["", "replay.html", "controller.html", "hand.html", "race.html", "styles.css", "icon-tab.svg"]) assert.ok(kept.has(f), f);
   const size = got.files.reduce((n, f) => n + f.data.size, 0);
   assert.ok(size < 6e6, `${size} bytes: is something big in it that needn't be?`);
 });
