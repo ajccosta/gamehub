@@ -14,6 +14,16 @@ const garage = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" hei
 <path d="M12 19h8l2 4H10z" fill="#a9d3ee"/><rect x="9" y="22" width="14" height="4" rx="1" fill="#e8473f"/>
 <path d="M10 26h3v2h-3zM19 26h3v2h-3z" fill="#10151c"/><path d="M10 23h2v1h-2zM20 23h2v1h-2z" fill="#ffd34d"/></svg>`;
 
+const kart = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#3f8f4f"/>
+<path d="M0 20h32v7a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5z" fill="#5b6472"/><path d="M3 25h6v2H3zM13 25h6v2h-6zM23 25h6v2h-6z" fill="#e9e4d8"/>
+<circle cx="15" cy="8" r="4" fill="#ffd34d"/><path d="M14 8h5v2h-5z" fill="#27313f"/><path d="M12 12h6l2 5h-9z" fill="#3f6fd1"/>
+<path d="M4 13h5l2 4h10l1-3h2l5 4v3H4z" fill="#e8473f"/><circle cx="9" cy="21" r="4" fill="#10151c"/><circle cx="24" cy="21" r="4" fill="#10151c"/>
+<circle cx="9" cy="21" r="1.5" fill="#e9e4d8"/><circle cx="24" cy="21" r="1.5" fill="#e9e4d8"/></svg>`;
+
+// The packages kept in one repository open with one password: the lock is on the token, which reads them all.
+// Each game has a file and an id of its own there.
+const box = (id, file) => ({"id":id,"url":"https://api.github.com/repos/ajccosta/hub-box/contents/"+file,"salt":"de5031e4c2bd8cb968c42374532aed42","head":"11AWFQFJQ0dFODT85rHdp1","sum":null,"secret":"5kpK1Nle039S2E6312cm1ritW7FfAQXlmNaw289Sk3dS973k24qejOC4eSr"});
+
 export const PRIVATE = [
   inRooms({
     id: "garage", name: "Garage", category: "action", sub: "3d", icon: garage, lang: "",
@@ -24,7 +34,18 @@ export const PRIVATE = [
       "It also needs a file of your own, which it asks for when it opens. The file stays on your device.",
       "On your own you can look around and race. With a friend in the room, the first player sets up the race.",
     ],
-    lock: {"id":"d7510224","url":"https://api.github.com/repos/ajccosta/hub-box/contents/package.bin","salt":"de5031e4c2bd8cb968c42374532aed42","head":"11AWFQFJQ0dFODT85rHdp1","sum":null,"secret":"5kpK1Nle039S2E6312cm1ritW7FfAQXlmNaw289Sk3dS973k24qejOC4eSr"},
+    lock: box("d7510224", "package.bin"),
+  }),
+  inRooms({
+    id: "kart", name: "Kart", category: "action", sub: "3d", icon: kart, lang: "",
+    tagline: "Kart races for up to four, each on their own device.",
+    minPlayers: 1, maxPlayers: 4,
+    rules: [
+      "This game needs a password: ask whoever told you about it. You type it once on each device.",
+      "It also needs your own cartridge file, which it asks for when it opens. The file stays on your device.",
+      "Everyone opens the game on their own device, and presses something there to take a seat. Then the first player picks the race.",
+    ],
+    lock: box("6b1e93c8", "kart.bin"),
   }),
 ];
 export const privateById = id => PRIVATE.find(g => g.id === id) || null;

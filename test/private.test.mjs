@@ -74,6 +74,16 @@ test("the published entries hold what an entry should and no more", () => {
   assert.equal(new Set(PRIVATE.map(g => g.lock.id)).size, PRIVATE.length);
 });
 
+test("the packages of one repository open with one password", async () => {
+  const place = e => e.url.replace(/[^/]+$/, ""), all = PRIVATE.map(g => g.lock);
+  for (const at of new Set(all.map(place))) {
+    const games = all.filter(e => place(e) === at);
+    const tokens = await Promise.all(games.map(async e => tokenFrom(e, await keyFor("not the password"))));
+    assert.equal(new Set(tokens).size, 1, "any password makes the same token of each");
+    assert.equal(new Set(games.map(e => e.url)).size, games.length);
+  }
+});
+
 test("a private game has a card like the others and an id of its own", () => {
   for (const g of PRIVATE) {
     for (const k of ["name", "tagline", "icon", "minPlayers", "maxPlayers"]) assert.ok(g[k], `${g.id}: ${k}`);

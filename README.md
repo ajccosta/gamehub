@@ -164,9 +164,13 @@ link may carry, and in what format (`invite: { join: /^[A-Z0-9]{5}$/i }`). The h
 the password, then opens the game with it in the page's address, as `?room=solo&join=CODE` (see `src/invite.js`).
 
 1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
-2. Put `package.bin` in a private repository that holds nothing else. Its name is public.
+2. Put `package.bin` in a private repository that holds nothing but such packages. Its name is public.
 3. Open `tools/private/lock.html` from a local copy, give it a fine-grained token (that repository only,
    contents read-only), and paste what it makes into `src/private/games.js` as the `lock` of the game's entry. It also makes the password.
+
+A second game can open with the same password: put its package beside the first in that repository, and give its
+entry `lock: box(<8 new hex digits>, <file name>)`. Put the package there before publishing the entry: until then
+the right password is taken for a wrong one.
 
 A wrong password gives a wrong token, and only GitHub can tell, so passwords can't be tried without asking it
 (see `src/private/crypt.js`). Whoever has the password can get the token and copy the game. To shut someone out, delete the token on GitHub
