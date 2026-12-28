@@ -33,7 +33,8 @@ export function ready() {
   if (navigator.userActivation && navigator.userActivation.hasBeenActive) wake();
 }
 
-// Where longer sound (music.js) joins in, through the same volume; null while there can't be any.
+// Where longer sound joins in (music.js, a game that plays music of its own): the audio context, and where to
+// connect so the volume and the limiter apply. Null while there can't be any.
 export const channel = () => ac && ac.state === "running" ? { ac, out } : null;
 
 const slide = (param, f, t, len) => {

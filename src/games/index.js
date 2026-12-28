@@ -232,6 +232,7 @@ export const LOADERS = {
   rabisco: () => import("./rabisco/index.js"),
   desenrasca: () => import("./desenrasca/index.js"),
   highway: () => import("./highway/index.js"),
+  cantiga: () => import("./cantiga/index.js"),
 };
 // Games still being tried out: on no list, and opened from their own link (…/?try=<id>). They have a line in
 // LOADERS too.
