@@ -29,7 +29,7 @@ export function wavBytes(channels, rate, peak = PEAK) {
   for (let i = 0, at = 44; i < n; i++) for (const c of channels) { bytes.setInt16(at, Math.round(c[i] * k), true); at += 2; }
   return bytes.buffer;
 }
-export async function songFile(song) {
+export async function soundBytes(song) {
   const buf = await render(song);
-  return new Blob([wavBytes([buf.getChannelData(0), buf.getChannelData(1)], buf.sampleRate)], { type: "audio/wav" });
+  return new Uint8Array(wavBytes([buf.getChannelData(0), buf.getChannelData(1)], buf.sampleRate));
 }

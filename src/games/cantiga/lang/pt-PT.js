@@ -16,7 +16,7 @@ export default {
     "Na <b>improvisação livre</b> há uma só canção, toda a gente escreve qualquer parte quando quiser, e não há pontos nem relógio.",
   "Every song starts at its style's speed. Whoever is writing in it can make it <b>slower or faster</b>; a press on the number goes back.":
     "Cada canção começa à velocidade do seu estilo. Quem estiver a escrever nela pode torná-la <b>mais lenta ou mais rápida</b>; um toque no número volta atrás.",
-  "Finished songs can be played again and kept as a sound file.": "As canções terminadas podem voltar a ouvir-se e guardar-se num ficheiro de som.",
+  "Songs can be saved as a sound, as notes for a music program, or as a song file.": "As canções podem ser guardadas como som, como notas para um programa de música ou como ficheiro de canção.",
 
   // settings
   "Game": "Jogo",
@@ -186,6 +186,22 @@ export default {
   "“{title}” is finished!": "“{title}” está terminada!",
   "{name}: {n}": "{name}: {n}",
   "{name}: {n} (left)": "{name}: {n} (saiu)",
-  "Sound file": "Ficheiro de som",
   "Making the file…": "A criar o ficheiro…",
+
+  // saving and opening
+  "Save the song": "Guardar a canção",
+  "Sound (WAV)": "Som (WAV)",
+  "To listen to anywhere. This game can open it again too.": "Para ouvir em qualquer lado. Este jogo também o consegue voltar a abrir.",
+  "Song file": "Ficheiro de canção",
+  "A small file, to open here again and go on writing.": "Um ficheiro pequeno, para voltares a abrir aqui e continuares a escrever.",
+  "Notes (MIDI)": "Notas (MIDI)",
+  "For GarageBand and other music programs, with a track for each instrument.": "Para o GarageBand e outros programas de música, com uma pista para cada instrumento.",
+  "Keep on this device": "Manter neste dispositivo",
+  "Kept. Start a free jam to go on writing it.": "Guardada. Começa uma improvisação livre para continuares a escrevê-la.",
+  "Go on with another song": "Continuar outra canção",
+  "It takes this one's place. This device keeps the songs you write here, the last 20.": "Fica no lugar desta. Este dispositivo guarda as canções que escreves aqui, as últimas 20.",
+  "That file is too big to be a song from this game.": "Esse ficheiro é demasiado grande para ser uma canção deste jogo.",
+  "There is no song to open in that sound file. Only the ones saved by this game carry theirs.": "Esse ficheiro de som não traz nenhuma canção para abrir. Só os guardados por este jogo trazem a sua.",
+  "That song was saved by a newer version of the game. Reload the page and try again.": "Essa canção foi guardada por uma versão mais recente do jogo. Recarrega a página e tenta outra vez.",
+  "That isn't a song from this game, or it is damaged.": "Isso não é uma canção deste jogo, ou está danificada.",
 };

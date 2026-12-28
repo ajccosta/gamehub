@@ -61,7 +61,7 @@
 .cg-narrow .cg-row .cg-pic { width: 24px; height: 24px; }
 .cg-narrow .cg-row .cg-pic + span { display: none; }
 .cg-narrow [data-part="bass"] .cg-row { font-size: 10px; }
-.cg-narrow .cg-part { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 5px 2px; font-size: 12px; }
+.cg-narrow .cg-part { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 5px 0; font-size: 11px; }
 .cg .cg-cell { padding: 0; min-width: 0; min-height: 0; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--ink) 11%, var(--bg)); cursor: pointer; transform: none; }
 .cg .cg-cell.beat { background: color-mix(in srgb, var(--ink) 17%, var(--bg)); }
 .cg .cg-cell.bar { background: color-mix(in srgb, var(--ink) 25%, var(--bg)); }
@@ -112,10 +112,20 @@
 .cg-narrow .cg-voice { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr); gap: 2px 8px; }
 .cg-narrow .cg-voice > .cg-body { grid-column: 1 / 3; grid-row: 2; }
 .cg-narrow .cg-marks { min-width: 0; }
+.cg-marks:empty { display: none; }
 .cg-narrow .cg-voice > :is(.cg-clap, .cg-noclap) { grid-column: 3; grid-row: 1 / 3; }
 .cg-narrow .cg-by { flex-direction: row; align-items: baseline; gap: 6px; }
 .cg-narrow .cg-side .cg-pic { width: 18px; height: 18px; }
 .cg-narrow .cg-slot span { display: none; }
 .cg > .cg-song { overflow: visible; }
-.cg-file .offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cg-file .offer p { margin: 0; }
+/* saving a song and opening another */
+.cg-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); }
+.cg-box > b { font: 700 14px/1.2 var(--display); }
+.cg-box p { margin: 0; }
+.cg-box .note:empty { display: none; }
+.cg-ways { display: flex; flex-wrap: wrap; gap: 6px; }
+.cg-ways button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.cg .cg-kept { display: flex; flex-direction: column; align-items: flex-start; padding: 5px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); text-align: left; }
+.cg-kept b { font: 700 13px/1.2 var(--display); }
+.cg-kept span { font-size: 11px; color: var(--muted); }
+.cg-box .offer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

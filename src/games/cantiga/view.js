@@ -6,9 +6,8 @@ import { CARDS, kept } from "./cards.js";
 import { canWrite, writesIn, jobOf, clappable, clapsFor, pointsFor, waitingFor, songEnds } from "./rules.js";
 import { art } from "./art.js";
 import * as player from "./player.js";
-import { songFile } from "./wav.js";
+import { saveBox } from "./saving.js";
 import { el } from "../../utils.js";
-import { readyFile, offerFile } from "../../save.js";
 import { scope, language, who } from "../../i18n.js";
 
 const { t, tr } = scope("cantiga");
@@ -413,17 +412,12 @@ function buildSong() {
   const foot = el("div", "cg-foot ui-scale");
   if (G.done) {
     ui.play = button("cg-play", "", () => { look.from = look.from === null ? performance.now() + 150 : null; draw(); }, "play");
-    ui.file = el("div", "cg-file");
-    const make = button("ghost", t("Sound file"), async () => {
-      make.disabled = true;
-      caption(make, t("Making the file…"));
-      const box = ui.file;
-      try { box.replaceChildren(offerFile(readyFile(await songFile(song), songTitle(song), "wav", "audio/wav"), undefined, { first: "save" })); }
-      catch { make.disabled = false; caption(make, t("That didn't work. Try again.")); }
-    });
-    ui.file.append(make);
-    foot.append(ui.play, ui.file);
-    if (!slots.length) ui.play.disabled = make.disabled = true;
+    ui.saving = saveBox(() => song);
+    foot.append(ui.play);
+    if (!slots.length) ui.play.disabled = true;
+    ui.saving.touch(!slots.length);
+    out.push(foot, ui.saving.el);
+    return out;
   } else {
     ui.wait = el("p", "cg-wait");
     foot.append(ui.wait);
