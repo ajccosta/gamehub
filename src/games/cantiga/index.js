@@ -31,6 +31,7 @@ export default {
     "Each part comes with two <b>rule cards</b>, worth 1 or 2 points each if the finished part keeps them. A tick shows when it does.",
     "At the end you all hear every song and <b>clap</b> for the part you liked best, other than your own: 2 points for whoever wrote it. The most points win.",
     "In a <b>free jam</b> there is one song, everybody writes any part of it whenever they like, and there are no points and no clock.",
+    "Every song starts at its style's speed. Whoever is writing in it can make it <b>slower or faster</b>; a press on the number goes back.",
     "Finished songs can be played again and kept as a sound file.",
   ],
   settings: SETTINGS,

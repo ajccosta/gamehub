@@ -26,6 +26,11 @@ export const ART = {
   shaker: `<rect x="7" y="2" width="10" height="20" rx="5" fill="${c("plan")}"/><path d="M7 9h10v2H7zM7 14h10v2H7z" fill="${PALE}"/>`,
   bell:   `<path d="M8 6h8l4 14H4z" fill="${STEEL}"/><path d="M10 2h4v4h-4z" fill="${INK}"/><path d="M4 18h16v2H4z" fill="#7e879c"/>`,
   crash:  `${pole}<path d="M1 10L12 4l11 2-11 5z" fill="${GOLD}"/><circle cx="12" cy="6.5" r="1.8" fill="#d49a12"/>`,
+  // the tempo: a metronome, slower, faster, and back to the style's own
+  tempo:  `<path d="M9 2h6l5 20H4z" fill="${WOOD}"/><path d="M6.3 14h11.4l1.6 6H4.7z" fill="${PALE}"/><path d="M12 17L18 5" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><circle cx="16.2" cy="8.6" r="2.4" fill="${GOLD}"/>`,
+  slower: `<path d="M4 10h16v4H4z" fill="currentColor"/>`,
+  faster: `<path d="M4 10h6V4h4v6h6v4h-6v6h-4v-6H4z" fill="currentColor"/>`,
+  back:   `<path d="M7 8h7a5 5 0 0 1 0 10H8" stroke="currentColor" stroke-width="3.4" fill="none"/><path d="M9 2v12L2 8z" fill="currentColor"/>`,
   // the plan's chorus row, and the buttons
   chorus: `<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z" fill="${GOLD}"/>`,
   play:   `<path d="M6 3l15 9-15 9z" fill="currentColor"/>`,

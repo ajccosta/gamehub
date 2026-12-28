@@ -83,7 +83,7 @@ export const TITLES = [
 export const bits = n => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 export const rowsIn = mask => { const out = []; for (let r = 0; mask >> r; r++) if (mask >> r & 1) out.push(r); return out; };
 export const emptyGrid = part => part === "plan" ? [FIRST_PLAN.slice()] : Array.from({ length: PARTS[part].secs }, () => Array(PARTS[part].cols).fill(0));
-export const newSong = (style, title) => ({ style, title, grid: Object.fromEntries(STAGES.map(p => [p, emptyGrid(p)])) });
+export const newSong = (style, title) => ({ style, title, bpm: STYLES[style].bpm, grid: Object.fromEntries(STAGES.map(p => [p, emptyGrid(p)])) });
 export const validCell = (part, mask) => Number.isInteger(mask) && mask >= 0 && mask < 1 << PARTS[part].rows && bits(mask) <= PARTS[part].max;
 // A step with one more row on or off; past the part's `max`, the row nearest to the new one goes.
 export function withRow(part, mask, row, on) {
@@ -129,7 +129,13 @@ export const NOTES = [msg("C##note"), msg("Câ™¯##note"), msg("D##note"), msg("Eâ
 export const noteName = midi => NOTES[(midi % 12 + 12) % 12];
 
 // ---- Time ----
-export const stepLen = song => 30 / styleOf(song).bpm;   // seconds in an eighth
+// Beats a minute. A song has its own (`bpm`), which starts as its style's; one kept from before it had goes at its style's.
+// step: what one press of the buttons adds, and every style's speed is on it.
+export const TEMPO = { min: 60, max: 180, step: 4 };
+export const inTempo = bpm => Math.min(TEMPO.max, Math.max(TEMPO.min, Math.round(bpm)));
+export const styleTempo = song => styleOf(song).bpm;
+export const tempoOf = song => Number.isFinite(song.bpm) ? inTempo(song.bpm) : styleTempo(song);
+export const stepLen = song => 30 / tempoOf(song);   // seconds in an eighth
 export const sectionLen = song => STEPS * stepLen(song);
 export const stepAt = (song, col) => (col + (col % 2 ? styleOf(song).swing : 0)) * stepLen(song);
 

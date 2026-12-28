@@ -1,9 +1,9 @@
 // Cantigas de Amigo's table. While writing: the part's rule cards, the song's other parts as thin lanes, and the
 // grid of squares. While listening and at the end: the whole song in lanes, with who wrote each.
 // Built once for each stage or tab (KEY), and only touched up in between, so no tap is lost to a redraw.
-import { PARTS, STAGES, BAND, SECTIONS, STYLES, STYLE_IDS, TITLES, STEPS, BAR, CHORUS, DRUMS, BASS_ROWS, withRow, rowsIn, lasts, chordAt, chordOn, minorChord, fits, noteName, tuneNote, noteOf, slotsOf, songLen, stepLen } from "./music.js";
+import { PARTS, STAGES, BAND, SECTIONS, STYLES, STYLE_IDS, TITLES, STEPS, BAR, CHORUS, DRUMS, BASS_ROWS, withRow, rowsIn, lasts, chordAt, chordOn, minorChord, fits, noteName, tuneNote, noteOf, slotsOf, songLen, stepLen, TEMPO, inTempo, tempoOf, styleTempo } from "./music.js";
 import { CARDS, kept } from "./cards.js";
-import { canWrite, jobOf, clappable, clapsFor, pointsFor, waitingFor, songEnds } from "./rules.js";
+import { canWrite, writesIn, jobOf, clappable, clapsFor, pointsFor, waitingFor, songEnds } from "./rules.js";
 import { art } from "./art.js";
 import * as player from "./player.js";
 import { songFile } from "./wav.js";
@@ -19,6 +19,7 @@ const BANDSET = new Set(BAND);
 let root, ui, ctx, G, timer = 0, sizes;
 let key, look;          // what the screen was built for; what this device is looking at
 let hopes, cleared;     // squares tapped and not confirmed yet; what Clear took away
+let pace = null;        // a tempo chosen and not confirmed yet
 let tuned = "", muted = false;
 
 const me = () => ctx.mine.length ? ctx.mine[0] : -1;
@@ -39,7 +40,7 @@ const picture = (id, cls = "") => { const s = el("span", "cg-pic " + cls); s.inn
 export const view = {
   keep: true,
   mount(stage, c) {
-    ctx = c; G = null; key = ""; hopes = new Map(); cleared = null;
+    ctx = c; G = null; key = ""; hopes = new Map(); cleared = pace = null;
     player.stop(); tuned = "";
     look = { sec: 0, bar: 0, part: "drums", seat: 0, song: 0, loop: false, from: null };
     root = el("div", "cg");
@@ -62,7 +63,7 @@ export const view = {
 
 // A new stage, song or the end.
 function arrive(was) {
-  hopes.clear(); cleared = null;
+  hopes.clear(); cleared = pace = null;
   if (G.phase === "listen") look.song = G.song;
   if (G.phase === "write" && !G.jam) look.sec = look.bar = 0;
   if (G.done && was) { look.song = 0; look.from = null; }
@@ -87,7 +88,9 @@ function songNow(i) {
     if (now > h.until || song.grid[h.part][h.sec][h.col] === h.mask) { hopes.delete(k); continue; }
     if (h.song === i) grid = { ...grid, [h.part]: grid[h.part].map((cols, s) => s === h.sec ? cols.map((m, c) => c === h.col ? h.mask : m) : cols) };
   }
-  return grid === song.grid ? song : { ...song, grid };
+  if (pace && (now > pace.until || tempoOf(song) === pace.bpm && pace.song === i)) pace = null;
+  const bpm = pace && pace.song === i ? pace.bpm : song.bpm;
+  return grid === song.grid && bpm === song.bpm ? song : { ...song, grid, bpm };
 }
 
 function draw() {
@@ -115,7 +118,7 @@ function buildWrite({ song: i, part }) {
   if (G.jam) name.append(stylePicker(song));
   else name.append(el("span", "", t("“{title}”, {style}", { title: songTitle(song), style: tr(STYLES[song.style].name) })));
   ui.time = el("b", "cg-time");
-  top.append(...(G.jam ? [] : [picture(part, "big")]), name, ui.time);
+  top.append(...(G.jam ? [] : [picture(part, "big")]), name, tempoButtons(i), ui.time);
 
   const out = [top];
   if (me() < 0 && !G.jam && G.players.length > 1) out.push(chips(G.players.map(p => who(p.name)), look.seat, n => { look.seat = n; draw(); }));
@@ -170,6 +173,31 @@ function stylePicker(song) {
   s.disabled = me() < 0;
   s.addEventListener("change", () => { ctx.act({ t: "style", style: s.value, turn: G.turn }, me()); });
   return ui.style = s;
+}
+// Slower, the tempo itself (a press goes back to the style's own), faster.
+function tempoButtons(i) {
+  const row = el("div", "cg-tempo"), set = bpm => {
+    bpm = inTempo(bpm);
+    if (!writesIn(G, me(), i) || bpm === tempoOf(songNow(i))) return;
+    pace = { song: i, bpm, until: Date.now() + HOPE_MS };
+    ctx.act({ t: "tempo", song: i, bpm, turn: G.turn }, me());
+    draw();
+  };
+  const by = (n, name, pic) => { const b = button("ghost", "", () => set(tempoOf(songNow(i)) + n), pic); b.title = name; b.setAttribute("aria-label", name); return b; };
+  ui.tempo = { slower: by(-TEMPO.step, t("Slower"), "slower"), now: button("cg-bpm ghost", "", () => set(styleTempo(songNow(i)))), faster: by(TEMPO.step, t("Faster"), "faster") };
+  row.setAttribute("role", "group"); row.setAttribute("aria-label", t("Tempo"));
+  row.append(...Object.values(ui.tempo));
+  return row;
+}
+function touchTempo(song, can) {
+  const { slower, now, faster } = ui.tempo, bpm = tempoOf(song), own = styleTempo(song), pic = bpm === own ? "tempo" : "back";
+  if (now.dataset.pic !== pic) { now.dataset.pic = pic; now.innerHTML = art(pic); }
+  caption(now, String(bpm));
+  const say = t("Tempo: {n} beats a minute", { n: bpm }) + (bpm === own ? "" : ". " + t("Back to the style's own, {n}", { n: own }));
+  if (now.title !== say) { now.title = say; now.setAttribute("aria-label", say); }
+  for (const b of Object.values(ui.tempo)) b.disabled = !can;
+  // only dimmed at the ends: a button switched off would drop the keyboard's place, and the controller's
+  slower.classList.toggle("end", bpm <= TEMPO.min); faster.classList.toggle("end", bpm >= TEMPO.max);
 }
 function chips(names, on, pick) {
   const row = el("div", "cg-chips ui-scale");
@@ -267,6 +295,7 @@ function clearOrBack() {
 function touchWrite() {
   const { song: i, part } = at(), song = songNow(i), P = PARTS[part], { sec, first } = place(part), cols = song.grid[part][sec], seat = me(), can = seat >= 0 && canWrite(G, seat, i, part);
   root.classList.toggle("cg-locked", !can);
+  touchTempo(song, seat >= 0 && writesIn(G, seat, i));
   for (const c of ui.cards) { const ok = kept(song, c.id); c.el.classList.toggle("ok", ok); c.el.title = ok ? t("Kept") : t("Not kept yet"); }
   for (const x of ui.tabs) x.el.setAttribute("aria-pressed", x.sec === sec && (!ui.narrow || x.bar === look.bar));
   if (ui.chips) ui.chips.forEach((b, n) => b.setAttribute("aria-pressed", n === look.seat));

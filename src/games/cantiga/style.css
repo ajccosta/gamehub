@@ -12,7 +12,13 @@
 .cg-name b { font: 800 19px/1.2 var(--display); }
 .cg-name > span { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cg-style { align-self: flex-start; padding: 2px 6px; font-size: 14px; width: auto; }
+.cg-tempo { flex: none; display: flex; gap: 3px; }
+.cg-tempo button { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 38px; height: 38px; padding: 0 6px; font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; }
+.cg-tempo .cg-bpm { min-width: 66px; }
+.cg-tempo .end { opacity: .45; }
+.cg-tempo button:focus-visible { outline-offset: -2px; }
 .cg-time { font: 800 24px/1 var(--display); min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.cg-time:empty { display: none; }
 .cg-time.low { color: var(--danger); }
 
 .cg-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -40,6 +46,8 @@
 .cg-mini svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .cg-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
 .cg-head[hidden] { display: none; }
+.cg-narrow .cg-top { gap: 8px; }
+.cg-narrow .cg-name > span { font-size: 13px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cg-narrow .cg-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; padding: 6px 8px; font-size: 13px; }
 .cg-narrow .cg-card b { grid-column: 2; }
 

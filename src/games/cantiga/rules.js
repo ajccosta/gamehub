@@ -4,7 +4,7 @@
 // part of one song (STAGES), then the songs move on a seat, so a song's parts come from different people.
 // Then all listen to each song and clap for the part they liked best. Points: rule cards kept, and claps.
 // Jam (mode "jam"): one song, everyone writes any part of it at once, with no clock and no points.
-import { STAGES, BAND, STYLES, STYLE_IDS, TITLES, PARTS, newSong, validCell, withRow, songLen, slotsOf, random, shuffled } from "./music.js";
+import { STAGES, BAND, STYLES, STYLE_IDS, TITLES, PARTS, newSong, validCell, withRow, inTempo, tempoOf, styleTempo, songLen, slotsOf, random, shuffled } from "./music.js";
 import { CARDS, dealCards, cardPoints } from "./cards.js";
 import { compose } from "./compose.js";
 import { scope } from "../../i18n.js";
@@ -50,11 +50,9 @@ export function newGame(players, settings, now = 0) {
 export const isBot = (g, seat) => !!g.players[seat].bot;
 // The part a seat writes in this stage of passing round, as {song, part}.
 export const jobOf = (g, seat) => g.jam || g.phase !== "write" || seat < 0 ? null : { song: (seat + g.stage) % g.songs.length, part: STAGES[g.stage] };
-export const canWrite = (g, seat, song, part) => {
-  if (g.phase !== "write" || g.ready[seat] || g.players[seat].out) return false;
-  const job = jobOf(g, seat);
-  return g.jam ? song === 0 : job.song === song && job.part === part;
-};
+// Whoever is writing any part of a song now: they may change its tempo too. In a jam that is everybody.
+export const writesIn = (g, seat, song) => g.phase === "write" && !g.ready[seat] && !g.players[seat].out && song === (g.jam ? 0 : jobOf(g, seat).song);
+export const canWrite = (g, seat, song, part) => writesIn(g, seat, song) && (g.jam || jobOf(g, seat).part === part);
 // The parts a seat may clap for: those with something in them that somebody else wrote.
 export const clappable = (g, seat, song = g.songs[g.song]) => g.jam ? [] : STAGES.filter(p => song.by[p].some(s => s !== seat) && !song.by[p].includes(seat) && song.grid[p].flat().some(Boolean));
 const here = (g, seat) => !g.players[seat].out && !isBot(g, seat);
@@ -146,7 +144,15 @@ const ACTIONS = {
     },
     style(g, seat, a) {
       if (!g.jam || g.ready[seat] || !has(STYLES, a.style) || g.songs[0].style === a.style) return false;
-      g.songs[0].style = a.style;
+      const song = g.songs[0], own = tempoOf(song) === styleTempo(song);
+      song.style = a.style;
+      if (own) song.bpm = styleTempo(song);   // a speed somebody chose stays
+    },
+    tempo(g, seat, a) {
+      if (!Number.isFinite(a.bpm) || !Number.isInteger(a.song) || !writesIn(g, seat, a.song)) return false;
+      const song = g.songs[a.song], bpm = inTempo(a.bpm);
+      if (bpm === tempoOf(song)) return false;
+      song.bpm = bpm;
     },
     ready(g, seat, a) {
       if (g.ready[seat] === !!a.on) return false;

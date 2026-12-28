@@ -14,6 +14,8 @@ export default {
     "No fim, ouvem todas as canções em conjunto e cada um <b>bate palmas</b> à parte de que mais gostou, sem ser a sua: 2 pontos para quem a escreveu. Ganha quem tiver mais pontos.",
   "In a <b>free jam</b> there is one song, everybody writes any part of it whenever they like, and there are no points and no clock.":
     "Na <b>improvisação livre</b> há uma só canção, toda a gente escreve qualquer parte quando quiser, e não há pontos nem relógio.",
+  "Every song starts at its style's speed. Whoever is writing in it can make it <b>slower or faster</b>; a press on the number goes back.":
+    "Cada canção começa à velocidade do seu estilo. Quem estiver a escrever nela pode torná-la <b>mais lenta ou mais rápida</b>; um toque no número volta atrás.",
   "Finished songs can be played again and kept as a sound file.": "As canções terminadas podem voltar a ouvir-se e guardar-se num ficheiro de som.",
 
   // settings
@@ -143,6 +145,11 @@ export default {
   "“{title}”, {style}": "“{title}”, {style}",
   "{section} {n}": "{section} {n}",
   "{row}, step {n}": "{row}, coluna {n}",
+  "Tempo": "Andamento",
+  "Slower": "Mais lento",
+  "Faster": "Mais rápido",
+  "Tempo: {n} beats a minute": "Andamento: {n} batidas por minuto",
+  "Back to the style's own, {n}": "Voltar ao do estilo, {n}",
   "Stop": "Parar",
   "Play": "Ouvir",
   "Play the song": "Ouvir a canção",

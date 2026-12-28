@@ -136,3 +136,50 @@ test("the sound file is a proper WAV, at its loudest just under full", () => {
   assert.ok(top > 29000 && top <= 29164, String(top));
   assert.ok(new Uint8Array(wavBytes([new Float32Array(10)], 44100)).slice(44).every(b => b === 0));
 });
+
+test("whoever writes in a song sets its tempo, within limits; nobody does while listening", () => {
+  let g = R.newGame(people(2), { mode: "pass", style: "pop", time: 90 }, NOW);
+  assert.ok(g.songs.every(s => s.bpm === M.STYLES.pop.bpm));
+  const { song } = R.jobOf(g, 0), a = { t: "tempo", song, bpm: 90, turn: g.turn }, set = (h, seat, more) => R.act(h, seat, { ...a, turn: h.turn, ...more }, NOW);
+  assert.equal(M.tempoOf(set(g, 0).songs[song]), 90);
+  assert.equal(M.tempoOf(set(g, 0).songs[1 - song]), 112, "the other song keeps its own");
+  assert.equal(set(g, 0, { bpm: 9999 }).songs[song].bpm, M.TEMPO.max);
+  assert.equal(set(g, 0, { bpm: -5 }).songs[song].bpm, M.TEMPO.min);
+  assert.equal(set(g, 0, { bpm: 90.4 }).songs[song].bpm, 90);
+  assert.equal(set(g, 1), null, "somebody else's song now");
+  for (const bad of [{ bpm: "90" }, { bpm: null }, { bpm: NaN }, { bpm: Infinity }, { bpm: 112 }, { song: 7 }, { song: "0" }, { song: undefined }, { turn: 5 }]) assert.equal(set(g, 0, bad), null, JSON.stringify(bad));
+  assert.equal(set(ready(g, [0]), 0), null, "not after saying it's done");
+  g = ready(set(g, 0), [0, 1]);
+  assert.equal(R.jobOf(g, 1).song, song);
+  assert.equal(M.tempoOf(set(g, 1, { bpm: 100 }).songs[song]), 100, "the next writer may change it again");
+  while (g.phase === "write") g = ready(g, [0, 1]);
+  assert.equal(g.songs[song].bpm, 90, "it moves on with the song");
+  assert.equal(set(g, 0, { song: g.song, bpm: 70 }), null);
+});
+
+test("in a jam anybody sets the tempo, and a new style brings its own unless one was chosen", () => {
+  const g = R.newGame(people(3), { mode: "jam", style: "pop" }, NOW), act = (h, seat, a) => R.act(h, seat, { ...a, turn: h.turn }, NOW);
+  assert.equal(act(g, 1, { t: "style", style: "rock" }).songs[0].bpm, M.STYLES.rock.bpm);
+  const slow = act(g, 2, { t: "tempo", song: 0, bpm: 72 });
+  assert.equal(act(slow, 0, { t: "style", style: "rock" }).songs[0].bpm, 72);
+  assert.equal(act(slow, 2, { t: "tempo", song: 1, bpm: 80 }), null);
+});
+
+test("everything timed follows the tempo, and a song without one goes at its style's", () => {
+  for (const { bpm } of Object.values(M.STYLES)) assert.ok(bpm === M.inTempo(bpm) && bpm % M.TEMPO.step === 0, "the buttons reach every style's own speed");
+  const song = written("disco", 5), old = { ...song }, slow = { ...song, bpm: 60 };
+  delete old.bpm;
+  assert.equal(M.songLen(old), M.songLen(song));
+  for (const bpm of [null, "fast", NaN]) assert.equal(M.tempoOf({ ...song, bpm }), 120);
+  assert.equal(M.songLen(slow), 2 * M.songLen(song));
+  const a = scoreOf(song), b = scoreOf(slow);
+  assert.equal(a.length, b.length);
+  a.forEach((n, i) => assert.ok(Math.abs(b[i].at - 2 * n.at) < 1e-6));
+  // a saved game from before: it plays on, and its listening time is the style's
+  let g = R.newGame(people(1), { mode: "jam", style: "disco" }, NOW);
+  delete g.songs[0].bpm;
+  assert.equal(R.act(g, 0, { t: "style", style: "rock", turn: g.turn }, NOW).songs[0].bpm, 132);
+  const heard = h => { const l = ready(h, [0]); return R.songEnds(l) - l.at; };
+  assert.equal(heard(g), M.songLen(g.songs[0]) * 1000);
+  assert.equal(heard(R.act(g, 0, { t: "tempo", song: 0, bpm: 60, turn: g.turn }, NOW)), 2 * heard(g));
+});
