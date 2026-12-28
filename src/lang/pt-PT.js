@@ -127,6 +127,7 @@ export default {
   "Watch": "Assistir",
   "Pick a game": "Escolhe um jogo",
   "New!": "Novo!",
+  "Controller support": "Suporte para comandos",
   "{n} players": "{n} jogadores",
   "{min}–{max} players": "{min}–{max} jogadores",
   "How to play": "Como se joga",

@@ -111,8 +111,13 @@ button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--dan
 }
 button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .game-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-.gc-new { position: absolute; top: -9px; right: 10px; padding: 3px 8px; border-radius: 8px; background: #cf3a30; color: #fff;
-  font: 800 13px/1 var(--display); transform: rotate(4deg); }
+.new-tag { padding: 3px 8px; border-radius: 8px; background: #cf3a30; color: #fff; font: 800 13px/1 var(--display); }
+.gc-new { position: absolute; top: -9px; right: 10px; transform: rotate(4deg); }
+/* What's new in the hub (news.js) sits on the panel's edge, so it takes no room and moves nothing. */
+#home { position: relative; }
+.news { position: absolute; top: -11px; right: 18px; z-index: 1; margin: 0; padding: 3px 10px 3px 4px; display: flex; align-items: center; gap: 7px;
+  border-radius: 10px; background: var(--panel); border: 2px solid var(--line); font: 700 13px/1 var(--body); white-space: nowrap; }
+.news-icon svg { display: block; width: 27px; height: 18px; }
 .gc-emoji { grid-row: 1 / 4; font-size: 30px; line-height: 1; }
 .gc-emoji svg { width: 1em; height: 1em; display: block; }
 .gc-name { font: 800 18px/1.1 var(--display); }

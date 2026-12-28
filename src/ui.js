@@ -33,6 +33,7 @@ import { inviteLink } from "./room-code.js";
 import { qrSvg } from "./qr/encode.js";
 import { recordRoom, recordLive, hasRecording } from "./recording/recorder.js";
 import { t, tr, who, language, gameText, onLanguage } from "./i18n.js";
+import { newsNow } from "./news.js";
 
 // A game's picture, the same on its card, open rooms, tournaments and profiles.
 export const gameIcon = game => { const i = el("span", "gc-emoji"); if (game.icon) i.innerHTML = game.icon; else i.textContent = game.emoji; return i; };
@@ -116,10 +117,19 @@ function gameCards(box, selected, onPick, interactive = true, preview = false) {
     const players = g.minPlayers === g.maxPlayers ? t("{n} players", { n: g.minPlayers }) : t("{min}–{max} players", { min: g.minPlayers, max: g.maxPlayers });
     b.append(gameIcon(g), el("span", "gc-name", g.name), el("span", "gc-tag", gameText(g).t(g.tagline)),
       el("span", "gc-players", g.lock ? `${players} · ${t("Password")}` : players));
-    if (isNew(g)) b.append(el("span", "gc-new", t("New!")));
+    if (isNew(g)) b.append(el("span", "new-tag gc-new", t("New!")));
     if (preview) previewOn(b, g);
     return b;
   }
+}
+// What's new in the hub (news.js), on the home page's edge.
+function renderNews() {
+  const box = $("news"), n = newsNow();
+  box.hidden = !n;
+  if (!n) return;
+  const icon = el("span", "news-icon");
+  icon.innerHTML = n.icon;
+  box.replaceChildren(el("b", "new-tag", t("New!")), " ", el("span", null, tr(n.text)), icon);
 }
 function rulesList(box, game) {
   gameInto(box, game, () => box.replaceChildren(...game.rules.map(r => { const li = el("li"); li.innerHTML = gameText(game).t(r); return li; })), "li");
@@ -139,6 +149,7 @@ export function pickHome(id) { state.pickedGame = id; store.set("gh-game", id); 
 export function renderHome() {
   const id = state.pickedGame || store.get("gh-game"), picked = gameById(id);
   state.pickedGame = picked.id;
+  renderNews();
   gameCards($("home-games"), picked.id, pickHome, true, true);
   // A private game makes rooms once it's open on this device.
   $("create").hidden = !!picked.lock;
