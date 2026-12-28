@@ -52,6 +52,8 @@ export const STICKS = {
   aim: { axes: [2, 3], label: msg("the right stick"), all: stick("R") },
   dpad: { dpad: true, label: msg("the D-pad"), all: cross("") },
 };
+// Every part, for a game that reads the controller itself and hasn't said what each does.
+export const WHOLE = ["lstick", "aim", "dpad", ...NAMES.filter(n => !["select", "up", "down", "left", "right"].includes(n))].map(on => ({ on, name: () => null }));
 const PARTS = { ...BUTTONS, ...STICKS,
   updown: { all: cross("M12 4l2.6 4H9.4zM12 20l2.6-4H9.4z") }, leftright: { all: cross("M4 12l4-2.6v5.2zM20 12l-4-2.6v5.2z") } };
 

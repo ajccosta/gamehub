@@ -16,8 +16,8 @@ export const TOKEN = (() => {
   try { return sessionStorage.getItem("gh-token") || (sessionStorage.setItem("gh-token", rand(8)), sessionStorage.getItem("gh-token")); }
   catch { return rand(8); }
 })() || rand(8);
-const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => CODE_CHARS[b % CODE_CHARS.length]).join("");
+export const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const newCode = (length = 5) => Array.from(crypto.getRandomValues(new Uint8Array(length)), b => CODE_CHARS[b % CODE_CHARS.length]).join("");
 export const peerId = code => "gamehub-v1-" + code.toLowerCase();
 
 export const PALETTE = ["#e8473f", "#2f7de1", "#24a865", "#f2b417", "#8e5bd8", "#f07c2a", "#17a6a6", "#e0559a", "#7a8a1f", "#5b6bd8"];

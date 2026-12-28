@@ -8,7 +8,7 @@
 // To the rest of the hub, and to the other devices, a controller is nothing new: it presses what's on the page or
 // calls what the game's keys call.
 import { $, el } from "../utils.js";
-import { t, msg, gameText, onLanguage } from "../i18n.js";
+import { t, msg, gameText, language, onLanguage } from "../i18n.js";
 import { notice, onStage } from "../ui.js";
 import { state } from "../state.js";
 import { openSheet, closeSheet, sheetOpen, onSheet } from "../sheets.js";
@@ -23,6 +23,8 @@ import { choices, toward, nearest, rectOf, pointOn, scrollerOf } from "./nav.js"
 import { listFor, slide, writeIn, typing, typeKey, keepTyping, TYPED } from "./boxes.js";
 import { assign, assigning, mapOf, forget } from "./assign.js";
 import { startRumble, feel, shake } from "./rumble.js";
+import { makeLender } from "./lend.js";
+import { anyPhone, onPhone, openPhones, phoneRaws, showFace } from "./phones.js";
 
 const pads = makePads(mapOf), direct = makeDirect();
 let back = [], now = [], inUse = null, last = 0, frame = 0;
@@ -30,8 +32,10 @@ let menu = false;       // in a game played directly: choosing with the highligh
 let game = null;        // whose sounds are felt, and whom `menu` was for
 
 const shown = id => { const e = $(id); return !!e && !e.hidden; };
-const raws = () => { try { return navigator.getGamepads(); } catch { return []; } };
-const awake = () => !document.hidden && document.hasFocus();
+const plugged = () => { try { return [...navigator.getGamepads()]; } catch { return []; } };
+const raws = () => plugged().concat(phoneRaws());
+// Another window in front keeps a plugged-in controller to itself; a phone is only ever meant for this one.
+const awake = raw => !document.hidden && (!!(raw && raw.phone) || document.hasFocus());
 
 // --- what's on screen ---------------------------------------------------------------------------------------------
 
@@ -268,6 +272,47 @@ function hints(p) {
   if (key !== stripes.key) { stripes.key = key; strip.replaceChildren(...rows.filter(Boolean)); }
 }
 
+// --- phones -------------------------------------------------------------------------------------------------------
+
+let faced = 0;
+// What a phone shows as its buttons (wire.js, readFace): the same tables as the hints, whole, so that what has
+// nothing to do for now keeps its place there.
+function faceNow() {
+  const on = onStage(), g = shown("game") && on ? on.game : shown("lobby") && state.room ? gameById(state.room.gameId) : null;
+  return faceOf({ g, play: menu ? null : directNow(layerNow()), menu, writing: typing(), point: pointerWords(), spec: g && g.view && g.view.pad, lent: canLend });
+}
+export function faceOf({ g, play, menu, writing, point, spec, lent }) {
+  const hub = x => t(x.k), controls = [];
+  const add = (on, text, off) => controls.push({ on: [].concat(on), text, off: !!off });
+  const own = !writing && play && play.spec.own && play.spec.own(), deaf = own && !lent(own);
+  if (writing) for (const c of [MOVES[0], ...TYPING]) add(c.on, hub(c.name));
+  else if (play) {
+    const say = wordsOf(g);
+    if (!deaf) for (const c of play.spec.controls) {
+      const name = typeof c.name === "function" ? c.name(play.g, play.ctx) : c.name;
+      add(c.on, name || c.all ? say(name || c.all) : "", !name && !!(c.all || typeof c.name === "function"));
+    }
+  } else for (const c of MOVES) { const own = point && point[c.on]; add(c.on, own ? point.tr(own) : hub(c.name)); }
+  if (!writing) {
+    if (play || menu) add("select", play ? t("Other buttons") : t("Back to playing"));
+    if (!own) add("start", t("Controls"));
+  }
+  const note = deaf ? t("This game only takes controllers plugged in to the screen. From here, the small button reaches the buttons around it.") : !play && spec && spec.none ? wordsOf(g)(spec.none) : "";
+  return { title: g ? g.name : "GameHub", lang: language(), kind: writing ? "write" : play ? "play" : "menu", note, controls };
+}
+// A game in a frame that reads the controllers itself (`pad.own`) finds the phones among them. A page from another
+// site can't be reached, so a phone can't play that one.
+const canLend = frame => { try { return !!frame.contentWindow.navigator; } catch { return false; } };
+function lend(frame) {
+  try {
+    const nav = frame.contentWindow.navigator;
+    if (nav.withPhones) return;
+    const real = nav.getGamepads ? nav.getGamepads.bind(nav) : () => [], together = makeLender();
+    nav.withPhones = true;
+    nav.getGamepads = () => together(real(), phoneRaws());
+  } catch {}
+}
+
 const SHEET = "pad-sheet";
 function makeSheet() {
   const s = el("section", "sheet"), box = el("div", "sheet-in");
@@ -292,7 +337,8 @@ function fillSheet() {
   table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), moves(MOVES, kind, spec && spec.point));
   if (spec && spec.controls) box.append(el("p", "note", t("The small button on the left goes between playing and the buttons on the screen.")));
   const buttons = el("div", "row"), b = (text, on) => { const x = el("button", "ghost", text); x.type = "button"; x.addEventListener("click", on); buttons.append(x); };
-  if (inUse) {
+  b(t("Use a phone as a controller"), () => { closeSheet(); openPhones(); });
+  if (inUse && !inUse.raw.phone) {
     b(t("Assign the buttons"), () => ask(inUse));
     if (mapOf(inUse.id)) b(t("Forget my assignment"), () => { forget(inUse.id); fillSheet(); });
   }
@@ -304,7 +350,7 @@ function fillSheet() {
 function ask(pad) {
   closeSheet();
   direct.release(); hand.cancel();
-  assign(pad.raw, i => raws()[i], () => { askAgain = performance.now() + 15e3; pads.quiet(); });
+  assign(pad.raw, i => raws().find(r => r && r.index === i), () => { askAgain = performance.now() + 15e3; pads.quiet(); });
 }
 let askAgain = 0;
 
@@ -322,12 +368,13 @@ function turnOver(time) {
   frame = requestAnimationFrame(turnOver);
   const dt = Math.min(.05, (time - last) / 1000 || .016);
   last = time;
-  const had = now.length, wake = awake();
-  now = pads.read(raws(), time, wake);
+  const had = now.length;
+  now = pads.read(raws(), time, awake);
   if (now.length !== had) changed(had);
   if (!now.length) { cancelAnimationFrame(frame); frame = 0; return; }
   if (assigning()) return;
-  if (!wake) { rest(); return; }
+  if (!now.some(p => awake(p.raw))) { rest(); return; }
+  if (anyPhone() && time - faced > 150) { faced = time; showFace(faceNow()); }
   // One the browser doesn't know says nothing until its buttons are assigned: offered when any is pressed.
   const stranger = time > askAgain && now.find(p => !p.known && p.raw.buttons.some(b => b.pressed));
   if (stranger) { use(stranger); ask(stranger); return; }
@@ -352,6 +399,7 @@ function turnOver(time) {
     layer = layerNow(); pointing = false; at = null;
     const own = play.spec.own && play.spec.own();
     if (own && document.activeElement !== own) own.focus({ preventScroll: true });
+    if (own && anyPhone()) lend(own);
     direct.step(now, play.spec, play.game, play.g, play.ctx, dt);
     draw(false); hints(play);
   } else {
@@ -364,7 +412,8 @@ function turnOver(time) {
 // Nothing stays held when the page isn't looked at.
 function rest() { direct.release(); hand.cancel(); pads.quiet(); }
 function changed(had) {
-  notice(now.length > had ? t("Controller connected") : t("Controller disconnected"));
+  const phone = now.length > had && now[now.length - 1].raw.phone;
+  notice(phone ? t("Phone {n} is now a controller", { n: phone }) : now.length > had ? t("Controller connected") : t("Controller disconnected"));
   if (now.length > had) shake(.3, .5, 120);
   if (inUse && !now.includes(inUse)) { rest(); use(null); }
 }
@@ -376,7 +425,7 @@ export function run(steps) {
   startRumble(() => inUse && pref("rumble") ? now.map(p => p.raw) : []);
   onLanguage(() => { stripes.key = ""; if (sheetOpen(SHEET)) fillSheet(); });
   onPref(key => { if (key === "rumble" && sheetOpen(SHEET)) fillSheet(); });
-  addEventListener("blur", () => { if (!document.hasFocus()) rest(); });
+  addEventListener("blur", () => { if (!document.hasFocus() && !(inUse && inUse.raw.phone)) rest(); });
   document.addEventListener("visibilitychange", rest);
   // Back to the mouse, the keyboard or a finger: the highlight and the hints go until the controller is touched.
   let mouse = 0;
@@ -389,6 +438,7 @@ export function run(steps) {
   for (const type of ["pointerdown", "pointermove", "keydown"]) addEventListener(type, other, true);
   const start = () => { if (!frame) frame = requestAnimationFrame(turnOver); };
   addEventListener("gamepadconnected", start);
+  onPhone(start);
   start();
 }
 export { BUTTONS, STICKS };

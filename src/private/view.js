@@ -23,7 +23,7 @@ import { lockBox } from "./box.js";
 import { joiner, pieces } from "./pieces.js";
 
 export function roomView(game) {
-  let root, ctx, G, frame, tried, alone, heard;
+  let root, ctx, G, frame, tried, alone, heard, only = false;   // only: the frame is just a controller
   const me = () => ctx.mine.find(i => !G.players[i].out);
   const others = () => G.players.some((p, i) => !p.out && !ctx.mine.includes(i));
   const guest = () => others() && me() > 0, pads = () => !!game.controller && guest() && device(game).controller;
@@ -48,7 +48,7 @@ export function roomView(game) {
     const url = controller ? game.controller : await start(game);
     if (root !== here || !root.isConnected || frame) return;   // another game, or back in the lobby, meanwhile
     if (!url || me() === undefined || controller !== pads()) return draw();
-    alone = !others();
+    alone = !others(); only = controller;
     frame = el("iframe", "private-frame");
     frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock"].join(";");
     frame.title = game.name;
@@ -84,6 +84,8 @@ export function roomView(game) {
 
   return {
     keep: true,   // a new language mustn't load the game again
+    // The game reads controllers itself; `pad` in games.js says what they do there.
+    pad: { own: () => frame, when: () => !!frame && !only, controls: game.pad },
     exact: true,  // what the pages say to each other isn't the hub's to change (tidy.js)
     mount(stage, c) {
       ctx = c; frame = null; tried = null; alone = false; heard = new Map();

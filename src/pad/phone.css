@@ -1,0 +1,69 @@
+/* The phone as a controller (controller.html). Every part has one place, upright and sideways. */
+:root { --back: #10151f; --panel: #1b2333; --key-now: #2b3650; --ink: #eef2f8; --soft: #9fb0c8; --bright: #ffd23e; --bad: #ff8d7a;
+  --display: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--back); color: var(--ink); font: 600 16px/1.3 "Nunito Sans", system-ui, sans-serif; overscroll-behavior: none; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; border-radius: 12px; padding: 10px 14px; min-height: 44px; background: var(--panel); }
+
+#enter { display: grid; gap: 14px; max-width: 420px; margin: auto; padding: 24px; min-height: 100%; align-content: center; }
+#enter h1 { font: 800 26px/1.15 var(--display); margin: 0; }
+#enter p { margin: 0; color: var(--bad); }
+#enter input { width: 100%; padding: 12px; border: 2px solid var(--key-now); border-radius: 12px; background: var(--panel); font-size: 24px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; text-align: center; }
+#enter button { background: var(--bright); color: #221b00; font-weight: 800; }
+
+#pad { --key: min(17vw, 11dvh, 96px); --stick: calc(var(--key) * 2.3); position: fixed; inset: 0; display: grid; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  grid-template: "bar menu" auto "note note" auto "sl sr" auto "middle middle" 1fr "left right" auto / 1fr 1fr;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; }
+#bar { grid-area: bar; min-width: 0; display: flex; flex-direction: column; }
+#bar > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#title { font: 800 20px/1.2 var(--display); }
+#state { color: var(--soft); font-size: 14px; } #state.bad { color: var(--bad); white-space: normal; }
+#menu { grid-area: menu; justify-self: end; display: flex; gap: 8px; align-self: start; } #menu button { font-size: 14px; touch-action: manipulation; }
+#note { grid-area: note; margin: 0; color: var(--soft); font-size: 14px; } #note:empty { display: none; }
+.apart .group { opacity: .35; }
+
+.group { display: flex; gap: 10px; align-items: center; justify-content: center; min-width: 0; }
+.g-shouldersL { grid-area: sl; justify-content: start; } .g-shouldersR { grid-area: sr; justify-content: end; }
+.g-left { grid-area: left; } .g-middle { grid-area: middle; flex-wrap: wrap; align-content: end; padding-bottom: 14px; }
+.g-right { grid-area: right; display: grid; grid-template: ". y ." var(--key) "x . b" var(--key) ". a ." var(--key) / var(--key) var(--key) var(--key); gap: 0; }
+
+.key { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--panel); touch-action: none; }
+.key svg { pointer-events: none; } .words { pointer-events: none; text-align: center; }
+.key.held { background: var(--key-now); } .key.off { opacity: .4; }
+.button .pad-glyph { width: calc(20px * var(--w)); height: 20px; flex: none; }
+.g-right .key { width: var(--key); height: var(--key); border-radius: 50%; border: 2px solid var(--key-now); overflow: hidden; }
+.g-right .key .words { max-width: 100%; padding: 0 4px; line-height: 1.05; font-size: min(15px, calc(var(--key) * .88 / (var(--long, 4) * .6))); overflow-wrap: anywhere; }
+/* Many words get the key to themselves. */
+.g-right .long { border-radius: 24%; } .g-right .long .pad-glyph { display: none; }
+.g-right .long .words { font-size: min(calc(var(--key) * .155), calc(var(--key) * .92 / (var(--long, 4) * .56))); padding: 0 2px; }
+.k-a { grid-area: a; } .k-b { grid-area: b; } .k-x { grid-area: x; } .k-y { grid-area: y; }
+.g-right .key.held { background: var(--bright); color: #221b00; }
+.g-shouldersL .key, .g-shouldersR .key { flex: 1 1 0; min-width: 0; max-width: 150px; height: 56px; border-radius: 16px; }
+.g-shouldersL .words, .g-shouldersR .words { max-width: 100%; padding: 0 4px; overflow: hidden; font-size: 12px; line-height: 1.05; }
+.g-middle .button { min-width: 64px; max-width: 110px; height: 50px; padding: 4px 8px; border-radius: 25px; font-size: 11px; line-height: 1.05; }
+.stick { width: var(--stick); height: var(--stick); border-radius: 50%; border: 2px solid var(--key-now); flex: none; }
+.knob { width: 44%; height: 44%; border-radius: 50%; background: var(--soft); pointer-events: none; } .stick.held .knob { background: var(--bright); }
+.stick .words, .cross .words { position: absolute; top: 100%; left: -20%; right: -20%; font-size: 12px; color: var(--soft); line-height: 1.1; margin-top: 2px; }
+.stick .words { top: auto; bottom: 8%; left: 10%; right: 10%; margin: 0; }
+.k-right { --stick: calc(var(--key) * 1.7); } .k-right .words { font-size: 10px; z-index: 1; }
+.cross { width: var(--stick); height: var(--stick); background: none; flex: none; } .cross.held { background: none; }
+.cross > svg { width: 100%; height: 100%; } .cross .body { fill: var(--panel); stroke: var(--key-now); stroke-width: 1.5; stroke-linejoin: round; } .cross path { fill: var(--soft); }
+.on-up .w-up, .on-down .w-down, .on-left .w-left, .on-right .w-right { fill: var(--bright) !important; }
+.cross .words { display: none; }
+.both .g-left { flex-direction: column; } .both .cross { --stick: calc(var(--key) * 1.7); }
+
+@media (orientation: landscape) {
+  #pad { --key: min(23dvh, 11vw, 110px); --stick: calc(var(--key) * 2.4); gap: 6px 10px;
+    grid-template: "sl bar sr" auto "left menu right" auto "left note right" auto "left middle right" 1fr / minmax(auto, 1fr) minmax(24%, 1fr) minmax(auto, 1fr); }
+  #bar { text-align: center; } #menu { justify-self: center; } #note { text-align: center; }
+  .g-left { justify-content: start; align-self: end; } .g-right { justify-self: end; align-self: end; }
+  .g-shouldersL .key, .g-shouldersR .key { height: 48px; }
+  .both .g-left .stick { --stick: calc(var(--key) * 1.7); } .both .cross { --stick: calc(var(--key) * 1.45); }
+  .k-right { --stick: calc(var(--key) * 1.5); }
+}
+@media (orientation: landscape) and (max-height: 420px) { #menu button { min-height: 32px; padding: 4px 12px; } #title { font-size: 17px; } }
+/* The knob covers them then, and a thumb covers both. */
+.stick.held .words { opacity: 0; }

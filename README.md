@@ -111,6 +111,8 @@ The page shows before its code is here, so `src/early.js` keeps a tap made meanw
 
 **Game controllers** (`src/pad/`) need nothing in a game played by tapping things: a highlight goes from one thing to the next among whatever shows the pointing hand (`cursor: pointer`) or is a button, and presses it as a mouse would. A game of action (a stick to walk with, a button to jump) lists its controls in its view's `pad`, one line per button, each calling what its keys and touch buttons call; the hints on screen, the overview and the right pictures for PlayStation, Xbox and other controllers come from that table. `src/games/index.js` says what a line takes. A game whose own engine reads the controller says so there with `own`, as The High Way does. Every new game has to be in one of these groups, or say why not, in `test/pad-games.test.mjs`. To try it without a controller, `window.navigator.getGamepads` can be replaced with a made-up one, as `test/pad.test.mjs` does.
 
+**A phone can be a controller too**, in every game a controller plays, with nothing to add to the game. *Use a phone as a controller*, in the lobby and under a game, shows a QR code; the phone opens `controller.html`, which has no game, account or seat, and becomes one more controller of that screen. The screen turns what each phone sends into a controller like the browser's (`src/pad/wire.js`, `phones.js`), and sends back which controls the game has now, from the same `pad` table, for the phone to draw (`keys.js`, `phone.js`). A phone goes only where it was given the code: eleven random characters, new after the screen's owner disconnects a phone. Up to eight phones fit. What they send is checked and counted, and a phone that goes quiet for a second has let go of everything. A game in a frame that reads the controllers itself (`own`) finds the phones among them when its page is on this site; The High Way's isn't, so there a phone only reaches the hub's own buttons. Table tennis keeps its own way, with phones as paddles.
+
 A game still being tried out goes in `PROTOTYPES` there instead of `GAMES`: it is on no list, counts for no rating, and opens from its own link, `?try=<id>`. None is there now. Table tennis, with phones as the paddles, was the first: [how to try it on real phones](src/games/tabletennis/TRY.md).
 
 ## Languages
@@ -168,6 +170,7 @@ nothing of the game, so it needs no password: the game's entry names it (`contro
 didn't create the room get **Use as a controller** beside the password. In
 the lobby each player has a picker for what their device does (`src/roles.js`, a game's `roles`): the host picks for
 anyone, the others for themselves, and once a phone is a controller the first player's device is only the screen. Kart's is in `src/private/kart/`.
+That is for a phone with a seat of its own in the room. Any phone can also drive a private game's screen as one of its controllers, as in every other game (**Game controllers**, above).
 
 1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
 2. Put `package.bin` in a private repository that holds nothing but such packages. Its name is public.

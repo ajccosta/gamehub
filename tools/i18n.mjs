@@ -100,7 +100,7 @@ export async function tableText(dir) {
   const { PRIVATE } = await import("../src/private/games.js");
   const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES, PLACES } = await import("../src/table.js"), { SPEEDS } = await import("../src/watch.js");
   return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...CATEGORIES.flatMap(c => c.subs || []), ...LEVELS, ...SPEEDS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
-    .concat(SIDES.map(s => s.faces), PLACES.flatMap(p => [p.label, p.sits]), prefText(), htmlText(join(ROOT, "index.html")), PRIVATE.filter(g => g.controller).flatMap(g => htmlText(fileURLToPath(g.controller))), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
+    .concat(SIDES.map(s => s.faces), PLACES.flatMap(p => [p.label, p.sits]), prefText(), ["index.html", "controller.html"].flatMap(f => htmlText(join(ROOT, f))), PRIVATE.filter(g => g.controller).flatMap(g => htmlText(fileURLToPath(g.controller))), PRIVATE.flatMap(g => [g.tagline, ...g.rules, ...(g.pad || []).map(c => c.name.k).filter(Boolean)]));
 }
 // prefs.js needs a page, so its table is read from the source.
 const prefText = () => {

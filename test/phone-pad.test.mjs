@@ -1,0 +1,147 @@
+// A phone as a controller (src/pad/): what goes over the link, and every game a controller plays, played by a phone.
+import "./page-stub.mjs";
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+const { GAMES, PROTOTYPES, gameById } = await import("../src/games/index.js");
+const { PRIVATE } = await import("../src/private/games.js");
+await (await import("../src/games/load.js")).loadAll();
+const { missing, setLanguage, t } = await import("../src/i18n.js");
+const { BUTTONS } = await import("../src/pad/layouts.js");
+const { makePads } = await import("../src/pad/pads.js");
+const { makeDirect } = await import("../src/pad/direct.js");
+const { faceOf } = await import("../src/pad/pad.js");
+const { makeLender } = await import("../src/pad/lend.js");
+const { keysOf, waysAt, leanAt } = await import("../src/pad/keys.js");
+const W = await import("../src/pad/wire.js");
+after(() => setTimeout(() => process.exit(), 100).unref());
+
+const overLink = x => JSON.parse(JSON.stringify(x));
+// A phone page and its controller on the screen.
+function pair(number = 1) {
+  const hands = W.makeHands(), phone = W.makePhone(number);
+  return { hands, phone, say: at => phone.take(overLink(hands.pack()), at) };
+}
+// Everything the phone draws for a part, touched: the names direct.js and nav.js know.
+const touch = (hands, part) => {
+  if (part === "left" || part === "right") hands.lean(part === "left" ? 0 : 1, 1, 0);
+  else for (const b of part === "cross" ? waysAt(1, 0, true) : [part]) hands.press(b);
+};
+
+test("a code is read however it's typed, and nothing else is", () => {
+  const code = W.codeText("ABCDE", "FGHJKM");
+  for (const s of [code, "#" + code, code.replace("-", ""), " " + code.toLowerCase() + " "]) assert.deepEqual(W.readPhoneCode(s), { place: "ABCDE", key: "FGHJKM" }, s);
+  for (const s of ["", "ABCDE", code + "X", "ABCDE-FGHJ<M", null, 5, {}]) assert.equal(W.readPhoneCode(s), null, String(s));
+});
+
+test("what a phone sends is checked: shape, range, order", () => {
+  const good = { n: 1, b: 1, c: 1, s: [0, 0, 0, 0] };
+  assert.ok(W.readState(good));
+  for (const bad of [null, 1, "x", [], {}, { ...good, n: -1 }, { ...good, n: 1.5 }, { ...good, b: 2 ** 16 }, { ...good, b: -1 }, { ...good, b: "1" }, { ...good, c: 2 ** 48 }, { ...good, c: undefined },
+    { ...good, s: [0, 0, 0] }, { ...good, s: [0, 0, 0, 101] }, { ...good, s: [0, 0, 0, NaN] }, { ...good, s: "0000" }, { ...good, s: [0, 0, 0, null] }]) assert.equal(W.readState(bad), null, JSON.stringify(bad));
+  const phone = W.makePhone(1);
+  assert.ok(phone.take({ ...good, n: 5 }, 0));
+  assert.ok(!phone.take({ ...good, n: 5 }, 0) && !phone.take({ ...good, n: 4, b: 0 }, 0), "late or twice");
+  assert.ok(phone.look(1).buttons[0].pressed);
+  for (const bad of [null, {}, { phone: 1 }, { phone: 1, who: "<b>", key: "FGHJKM" }, { phone: 1, who: "a".repeat(500), key: "FGHJKM" }]) assert.equal(W.readHello(bad), null);
+  // What the page itself says is let in.
+  for (let i = 0; i < 50; i++) { const who = W.newWho(); assert.deepEqual(W.readHello(W.hello(who, "FGHJKM")), { who, key: "FGHJKM" }); }
+  for (const bad of [null, 3, {}, { title: 3 }, { controls: "no" }]) assert.equal(W.readFace(bad), null);
+});
+
+test("only so many messages a second", () => {
+  const allow = W.meter(0, 10, 5);
+  assert.equal(Array.from({ length: 20 }, () => allow(0)).filter(Boolean).length, 5);
+  assert.equal(Array.from({ length: 20 }, () => allow(1000)).filter(Boolean).length, 5);
+});
+
+test("a tap counts once, also when it's short, its message was lost, or two are close together", () => {
+  const { hands, phone, say } = pair(), pads = makePads();
+  const read = at => pads.read([phone.look(at)], at)[0];
+  say(0); read(0);
+  hands.press("a"); say(10); hands.release("a"); say(12);
+  assert.ok(read(16).down("a")); assert.ok(!read(32).down("a")); read(100);
+  hands.press("a"); hands.pack(); hands.release("a"); say(120);   // the press itself never arrived
+  assert.ok(read(128).down("a")); assert.ok(!read(300).on("a"));
+});
+
+test("a phone that goes quiet, locks or drops lets go of everything", () => {
+  const { hands, phone, say } = pair();
+  hands.press("r2"); hands.lean(0, 1, 0); say(0);
+  assert.ok(phone.look(500).buttons[7].pressed);
+  const r = phone.look(1500);
+  assert.ok(!r.buttons[7].pressed && !r.axes[0]);
+  say(1600); assert.ok(phone.look(1610).axes[0]);
+  hands.letGo(); say(1620);
+  assert.ok(!phone.look(1700).axes[0] && !phone.look(1700).buttons[7].pressed);
+  phone.again();
+  const page = W.makeHands(); page.press("b");
+  assert.ok(phone.take(page.pack(), 2000), "a reloaded page counts from 1 again");
+  assert.ok(phone.look(2001).buttons[1].pressed);
+});
+
+test("the D-pad and the sticks", () => {
+  assert.deepEqual(waysAt(0, .1, true), []);
+  assert.deepEqual(waysAt(.9, .1, true), ["right"]);
+  assert.deepEqual(waysAt(-.7, -.7, true), ["left", "up"]);
+  assert.deepEqual(waysAt(-.7, -.8, false), ["up"]);
+  assert.ok(Math.hypot(leanAt(3, 4).x, leanAt(3, 4).y) <= 1.0001);
+});
+
+test("a page that reads controllers itself finds phones in the free places, each keeping its own", () => {
+  const lend = makeLender(), a = W.makePhone(1).raw, b = W.makePhone(2).raw, real = i => ({ id: "real", index: i });
+  let list = lend([null, real(1), null, null], [a, b]);
+  assert.deepEqual(list.map(p => p && [p.id, p.index]), [["GameHub phone 1", 0], ["real", 1], ["GameHub phone 2", 2], null]);
+  assert.equal(list[0].buttons, a.buttons);
+  list = lend([null, real(1), null, null], [b]);
+  assert.equal(list[0], null); assert.equal(list[2].id, "GameHub phone 2");
+  list = lend([null, real(1), real(2), null], [b]);
+  assert.equal(list[0].id, "GameHub phone 2", "a real one took its place");
+  assert.equal(list[2].id, "real");
+  assert.equal(lend([], [a]).length, 1);
+});
+
+test("in the menus and in games of choosing a phone has the D-pad, press and back", () => {
+  const face = W.readFace(overLink(faceOf({ g: null, play: null, menu: false, writing: false, lent: () => false })));
+  const keys = keysOf(face);
+  for (const part of ["cross", "a", "b", "right", "start"]) assert.ok(keys[part] && keys[part].text && !keys[part].off, part);
+  assert.ok(!keys.left && !keys.x);
+  assert.ok(keysOf(faceOf({ g: null, play: null, writing: true, lent: () => false })).x, "writing has its own");
+});
+
+// Every game with controller support, whatever its kind. A new one is here by itself.
+const ALL = [...[...GAMES, ...PROTOTYPES].map(g => gameById(g.id)), ...PRIVATE].filter(g => !(g.view.pad && g.view.pad.none));
+const LENT = {};
+for (const g of ALL) test(`${g.id}: a phone can play it`, async () => {
+  const spec = g.view.pad || {}, direct = typeof spec.controls !== "function" && spec.controls;
+  const frame = {}, seen = [];
+  // The view's own table with what each control does replaced by a note of it: the phone's part ends there.
+  const controls = direct ? direct.map((c, i) => ({ ...c, name: typeof c.name === "function" ? () => null : c.name,
+    do: (...args) => { seen.push(i); return undefined; }, when: undefined })) : null;
+  const play = direct ? { g: {}, ctx: {}, spec: { ...spec, controls, own: spec.own && (() => frame) } } : null;
+  for (const lang of ["pt-PT", "en"]) {
+    await setLanguage(lang);
+    const before = new Set(missing);
+    const lent = () => g.id !== "highway";   // its page is on another site
+    const made = faceOf({ g, play, menu: false, writing: false, point: spec.point, spec, lent });
+    assert.deepEqual([...missing].filter(m => !before.has(m)), [], "translated");
+    const face = W.readFace(overLink(made));
+    assert.ok(face, "the phone takes it");
+    assert.equal(face.controls.length, made.controls.length, "with every control");
+    made.controls.forEach((c, i) => assert.equal(face.controls[i].text, c.text, "whole"));
+    const keys = keysOf(face);
+    if (g.id === "highway") { assert.deepEqual(Object.keys(keys), ["select"]); assert.ok(face.note); continue; }
+    if (!direct) { for (const part of ["cross", "a", "b"]) assert.ok(keys[part], part); continue; }
+    // Touch each part that's drawn, alone, and see which controls hear it.
+    if (spec.own) { for (const part of ["left", "a", "start"]) assert.ok(keys[part], part); continue; }
+    seen.length = 0;
+    for (const part in keys) {
+      if (part === "select" || part === "start") continue;
+      const { hands, phone, say } = pair(), pads = makePads(), step = makeDirect();
+      const run = at => step.step(pads.read([phone.look(at)], at), { ...play.spec, seats: undefined, turns: undefined }, g, {}, { mine: [0] }, .016);
+      say(0); run(0);
+      touch(hands, part); say(16); run(16); run(32);
+    }
+    // One entry can be on several buttons; each entry has to be reached by some part.
+    controls.forEach((c, i) => assert.ok(seen.includes(i), `${[].concat(c.on)} reaches the game`));
+  }
+});

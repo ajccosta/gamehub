@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A phone as a game controller for a screen with the hub (src/pad/phone.js). No game here, and no player. -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10151f">
+<link rel="icon" href="icon-tab.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Game Hub</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="src/pad/phone.css">
+<script src="vendor/peerjs.min.js"></script>
+</head>
+<body>
+<form id="enter" hidden>
+  <h1 data-t>Use this phone as a controller</h1>
+  <p id="why" role="status"></p>
+  <label for="code" data-t>The code on the screen</label>
+  <input id="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="100" placeholder="ABCDE-FGHJKM">
+  <button data-t>Connect</button>
+</form>
+<main id="pad" hidden>
+  <div id="bar"><b id="title"></b><span id="state" role="status"></span></div>
+  <p id="note"></p>
+  <div id="menu"><button type="button" id="full" hidden data-t>Full screen</button><button type="button" id="leave" data-t>Leave</button></div>
+</main>
+<script type="module" src="src/pad/phone.js"></script>
+</body>
+</html>

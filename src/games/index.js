@@ -74,8 +74,11 @@
 //       sounds: the table those are in, when the game has no `sounds` of its own here
 //       note: msg with what else there is to know, for the overview
 //       own(): the frame of a game that reads the controller itself; `controls` then only say what it does there
-//         (no `do`), and all the hub keeps for itself is the small button on the left
+//         (no `do`), and all the hub keeps for itself is the small button on the left. Phones used as controllers
+//         are lent to the frame, if its page is on this site
 //       none: msg with why it can't be played with a controller, for the overview (test/pad-games.test.mjs)
+//       A phone used as a controller shows these same controls as its buttons (src/pad/phone.js), and the plain
+//       ones for choosing when there are none: nothing to add for it.
 //     What the board says about keys or touch gets the class `pad-swap`: hidden while a controller plays.
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,

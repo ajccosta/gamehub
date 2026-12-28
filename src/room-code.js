@@ -7,7 +7,7 @@
 import { readLink } from "./app.js";
 import { unpack } from "./nearby/ticket.js";
 
-const SITE = "https://ajccosta.github.io/gamehub/";
+export const SITE = "https://ajccosta.github.io/gamehub/";
 const CODE = /^[A-Z0-9]{5}$/, WITH_TICKET = /^([^.]*)\.([\w-]+)$/, REPLY = "near:";
 
 // The link that brings a friend to room `code`, from the page at `here`. `ticket`: for a direct link, too.

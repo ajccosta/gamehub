@@ -8,8 +8,9 @@
 //   again(name)  down just now, or held long enough to repeat (names, and up/down/left/right of the left stick)
 //   stick(name)  {x, y}, -1..1, with the middle dead: see STICKS in layouts.js
 //   any          whether anything at all is being touched
-// While `awake` is false (the tab is in the background) every pad reads as untouched, and a button still held
-// when it wakes counts only once it's been let go. pads.quiet() does the same for what's held right now.
+// `awake` is true or false, or a function of the raw controller. While it's false (the tab is in the background) a pad
+// reads as untouched, and a button still held when it wakes counts only once it's been let go. pads.quiet() does the
+// same for what's held right now.
 import { BUTTONS, NAMES, STICKS, kindOf } from "./layouts.js";
 
 export const DEAD = .2, EDGE = .95;      // a stick's dead middle, and how far out counts as all the way
@@ -123,7 +124,7 @@ export function makePads(mapOf = () => null) {
         if (raw.buttons.length < 4) continue;
         seen.add(raw.index);
         if (!known.has(raw.index) || known.get(raw.index).id !== raw.id) { known.delete(raw.index); known.set(raw.index, make(raw)); }
-        known.get(raw.index).look(raw, t, awake);
+        known.get(raw.index).look(raw, t, typeof awake === "function" ? awake(raw) : awake);
       }
       for (const i of [...known.keys()]) if (!seen.has(i)) known.delete(i);
       return [...known.values()];

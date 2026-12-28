@@ -8,6 +8,7 @@
 // read it, scrambled with the password (crypt.js). All of it is public, so the texts and the repository's name
 // shouldn't say more than anyone may know. tools/private/lock.html makes the lock; a new password or token is
 // a new lock in place of the old. The texts are translated in the hub's own src/lang (`lang: ""`).
+import { msg } from "../i18n.js";
 import { inRooms } from "./room.js";
 
 const garage = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#2f4a7a"/>
@@ -42,6 +43,11 @@ export const PRIVATE = [
     tagline: "Kart races for up to four, each on their own device.",
     minPlayers: 1, maxPlayers: 5,   // four karts, and a screen for players with only a controller
     controller: new URL("./kart/controller.html", import.meta.url).href,
+    pad: [   // as in kart/pads.js
+      { on: "move", name: msg("Steer") }, { on: "a", name: msg("Go##kart") }, { on: ["b", "x"], name: msg("Brake##kart") },
+      { on: ["l1", "l2"], name: msg("Item##kart") }, { on: ["r1", "r2"], name: msg("Hop and drift##kart"), show: "r1" },
+      { on: "y", name: msg("Change view##kart"), more: true }, { on: "start", name: msg("Pause##kart") },
+    ],
     rules: [
       "This game needs a password: ask whoever told you about it. You type it once on each device.",
       "It also needs your own cartridge file, which it asks for when it opens. The file stays on your device.",

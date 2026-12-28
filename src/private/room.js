@@ -6,6 +6,7 @@ import { state } from "../state.js";
 import { lockBox } from "./box.js";
 import { asController, device } from "./device.js";
 import { PAD, ROLES } from "./roles.js";
+import { WHOLE } from "../pad/layouts.js";
 import { roomView } from "./view.js";
 
 export const inRooms = entry => {
@@ -35,6 +36,7 @@ export const inRooms = entry => {
         else if ((role === PAD) !== was) asController(game, role === PAD);
       },
     },
+    pad: WHOLE,
     roles: entry.controller ? ROLES : undefined,
     ...entry,
   };

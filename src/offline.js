@@ -15,7 +15,7 @@ import { SAME, dated, local } from "./version.js";
 import { $ } from "./utils.js";
 
 export const COPIES = "hub-copy-", NOTES = "hub-offline";   // as in sw.js
-const PAGES = ["", "replay.html"];
+const PAGES = ["", "replay.html", "controller.html"];
 
 const all = (text, re) => [...text.matchAll(re)].map(m => m[1]);
 // What a file names, by its type: text -> paths, relative to itself.
