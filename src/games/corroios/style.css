@@ -20,6 +20,9 @@
   font: 800 clamp(24px, 9cqmin, 56px) var(--display); color: #26323f;
   text-shadow: 0 0 6px #fff, 0 0 14px #fff, 0 0 14px #fff;
 }
+.cr[data-look="future"] .cr-msg { color: #fff; text-shadow: 0 0 6px #141832, 0 0 14px #141832, 0 0 14px #5fe3e6; }
+.cr-look { position: absolute; top: 6px; right: 6px; font-size: 12px; padding: 4px 9px; background: #fffc; color: #26323f; border-color: #26323f55; }
+.cr[data-look="future"] .cr-look { background: #141832cc; color: #e4eafc; border-color: #5fe3e688; }
 .cr-msg:empty { display: none; }
 .cr-keys { min-height: 24px; padding: 4px 6px; font: 500 13px/1.2 var(--display); text-align: center; }
 .cr-keys > span { display: flex; justify-content: center; align-items: center; gap: 6px 12px; flex-wrap: wrap; }

@@ -95,6 +95,8 @@
 //     says whether the change between two states makes it (helpers in changed.js), and the hub then plays
 //     it once on each device (src/hear.js), with a call for your turn and a sound for the end. What moves
 //     without new states (a puck, a ball rolling) the view plays from the same table, with noisy.js.
+//   music: the game's music, a table in its music.js: the parts of a song and which one suits the game when
+//     (src/music.js, which says what goes in it, plays them)
 //   tick(game, now) -> next state or null; the host calls it a few times a second (timeouts)
 //   shared: the table a real-time game builds with shared() (src/shared.js), whose rules keep a log of
 //     timed hits: they then count by when they were made, not when the host heard of them, so hosting is no

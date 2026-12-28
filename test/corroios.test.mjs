@@ -7,6 +7,8 @@ import { W, H, way, along, fall, inside, outside } from "../src/games/corroios/r
 import { LEVELS } from "../src/games/corroios/ai.js";
 import { SOUNDS, heard } from "../src/games/corroios/sounds.js";
 import { frames } from "../src/games/noisy.js";
+import { LOOKS, scene, icon } from "../src/games/corroios/art.js";
+import pt from "../src/games/corroios/lang/pt-PT.js";
 import { DT, LATE, EARLY, LINE, READY_MS, SETTINGS, net, seedOf, running, metres } from "../src/games/corroios/rules.js";
 
 const NOW = 1766500000000;
@@ -236,4 +238,20 @@ test("a round is heard: the count, the start, flips, boosts and landings, each r
   assert.ok(s.end);
   assert.deepEqual([n.count, n.go, n.out, n.won], [2, 1, s.p.filter(p => p.out).length, 1]);   // the first frame is silent
   for (const k of ["flip", "land", "boost"]) assert.ok(n[k] > 0, k);
+});
+
+test("every look has every picture, and only its own", () => {
+  const { classic } = LOOKS, blank = Array(ROWS).fill(0), first = Object.values(LOOKS)[0];
+  const shown = L => [L.sky, L.stars, L.far, L.near, L.streaks, L.drone, scene(L, "x"), ...["a", "b", "air", undefined].map(l => L.runner("#123456", l)),
+    ...[1, 2, 3].map(k => L.column(blank.with(5, k), 0))];
+  for (const [id, L] of Object.entries(LOOKS)) {
+    assert.deepEqual(Object.keys(L).sort(), Object.keys(classic).sort(), id);
+    assert.ok(pt[L.name.k], `${id} has no Portuguese name`);
+    for (const s of shown(L)) assert.doesNotMatch(s, /undefined|NaN/, id);
+    // The three steps differ, the player's colour shows, and so does each kind of tile.
+    assert.equal(new Set(["a", "b", "air"].map(l => L.runner("#123456", l))).size, 3);
+    for (const l of ["a", "b", "air"]) assert.ok(L.runner("#123456").includes(`class="cr-${l}"`) && L.runner("#123456", l).includes("#123456"));
+    assert.equal(new Set([0, 1, 2, 3].map(k => L.column(blank.with(5, k), 0))).size, 4);
+  }
+  assert.equal(icon, scene(first, "cr-icon"));    // the card shows what the game will
 });

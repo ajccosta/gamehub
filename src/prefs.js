@@ -13,6 +13,7 @@ import { toggleFacing } from "./ui.js";
 import { sync as syncVoice, setVolumes } from "./voice.js";
 import { RANGE as VOLUME } from "./voice-volume.js";
 import { setSoundVolume } from "./sound.js";
+import { setMusic } from "./music.js";
 import { closeSheet } from "./sheets.js";
 import { signedInWith } from "./profile.js";
 import { setRecording } from "./recording/recorder.js";
@@ -33,6 +34,8 @@ export const PREFS = [
     range: { ...VOLUME, max: 1 }, def: .7, apply: setSoundVolume },
   { key: "rumble", label: "Controller vibration", hint: "A game controller shakes on hits, where the browser can.",
     choices: [[true, "On"], [false, "Off"]], def: true },
+  { key: "music", label: "Music", hint: "Some games have music. It follows the volume of the game sounds and stays under them.",
+    choices: [[true, "On"], [false, "Off"]], def: true, apply: setMusic },
   { key: "talk", label: "Voice calls", hint: "In online rooms, the phone button starts a voice call and the others pick up or decline. Hold to talk: in a call, your mic is on only while you hold its button, or the V key.",
     choices: [["toggle", "On or off"], ["hold", "Hold to talk"]], def: "toggle", apply: () => syncVoice() },
   { key: "hear", label: "Call volume", hint: "How loud the others are in a voice call on this device. Each person can be set apart in the call.",

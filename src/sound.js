@@ -33,6 +33,9 @@ export function ready() {
   if (navigator.userActivation && navigator.userActivation.hasBeenActive) wake();
 }
 
+// Where longer sound (music.js) joins in, through the same volume; null while there can't be any.
+export const channel = () => ac && ac.state === "running" ? { ac, out } : null;
+
 const slide = (param, f, t, len) => {
   if (!Array.isArray(f)) { param.value = f; return; }
   param.setValueAtTime(f[0][1], t);
