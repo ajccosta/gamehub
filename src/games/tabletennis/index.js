@@ -26,6 +26,7 @@ export default {
     "<b>Hold the phone firmly</b>, at the bottom, with a clear space around you. Its back is the side that hits the ball.",
     "<b>On your serve</b>, hold the phone still, then lift it sharply: that throws the ball up. Swing as it comes down to the ring, about a second later. The phone has buttons that throw it, or serve, for you, and a ball you don't hit is caught, to throw again.",
     "<b>Carry the paddle to the ring</b> with your arm and swing through the ball as the ring closes: where the paddle is, how fast it goes and how you tilt it make the shot. Held still, it blocks.",
+    "A swing that brushes <b>up</b> the ball gives it topspin, which pulls it down on to the table, so you can hit harder; brushing <b>down</b> gives backspin. Too hard goes long and too softly goes in the net. On a serve, a quicker lift throws the ball higher.",
     "Whoever sends the ball into the net or off the table, or doesn't get to it, loses the point. Two points clear at the target wins.",
     "Alone, you play the <b>computer</b>; add one in the lobby to pick how well it plays.",
   ],

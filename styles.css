@@ -631,3 +631,7 @@ body.stage-only.immersive #exit-stage { display: grid; position: absolute; z-ind
   body.hand .chips { grid-area: 1 / 2; }
   body.hand #stage { grid-column: 1 / -1; align-self: stretch; }
 }
+
+/* What a game holds that is not saved yet (view.shelf). */
+.shelf { display: grid; justify-items: center; }
+.shelf:empty { display: none; }

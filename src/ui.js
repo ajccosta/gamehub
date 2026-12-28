@@ -17,6 +17,7 @@ import { canWatch, isWatched, ownComputers, fewestSeats, people, SPEEDS, speedOf
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName, sendRole } from "./client.js";
+import { fastReady } from "./fast.js";
 import { giveFile } from "./giving.js";
 import { fitHere, playersHere, seatsShown, setScreen, showHands, tellHands } from "./hands.js";
 import { canEndGame, endButton } from "./stop.js";
@@ -54,8 +55,15 @@ export function show(screen) {
     holdStage(null);
     // Take the board away, so a game stopped halfway doesn't play on (or make noise) out of sight.
     if (mounted) { mounted = null; $("turner").replaceChildren(); }
+    if (staged) { const { view } = staged; staged = null; if (view.gone) view.gone(); }
     deaf();
+    shelve(screen);
   }
+}
+// What games hold that isn't saved yet (`view.shelf`) stays in reach: on the home page, in the lobby and beside a
+// result. With null it goes back to the game's own screen.
+function shelve(where) {
+  for (const { view } of GAMES) if (view && view.shelf) view.shelf(where && $(where + "-shelf"));
 }
 // The game that may have the screen to itself now (its `stageFullscreen`), or null when there's no
 // game, or a result or review over it.
@@ -438,6 +446,7 @@ export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i
 let playing = null; // {game, g, ctx} as last drawn, for the controllers (src/pad)
 export const onStage = () => mounted && !reviewing() ? playing : null;
 let mounted = null; // {id} of the game view currently in #stage
+let staged = null; // the game whose view was last put there, until it has left the screen
 // Another copy of a view was mounted elsewhere (the home screen's preview): mount it afresh next time.
 export function forgetView() { mounted = null; }
 // The game as this device may see it: a guest is sent just that, and the host's tab, which holds all of
@@ -489,6 +498,9 @@ function renderGame() {
     role: ownRole().role,
     live: (data, seat) => { if (mine.includes(seat)) liveOut(seat, data); },
     // Sends a file to the host's device; its view.files takes it. Gives back how that is going (parcels.js).
+    // How long a message takes to the host and back, for a game that keeps count: { usual, worst } ms and whether it goes
+    // on the fast lane. Null on the host, or when not known yet.
+    link: () => { const trip = state.role === "client" && state.clock.trip; return trip ? { ...trip, fast: !!state.hostConn && fastReady(state.hostConn) } : null; },
     give: (blob, about, seat, ready) => mine.includes(seat) ? giveFile(blob, about, seat, ready) : null,
   };
   const st = $("status");
@@ -504,6 +516,7 @@ function renderGame() {
     stage.dataset.game = game.id;
     game.view.mount(stage, ctx);
     mounted = { id: game.id };
+    staged = game;
   }
   playing = { game, g, ctx, over: !!res };
   // Pass-and-play: turn the screen toward whoever's playing, and turn a still board back.
@@ -575,6 +588,7 @@ export function renderClocks() {
 
 function renderResult(game, g, res) {
   $("result").hidden = !res || state.resultDismissed;
+  shelve($("result").hidden ? null : "result");
   if (!res) return;
   const seats = state.room.seats, w = res.winners;
   $("result-swatches").replaceChildren(...(w.length ? w : [-1]).map(i => { const s = el("div", "win-blob"); s.style.setProperty("--c", seats[i] ? seats[i].color : "var(--line)"); return s; }));

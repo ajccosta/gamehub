@@ -132,9 +132,9 @@ const STAGES = {
   on: () => ({ live: true, buttons: [[t("Stop filming"), () => film.stop(), true]] }),
 };
 
-// Its part of the corner of a table's screen. now(): the host's clock. told(): `busy` may have changed.
+// Its part of the corner of a table's screen. now(): the host's clock.
 // ended(since): what it was begun for is over, so it can stop by itself.
-export function makeFilm(corner, now, told, ended = () => false) {
+export function makeFilm(corner, now, ended = () => false) {
   const root = el("div", "tt-film");
   let time = null, ticking = 0;
   clearTimeout(left);
@@ -150,10 +150,9 @@ export function makeFilm(corner, now, told, ended = () => false) {
     row.append(...buttons.map(([text, act, main]) => { const b = el("button", main ? "small" : "ghost small", text); b.addEventListener("click", act); return b; }));
     root.replaceChildren(...[sign, film.canvas, ...lines.filter(Boolean).map(x => el("p", "", x)), row].filter(Boolean));
   }
-  if (canFilm()) { changed = () => { draw(); told(); }; draw(); corner.append(root); ticking = setInterval(() => { tick(); if (film.stage === "on" && ended(film.since)) film.stop(); }, 500); }
+  if (canFilm()) { changed = draw; draw(); corner.append(root); ticking = setInterval(() => { tick(); if (film.stage === "on" && ended(film.since)) film.stop(); }, 500); }
   return {
     heard(seat, id) { ids[seat] = id; },
-    busy: () => film.stage === "on" || film.stage === "asking",
     // Another table may take over at once. If none does, nobody can see that it films.
     leave() {
       clearInterval(ticking); changed = () => {};

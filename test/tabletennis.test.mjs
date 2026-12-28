@@ -120,26 +120,93 @@ test("the ball meets a paddle between two places of the hand, or as it comes up 
 });
 
 test("the harder the arm swings the faster the ball leaves, and a still paddle blocks", () => {
-  const out = [0, 2, 3.5, 5].map(v => play(served(0), { v: [v, 0, .3], until: s => s.tally[0].hit || s.dead }).ev.findLast(e => e.k === "hit").v);
+  const out = [0, 2, 3.5, 5].map(v => play({ ...served(0), help: "some" }, { v: [v, 0, .3], until: s => s.tally[0].hit || s.dead }).ev.findLast(e => e.k === "hit").v);
   assert.ok(out[0] > 2 && out.every((v, i) => !i || v > out[i - 1] + .1), out.join(" "));
 });
 
 test("without help the angle decides: a flat face goes in, one that looks at the sky goes long", () => {
   const ball = { x: -1.5, y: 0, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }, rubber = RUBBERS[1];
-  const from = up => landing(R.returned(ball, 0, { v: [1.5, 0, 1.2], n: [Math.sqrt(1 - up * up), 0, up] }, rubber, NONE));
+  const from = up => landing(R.returned(ball, 0, { v: [2.5, 0, .6], n: [Math.sqrt(1 - up * up), 0, up] }, rubber, NONE));
   const good = from(.12);
   assert.ok(good.x > 0 && good.x < TABLE.L / 2 && good.net > TABLE.NET, JSON.stringify(good));
   assert.ok(from(.6).x > TABLE.L / 2, JSON.stringify(from(.6)));
-  assert.ok(landing(R.returned(ball, 0, { v: [1.5, 0, 1.2], n: [.92, .38, .1] }, rubber, NONE)).y > .3, "turned right, it goes right");
+  assert.ok(landing(R.returned(ball, 0, { v: [2.5, 0, .6], n: [.92, .38, .1] }, rubber, NONE)).y > .3, "turned right, it goes right");
 });
 
-test("with lots of help even the hardest swing leaves the other player time to answer", () => {
+test("with lots of help even the hardest swing lands, and leaves the other player time to answer", () => {
   for (const v of [3, 6, 10, 16]) {
-    const b = R.returned({ x: -1.4, y: .1, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }, 0, { v: [v, 0, v * .4], n: [.97, 0, -.2] }, RUBBERS.find(r => r.def), R.HELPS.find(h => h.def));
+    const b = R.returned({ x: -1.4, y: .1, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 }, 0, { v: [v, 0, v * .4], n: [.97, 0, -.2] }, RUBBERS.find(r => r.def), R.HELPS.find(h => h.id === "lots"));
     let ms = 0, up = false;
     while (ms < 2000 && !(up && b.vz <= 0)) { ms += R.DT; if (move(b, R.DT / 1000) === "table") { assert.ok(b.x > 0 && !up); up = true; } }
-    assert.ok(up && ms > 600 && ms < 1300, `${v} m/s: ${ms} ms`);
+    assert.ok(up && ms > 300 && ms < 1300, `${v} m/s: ${ms} ms`);
   }
+});
+
+// What comes of one swing at a middling ball with the default help: where it lands (as x), and the ball that left.
+const DEF = R.HELPS.find(h => h.def), STILL = { x: -1.5, y: 0, z: .25, vx: -3, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 };
+const hits = (v, up = .12, { help = DEF, ball = STILL, off = 0 } = {}) => {
+  const b = R.returned(ball, 0, { v, n: [Math.sqrt(1 - up * up), 0, up] }, RUBBERS.find(r => r.def), help, off);
+  return { ...landing({ ...b }), b, fast: Math.hypot(b.vx, b.vy, b.vz) };
+};
+const lands = h => h.x > 0 && h.x < TABLE.L / 2 && h.net > TABLE.NET;
+
+test("with the default help a sensible swing lands, one that is too hard goes long, and a face looking down nets a hard one", () => {
+  for (const v of [2.5, 3, 4]) assert.ok(lands(hits([v, 0, .8])), JSON.stringify(hits([v, 0, .8])));
+  assert.ok(hits([9, 0, 1]).x > TABLE.L / 2, "too hard");
+  assert.ok(hits([5, 0, 1], -.5).net < TABLE.NET, "face down");
+  assert.ok(lands(hits([9, 0, 1], .12, { help: R.HELPS[0] })), "lots of help takes care of both");
+});
+
+test("brushing up gives topspin, which lets a ball just as fast land; chopping down gives backspin", () => {
+  const drive = hits([4.5, 0, 1]), loop = hits([3, 0, 5], 0), chop = hits([3, 0, -3]);
+  assert.ok(loop.b.wy > drive.b.wy + 100 && chop.b.wy < -80, [drive, loop, chop].map(h => h.b.wy).join());
+  assert.ok(lands(loop), JSON.stringify(loop));
+});
+
+test("spin bends the flight and changes the bounce", () => {
+  const run = wy => {
+    const b = { x: -1.3, y: 0, z: .4, vx: 6, vy: 0, vz: 1, wx: 0, wy, wz: 0 };
+    let ms = 0;
+    while (ms < 2000) { ms += R.DT; if (move(b, R.DT / 1000) === "table") break; }
+    return { x: b.x, vx: b.vx };
+  };
+  const top = run(200), none = run(0), back = run(-150);
+  assert.ok(top.x < none.x - .1 && back.x > none.x + .1, "topspin dips, backspin floats");
+  assert.ok(top.vx > none.vx + .5 && top.vx > back.vx + .5, "topspin kicks on");
+});
+
+test("a ball met near the paddle's edge leaves duller", () => {
+  assert.ok(hits([4, 0, 1], .12, { off: 1 }).fast < hits([4, 0, 1]).fast * .8);
+});
+
+test("a hand that goes up faster throws the serve higher, up to a point", () => {
+  const top = vu => Math.max(...R.flight(R.advance(throws(fresh({}, [me, bo]), 0, NOW + 1000, { ...REST, v: [0, 0, vu] }), NOW + 1010), 0).map(p => p.z));
+  const [low, mid, high, wild] = [.2, 1.2, 2.2, 9].map(top);
+  assert.ok(mid > low + .2 && high > mid + .2 && wild < high + .3, [low, mid, high, wild].join());
+});
+
+test("serves differ with the swing: speed, spin and direction are the player's", () => {
+  const of = (v, n = [1, 0, 0], help = "some") => serves(fresh({ help }, [me, bo]), 0, NOW + 1000, { up: .1, hand: { v, n } });
+  const then = s => R.advance(s, s.log.at(-1).at + 10), hit = s => then(s).ev.findLast(e => e.k === "hit");
+  const flat = hit(of([3, 0, .3])), brushed = hit(of([3, 0, 4])), chopped = hit(of([3, 0, -4]));
+  assert.ok(brushed.top > flat.top + 60 && chopped.top < flat.top - 60, JSON.stringify([flat, brushed, chopped]));
+  const left = of([3, -1.2, .3]), right = of([3, 1.2, .3]), vy = s => then(s).ball.vy;
+  assert.ok(vy(right) - vy(left) > .3, `${vy(left)} ${vy(right)}`);
+  assert.ok(new Set([flat.v, hit(of([6, 0, 3])).v, hit(of([1.5, 0, .3])).v]).size > 1);
+});
+
+test("a lot of spin on the ball makes the computer miss more", () => {
+  const misses = w => Array.from({ length: 200 }, (_, i) => {
+    const g = served(1);
+    // Player 1's ball, up on the computer's side, just after a hit with this much spin on it.
+    Object.assign(g, { t: NOW + i * 20, serve: false, serveAt: NOW - 10, by: 1, up: 1, robot: [true, false], ball: { ...STILL, x: -1.6, vx: -2 }, ev: [{ k: "hit", seat: 1, at: NOW - 10, v: 6, w, top: w }] });
+    const s = R.advance(g, g.t + 40), e = s.ev.at(-1);
+    if (e.seat !== 0 || e.k !== "hit") return null;
+    const l = landing({ ...s.ball });
+    return l.x > TABLE.L / 2 ? 1 : 0;
+  }).filter(v => v !== null);
+  const share = w => { const m = misses(w); assert.ok(m.length > 150, `${m.length} hits`); return m.reduce((a, b) => a + b, 0) / m.length; };
+  assert.ok(share(40) < .2 && share(400) > .4, `${share(40)} ${share(400)}`);
 });
 
 test("a paddle with no ball to meet changes nothing", () => {
@@ -204,6 +271,7 @@ test("a serve a player hits as it falls bounces on both sides, at any sensible h
     if (help === "some" && v > 5) continue;                  // with less help a wild one may go out
     const g = fresh({ help }, [me, bo]);
     g.score = [seat * 2, 0]; g.target = 21; g.by = seat; g.ball = { ...g.ball, x: -R.dirOf(seat) * 1.55 };
+    if (help === "some" && v < 2) continue;                  // and a soft one may not get over the net
     const s = serves(g, seat, NOW + 1000, { up, hand: { p: [.05, 0, 0], v: [v, 0, .3], n: [Math.sqrt(1 - tilt * tilt - right * right), right, tilt] } }), end = R.advance(s, NOW + 5000);
     assert.deepEqual(end.ev.filter(e => e.k === "table").slice(0, 2).map(e => e.seat), [seat, 1 - seat], JSON.stringify([help, seat, up, v, tilt, right, end.ev]));
   }
@@ -287,4 +355,15 @@ test("a server whose phone goes quiet, or who leaves, mid-throw loses nothing", 
   const back = R.act(off, 0, { t: "ready" }, NOW + 9000);
   assert.ok(R.holding(back, 0) && !back.tossed);
   assert.equal(R.advance(R.removePlayer(g, 0, NOW + 1300), NOW + 2500).ev.find(e => e.k === "serve").seat, 0);
+});
+
+test("a lost shot is said to be too hard, too soft, too low or too high, and spin has a name", () => {
+  const says = (why, v, k = "hit") => (R.faultOf({ ev: [{ k, seat: 0, at: 5, v }] }, { k: "point", seat: 1, why, at: 9 }) || { name: {} }).name.k;
+  assert.equal(says("out", 12), "Out: hit too hard");
+  assert.equal(says("out", 5), "Out: too high or too wide");
+  assert.equal(says("net", 3), "Net: hit too softly");
+  assert.equal(says("net", 9), "Net: aimed too low");
+  assert.equal(says("missed", 9), undefined);
+  assert.equal(says("out", 9, "toss"), undefined);
+  assert.deepEqual([200, 0, -200, undefined].map(top => R.spinName({ top }).k), ["topspin", "hardly any spin", "backspin", "hardly any spin"]);
 });

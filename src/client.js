@@ -7,7 +7,7 @@
 // its own with backoff, and the join code is kept in sessionStorage so a reloaded tab rejoins.
 import { state } from "./state.js";
 import { deaf } from "./hear.js";
-import { $, TOKEN, peerId } from "./utils.js";
+import { $, TOKEN, deviceId, peerId } from "./utils.js";
 import { hostAct, hostLive, chatFrom, closeRoom, backToLobby, takeRoom, renameSeat, setRole, hostVoice } from "./host.js";
 import { dial } from "./link.js";
 import { myPid } from "./profile.js";
@@ -21,6 +21,7 @@ import { recordLive, stopRecording } from "./recording/recorder.js";
 import { t, msg as say } from "./i18n.js";
 import { gameById } from "./games/index.js";
 import { tidyMessage } from "./tidy.js";
+import { isTouch } from "./facing.js";
 import { loadGame, loaded } from "./games/load.js";
 import { needGame, dropWait } from "./loading.js";
 import { inTurn } from "./held.js";
@@ -76,6 +77,11 @@ function openPeer() {
 }
 export const rebuildClientPeer = openPeer;
 
+// On a phone, the tab behind another one: the player's seat goes to the one they're looking at (host.js reseat). On a
+// computer two tabs can be two players.
+const behind = () => !!document.hidden && isTouch();
+export function tellBehind() { if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "behind", on: behind() }); }
+
 function connectToHost() {
   clearTimeout(state.retryTimer);
   if (state.hostConn) { const old = state.hostConn; state.hostConn = null; old.close(); }
@@ -90,7 +96,7 @@ function talk(conn) {
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
     deaf(state.room && state.room.game);  // what happened while away isn't news
-    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true });
+    conn.send({ t: "hello", name: myName(), token: TOKEN, device: deviceId(), pid: myPid(), fast: true, shared: true, behind: behind() });
     state.clock.relink();
     giveAgain();
     for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);

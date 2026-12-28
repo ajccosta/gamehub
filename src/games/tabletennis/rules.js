@@ -14,7 +14,7 @@
 // player's own point of view: forward to the net, right, up.
 import { scope } from "../../i18n.js";
 import { shared } from "../../shared.js";
-import { TABLE, BALL, G, RUBBERS, fly, step as move, strike, throwTo, landing, speedOf, spinOf, size } from "./physics.js";
+import { TABLE, BALL, G, RUBBERS, fly, step as move, strike, throwTo, landing, speedOf, spinOf } from "./physics.js";
 
 const { t, msg, tr } = scope("tabletennis");
 
@@ -23,33 +23,48 @@ const EARLY = 500, LATE = 3000, FOLD_LAG = 1000, FOLD_EVERY = 3000;
 const START_MS = 2500, POINT_MS = 1800;    // before the first serve, and between points
 const TOSS_MS = 700;                       // the ball is held up this long before the computer serves
 // A player's own throw.
-//   up       m/s it leaves the hand with: it is back down in about a second, time to draw back and swing
+//   up       m/s it leaves the hand with at the least and the most: a hand going up faster throws it higher. A high
+//            throw gives longer to swing, and comes down faster, so it also takes more spin
+//   lift     m/s it leaves the hand faster than the hand went up
 //   ahead    it comes down this far (m) in front of where the paddle was
 //   behind   but always between these two distances (m) behind the table's end
 //   caught   the height (m) at which a ball nobody hit is caught again
 //   swing    m/s the hand needs, forward or across (swingOf), to serve it
-export const TOSS = { up: 5, ahead: .12, behind: [.06, .6], caught: -.25, swing: .9 };
-// The paddle in the game is where the hand was this long ago. Hearing of the hand takes about that long, so
-// the paddle can be drawn where it is in the game, and the ball leaving it on time.
-export const FOLLOW = 80;
-const HAND = 1.3;                          // the paddle goes this much further, and so faster, than the hand
+export const TOSS = { up: [4.4, 6.4], lift: 4, ahead: .12, behind: [.06, .6], caught: -.25, swing: .9 };
+// The paddle in the game is where the hand was this long ago. Hearing of the hand takes about that long over a good
+// connection, so the paddle can be drawn where it is in the game, and the ball leaving it on time. It is felt on every
+// swing, so it is kept short: over a slower connection the big screen shows the game a little later instead (table.js).
+export const FOLLOW = 40;
+const HAND = 1.3;                          // the paddle goes this much further than the hand
 export const HOME = { back: .3, up: .24 }; // the paddle with the hand in the middle: behind the table's end, above it
 const SLOWING = .8;                        // a swing this much below its fastest is past it
+const SERVE_PACE = .62;                   // a serve is swung at a ball that stands still: this much of its speed is kept
+const SERVE_SOFT = 4;                      // m/s of the softest serve, where help has a `soft` at all
 const LOW = .15;                           // m above the table from which a serve can still be made good
 const DEEP = .45;                          // a phone may be this far off (m) about how deep the ball was met
 const TOP_V = 22, TOP_W = 900;
 const CLOCK_KEEP = 8;                      // the last things that happened, for the view's sounds and numbers
 export const TARGETS = [5, 11, 21];
 
-// The game's help with a return.
-//   k       how much it steers the ball on to the table: 0 leaves it all to the physics
-//   fly     seconds a steered ball takes over the net at the very fastest, so there's time to answer it
+// How much the game helps, most first: one entry a level. How fast the ball leaves the paddle, and the spin it
+// leaves with, are always the swing's own; help turns the ball up or down, and aside, towards where a ball of
+// that speed and spin lands on the table. What no turn can land is hit too hard or too softly.
+//   slope   how much of the way it is turned up or down to that: 0 leaves it all to the physics
+//   line    how much of the way it is turned aside to that
+//   serve   the same as slope, for a serve
+//   soft    m/s a return leaves with at the very least, so that a paddle just held there gets the ball back
+//   tame    how much of the way a return too fast to land is slowed to where it does
+//   calm    the same as tame, for a serve
 //   reach   how far (m) from the paddle's middle, across and up, it still hits the ball; a real one's is .08
 //   lean    how much of the way from the hand to where the ball gets to the paddle goes there by itself
-//   serve   the same as k, for a serve
 //   high    how far (m) above the paddle a thrown ball can still be served: more is more time to hit it
 //   wide    the same as reach, for a serve: a hand that just threw is not where the phone thinks it is
-export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3, lean: .5, serve: 1, high: .45, wide: .6, def: true }, { id: "some", name: msg("Some"), k: .55, fly: .34, reach: .2, lean: .25, serve: .9, high: .42, wide: .4 }, { id: "none", name: msg("None"), k: 0, fly: 0, reach: .12, lean: 0, serve: 0, high: .3, wide: .2 }];
+export const HELPS = [
+  { id: "lots", name: msg("Lots"), slope: 1, line: 1, serve: 1, soft: 4.4, tame: 1, calm: 1, reach: .3, lean: .5, high: .45, wide: .6 },
+  { id: "some", name: msg("Some"), slope: .8, line: .85, serve: .95, soft: 4.2, tame: 0, calm: 1, reach: .25, lean: .45, high: .42, wide: .5, def: true },
+  { id: "none", name: msg("None"), slope: 0, line: 0, serve: 0, soft: 0, tame: 0, calm: 0, reach: .15, lean: 0, high: .3, wide: .25 },
+];
+const EASIEST = "lots";                    // what a serve hit for the player goes by
 
 // The computer's levels, weakest first.
 //   fly     seconds its ball takes to the other side: less is faster
@@ -57,12 +72,14 @@ export const HELPS = [{ id: "lots", name: msg("Lots"), k: 1, fly: .42, reach: .3
 //   wide    how far (m) from the middle it aims
 //   slip    how often it puts one out
 //   spin    rad/s of topspin it plays with
+//   read    rad/s of spin on the ball it plays without trouble: more makes it miss more often (MISREAD)
 export const LEVELS = [
-  { id: "gentle", name: "Gentle", fly: .78, legs: .9, wide: .2, slip: .1, spin: 20, def: true },
-  { id: "steady", name: "Steady", fly: .66, legs: 1.3, wide: .4, slip: .06, spin: 60 },
-  { id: "sharp", name: "Sharp", fly: .54, legs: 1.8, wide: .55, slip: .04, spin: 130 },
-  { id: "pro", name: "Pro", fly: .44, legs: 2.6, wide: .62, slip: .02, spin: 220 },
+  { id: "gentle", name: "Gentle", fly: .78, legs: .9, wide: .2, slip: .1, spin: 20, read: 90, def: true },
+  { id: "steady", name: "Steady", fly: .66, legs: 1.3, wide: .4, slip: .06, spin: 60, read: 140 },
+  { id: "sharp", name: "Sharp", fly: .54, legs: 1.8, wide: .55, slip: .04, spin: 130, read: 220 },
+  { id: "pro", name: "Pro", fly: .44, legs: 2.6, wide: .62, slip: .02, spin: 220, read: 340 },
 ];
+const MISREAD = 500;                       // rad/s over `read` at which it always misses
 const pickOf = list => id => list.find(l => l.id === id) || list.find(l => l.def);
 const levelOf = pickOf(LEVELS), rubberOf = pickOf(RUBBERS);
 export const helpOf = pickOf(HELPS);
@@ -70,7 +87,7 @@ export const helpOf = pickOf(HELPS);
 const choice = list => () => list.map(l => [l.id, tr(l.name)]);
 export const SETTINGS = [
   { key: "target", label: "Points to win", def: 5, options: () => TARGETS.map(v => [v, String(v)]), summary: v => t("first to {v}", { v }) },
-  { key: "help", label: "Help keeping the ball on the table", def: "lots", options: choice(HELPS), summary: v => t("help: {v}", { v: tr(helpOf(v).name).toLowerCase() }) },
+  { key: "help", label: "Help keeping the ball on the table", def: HELPS.find(h => h.def).id, options: choice(HELPS), summary: v => t("help: {v}", { v: tr(helpOf(v).name).toLowerCase() }) },
   { key: "rubber", label: "Rubber", def: "allround", options: choice(RUBBERS), summary: v => tr(rubberOf(v).name).toLowerCase() },
 ];
 
@@ -142,27 +159,122 @@ export const waiting = s => s.ready.includes(false);
 export const holding = (s, seat) => !waiting(s) && !s.done && !s.dead && !s.tossed && s.serve && s.by === seat && !s.robot[seat] && s.t <= s.serveAt;
 export const coming = (s, seat) => !s.dead && !s.tossed && s.t > s.serveAt && s.by !== seat;
 
+// What was wrong with the shot that lost the point, first that fits: one entry a fault.
+//   why     how the point ended
+//   when    whether the shot, as its "hit" says, was that
+export const FAULTS = [
+  { why: "out", name: msg("Out: hit too hard"), when: e => e.v > 7.5 },
+  { why: "out", name: msg("Out: too high or too wide"), when: () => true },
+  { why: "net", name: msg("Net: hit too softly"), when: e => e.v < 4.5 },
+  { why: "net", name: msg("Net: aimed too low"), when: () => true },
+];
+export function faultOf(s, p) {
+  const e = s.ev.findLast(e => e.k === "hit" && e.seat !== p.seat && e.at <= p.at);
+  return e && FAULTS.find(f => f.why === p.why && f.when(e)) || null;
+}
+
+// The spin of a hit in words, first that fits (`from`: rad/s of topspin at least).
+export const SPINS = [
+  { from: 60, name: msg("topspin") },
+  { from: -60, name: msg("hardly any spin") },
+  { from: -Infinity, name: msg("backspin") },
+];
+export const spinName = e => SPINS.find(o => (e.top || 0) >= o.from).name;
+
 function struck(s, seat, more) {
   const b = s.ball, cap = (keys, v, top) => { if (v > top) for (const k of keys) b[k] *= top / v; };
   cap(["vx", "vy", "vz"], speedOf(b), TOP_V); cap(["wx", "wy", "wz"], spinOf(b), TOP_W);
   s.serve = s.tossed; s.tossed = false;                      // a serve still has to bounce on this side
   s.by = seat; s.up = 0; s.rally++; s.tried = false;
-  note(s, "hit", seat, { v: Number(speedOf(b).toFixed(1)), w: Math.round(spinOf(b)), ...more });
+  // `top`: how much of its spin is topspin, less than 0 for backspin.
+  note(s, "hit", seat, { v: Number(speedOf(b).toFixed(1)), w: Math.round(spinOf(b)), top: Math.round(b.wy * dirOf(seat)), ...more });
+}
+
+// The slope (up for each along) for a ball of this speed and spin, from where it is towards `d`, to land well inside
+// the other half, or if that is under the net or out of its reach, the lowest that clears it.
+// { slope, good: it lands, at: where a ball comes down }
+const SLOPES = [-1.2, .8], SAFE = HALF * .68, CLEAR = TABLE.NET + BALL.R + .06;
+function returnSlope(b, d) {
+  const at = m => { const q = { ...b }; turn(q, m); return landing(q); };
+  const over = to => to.net !== null && to.net >= CLEAR, lowest = ok => {
+    let [lo, hi] = SLOPES;
+    if (!ok(at(hi))) return null;
+    for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (ok(at(m))) hi = m; else lo = m; }
+    return hi;
+  };
+  const slope = lowest(to => over(to) && to.x * d >= SAFE) ?? lowest(over) ?? SLOPES[1], to = at(slope);
+  return { slope, good: over(to) && to.x * d < HALF - .1, at: landing };
+}
+// Turns the ball to go at slope m, keeping its speed.
+function turn(b, m) {
+  const v = speedOf(b), h = Math.hypot(b.vx, b.vy) || 1, k = v / Math.sqrt(1 + m * m) / h;
+  b.vx *= k; b.vy *= k; b.vz = m * v / Math.sqrt(1 + m * m);
+}
+const faster = (b, k) => { b.vx *= k; b.vy *= k; b.vz *= k; };
+const slopeOf = b => clamp(b.vz / (Math.hypot(b.vx, b.vy) || 1), -2, 2);
+// Turns the ball aside to go along (x, y), a share of the way, keeping its speed.
+function aside(b, x, y, share) {
+  const h = Math.hypot(b.vx, b.vy) || 1, far = Math.hypot(x, y) || 1, f = b.vx / h * (1 - share) + x / far * share, r = b.vy / h * (1 - share) + y / far * share, k = h / (Math.hypot(f, r) || 1);
+  b.vx = f * k; b.vy = r * k;
+}
+// The game's help with a ball that just left the paddle: `find` is what gives the slope that lands it (returnSlope or
+// serveSlope), `share` how much of the way it is turned to that.
+const INSIDE = TABLE.W / 2 - .15, SLOWER = Array.from({ length: 20 }, (_, i) => .97 - i * .03), FASTER = [1.05, 1.1, 1.15, 1.2, 1.3, 1.4, 1.6];
+// The same hit is worked out again each time the game is run on from before it, so the last few answers are kept: they
+// only depend on what is asked.
+const KNOWN = 8, known = new Map();
+function helped(b, d, find, share, how) {
+  if (!share) return;
+  const key = JSON.stringify([b, d, find.name, share, how.line, how.tame]);
+  if (!known.has(key)) {
+    const to = { ...b };
+    aimed(to, d, find, share, how);
+    known.set(key, to);
+    if (known.size > KNOWN) known.delete(known.keys().next().value);
+  }
+  Object.assign(b, known.get(key));
+}
+function aimed(b, d, find, share, { line, tame }) {
+  const aim = pace => {
+    const q = { ...b };
+    let to;
+    faster(q, pace);
+    // Leaving at more than 45 degrees to the table's length, or backwards, is turned towards that first.
+    if (q.vx * d < Math.abs(q.vy)) aside(q, d, q.vy > 0 ? 1 : -1, 1);
+    for (let i = 0; i < 3; i++) {
+      to = find(q, d); turn(q, to.slope);
+      // Then towards the table's edge, if it comes down beside it: sidespin takes it there too.
+      const end = to.at(q), y = clamp(end.y, -INSIDE, INSIDE);
+      if (y === end.y) break;
+      aside(q, q.vx, q.vy + (y - end.y) / Math.max(.5, (end.x - q.x) * d) * Math.abs(q.vx), 1);
+    }
+    return { q, to };
+  };
+  let best = aim(1);
+  if (tame && !best.to.good) {
+    let pace = 1, spare = best.to.spare;
+    for (const p of [...SLOWER, ...FASTER]) {
+      const { to } = aim(p);
+      if (to.good) { pace = p; break; }
+      if (to.spare > spare) { pace = p; spare = to.spare; }
+    }
+    best = aim(1 + (pace - 1) * tame);
+  }
+  const { q } = best, raw = slopeOf(b);
+  faster(b, speedOf(q) / (speedOf(b) || 1));
+  aside(b, q.vx, q.vy, line);
+  turn(b, raw + (slopeOf(q) - raw) * share);
 }
 
 // What comes of a swing with the ball where it is now: the physics of the paddle, then the game's help.
-export function returned(ball, seat, { v, n }, rubber, { k: help, fly: least }) {
+// `off`: how far from the paddle's middle it was hit, 0 to 1 at the edge, which gives a duller ball.
+const DULL = .3;
+export function returned(ball, seat, { v, n }, rubber, help, off = 0) {
   const b = { ...ball }, d = dirOf(seat);
-  strike(b, toTable(seat, n), toTable(seat, v).map(c => c * HAND), rubber);
-  if (help) {
-    // Where it would come down, brought on to the other half, with the ball's own speed as far as it can.
-    // It keeps the line it left the paddle on.
-    const to = landing(b), x = clamp(to.x * d, .45, HALF - .2) * d, line = b.vx * d > .5 ? b.vy / b.vx * (x - b.x) : to.y - b.y;
-    const y = clamp(b.y + line, -TABLE.W / 2 + .12, TABLE.W / 2 - .12);
-    // Nearing the fastest little by little: a harder swing is always a faster ball.
-    const T = clamp(Math.cbrt((Math.abs(x - b.x) / Math.max(1, size([b.vx, b.vy, 0]))) ** 3 + least ** 3), least, .85), aim = throwTo(b, [b.wx, b.wy, b.wz], { x, y }, T);
-    b.vx += (aim[0] - b.vx) * help; b.vy += (aim[1] - b.vy) * help; b.vz += (aim[2] - b.vz) * help;
-  }
+  strike(b, toTable(seat, n), toTable(seat, v), rubber);
+  faster(b, Math.max(1 - DULL * off * off, Math.min(1, help.soft / Math.max(.1, speedOf(b)))));
+  if (speedOf(b) < help.soft) faster(b, help.soft / Math.max(.1, speedOf(b)));
+  helped(b, d, returnSlope, help.slope, help);
   return b;
 }
 
@@ -243,54 +355,54 @@ export class ServeSwing {
 // The server throws the ball up, to come down in front of their paddle.
 function toss(s, h) {
   if (!holding(s, h.seat)) return;
-  const b = s.ball, d = dirOf(h.seat), [x, y] = place(h.seat, [h.pf, h.pr, h.pu]), T = 2 * TOSS.up / G;
+  const b = s.ball, d = dirOf(h.seat), [x, y] = place(h.seat, [h.pf, h.pr, h.pu]), up = clamp(TOSS.lift + h.vu, ...TOSS.up), T = 2 * up / G;
   b.vx = (-d * (HALF + clamp(-x * d - TOSS.ahead - HALF, ...TOSS.behind)) - b.x) / T;
   b.vy = (clamp(y, -TABLE.W / 2, TABLE.W / 2) - b.y) / T;
-  b.vz = TOSS.up;
+  b.vz = up;
   s.tossed = true; s.serveAt = s.t;
   note(s, "toss", h.seat);
 }
 
-// The way to hit a ball at b towards d so that it bounces on this side, clears the net and bounces on the other:
-// of the speeds down, the one with most to spare. `fast`: m/s along the table; `line`: m across for each along.
-const DOWN = Array.from({ length: 31 }, (_, i) => 3 - i * .25);
-export function serveAim(b, d, fast, line) {
+// The slope a serve hit from b towards d with b's speed and spin has most to spare at: it has to bounce on this side,
+// clear the net and bounce on the other. { slope, good: one does,
+// spare: by how much, at: where a ball ends }
+const DOWN = Array.from({ length: 33 }, (_, i) => .6 - i * .05);
+function serveSlope(b, d) {
+  // Looked at along the way it goes, down the middle of the table, with its spin turned the same: a
+  // slanting way to the net is longer.
+  const v = speedOf(b), flat = Math.hypot(b.vx, b.vy) || 1, c = Math.max(.5, b.vx / flat * d), k = b.vy / flat * d;
   let best = null;
-  for (const f of [0, -1, 1, -2, 2, -3, 3, -4, 4].map(o => fast + o)) {
-    for (const vz of DOWN) {
-      const a = { ...b, y: 0, vx: d * f, vy: 0, vz };
-      let spare = Infinity, own = false, t = 0;
-      for (; t < 1.5; t += DT / 1000) {
-        const { x } = a, met = move(a, DT / 1000);
-        if (x * d < -HALF && a.x * d >= -HALF) spare = Math.min(spare, a.z - BALL.R);   // over the table's end, not under it
-        if (x * d < 0 && a.x * d >= 0) spare = Math.min(spare, own ? a.z - TABLE.NET - BALL.R : -1);
-        if (met === "table" && !own && a.x * d < 0) { own = true; spare = Math.min(spare, HALF + a.x * d, -a.x * d); }
-        else if (met === "table") { spare = Math.min(spare, a.x * d < 0 ? -1 : (HALF - a.x * d) / 2, a.x * d); break; }
-        else if (met || a.z < -.1) { spare = -1; break; }
-      }
-      if (t < 1.5 && (!best || spare > best.spare)) best = { spare, vx: d * f, vz, t, off: a.y };
+  for (const m of DOWN) {
+    const h = v / Math.sqrt(1 + m * m), a = { ...b, x: b.x / c, y: 0, wx: c * b.wx + k * b.wy, wy: c * b.wy - k * b.wx, vx: d * h, vy: 0, vz: m * h };
+    let spare = Infinity, own = false;
+    for (let t = 0; t < 1.5; t += DT / 1000) {
+      const { x } = a, met = move(a, DT / 1000);
+      if (x * d < -HALF && a.x * d >= -HALF) spare = Math.min(spare, a.z - BALL.R);   // over the table's end, not under it
+      if (x * d < 0 && a.x * d >= 0) spare = Math.min(spare, own ? a.z - TABLE.NET - BALL.R : -1);
+      if (met === "table" && !own && a.x * d < 0) { own = true; spare = Math.min(spare, HALF + a.x * d, -a.x * d); }
+      else if (met === "table") { spare = Math.min(spare, a.x * d < 0 ? -1 : (HALF - a.x * d) / 2, a.x * d); break; }
+      else if (met || a.z < -.1) { spare = own && !met ? Math.min(spare, HALF - a.x * d) : -1; break; }
     }
-    if (best && best.spare > .04) break;
+    if (!best || spare > best.spare) best = { spare, slope: m, x: a.x, off: a.y };
   }
-  const side = TABLE.W / 2 - .15, y = clamp(b.y + line * best.vx * best.t, -side, side);
-  return [best.vx, (y - b.y - best.off) / best.t, best.vz];   // `off`: how far its spin takes it aside
+  // Where it ends, going the way it does: `off` is what its spin takes it aside.
+  return { slope: best.slope, good: best.spare > .05, spare: best.spare, at: q => ({ x: best.x * c, y: q.y + q.vy / q.vx * (best.x * c - q.x) + best.off * c }) };
 }
 
 // The server's paddle goes through the ball they threw.
 function serve(s, h) {
-  const { seat } = h, b = s.ball, help = h.toss ? HELPS[0] : helpOf(s.help), at = place(seat, [h.pf, h.pr, h.pu]), d = dirOf(seat), sw = h.at - FOLLOW;
+  const { seat } = h, b = s.ball, help = helpOf(h.toss ? EASIEST : s.help), at = place(seat, [h.pf, h.pr, h.pu]), d = dirOf(seat), sw = h.at - FOLLOW;
   const fast = swingOf([h.vf, h.vr]);
   if (b.vz > 0 || fast < TOSS.swing) return;                 // still going up, or not a swing
   const right = (b.y - at[1]) * d, up = b.z - at[2];
   if (Math.abs(right) > help.wide || up > help.high || up < -help.wide || Math.abs(b.x - at[0]) > Math.max(DEEP, help.wide)) { note(s, "air", seat, { right: Number(right.toFixed(2)), up: Number(up.toFixed(2)) }); return; }
   const v = [h.vf, h.vr, h.vu], n = [h.nf, h.nr, h.nu], next = { ...b };
-  strike(next, toTable(seat, n), toTable(seat, v).map(c => c * HAND), rubberOf(s.rubber));
+  strike(next, toTable(seat, n), toTable(seat, v), rubberOf(s.rubber));
+  faster(next, SERVE_PACE);
+  if (speedOf(next) < Math.min(SERVE_SOFT, help.soft)) faster(next, SERVE_SOFT / Math.max(.1, speedOf(next)));
   if (help.serve) {
     next.z = Math.max(next.z, LOW);                          // dug out from below the table's edge
-    const spin = spinOf(next), most = Math.min(1, 120 / Math.max(1, spin));
-    for (const k of ["wx", "wy", "wz"]) next[k] *= 1 - (1 - most) * help.serve;
-    const aim = serveAim(next, d, clamp(4.5 + .45 * HAND * fast, 5, 7.5), next.vx * d > .5 ? clamp(next.vy / next.vx, -.4, .4) : 0);
-    ["vx", "vy", "vz"].forEach((k, i) => { next[k] += (aim[i] - next[k]) * help.serve; });
+    helped(next, d, serveSlope, help.serve, { line: help.line, tame: help.calm });
   }
   s.ball = next;
   struck(s, seat, { off: Math.round(Math.sqrt(right * right + up * up) * 100), sw });
@@ -304,7 +416,7 @@ function meet(s, h) {
   const d = dirOf(seat), right = (b.y - at[1]) * d, up = b.z - at[2], off = Math.sqrt(right * right + up * up);
   s.tried = true;
   if (off > help.reach || Math.abs(b.x - at[0]) > DEEP) { s.tally[seat].whiff++; note(s, "whiff", seat, { sw, right: Number(right.toFixed(2)), up: Number(up.toFixed(2)) }); return; }
-  s.ball = returned(b, seat, { v: [h.vf, h.vr, h.vu], n: [h.nf, h.nr, h.nu] }, rubberOf(s.rubber), help);
+  s.ball = returned(b, seat, { v: [h.vf, h.vr, h.vu], n: [h.nf, h.nr, h.nu] }, rubberOf(s.rubber), help, off / help.reach);
   s.tally[seat].hit++;
   struck(s, seat, { off: Math.round(off * 100), sw });
 }
@@ -315,7 +427,9 @@ function robot(s, seat) {
   const want = clamp(mine ? b.y + b.vy * .2 : 0, -1.1, 1.1), max = lv.legs * DT / 1000;
   s.bot[seat] += clamp(want - s.bot[seat], -max, max);
   if (!reachable(s, seat) || b.vz > 0 && b.x * -d < HALF + .5 || Math.abs(b.y - s.bot[seat]) > .4) return;
-  const out = draw(s.t, seat) < lv.slip, y = (draw(s.t, seat + 2) * 2 - 1) * lv.wide, x = out ? HALF + .35 : .75 + draw(s.t, seat + 4) * .35;
+  // Too much spin on the ball: topspin sends its shot long, backspin into the net, as they do anyone's.
+  const { w: much = 0, top = 0 } = s.ev.findLast(e => e.k === "hit" && e.seat !== seat) || {}, odd = Math.max(0, much - lv.read) / MISREAD;
+  const out = draw(s.t, seat) < lv.slip + odd, low = out && odd > 0 && top < 0, y = (draw(s.t, seat + 2) * 2 - 1) * lv.wide, x = low ? -.35 : out ? HALF + .35 : .75 + draw(s.t, seat + 4) * .35;
   const w = [0, d * lv.spin, 0], v = throwTo(b, w, { x: x * d, y }, lv.fly);
   [b.vx, b.vy, b.vz] = v; [b.wx, b.wy, b.wz] = w;
   struck(s, seat);

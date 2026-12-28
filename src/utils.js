@@ -16,6 +16,11 @@ export const TOKEN = (() => {
   try { return sessionStorage.getItem("gh-token") || (sessionStorage.setItem("gh-token", rand(8)), sessionStorage.getItem("gh-token")); }
   catch { return rand(8); }
 })() || rand(8);
+// The same in every tab: a code scanned again opens a new tab, and its player gets their seat back (host.js reseat).
+export function deviceId() {
+  try { return localStorage.getItem("gh-device") || (localStorage.setItem("gh-device", rand(8)), localStorage.getItem("gh-device")) || ""; }
+  catch { return ""; }
+}
 export const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const newCode = (length = 5) => Array.from(crypto.getRandomValues(new Uint8Array(length)), b => CODE_CHARS[b % CODE_CHARS.length]).join("");
 export const peerId = code => "gamehub-v1-" + code.toLowerCase();

@@ -33,7 +33,7 @@
 //   needsAll: true when the game can't go on without everybody, though it's nobody's turn: the host can
 //     then take out any player who is offline (otherwise only the one whose turn it is)
 //   view: {mount(el, ctx), render(game, ctx), busy?()}
-//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw(), quiet?, give?()}
+//     ctx = {mine: [seat], seats, you(i), act(action, seat?), live(data, seat), viewing, now(), redraw(), quiet?, give?(), link?()}
 //     act sends as `seat` (default: turnOf), if it's one of this device's seats (`mine`): games where
 //     players act off-turn (discarding, answering a trade) pass the seat.
 //     live(data, seat) hands view.live?(seat, data) on every other device the data, small and plain
@@ -42,6 +42,9 @@
 //     live(seat, data, when), `when` being ctx.now() when it was sent (undefined from old versions).
 //     latest: true for a view that only needs the newest of each seat's live data: it then travels
 //     faster, but some may never arrive (src/live.js). src/smooth.js draws such pieces smoothly.
+//     gone() its game has left the screen (back to the lobby, out of the room): stop what still runs.
+//     shelf(box) shows what it holds that isn't saved yet in `box`, a part of the home page, the lobby or the result
+//         panel; null: on its own screen again. Don't use busy() for that: it would hold the result back.
 //     busy() true while the view is still animating a move: the result waits for it, and the view
 //     calls ctx.redraw() when it's done.
 //     quiet: true in ctx where the view must make no sound (the hover preview, a review, a recording).

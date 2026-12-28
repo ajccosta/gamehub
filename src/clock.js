@@ -41,6 +41,12 @@ export class HostClock {
     this.sure ||= !!quickest;
   }
 
+  // How long a message takes there and back, in ms: usually, and at worst of late. Null before the first answer.
+  get trip() {
+    const all = this.samples.map(o => o.high - o.low).filter(Number.isFinite).sort((a, b) => a - b);
+    return all.length ? { usual: all[all.length >> 1], worst: all[all.length - 1] } : null;
+  }
+
   glide(local) {
     const most = this.last === null ? 0 : Math.max(0, local - this.last) * RATE;
     this.last = local;

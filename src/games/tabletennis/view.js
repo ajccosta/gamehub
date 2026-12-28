@@ -3,15 +3,21 @@
 import { net } from "./rules.js";
 import { makeTable } from "./table.js";
 import { makePaddle } from "./paddle.js";
-import { files } from "./files.js";
+import { files, makeFiles } from "./files.js";
 import { scope } from "../../i18n.js";
 
-let stage, shown = null, kind = "";
+let stage, shown = null, kind = "", kept = null;   // kept: {box, close}, the files where there is no table to show them
 const { msg } = scope("tabletennis");
 
 export const view = {
   latest: true, files,
-  mount(s) { if (shown) shown.close(); stage = s; shown = null; kind = ""; },
+  mount(s) { view.gone(); stage = s; },
+  gone() { if (shown) shown.close(); shown = null; kind = ""; },
+  shelf(box) {
+    if (kept && kept.box !== box) { kept.close(); kept = null; }
+    if (shown && shown.shelf) shown.shelf(box);
+    else if (box && !kept) kept = { box, ...makeFiles(box) };
+  },
   render(g, ctx) {
     const seat = ctx.mine.find(i => i < 2 && !g.robot[i]), want = seat === undefined ? "table" : "paddle" + seat;
     if (kind !== want) {

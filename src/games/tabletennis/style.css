@@ -42,11 +42,15 @@
 .tt-corner { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: min(340px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow-y: auto; }
 .tt-film, .tt-files { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .tt-film:not([data-stage="off"]), .tt-files { padding: 12px; border-radius: 14px; background: var(--panel); color: var(--ink); }
-.tt-files[hidden] { display: none; }
-.tt-corner p { margin: 0; font-size: 14px; text-align: center; }
+.tt-files[hidden], .shelf .tt-fold, .tt-fold[hidden] { display: none; }
+.tt-table .tt-files.folded { padding: 6px; }
+.tt-table .tt-files.folded > :not(.tt-fold) { display: none; }
+.shelf .tt-corner { position: static; align-items: stretch; max-width: none; max-height: none; }
+.shelf .tt-film[data-stage="off"] { display: none; }
+.tt-corner p, .shelf .tt-files p { margin: 0; font-size: 14px; text-align: center; }
 .tt-film canvas { width: 180px; max-width: 100%; border-radius: 8px; }
-.tt-corner .tt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.tt-corner .tt-row:empty { display: none; }
+.tt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tt-row:empty { display: none; }
 .tt-film .tt-live { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tt-film .tt-live i, .tt-rec[data-stage="game"] .tt-count::before { width: 14px; height: 14px; border-radius: 50%; background: #e5322d; animation: tt-blink 1.2s infinite; }
 @keyframes tt-blink { 50% { opacity: .25; } }

@@ -1,7 +1,7 @@
 // The phone in a player's hand. It reads its sensors, follows the hand with them (hand.js) and runs the
 // game along (shared.js), so it sees for itself when the ball gets to the paddle and sends that at once. Some
 // thirty times a second it also sends where the paddle is, for the table to draw.
-import { net, swung, tossing, served, swingOf, stepTo, flight, flightKey, meets, lean, place, reach, helpOf, FOLLOW, ServeSwing, dirOf, holding, thrown, waiting as unready } from "./rules.js";
+import { net, faultOf, spinName, swung, tossing, served, swingOf, stepTo, flight, flightKey, meets, lean, place, reach, helpOf, FOLLOW, ServeSwing, dirOf, holding, thrown, waiting as unready } from "./rules.js";
 import { Clock, rounded } from "./sensors.js";
 import { Follow } from "./hand.js";
 import { pickSource } from "./source.js";
@@ -17,11 +17,12 @@ import { scope } from "../../i18n.js";
 import * as sound from "../../sound.js";
 
 const { t, tr } = scope("tabletennis");
-const SEND_MS = 33, KEEP_MS = 60000, HOLD_MS = 600, OLD_MS = 100, MAX_FRAME = 50;
+const LINK_MS = 2000;       // the connection is noted this often, for the recordings
+const SEND_MS = 15, KEEP_MS = 60000, HOLD_MS = 600, OLD_MS = 100, MAX_FRAME = 50;
 const STATE_MS = 10000;   // how often the state of the following goes into the readings
 const LOOK_MS = 900;       // a made-up player holds the ball this long before serving
 const EARLY_V = 1.5, THROWN = 250;       // a swing this fast (m/s) with the ball still going up is too early, once the throw itself is over (ms)
-const LEAVE_MS = 10000;   // the camera stays on this long after a match, in case another follows
+const LEAVE_MS = 60000;   // the camera stays on this long after a match, in case another follows
 const GONE_MS = 60000;    // a whole game is recorded on for this long without the match on the screen
 const BACK_MS = 120000;   // a page loaded again this soon goes on recording the match it was recording
 const SAY_MS = 1000;      // how often the big screen hears of a phone that isn't a paddle yet and has something for it
@@ -87,7 +88,7 @@ export function makePaddle(stage, seat) {
   const name = new URLSearchParams(location.search).get("sensors");
   hand.source ||= pickSource(name);
   const source = hand.source, camera = hand.camera, line = new Timeline(net);
-  let G, ctx, raf = 0, last = 0, sent = 0, found = 0, asked = 0, told = "", heardAt = 0, drawn = 0, felt = 0;
+  let G, ctx, raf = 0, last = 0, sent = 0, linked = 0, found = 0, asked = 0, told = "", heardAt = 0, drawn = 0, felt = 0;
   let path = [], key = "", met = "", planned = "", places = [], serving = new ServeSwing(), since = 0, early = 0, forThem = 0, leant = [0, 0];      // the ball now coming, and where the paddle was of late
 
   const root = el("div", "tt tt-paddle"), top = el("div", "tt-top"), again = el("button", "ghost small"), eye = el("button", "ghost small");
@@ -194,7 +195,8 @@ export function makePaddle(stage, seat) {
   // The sure ways, for whom that doesn't work out either: throw it from a button, or have it served.
   up.addEventListener("click", () => press("button"));
   easy.addEventListener("click", () => press("easy", () => { forThem = ctx.now(); }));
-  const about = () => ({ id: hand.id, clock: { page: performance.now(), host: ctx.now() }, camera: { state: camera.state, why: camera.why, places: camera.rate, changes: camera.changes }, seat, settings: { target: G.target, help: G.help, rubber: G.rubber, level: G.robot[1 - seat] ? G.level[1 - seat] : null } });
+  const link = () => ctx.link ? ctx.link() : null;
+  const about = () => ({ id: hand.id, link: link(), clock: { page: performance.now(), host: ctx.now() }, camera: { state: camera.state, why: camera.why, places: camera.rate, changes: camera.changes }, seat, settings: { target: G.target, help: G.help, rubber: G.rubber, level: G.robot[1 - seat] ? G.level[1 - seat] : null } });
   const story = () => ({
     made: new Date().toISOString(), phone: navigator.userAgent, ...about(),
     now: { t: performance.now(), step, holding: !!line.present && holding(line.present, seat), thrown: !!line.present && thrown(line.present, seat), score: G.score },
@@ -303,7 +305,7 @@ export function makePaddle(stage, seat) {
 
   const SAID = {
     toss: () => "",
-    hit: e => t("{cm} cm off centre · {v} m/s", { cm: e.off, v: e.v }),
+    hit: e => t("{cm} cm off centre · {v} m/s, {spin}", { cm: e.off, v: e.v, spin: spinName(e) }),
     whiff: e => Math.abs(e.right) > Math.abs(e.up) ? (e.right > 0 ? t("Missed: reach further right") : t("Missed: reach further left")) : e.up > 0 ? t("Missed: reach higher") : t("Missed: reach lower"),
     air: e => e.up > helpOf(G.help).high ? t("Too early: let the ball come down")
       : e.up < -helpOf(G.help).wide ? t("Too late: hit it before it drops")
@@ -317,7 +319,7 @@ export function makePaddle(stage, seat) {
       const at = performance.now() - (ctx.now() - e.at);
       jot(e.k, e, at);
       if (e.seat === seat && SAID[e.k]) { told = SAID[e.k](e, s); if (e.k === "hit") { if (e.at > felt + net.dt) buzz("hit", e.v); sound.play(SOUNDS.hit, Math.min(1, e.v / 12)); } }
-      if (e.k === "point") { told = e.seat === seat ? t("Your point") : t("Their point"); if (e.seat === seat) sound.play(SOUNDS.point); }
+      if (e.k === "point") { const f = e.seat !== seat && faultOf(s, e); told = e.seat === seat ? t("Your point") : f ? tr(f.name) : t("Their point"); if (e.seat === seat) sound.play(SOUNDS.point); }
     }
   }
   // The match waits until this phone is a paddle, also for one whose page was loaded anew, and while the
@@ -340,6 +342,7 @@ export function makePaddle(stage, seat) {
       const say = TELL[holding(s, seat) || thrown(s, seat) ? "serve" : "play"]();
       if (help.textContent !== say) help.textContent = say;
       look(line.present); if (source.auto) plan(); serveFor(now); if (now - sent >= SEND_MS) send(now);
+      if (now - linked >= LINK_MS) { linked = now; const l = link(); if (l) jot("link", l); }
     }
     else if (owing() && now - sent >= SAY_MS) send(now);
     if (hand.left && !hand.kept && !hand.rec) { const was = hand.left; hand.left = null; leftBehind(was); }

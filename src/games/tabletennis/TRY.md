@@ -21,7 +21,7 @@ under Action, 3D; `…/?try=tabletennis` opens the hub with it picked.
    there** (it fills when you can reach the ball) and swing through as the outer ring closes. A still paddle
    blocks; turning the wrist alone does little. **Hold the phone firmly**, with a strap or a case if there is
    one, and keep clear of people and the tablet.
-6. **Your serve**: hold the hand still for a moment, then **lift the phone sharply** and the ball goes up. Let it come
+6. **Your serve**: hold the hand still for a moment, then **lift the phone sharply** and the ball goes up, higher the quicker you lift. Let it come
    down and swing, about a second later, as it reaches the ring; forward or across, both count. An arrow at the top of the
    picture shows where the ball is while it is above it. If the lift isn't felt, **Throw the ball up** on the phone throws
    it, and **Serve for me** makes the whole serve. Nothing is lost
@@ -44,7 +44,18 @@ iPhones can't vibrate for a web page.
 
 A phone that reloads its page, or loses it, makes the match wait until **Use this phone as the paddle** is tapped again.
 
-Start with help "Lots". Play a game to 5, then one with "Some".
+Start with help "Some", which is what a new room has. Play a game to 5, then one with "Lots" if too few balls land, or
+with "None" to have it all left to your swing.
+
+| Help | What it does | What still loses the point |
+| --- | --- | --- |
+| Lots | turns every shot to where it lands and slows one that is too fast | not getting to the ball |
+| Some | turns a shot most of the way, and slows a serve that is too fast | too hard, too softly, a paddle tilted too far, not getting there |
+| None | nothing | all of that, and a paddle a hand's width from the ball |
+
+Things to try: brush up the ball (topspin: it dips, and jumps forward off the table), brush down (backspin: it floats and
+stays low), hit as hard as you can, and serve with a slow and a quick lift, straight, across and brushed. The phone says
+after each hit how fast it was and which spin it had, and both screens say why a ball went out or in the net.
 
 ## What to look at
 
@@ -53,7 +64,7 @@ The box on the table shows, for each player:
 | Line | What it says | Hoped for |
 | --- | --- | --- |
 | readings a second | how often the phone's sensors speak | about 60 |
-| Hand to screen | from the hand being at the ball to the frame that shows the hit | about 80 to 100 ms; the game counts on 80 |
+| Hand to screen | from the hand being at the ball to the frame that shows the hit | about 40 to 60 ms; the game counts on 40 |
 | finding + sending + showing | where that time goes: the phone, the network, the table's screen | |
 | Off centre | how far from the paddle's middle the ball is hit, usually | getting smaller as you play |
 | hit, out of reach, never met | "never met": the ball never got as deep as the paddle | few of the last |
@@ -104,7 +115,7 @@ nothing speaks against the camera, and firm (`unsure`) after each jump, until as
 the phone noticed is gone in about a second of waiting, one it didn't in about three. All of it is in `hand.js`. While the camera sees nothing the paddle still goes by motion alone.
 
 What is left the help makes up for: in the last 0.4 s before the ball is there, the paddle leans towards it, half of the way with "Lots",
-a quarter with "Some", not at all with "None" (`lean` in `rules.js`). When you swing, which way and with what face stays yours.
+a little less with "Some", not at all with "None" (`lean` in `rules.js`). When you swing, which way and with what face stays yours.
 
 ## Why a lift throws the ball
 
@@ -138,7 +149,7 @@ This is what the tracking is worked out from: moves whose meaning is known. It t
    paddle on the screen when it wanders. **Finish playing** ends it sooner, and so does the end of the match.
 8. Three taps again. The recording goes to the big screen by itself; wait until the phone says **The big screen has
    it**. If it can't, **Share** and **Save** on the phone still work.
-9. On the big screen, **Stop filming**, then **Download everything (.zip)**: every phone's recordings, saved last
+9. On the big screen, **Stop filming**, then **Download everything (.zip)**, on the table, beside the result, in the lobby or at home: every phone's recordings, saved last
    minutes too, and the films. They are only in that page until then, so don't close it first. **Share** is there for
    browsers that share zip files; Chrome doesn't, and downloads it instead.
 

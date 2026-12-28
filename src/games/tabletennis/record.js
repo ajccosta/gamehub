@@ -13,7 +13,7 @@
 //     faced: [[t, x, y, z]]     the hand was put in the middle at a move that starts there, with the big screen that way
 //     readings        as sensors.js lists them (KINDS), all along; the camera's only from phones that have it. They hold all that
 //                     the hand was followed with, so `replay` (hand.js) gives the paths the phone had
-//     id, clock, camera     as in version 1, below
+//     id, clock, link, camera     as in version 1, below
 //     marks: [{ id, from, to, redone, by, taps }]   each move of MOVES; `redone`: they did it again, use the later one.
 //                     by: what ended it, "time", "button", "taps" (three quick ones, listed in `taps` here; the move
 //                     is taken to end before the first), "match" (it was over) or "stop". Files from before 27 December 2026 have neither
@@ -225,10 +225,12 @@ export const stretches = data => (data.marks || []).filter(m => !m.redone);
 //   made, phone, seat, settings    as in version 2
 //   id: four letters and digits for this phone's page, also in its files' names and on a film of it (film.js)
 //   clock: { page, host }          one moment on the readings' clock and on the big screen's, which is the one a film shows
+//   link: { usual, worst, fast }   ms a message takes to the big screen and back, and whether on the fast lane; files from before 29 December 2026 have none
 //   camera: { state, why, places, changes: [{ t, state, why }] }   see camera.js; `places`: how many a second
 //   now: { t, step, holding, thrown, score }      how things stood as it was saved
 //   events: [{ t, k, … }]          the game's, as in version 2, and the phone's own: "lift" (felt as a throw), "asked" (a
-//                                  throw, with what asked for it), "swing" (sent for a serve), "early", "unthrown", "centre", "step"
+//                                  throw, with what asked for it), "swing" (sent for a serve), "early", "unthrown", "centre", "step",
+//                                  "link" (as `link` above, every other second)
 export const minute = (readings, facing, tally, more = {}) => ({
   v: 1, ...more, facing, tally,
   ...(more.events && { events: more.events.map(e => ({ ...e, t: short(e.t) })) }),

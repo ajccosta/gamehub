@@ -56,3 +56,12 @@ test("numbers that make no sense are left out", () => {
   c.heard(NaN, 1000); c.round(1000, undefined, 1010); c.round(2000, 1, 1000);
   assert.equal(c.now(1000), 6000);
 });
+
+test("it knows how long a message takes there and back", () => {
+  const c = new HostClock();
+  assert.equal(c.trip, null);
+  c.heard(6000, 1000);
+  assert.equal(c.trip, null, "a message alone doesn't say");
+  for (const [i, ms] of [20, 30, 200, 24, 26].entries()) c.round(2000 + i * 3000, 7000 + ms / 2 + i * 3000, 2000 + ms + i * 3000);
+  assert.deepEqual(c.trip, { usual: 26, worst: 200 });
+});

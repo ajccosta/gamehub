@@ -79,14 +79,16 @@ export function heardPhone(seat, id, on) { phones[seat] = isId(id) ? { id, on: !
 // A whole game was recorded since then, and all of it is here: a film of it can end too.
 export const finished = since => list.some(f => f.of === "whole" && f.at > since) && !recording() && !arriving().length;
 
-// Its part of the corner of a table's screen. told(): `busy` may have changed.
-export function makeFiles(corner, told) {
-  const root = el("div", "tt-files"), lines = el("div"), row = el("div", "tt-row"), away = el("button", "ghost small"), again = el("button", "small");
-  let offer = null, offered = null, was = false;
-  root.append(lines, row);
+// Its part of the corner of a table's screen, or of whatever the hub has on instead (view.shelf). One at a time.
+export function makeFiles(corner) {
+  const root = el("div", "tt-files"), lines = el("div"), row = el("div", "tt-row"), away = el("button", "ghost small"), again = el("button", "small"), fold = el("button", "ghost small tt-fold");
+  let offer = null, offered = null;
+  root.append(lines, row, fold);
+  // Over a table that is being played at they are one small button until asked for (style.css).
+  let open = false;
+  fold.addEventListener("click", () => { open = !open; draw(); });
   away.addEventListener("click", () => { if (safe || sure) clear(); else { sure = true; draw(); } });
   again.addEventListener("click", () => { pack(); draw(); });
-  const busy = () => recording() || arriving().length > 0 || (list.length > 0 && !safe);
   const mb = n => (n / 1e6).toFixed(1);
 
   function draw() {
@@ -98,6 +100,9 @@ export function makeFiles(corner, told) {
       list.length && !zip && (failed ? t("The files couldn't be put together.") : t("Putting them together…")),
     ].filter(Boolean);
     root.hidden = !said.length;
+    root.classList.toggle("folded", list.length > 0 && !open);
+    fold.hidden = !list.length;
+    fold.textContent = open ? t("Close") : t("Recorded: {n} {n|file|files}", { n: list.length });
     if (lines.textContent !== said.join("")) lines.replaceChildren(...said.map(x => el("p", "", x)));
     // Made once for each zip, so that what came of a tap stays to be read.
     if (offered !== zip) {
@@ -110,11 +115,10 @@ export function makeFiles(corner, told) {
     again.textContent = t("Try again");
     away.textContent = sure && !safe ? t("Tap again to throw it away") : safe ? t("Clear these files") : t("Throw it away");
     if (row.childElementCount !== buttons.length || buttons.some(b => b.parentNode !== row)) row.replaceChildren(...buttons);
-    if (busy() !== was) { was = !was; told(); }
   }
   changed = draw;
   corner.append(root);
   draw();
   const ticking = setInterval(draw, 1000);
-  return { busy, close() { clearInterval(ticking); if (changed === draw) changed = () => {}; } };
+  return { close() { clearInterval(ticking); if (changed === draw) changed = () => {}; root.remove(); } };
 }

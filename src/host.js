@@ -77,7 +77,7 @@ function send(c, msg) { try { c.send(msg); } catch { /* closing; the close handl
 function sendLatest(c, msg) { try { sendFast(c, msg); } catch {} }
 
 function save() {
-  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ room: state.room, localCounter: state.localCounter, at: Date.now() })); } catch {}
+  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ room: state.room, localCounter: state.localCounter, devices: [...devices], at: Date.now() })); } catch {}
 }
 export function forgetHost() { try { sessionStorage.removeItem(SAVE_KEY); } catch {} }
 
@@ -94,6 +94,7 @@ function reopen(saved) {
   state.role = "host";
   state.room = saved.room;
   state.localCounter = saved.localCounter || 0;
+  for (const [token, device] of saved.devices || []) devices.set(token, device);
   for (const s of people(state.room)) if (isRemote(s)) { s.online = false; if (state.room.phase === "lobby") graceDrop(s.ctrl); }
   broadcast();
   openHost(true);
@@ -195,16 +196,22 @@ function onHostData(conn, msg, fast = false) {
     conn.playerName = name;
     conn.pid = pid;
     conn.shared = !!msg.shared;
+    conn.behind = !!msg.behind;
+    if (msg.device) devices.set(token, String(msg.device).slice(0, 32));
     if (msg.fast) openFast(conn, m => { conn.lastSeen = Date.now(); if (FAST.has(m.t)) onHostData(conn, m, true); });
     state.conns.set(token, conn);
     clearTimeout(state.dropTimers.get(token));
     state.dropTimers.delete(token);
+    reseat();
     const here = people(room), seat = here.find(s => s.ctrl === token);
     if (seat) { seat.online = true; if (room.phase === "lobby") { seat.name = name; seat.pid = pid; } }
     else if (room.phase === "lobby" && here.length < gameById(room.gameId).maxPlayers) {
       here.push({ name, color: "", ctrl: token, online: true, pid }); recolor();
     }
     broadcast();
+  } else if (msg.t === "behind" && conn.token) {
+    conn.behind = !!msg.on;
+    if (reseat()) broadcast();
   } else if (msg.t === "act" && conn.token && room.phase === "game") {
     const own = Number.isInteger(msg.seat) && room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token;
     hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
@@ -246,8 +253,28 @@ function onHostClose(conn) {
   const seat = people(state.room).find(s => s.ctrl === conn.token);
   if (!seat) return;
   seat.online = false;
-  if (state.room.phase === "lobby") graceDrop(conn.token);
+  reseat();
+  if (state.room.phase === "lobby" && !seat.online) graceDrop(conn.token);
   broadcast();
+}
+// A player who comes back in another tab (the code scanned again) is somebody new by their token. Their device has a
+// seat nobody holds any more, or one held by a tab behind this one: it goes on from there, instead of a second one
+// beside it that the game would wait for. Whether a seat changed hands.
+const devices = new Map();   // token -> the device it came from; only the host knows
+function reseat() {
+  const here = people(state.room);
+  let moved = false;
+  for (const seat of here) {
+    const held = state.conns.get(seat.ctrl);
+    if (seat.left || !devices.has(seat.ctrl) || (seat.online && !(held && held.behind))) continue;
+    const back = [...state.conns].find(([token, c]) => c.open && !c.behind && devices.get(token) === devices.get(seat.ctrl) && !here.some(s => s.ctrl === token));
+    if (!back) continue;
+    clearTimeout(state.dropTimers.get(seat.ctrl));
+    state.dropTimers.delete(seat.ctrl);
+    seat.ctrl = back[0];
+    seat.online = moved = true;
+  }
+  return moved;
 }
 function graceDrop(token) {
   clearTimeout(state.dropTimers.get(token));
@@ -422,10 +449,11 @@ export function backToLobby() {
   if (room.phase !== "game") return;
   const played = room.seats.map(s => ({ name: s.name, color: s.color }));
   room.seats = room.seats.filter(s => !s.left && !s.fill);
-  const here = people(room);
+  reseat();
+  const here = people(room), most = gameById(room.gameId).maxPlayers;
   for (const s of here) if (!s.online) graceDrop(s.ctrl);
-  // Spectators who arrived mid-game get a seat for the next one.
-  for (const [token, c] of state.conns) if (c.open && !here.some(s => s.ctrl === token)) here.push({ name: c.playerName, color: "", ctrl: token, online: true, pid: c.pid });
+  // Spectators who arrived mid-game get a seat for the next one, while there are any.
+  for (const [token, c] of state.conns) if (c.open && (room.parked || here.length < most) && !here.some(s => s.ctrl === token)) here.push({ name: c.playerName, color: "", ctrl: token, online: true, pid: c.pid });
   recolor();
   // The game just played stays reviewable from the lobby until the next one ends.
   if (room.history) room.last = { gameId: room.gameId, seats: played, history: room.history };

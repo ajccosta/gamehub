@@ -3,21 +3,21 @@
 // swings in as they are heard; a ball that turns out to be elsewhere glides there. A player's paddle is
 // where their hand was FOLLOW ago, in the picture as in the rules. It also keeps the numbers this prototype
 // is for: how fast the sensors speak and how long a hit takes to show.
-import { net, flight, flightKey, place, helpOf, FOLLOW, dirOf, toTable, server, waiting, holding, thrown } from "./rules.js";
+import { net, faultOf, flight, flightKey, place, helpOf, FOLLOW, dirOf, toTable, server, waiting, holding, thrown } from "./rules.js";
 import { TABLE, BALL, cross, unit } from "./physics.js";
 import { COLORS, PADDLE } from "./art.js";
 import { SOUNDS } from "./sounds.js";
 import { makeFilm } from "./film.js";
 import { makeFiles, heardPhone, finished } from "./files.js";
 import { isId } from "./record.js";
-import { camera } from "../pool/eye.js";
+import { eyeOf, lens } from "./lens.js";
 import { Timeline } from "../../shared.js";
 import { Fade } from "../../smooth.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 import * as sound from "../../sound.js";
 
-const { t } = scope("tabletennis");
+const { t, tr } = scope("tabletennis");
 const MAX_FRAME = 50, CM = 100, HALF = TABLE.L / 2, SIDE = TABLE.W / 2, FLOOR = -TABLE.H;
 const TRAIL_MS = 130, RING_MS = 620, RING = .09, WIND = 170, KEPT = 20, WORD_MS = 1300;
 const PULL_MS = 140;      // a paddle within reach of the ball glides on to it in this long before they meet
@@ -25,15 +25,23 @@ const SERVE_AT = .35;     // m above the table: the ring for a serve is where th
 const REST = { n: [1, 0, 0], u: [0, 0, 1] };                    // held upright, looking ahead
 const ROBOT = { n: [1, 0, 0], u: [0, .75, .66] };
 const WHY = { net: () => t("Net"), out: () => t("Out"), missed: () => t("Missed") };
+const why = (s, point) => { const f = faultOf(s, point); return f ? tr(f.name) : WHY[point.why](); };
 
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const usual = l => l.length < 3 ? 0 : [...l].sort((a, b) => a - b)[l.length - 3];      // the worst but two
 const median = l => l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0;
 
+// The newest place hasn't come yet: on from the last one for a moment, slowing down to a stop.
+const GUESS = .05;        // s
+function ahead(o, at) {
+  const T = Math.min(GUESS * 2, (at - o.at) / 1000), far = T - T * T / (4 * GUESS);
+  return { ...o, p: o.p.map((v, j) => v + o.v[j] * far) };
+}
 // A hand between two of the places the phone sent, along the curve its speeds make.
 function between(live, at) {
   const i = live.findIndex(o => o.at >= at);
-  if (i < 1) return live[i < 0 ? live.length - 1 : 0];
+  if (i < 0) return ahead(live[live.length - 1], at);
+  if (!i) return live[0];
   const a = live[i - 1], b = live[i], T = (b.at - a.at) / 1000, k = (at - a.at) / (b.at - a.at), q = 1 - k;
   if (T > .2) return b;
   const p = a.p.map((v, j) => q * q * (1 + 2 * k) * v + k * q * q * T * a.v[j] + k * k * (3 - 2 * k) * b.p[j] - k * k * q * T * b.v[j]);
@@ -46,8 +54,8 @@ export function makeTable(stage) {
   stage.append(root);
   const pen = canvas.getContext("2d"), slip = new Fade(120);
   let height = 0;                       // what is left (m) of a jump up or down, beside slip's x and y
-  let G, ctx, film = null, files = null, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
-  const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: [], swing: null, pull: [0, 0], served: 0 }));
+  let G, ctx, film = null, files = null, corner = null, raf = 0, last = 0, late = 0, waits = [], heardAt = 0, drawnAt = 0, trail = [], plans = [null, null], wide = 0, high = 0;
+  const hands = [0, 1].map(side => ({ p: [-dirOf(side) * (HALF + .4), dirOf(side) * .2, .12], n: REST.n, u: REST.u, live: [], swing: null, pull: [0, 0], served: 0, seen: {} }));
   const measured = [0, 1].map(() => ({ rate: 0, find: 0, seen: new Set(), heard: new Map(), sent: [], held: [], shown: [], off: [] }));
   sound.ready();
 
@@ -97,7 +105,7 @@ export function makeTable(stage) {
       if (e.k === "hit") hands[e.seat].swing = { at: e.at, dir: hands[e.seat].dir };
     }
     const point = s.ev.findLast(e => e.k === "point"), fresh = point && now - point.at < WORD_MS;
-    word.textContent = waiting(s) ? t("Waiting for {name}'s phone", { name: who(s.players[s.ready.indexOf(false)].name) }) : fresh ? `${WHY[point.why]()} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}`
+    word.textContent = waiting(s) ? t("Waiting for {name}'s phone", { name: who(s.players[s.ready.indexOf(false)].name) }) : fresh ? `${why(s, point)} · ${t("point for {name}", { name: who(s.players[point.seat].name) })}`
       : holding(s, s.by) ? t("{name} serves: throw the ball up", { name: who(s.players[s.by].name) }) : "";
   }
 
@@ -184,9 +192,10 @@ export function makeTable(stage) {
     const on = Math.abs(x) < HALF && Math.abs(y) < SIDE && z > -.02, h = on ? .002 : FLOOR, r = BALL.R * (1.1 + Math.max(0, z) * .8);
     if (path(eye, Array.from({ length: 14 }, (_, i) => [(x + r * Math.cos(i * .449)) * CM, (y + r * Math.sin(i * .449)) * CM, h * CM]))) { pen.fillStyle = `rgba(0,0,0,${on ? .38 : .2})`; pen.fill(); }
   }
-  function draw(s, side, x, y, w, h) {
-    const d = dirOf(side), tall = h > w, f = Math.min(w * (tall ? 1.6 : 1.05), h * 1.45), line2 = Math.max(1, f / 900);
-    const eye = camera({ x: -d * (HALF + 1.75) * CM, y: 0, z: 88, heading: d > 0 ? 0 : Math.PI, pitch: .27, f });
+  function draw(s, side, x, y, w, h, ms) {
+    const d = dirOf(side), shape = w + "x" + h, { at, seen } = hands[side], f = lens(side, at, w, h, seen.shape === shape ? seen.f : 0, ms), line2 = Math.max(1, Math.min(w, h) / 600);
+    const eye = eyeOf(side, f);
+    hands[side].seen = { shape, f };
     cx = x + w / 2; cy = y + h * .5;
     pen.save();
     pen.beginPath(); pen.rect(x, y, w, h); pen.clip();
@@ -253,7 +262,7 @@ export function makeTable(stage) {
     const people = [0, 1].filter(i => !s.robot[i]), sides = people.length ? people : [0];
     if (w && h) sides.forEach((side, i) => {
       const n = sides.length, across = w > h;
-      draw(s, side, across ? w * i / n : 0, across ? 0 : h * i / n, across ? w / n : w, across ? h : h / n);
+      draw(s, side, across ? w * i / n : 0, across ? 0 : h * i / n, across ? w / n : w, across ? h : h / n, ms);
     });
     numbers.dataset.split = sides.length < 2 ? "" : w > h ? "across" : "down";      // each player's in their own part
     if (sides.length > 1) { pen.fillStyle = COLORS.line; if (w > h) pen.fillRect(w / 2 - scale, 0, 2 * scale, h); else pen.fillRect(0, h / 2 - scale, w, 2 * scale); }
@@ -270,10 +279,10 @@ export function makeTable(stage) {
 
   // The camera and what was recorded, in a corner.
   function furnish() {
-    const corner = el("div", "tt-corner");
+    corner = el("div", "tt-corner");
     root.append(corner);
-    files = makeFiles(corner, () => ctx.redraw());
-    film = makeFilm(corner, () => ctx.now(), () => ctx.redraw(), since => !!G && !!G.done && finished(since));
+    files = makeFiles(corner);
+    film = makeFilm(corner, () => ctx.now(), since => !!G && !!G.done && finished(since));
   }
 
   return {
@@ -296,7 +305,8 @@ export function makeTable(stage) {
         if (line.add(h, now)) { waits = [...waits, now - h.at + 10].slice(-8); late = Math.max(0, Math.min(150, usual(waits))); }
       }
     },
-    busy: () => !!film && (film.busy() || files.busy()),
-    close() { G = null; if (film) { film.leave(); files.close(); } root.remove(); },
+    // The corner sits in the result panel while that covers the table.
+    shelf(box) { const to = box || root; if (corner && corner.parentNode !== to) to.append(corner); },
+    close() { G = null; if (film) { film.leave(); files.close(); corner.remove(); } root.remove(); },
   };
 }

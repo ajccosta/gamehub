@@ -3,12 +3,12 @@
 import { state } from "./state.js";
 import { $, store } from "./utils.js";
 import { accept, createGame, startGame, addLocalPlayer, addAIPlayer, setScreen, resumeHost, reopenHost, hostHeartbeat, setWatching, setSpeed } from "./host.js";
-import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
+import { joinGame, resumeClient, retryNow, clientHeartbeat, clientWake, tellBehind, rebuildClientPeer, leave, sendChat, sendLobby } from "./client.js";
 import { healPeer, peerNeedsHealing, keepAwake, loadIce, PING_EVERY } from "./net.js";
 import { isFullscreen, toggleFullscreen } from "./screen.js";
 import { waitingFor } from "./loading.js";
 import { loadRest, sparing } from "./games/load.js";
-import { renderHome, pickHome, homeError, onRoom, renderClocks, confirmTap, askHostLeave, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
+import { renderHome, pickHome, homeError, onRoom, renderClocks, confirmTap, askHostLeave, render, markChatRead, toggleFacing, watchRooms, myName, stageOption } from "./ui.js";
 import { loadPublic, setPublic } from "./lobbies.js";
 import { loadPlayer, signIn, onSignInAnswer, answerSignIn, saySeated } from "./profile.js";
 import { renderAccount, finishAccount } from "./account-box.js";
@@ -90,7 +90,7 @@ $("start").addEventListener("click", startGame);
 $("public-on").addEventListener("change", e => setPublic(e.target.checked));
 $("screen-on").addEventListener("change", e => setScreen(e.target.checked));
 $("again").addEventListener("click", sendLobby);
-$("close-result").addEventListener("click", () => { state.resultDismissed = true; $("result").hidden = true; });
+$("close-result").addEventListener("click", () => { state.resultDismissed = true; render(); });
 $("reconnect").addEventListener("click", () => state.role === "host" ? reopenHost() : retryNow());
 for (const id of ["fullscreen", "exit-stage"]) $(id).addEventListener("click", () => toggleFullscreen(stageOption()));
 $("facing-on").addEventListener("change", e => toggleFacing(e.target.checked));
@@ -199,6 +199,7 @@ setInterval(() => {
 
 // Phones freeze background tabs and drop their sockets: check everything as soon as we're back.
 document.addEventListener("visibilitychange", () => {
+  if (state.role === "client") tellBehind();
   if (document.visibilityState === "visible" && !state.role) watchRooms();
   if (document.visibilityState !== "visible" || !state.role) return;
   keepAwake(true);

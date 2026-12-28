@@ -9,7 +9,7 @@ import { store } from "./utils.js";
 import { SIDES, sideAt, keysOf, seatEveryone, turnTo } from "./table.js";
 
 const KEY = "gh-facing";
-const isTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+export const isTouch = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 // {on, placed, given} from what was saved. `on` is undefined until someone says. Saves from before
 // spots kept a side per player ({on, sides}): they become the middle of that side.
