@@ -313,6 +313,24 @@ button.link:hover { filter: none; color: var(--accent); }
   padding: 8px 12px; box-shadow: 0 6px 24px rgb(0 0 0 / .2); cursor: pointer; overflow-wrap: anywhere; animation: toast-in .2s ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } }
 .feedback-btn { align-self: start; }
+.feedback-note { margin: 0; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
+/* Things to try (tries-box.js), as notes stuck on the page, and the owner's panel (tries-owner.js). */
+.try-note { --note: #f2b417; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 4px 14px 14px 14px; color: var(--ink);
+  background: color-mix(in srgb, var(--note) 14%, var(--panel)); border: 2px solid color-mix(in srgb, var(--note) 45%, var(--panel)); }
+.try-note.tried { --note: var(--muted); }
+.try-head { display: flex; align-items: center; gap: 10px; }
+.try-head > div { min-width: 0; display: flex; flex-direction: column; }
+.try-icon { flex: none; width: 30px; height: 30px; font-size: 30px; line-height: 1; }
+.try-icon svg { display: block; width: 30px; height: 30px; }
+.try-title { font: 800 17px/1.2 var(--display); }
+.try-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.try-now .try-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.try-row { flex-wrap: wrap; }
+.try-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.try-list:empty { display: none; }
+.try-list textarea { width: 100%; resize: vertical; }
+.try-note .ghost:not(.danger) { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+#approve h3 { margin: 6px 0 0; font-size: 15px; }
 .feedback-form { display: flex; flex-direction: column; gap: 12px; }
 .feedback-form select { min-width: 0; }
 .feedback-form textarea { resize: vertical; min-height: 96px; }

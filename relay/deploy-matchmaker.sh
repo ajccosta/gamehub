@@ -15,6 +15,9 @@
 #   relay/deploy-matchmaker.sh --status    is it up? recent log
 #   relay/deploy-matchmaker.sh --reports [days]  how players got through (src/link.js), last 7 days
 #   relay/deploy-matchmaker.sh --feedback [days]  players' notes, last 180 days (all that are kept)
+#   relay/deploy-matchmaker.sh --owner google:<id>  who may approve players' notes on the hub; none for nobody.
+#                                          Your id is in what the hub's "Download my data" saves (signedInWith).
+#                                          It's kept on the VM alone, in OWNER_FILE below, and restarts the server
 #   relay/deploy-matchmaker.sh --dry-run   print what it would run
 #   relay/deploy-matchmaker.sh --key file  SSH key (default ~/.ssh/thehighway-oracle.key)
 #   relay/deploy-matchmaker.sh --user name SSH user (default ubuntu)
@@ -32,11 +35,13 @@ LOCAL_PORT=9000
 PEER_VERSION=1.0.2
 DAYS=7
 NOTE_DAYS=180
+OWNER_FILE=/etc/gamehub-peer.env
 # What the server is made of: a file here, and its name on the VM (known.json, made below, joins them).
 FILES=(
   "relay/matchmaker-server.cjs server.cjs"
   "relay/network.cjs network.cjs"
   "relay/feedback.cjs feedback.cjs"
+  "relay/shown.cjs shown.cjs"
   "relay/friends.cjs friends.cjs"
   "src/league.js league.mjs"
   "src/feedback-rules.js feedback-rules.mjs"
@@ -51,6 +56,8 @@ while [ $# -gt 0 ]; do
     --status) MODE="status" ;;
     --reports) MODE="reports"; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then DAYS="$1"; shift; fi ;;
     --feedback) MODE="feedback"; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then NOTE_DAYS="$1"; shift; fi ;;
+    --owner) MODE="owner"; OWNER="${1:?--owner needs google:<id>, or none}"; shift
+      [[ "$OWNER" =~ ^(google:[0-9]{1,64}|none)$ ]] || { echo "--owner takes google:<id>, the digits from \"signedInWith\", or none" >&2; exit 2; } ;;
     --dry-run) MODE="dry-run" ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -95,6 +102,14 @@ if [ "$MODE" = "feedback" ]; then
   exit 0
 fi
 
+# Only root can read or change who the owner is; systemd hands it to the service. The file is replaced whole.
+if [ "$MODE" = "owner" ]; then
+  LINE=""; [ "$OWNER" = "none" ] || LINE="OWNER=$OWNER"
+  "${SSH[@]}" "set -e; printf '%s\n' '$LINE' | sudo install -m 600 -o root -g root /dev/stdin $OWNER_FILE.new; sudo mv $OWNER_FILE.new $OWNER_FILE
+    sudo systemctl restart gamehub-peer; sleep 2; systemctl is-active gamehub-peer"
+  exit 0
+fi
+
 MOVES=""
 for f in "${FILES[@]}" "- known.json"; do
   MOVES+="sudo mv /tmp/gamehub-${f#* } /opt/gamehub-peer/${f#* }"$'\n'
@@ -128,6 +143,8 @@ ExecStart=/usr/bin/env node /opt/gamehub-peer/server.cjs
 # Players, ratings and tournaments are kept in /var/lib/gamehub-peer, and players' notes and friends beside them.
 StateDirectory=gamehub-peer
 Environment=NODE_ENV=production PORT=$LOCAL_PORT BASE=$PATH_ DATA=/var/lib/gamehub-peer/data.json GOOGLE_CLIENT_ID=$GOOGLE_ID
+# OWNER, who may approve players' notes (--owner). Without the file, nobody.
+EnvironmentFile=-$OWNER_FILE
 Restart=always
 RestartSec=3
 TimeoutStopSec=5

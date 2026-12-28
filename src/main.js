@@ -16,6 +16,8 @@ import { countGame } from "./account-sync.js";
 import { openFriendLink, checkIn } from "./friends.js";
 import "./tournaments.js";
 import "./feedback.js";
+import "./tries-box.js";
+import { lookIfOwner } from "./tries-owner.js";
 import { onSheet, openSheet, closeSheet, sheetOpen } from "./sheets.js";
 import { startApp, offerApp } from "./app.js";
 import { applyPrefs, renderPrefs } from "./prefs.js";
@@ -161,6 +163,7 @@ await Promise.all([loadIce(), loadPublic(), loadPlayer()]);
 // This browser's player on the server, for ratings and tournaments: registered once, renamed as needed,
 // or the account's player when coming back from signing in (src/account-box.js).
 if (!(await finishAccount())) signIn(myName()).then(() => { renderAccount(); checkIn(); });
+lookIfOwner();
 openFriendLink();
 onSignInAnswer(finishAccount);
 const resumed = resumeHost() || resumeClient();

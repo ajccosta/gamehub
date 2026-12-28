@@ -9,7 +9,8 @@
 // - players, their ratings and recent games, and tournaments, kept in a file (DATA) so they outlive a
 //   restart. Games themselves still run in their host's tab: a host only tells the server how one
 //   ended. The rules for ratings and brackets are src/league.js, which the hub draws them with too;
-// - players' notes to the hub's owner, kept in a file of their own (relay/feedback.cjs);
+// - players' notes to the hub's owner, kept in a file of their own (relay/feedback.cjs), and the ones the
+//   owner approved, shown on the home page (relay/shown.cjs);
 // - friends, who of them is online, and what else hangs off an account (relay/friends.cjs), in another.
 //
 //   GET  BASE/lobbies   -> [{code, game, host, players, max, phase}]
@@ -26,7 +27,9 @@
 //   POST BASE/seats     {pid, secret, room, game, key}  a player's own device: they sit in that room's game
 //   GET  BASE/tournaments                     -> [summary], GET BASE/tournaments/:code -> the tournament
 //   POST BASE/tournaments {pid, secret, name, game, games?, format}    creates one -> the tournament
-//   POST BASE/feedback  {kind, text, lang, game?, name?}  keeps a note; nothing gives them back
+//   POST BASE/feedback  {kind, text, lang, game?, about?, may?, name?}  keeps a note, for the owner only
+//   GET  BASE/shown     -> [{id, text, lang, game?}]  the notes the owner approved, newest first
+//   POST BASE/shown     {pid, secret, do, ...}  the owner (OWNER) sees, approves and declines notes: relay/shown.cjs
 //   POST BASE/friends   {pid, secret, do, ...}  see relay/friends.cjs
 //   POST BASE/tournaments/:code {pid, secret, do, match?, room?, games?}  join, leave, start, cancel, room, games
 //
@@ -377,10 +380,18 @@ const loadFeedback = async () => {
   const [rules, { known }] = await Promise.all([import(`${__dirname}/../src/feedback-rules.js`), import(`${__dirname}/known.mjs`)]);
   return { rules, known };
 };
+let feedback = null;
 try {
-  require("./feedback.cjs").feedback(app, `${BASE}/feedback`, { file: process.env.FEEDBACK || path.join(path.dirname(DATA), "feedback.jsonl"),
+  feedback = require("./feedback.cjs").feedback(app, `${BASE}/feedback`, { file: process.env.FEEDBACK || path.join(path.dirname(DATA), "feedback.jsonl"),
     origins: (process.env.ORIGINS || "https://ajccosta.github.io").split(" "), load: loadFeedback });
 } catch (e) { console.error("feedback: off: " + e.message); }
+// The approved ones. OWNER is the owner's sign-in, "google:<their id there>", set on the server alone
+// (relay/deploy-matchmaker.sh --owner); without it nobody is the owner.
+try {
+  if (feedback) require("./shown.cjs").shown(app, `${BASE}/shown`, { file: process.env.SHOWN || path.join(path.dirname(DATA), "shown.json"),
+    origins: (process.env.ORIGINS || "https://ajccosta.github.io").split(" "), load: loadFeedback, notes: feedback.notes,
+    owner: process.env.OWNER, hub: { who, playerOf: account => own(db.accounts, account) } });
+} catch (e) { console.error("shown: off: " + e.message); }
 
 // Friends and accounts' extras. Like the notes, whatever fails here leaves the rest running.
 const loadFriends = async () => {

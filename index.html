@@ -92,6 +92,14 @@
       <ul class="open-rooms" id="open-rooms"></ul>
       <p class="note" id="open-rooms-note" data-t>Looking for rooms…</p>
     </div>
+    <div class="field" id="try-box">
+      <label data-t>Try this</label>
+      <div class="try-note try-now" id="try-note"></div>
+      <div class="row">
+        <button class="ghost small" type="button" id="try-all" data-sheet="tries" aria-controls="tries" aria-expanded="false" data-t>See all</button>
+        <button class="small" type="button" id="approve-home" data-sheet="approve" aria-controls="approve" aria-expanded="false" hidden></button>
+      </div>
+    </div>
     <div id="club" hidden>
       <div class="field">
         <label data-t>Tournaments</label>
@@ -359,6 +367,25 @@
     <div class="sheet-head"><h2 data-t>Feedback</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
     <form class="feedback-form" id="feedback-form"></form>
     <p id="feedback-status" role="status" hidden></p>
+  </div>
+</section>
+<section class="sheet" id="tries" role="dialog" aria-label="Try this" hidden data-t="attrs">
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 data-t>Try this</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
+    <p class="note" data-t>Things we'd love you to try, alone or with friends. Then tell us how it went.</p>
+    <button class="small" type="button" id="approve-btn" data-sheet="approve" aria-controls="approve" aria-expanded="false" hidden></button>
+    <ul class="try-list" id="tries-list"></ul>
+  </div>
+</section>
+<section class="sheet" id="approve" role="dialog" aria-label="Players' notes" hidden data-t="attrs">
+  <div class="sheet-in">
+    <div class="sheet-head"><h2 data-t>Players' notes</h2><button class="ghost small icon sheet-close" type="button" aria-label="Close" data-t="attrs">✕</button></div>
+    <p class="error" id="approve-status" role="status" hidden></p>
+    <p class="note" id="approve-none" hidden data-t>Nothing is waiting.</p>
+    <ul class="try-list" id="approve-waiting"></ul>
+    <p class="note" id="approve-more" hidden></p>
+    <h3 id="approve-shown-title" hidden data-t>On the home page now</h3>
+    <ul class="try-list" id="approve-shown"></ul>
   </div>
 </section>
 <section class="sheet" id="player" role="dialog" aria-label="Player" hidden data-t="attrs">

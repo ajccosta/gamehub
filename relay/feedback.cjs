@@ -3,13 +3,15 @@
 // - a note is one line of JSON added to a file of its own. There's no database, so no query to inject
 //   into, and nothing a player sends is ever used in a path, a command, a log line or an object's key;
 // - src/feedback-rules.js says exactly what a note may hold, and anything else is refused;
-// - no request gives notes back. The hub's owner reads them over SSH (relay/deploy-matchmaker.sh --feedback);
+// - no request here gives notes back. The hub's owner reads them over SSH (relay/deploy-matchmaker.sh --feedback)
+//   or on the hub, and may approve one to be shown: see shown.cjs, the only thing notes() below is for;
 // - requests are limited per address, notes per address and in all each day, and the file's size, so a flood
 //   can at worst stop feedback for as long as it lasts, and that day. Addresses are only counted in memory, never written or logged;
 // - only the hub's own pages may post from a browser. Other programs can claim any origin, so nothing
 //   relies on that: it just keeps other websites from using their visitors to post;
 // - whatever goes wrong with the file, only feedback stops: rooms and ratings don't touch it.
 const fs = require("node:fs/promises");
+const crypto = require("node:crypto");
 const express = require("express");
 const { network } = require("./network.cjs");
 
@@ -74,10 +76,27 @@ function openStore(file, rules, limits, now = Date.now) {
     todays.add(l);
     return "new";
   }
+  // Every note kept, oldest first: {id, day, sent}. Its id is a hash of its line, so it stands for exactly
+  // these words, needs nothing more in the file, and notes from before there were ids have one too.
+  async function list() {
+    if (!open) await tidy();
+    let all = "";
+    try { all = await fs.readFile(file, "utf8"); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    const from = rules.firstKept(now()), out = [];
+    for (const l of all.split("\n")) {
+      let n;
+      try { n = JSON.parse(l); } catch { continue; }
+      if (!n || !rules.isDay(n.day) || n.day < from) continue;
+      const { day, ...sent } = n;
+      out.push({ id: crypto.createHash("sha256").update(l).digest("hex").slice(0, 32), day, sent });
+    }
+    return out;
+  }
   // One thing at a time on the file, in order.
   const next = job => { const p = queue.then(job); queue = p.catch(() => {}); return p; };
   return {
     tidy: () => next(tidy),
+    list: () => next(list),
     async add(note) {
       if (waiting >= limits.waiting) return "busy";
       waiting++;
@@ -87,7 +106,7 @@ function openStore(file, rules, limits, now = Date.now) {
 }
 
 // Adds POST path to the server's app. origins: the pages that may post; load(): a promise of
-// {rules, known: {games, langs}}.
+// {rules, known: {games, langs}}. Gives {notes()}: every note kept, for the owner's eyes.
 function feedback(app, path, { file, origins, load, limits: some, now = Date.now }) {
   const limits = { ...LIMITS, ...some };
   const problem = (what, e) => console.error(`feedback: ${what} (${(e && e.code) || (e && e.name) || "error"})`);   // never what was sent
@@ -135,6 +154,17 @@ function feedback(app, path, { file, origins, load, limits: some, now = Date.now
   });
   route.use((err, req, res, next) => res.sendStatus(err.status || 400));
   app.use(path, route);
+  // The file is checked again on the way out, like anything else that came from outside.
+  return { async notes() {
+    if (!ready) throw Object.assign(new Error("not ready"), { code: "not ready" });
+    const { rules, known, store } = ready, out = [];
+    for (const { id, day, sent } of await store.list()) {
+      let { note, error } = rules.readNote(sent, known);
+      if (error === "game") { const { game, ...rest } = sent; ({ note } = rules.readNote(rest, known)); }   // the hub no longer has it
+      if (note) out.push({ ...note, id, day });
+    }
+    return out;
+  } };
 }
 
 module.exports = { feedback, openStore, network, LIMITS };

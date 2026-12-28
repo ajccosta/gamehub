@@ -134,6 +134,7 @@ a short row of online friends on the home screen, only for people who have frien
 | Flooding or filling the disk | Small bodies, limits per network and per account, a cap on accounts and on the file. Only chambers and games that exist are kept. Accounts without Google end after 180 days unused |
 | One network using up what everyone shares | Each network's limits are well under the total. Deleting an account has no shared limit |
 | The next person on a shared device | What the last account finished or changed there is not sent to the next one. A device that was signed out acts for nobody until it asks again |
+| Someone else approving or reading players' feedback | One Google account, named in the server's own settings (`OWNER`), is checked on every request. Unset, or written wrong, means nobody; no account becomes the owner by being the first or only one |
 | A crash in the friends code | Loaded like feedback: if it cannot start, rooms and ratings carry on |
 
 ## Deleting an account
@@ -173,6 +174,10 @@ One table each, so a new case is one entry: `SYNCED` (what follows the account a
 - Tests of the rules, and of the real server: one user against another's data, bad input, blocks, expired status,
   limits, deletion.
 - Deploying and undoing: see below.
+
+Approving players' feedback uses these accounts too: `relay/shown.cjs` asks who the request's player is and
+whether their Google account is `OWNER`, set with `relay/deploy-matchmaker.sh --owner google:<id>` (or `none`)
+in `/etc/gamehub-peer.env` on the VM. Approved notes are in `shown.json`, beside `friends.json`.
 
 ## Putting it live, and undoing it
 
