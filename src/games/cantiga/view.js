@@ -1,12 +1,15 @@
 // Cantigas de Amigo's table. While writing: the part's rule cards, the song's other parts as thin lanes, and the
 // grid of squares. While listening and at the end: the whole song in lanes, with who wrote each.
+// A jam has one more tab, the whole song, which is that same screen with the song still being written.
 // Built once for each stage or tab (KEY), and only touched up in between, so no tap is lost to a redraw.
-import { PARTS, STAGES, BAND, SECTIONS, STYLES, STYLE_IDS, TITLES, STEPS, BAR, CHORUS, DRUMS, BASS_ROWS, withRow, rowsIn, lasts, chordAt, chordOn, minorChord, fits, noteName, tuneNote, noteOf, slotsOf, songLen, stepLen, TEMPO, inTempo, tempoOf, styleTempo } from "./music.js";
+import { PARTS, STAGES, BAND, SECTIONS, STYLES, STYLE_IDS, STEPS, BAR, CHORUS, DRUMS, BASS_ROWS, withRow, rowsIn, lasts, chordAt, chordOn, minorChord, fits, noteName, tuneNote, noteOf, slotsOf, songLen, stepLen, TEMPO, inTempo, tempoOf, styleTempo } from "./music.js";
 import { CARDS, kept } from "./cards.js";
-import { canWrite, writesIn, jobOf, clappable, clapsFor, pointsFor, waitingFor, songEnds } from "./rules.js";
+import { canWrite, writesIn, jobOf, clappable, clapsFor, pointsFor, waitingFor, songEnds, keyOf } from "./rules.js";
 import { art } from "./art.js";
 import * as player from "./player.js";
-import { saveBox } from "./saving.js";
+import { saveBox, openBox } from "./saving.js";
+import { songTitle } from "./formats.js";
+import { written, keep } from "./shelf.js";
 import { el } from "../../utils.js";
 import { scope, language, who } from "../../i18n.js";
 
@@ -23,7 +26,6 @@ let tuned = "", muted = false;
 
 const me = () => ctx.mine.length ? ctx.mine[0] : -1;
 const setText = (node, text) => { if (node && node.textContent !== text) node.textContent = text; };
-const songTitle = song => tr(TITLES[song.title]);
 const button = (cls, text, f, pic) => {
   const b = el("button", cls);
   b.type = "button";
@@ -41,7 +43,7 @@ export const view = {
   mount(stage, c) {
     ctx = c; G = null; key = ""; hopes = new Map(); cleared = pace = null;
     player.stop(); tuned = "";
-    look = { sec: 0, bar: 0, part: "drums", seat: 0, song: 0, loop: false, from: null };
+    look = { sec: 0, bar: 0, part: "drums", whole: false, seat: 0, song: 0, loop: false, from: null };
     root = el("div", "cg");
     stage.append(root);
     if (sizes) sizes.disconnect();
@@ -56,9 +58,12 @@ export const view = {
     G = g;
     if (!was || was.turn !== g.turn) arrive(was);
     else if (me() < 0 && g.phase === "write" && !g.jam) follow(was);
+    if (g.jam && me() >= 0 && !ctx.quiet) keep(keyOf(g, 0), g.songs[0]);   // as it is now, so leaving loses nothing
     draw();
   },
 };
+// Whether the whole song is on screen while it is being written.
+const wholeNow = () => G.jam && G.phase === "write" && look.whole;
 
 // A new stage, song or the end.
 function arrive(was) {
@@ -93,7 +98,7 @@ function songNow(i) {
 }
 
 function draw() {
-  const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, screen = G.phase === "write" ? "write" : G.done ? "done" : "listen", a = screen === "write" ? at() : {};
+  const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, screen = wholeNow() ? "whole" : G.phase === "write" ? "write" : G.done ? "done" : "listen", a = screen === "write" ? at() : {};
   const next = [screen, G.turn, language(), narrow, a.song, a.part, screen === "write" ? "" : look.song].join("|");
   if (next !== key) {
     key = next;
@@ -121,17 +126,7 @@ function buildWrite({ song: i, part }) {
 
   const out = [top];
   if (me() < 0 && !G.jam && G.players.length > 1) out.push(chips(G.players.map(p => who(p.name)), look.seat, n => { look.seat = n; draw(); }));
-  if (G.jam) {
-    ui.parts = STAGES.map(p => {
-      const b = button("cg-part", tr(PARTS[p].name), () => { look.part = p; cleared = null; draw(); }, p);
-      b.style.setProperty("--c", PARTS[p].color);
-      b.setAttribute("aria-pressed", p === part);
-      return b;
-    });
-    const row = el("div", "cg-parts ui-scale");
-    row.append(...ui.parts);
-    out.push(row);
-  }
+  if (G.jam) out.push(partTabs());
   ui.cards = song.cards[part].map(id => {
     const c = el("div", "cg-card"), tick = picture("tick", "cg-tick");
     c.append(tick, el("span", "", tr(CARDS[id].text)), el("b", "", t("{n} {n|point|points}", { n: CARDS[id].points })));
@@ -158,12 +153,26 @@ function buildWrite({ song: i, part }) {
   ui.play = button("cg-play", "", () => { look.loop = !look.loop; draw(); }, "play");
   ui.copy = P.secs > 1 ? button("ghost small", "", copyOver) : null;
   ui.clear = button("ghost small", "", clearOrBack);
-  ui.done = button("cg-done", "", () => ctx.act({ t: "ready", on: !G.ready[me()], turn: G.turn }, me()));
-  foot.append(ui.play, ...(me() < 0 ? [] : [...(ui.copy ? [ui.copy] : []), ui.clear, ui.done]));
+  ui.done = G.jam ? null : button("cg-done", "", () => ctx.act({ t: "ready", on: !G.ready[me()], turn: G.turn }, me()));
+  foot.append(ui.play, ...(me() < 0 ? [] : [ui.copy, ui.clear, ui.done].filter(Boolean)));
   ui.wait = el("p", "cg-wait ui-scale");
   out.push(ui.wait, foot);
+  if (G.jam && me() >= 0 && !written(song)) out.push(opener());
   return out;
 }
+// A jam's tabs: its parts, and the whole song.
+const WHOLE = "whole";
+function partTabs() {
+  const row = el("div", "cg-parts ui-scale"), on = look.whole ? WHOLE : look.part;
+  for (const [id, name, color] of [...STAGES.map(p => [p, tr(PARTS[p].name), PARTS[p].color]), [WHOLE, t("Song##tab"), "#c2447e"]]) {
+    const b = button("cg-part", name, () => { look.whole = id === WHOLE; if (!look.whole) look.part = id; cleared = null; draw(); }, id);
+    b.style.setProperty("--c", color);
+    b.setAttribute("aria-pressed", id === on);
+    row.append(b);
+  }
+  return row;
+}
+const opener = () => openBox(keyOf(G, 0), (song, key) => ctx.act({ t: "open", song, key, turn: G.turn }, me()));
 function stylePicker(song) {
   const s = el("select", "cg-style");
   s.setAttribute("aria-label", t("Style"));
@@ -173,6 +182,7 @@ function stylePicker(song) {
   s.addEventListener("change", () => { ctx.act({ t: "style", style: s.value, turn: G.turn }, me()); });
   return ui.style = s;
 }
+function touchStyle(song) { if (ui.style && ui.style.value !== song.style && document.activeElement !== ui.style) ui.style.value = song.style; }
 // Slower, the tempo itself (a press goes back to the style's own), faster.
 function tempoButtons(i) {
   const row = el("div", "cg-tempo"), set = bpm => {
@@ -298,7 +308,7 @@ function touchWrite() {
   for (const c of ui.cards) { const ok = kept(song, c.id); c.el.classList.toggle("ok", ok); c.el.title = ok ? t("Kept") : t("Not kept yet"); }
   for (const x of ui.tabs) x.el.setAttribute("aria-pressed", x.sec === sec && (!ui.narrow || x.bar === look.bar));
   if (ui.chips) ui.chips.forEach((b, n) => b.setAttribute("aria-pressed", n === look.seat));
-  if (ui.style && ui.style.value !== song.style && document.activeElement !== ui.style) ui.style.value = song.style;
+  touchStyle(song);
   for (let r = 0; r < P.rows; r++) {
     const l = label(song, part, r), said = l.text + (l.small || "");
     if (ui.names[r].dataset.said !== said + l.pic) {
@@ -331,12 +341,14 @@ function touchWrite() {
   if (seat >= 0) {
     if (ui.copy) { caption(ui.copy, sec ? t("Copy the verse") : t("Copy the chorus")); ui.copy.disabled = !can || !song.grid[part][1 - sec].some(Boolean); }
     caption(ui.clear, cleared ? t("Put it back") : t("Clear")); ui.clear.disabled = !can || !(mine || cleared);
-    caption(ui.done, G.ready[seat] ? t("Keep writing") : t("Done"));
-    ui.done.disabled = !!G.players[seat].out;
-    ui.done.classList.toggle("ghost", !!G.ready[seat]);
+    if (ui.done) {
+      caption(ui.done, G.ready[seat] ? t("Keep writing") : t("Done"));
+      ui.done.disabled = !!G.players[seat].out;
+      ui.done.classList.toggle("ghost", !!G.ready[seat]);
+    }
   }
   const wait = waitingFor(G).filter(s => s !== seat);
-  setText(ui.wait, seat >= 0 && G.ready[seat] && wait.length ? t("Still writing: {names}", { names: wait.map(s => who(G.players[s].name)).join(", ") }) : tr(P.hint));
+  setText(ui.wait, seat >= 0 && !G.jam && G.ready[seat] && wait.length ? t("Still writing: {names}", { names: wait.map(s => who(G.players[s].name)).join(", ") }) : tr(P.hint));
 }
 
 // A part of a section as a small drawing, notes as long as they sound.
@@ -357,22 +369,23 @@ function drawMini(node, song, part, sec, first = 0, n = STEPS) {
 
 // ---- Listening, and the songs at the end ----
 function buildSong() {
-  const song = G.songs[look.song], out = [], top = el("div", "cg-top ui-scale"), name = el("div", "cg-name");
+  const whole = wholeNow(), song = G.songs[look.song], out = [], top = el("div", "cg-top ui-scale"), name = el("div", "cg-name");
   if (G.done && G.songs.length > 1) out.push(chips(G.songs.map(songTitle), look.song, i => { look.song = i; look.from = null; draw(); }));
-  name.append(el("b", "", songTitle(song)), el("span", "", G.done || G.jam || G.songs.length < 2 ? tr(STYLES[song.style].name) : t("Song {n} of {total}, {style}", { n: G.song + 1, total: G.songs.length, style: tr(STYLES[song.style].name) })));
-  ui.mute = G.done ? null : button("ghost small", "", () => { muted = !muted; draw(); }, "sound");
+  name.append(el("b", "", songTitle(song)), whole ? stylePicker(song) : el("span", "", G.done || G.jam || G.songs.length < 2 ? tr(STYLES[song.style].name) : t("Song {n} of {total}, {style}", { n: G.song + 1, total: G.songs.length, style: tr(STYLES[song.style].name) })));
+  ui.mute = G.done || whole ? null : button("ghost small", "", () => { muted = !muted; draw(); }, "sound");
   ui.time = el("b", "cg-time");
-  top.append(name, ui.time, ...(ui.mute ? [ui.mute] : []));
+  top.append(name, ...(whole ? [tempoButtons(look.song)] : []), ui.time, ...(ui.mute ? [ui.mute] : []));
   out.push(top);
+  if (whole) out.push(partTabs());
 
   // the slots, then a lane for each part
-  const table = el("div", "cg-song"), slots = slotsOf(song);
+  const table = el("div", "cg-song");
   ui.slots = [];
   const lane = part => {
-    const row = el("div", "cg-voice"), side = el("div", "cg-side ui-scale"), body = el("div", "cg-body"), by = song.by[part];
+    const row = el("div", "cg-voice"), side = el("div", "cg-side ui-scale"), body = el("div", "cg-body"), writers = el("span");
     row.style.setProperty("--c", PARTS[part].color);
     const words = el("div", "cg-by");
-    words.append(el("b", "", tr(PARTS[part].name)), el("span", "", by.length ? by.map(s => who(G.players[s].name)).join(", ") : ""));
+    words.append(el("b", "", tr(PARTS[part].name)), writers);
     side.append(picture(part), words);
     const marks = el("div", "cg-marks ui-scale");
     for (const id of song.cards[part]) {
@@ -394,41 +407,51 @@ function buildSong() {
     // the room of a clap button in every lane, so the lanes line up
     row.append(side, body, marks, ...(clap ? [clap] : G.done || G.jam ? [] : [el("span", "cg-noclap")]));
     table.append(row);
-    return { part, row, body, claps, points, clap };
+    return { part, row, body, writers, claps, points, clap };
   };
   ui.voices = STAGES.slice().reverse().map(lane);
-  const plan = ui.voices.find(v => v.part === "plan"), strip = el("div", "cg-slots");
-  slots.forEach(({ sec, parts }) => {
-    const s = el("div", "cg-slot" + (sec ? " chorus" : ""));
-    s.title = tr(SECTIONS[sec].name);
-    for (const p of BAND.slice().reverse()) { const i = el("i"); if (parts.has(p)) i.style.background = PARTS[p].color; s.append(i); }
-    s.prepend(el("span", "", tr(SECTIONS[sec].name)));
-    ui.slots.push(s); strip.append(s);
-  });
-  plan.body.append(strip);
+  ui.strip = el("div", "cg-slots");
+  ui.voices.find(v => v.part === "plan").body.append(ui.strip);
   for (const v of ui.voices) if (v.part !== "plan") { v.mini = el("div", "cg-mini"); v.body.append(v.mini); }
   out.push(table);
 
   const foot = el("div", "cg-foot ui-scale");
-  if (G.done) {
-    ui.play = button("cg-play", "", () => { look.from = look.from === null ? performance.now() + 150 : null; draw(); }, "play");
-    ui.saving = saveBox(() => song);
+  ui.saving = null;
+  if (G.done || whole) {
+    ui.play = button("cg-play", "", () => { if (whole) look.loop = !look.loop; else look.from = look.from === null ? performance.now() + 150 : null; draw(); }, "play");
+    const i = look.song;
+    ui.saving = saveBox(() => songNow(i), G.done && !G.jam && !ctx.quiet ? () => keep(keyOf(G, i), G.songs[i]) : null);
     foot.append(ui.play);
-    if (!slots.length) ui.play.disabled = true;
-    ui.saving.touch(!slots.length);
     out.push(foot, ui.saving.el);
+    if (whole && me() >= 0) out.push(opener());
     return out;
-  } else {
-    ui.wait = el("p", "cg-wait");
-    foot.append(ui.wait);
-    if (me() >= 0) foot.append(ui.next = button("ghost", "", () => ctx.act({ t: "ready", on: true, turn: G.turn }, me())));
   }
+  ui.wait = el("p", "cg-wait");
+  foot.append(ui.wait);
+  if (me() >= 0) foot.append(ui.next = button("ghost", "", () => ctx.act({ t: "ready", on: true, turn: G.turn }, me())));
   out.push(foot);
   return out;
 }
+// The slots in a row, each with the parts playing in it.
+function touchStrip(song) {
+  const slots = slotsOf(song), sig = slots.map(s => [s.sec, ...s.parts].join()).join("|");
+  if (ui.strip.dataset.sig === sig) return;
+  ui.strip.dataset.sig = sig;
+  ui.slots = slots.map(({ sec, parts }) => {
+    const s = el("div", "cg-slot" + (sec ? " chorus" : ""));
+    s.title = tr(SECTIONS[sec].name);
+    for (const p of BAND.slice().reverse()) { const i = el("i"); if (parts.has(p)) i.style.background = PARTS[p].color; s.append(i); }
+    s.prepend(el("span", "", tr(SECTIONS[sec].name)));
+    return s;
+  });
+  ui.strip.replaceChildren(...ui.slots);
+}
 function touchSong() {
-  const song = G.songs[look.song], seat = me(), over = G.done || G.phase !== "listen";
+  const whole = wholeNow(), song = whole ? songNow(look.song) : G.songs[look.song], seat = me(), over = G.done || G.phase !== "listen";
+  touchStrip(song);
+  if (whole) { touchTempo(song, seat >= 0 && writesIn(G, seat, look.song)); touchStyle(song); }
   for (const v of ui.voices) {
+    setText(v.writers, song.by[v.part].map(s => who(G.players[s].name)).join(", "));
     if (G.jam) continue;
     const n = clapsFor(song, v.part), sig = String(n);
     if (v.claps.dataset.n !== sig) { v.claps.dataset.n = sig; v.claps.innerHTML = n ? art("clap") : ""; if (n) v.claps.append(el("span", "", String(n))); v.claps.title = t("{n} {n|clap|claps}", { n }); }
@@ -440,8 +463,13 @@ function touchSong() {
     if (ui.mute.dataset.pic !== pic) { ui.mute.dataset.pic = pic; ui.mute.innerHTML = art(pic); }
     ui.mute.title = say; ui.mute.setAttribute("aria-label", say);
   }
-  if (G.done) { ui.play.innerHTML = art(look.from === null ? "play" : "stop"); ui.play.append(el("span", "", look.from === null ? t("Play the song") : t("Stop"))); }
-  else {
+  if (ui.saving) {
+    const on = whole ? look.loop : look.from !== null, empty = !ui.slots.length;
+    ui.play.innerHTML = art(on ? "stop" : "play");
+    ui.play.append(el("span", "", on ? t("Stop") : t("Play the song")));
+    ui.play.disabled = empty && !on;
+    ui.saving.touch(empty || !written(song));
+  } else {
     const can = seat >= 0 && clappable(G, seat).length > 0;
     setText(ui.wait, can ? song.claps[seat] ? t("You can still change your mind.") : t("Clap for the part you like best.") : "");
     if (ui.next) { ui.next.disabled = !!G.ready[seat] || !!G.players[seat].out; caption(ui.next, G.ready[seat] ? t("Waiting for the others…") : t("Move on")); }
@@ -455,18 +483,18 @@ const songClock = () => G.phase === "listen" ? (ctx.now() - G.at) / 1000 : G.don
 // What this device should be playing now; a change of it stops the one and starts the other.
 function tune() {
   const loop = G.phase === "write" && look.loop, whole = songClock() !== null && !(muted && !G.done);
-  const want = ctx.quiet ? "" : loop ? `loop ${G.turn} ${at().song} ${at().part === "plan"}` : whole ? `song ${G.turn} ${look.song} ${look.from}` : "";
+  const want = ctx.quiet ? "" : loop ? `loop ${G.turn} ${at().song} ${wholeNow() || at().part === "plan"}` : whole ? `song ${G.turn} ${look.song} ${look.from}` : "";
   if (want === tuned) return;
   tuned = want;
   if (!want) { player.stop(); return; }
-  if (loop) player.start(() => { const { song: i, part } = at(), song = songNow(i); return { song, slots: part === "plan" ? slotsOf(song) : [{ sec: look.sec, parts: BANDSET }] }; });
+  if (loop) player.start(() => { const { song: i, part } = at(), song = songNow(i); return { song, slots: wholeNow() || part === "plan" ? slotsOf(song) : [{ sec: look.sec, parts: BANDSET }] }; });
   else { const i = look.song; player.start(() => ({ song: G.songs[i], slots: slotsOf(G.songs[i]) }), songClock); }
 }
 
 function beat() {
   if (!root || !root.isConnected) { clearInterval(timer); player.stop(); tuned = ""; return; }
   if (!G || !ui) return;
-  if (G.phase === "write") beatWrite(); else beatSong();
+  if (G.phase === "write" && !wholeNow()) beatWrite(); else beatSong();
 }
 function beatWrite() {
   const left = Math.max(0, Math.ceil((G.ends - ctx.now()) / 1000));
@@ -485,20 +513,28 @@ function heads(node, x) {
   i.hidden = x === null;
   if (x !== null) i.style.left = `${x * 100}%`;
 }
+// Where the song on screen is: {slot, x (how far into the slot, 0 to 1)}, or null.
+function whereNow(song) {
+  if (wholeNow()) { const h = look.loop ? player.heard() : null; return h && { slot: h.slot, x: (h.col + .5) / STEPS }; }
+  const sec = songClock();
+  if (sec === null || sec < 0 || sec >= songLen(song)) return null;
+  const step = sec / stepLen(song);
+  return { slot: Math.floor(step / STEPS), x: step % STEPS / STEPS };
+}
 function beatSong() {
-  const song = G.songs[look.song], sec = songClock(), len = songLen(song), slots = slotsOf(song);
+  const whole = wholeNow(), song = whole ? songNow(look.song) : G.songs[look.song], sec = songClock(), len = songLen(song), slots = slotsOf(song);
   if (G.done && sec !== null && sec > len + 1.5) { look.from = null; draw(); return; }
-  if (!G.done) {
+  if (!G.done && !whole) {
     const left = sec < 0 ? -sec : sec < len ? len - sec : Math.max(0, (G.ends - ctx.now()) / 1000);
     setText(ui.time, String(Math.ceil(left)));
     ui.time.classList.toggle("low", sec > songEnds(G) / 1000 - G.at / 1000);
   }
-  const on = sec !== null && sec >= 0 && sec < len, step = on ? sec / stepLen(song) : 0, slot = on ? Math.floor(step / STEPS) : -1, now = slots[slot] || slots[0];
-  ui.slots.forEach((s, i) => s.classList.toggle("now", i === slot));
+  const on = whereNow(song), now = slots[on ? on.slot : 0] || slots[0];
+  ui.slots.forEach((s, i) => s.classList.toggle("now", !!on && i === on.slot));
   for (const v of ui.voices) {
     if (!v.mini || !now) continue;
     drawMini(v.mini, song, v.part, now.sec);
-    v.row.classList.toggle("rest", on && !now.parts.has(v.part));
-    heads(v.mini, on ? step % STEPS / STEPS : null);
+    v.row.classList.toggle("rest", !!on && !now.parts.has(v.part));
+    heads(v.mini, on ? on.x : null);
   }
 }

@@ -3,10 +3,12 @@
 // Passing round (mode "pass"): there is a song for each player. In every stage each player writes one
 // part of one song (STAGES), then the songs move on a seat, so a song's parts come from different people.
 // Then all listen to each song and clap for the part they liked best. Points: rule cards kept, and claps.
-// Jam (mode "jam"): one song, everyone writes any part of it at once, with no clock and no points.
-import { STAGES, BAND, STYLES, STYLE_IDS, TITLES, PARTS, newSong, validCell, withRow, inTempo, tempoOf, styleTempo, songLen, slotsOf, random, shuffled } from "./music.js";
+// Jam (mode "jam"): one song, everyone writes any part of it at once, with no clock, no points and no end:
+// it goes on until they leave, and a song kept from another time can take its place (`open`).
+import { STAGES, BAND, STYLES, STYLE_IDS, TITLES, PARTS, newSong, validCell, withRow, inTempo, tempoOf, styleTempo, songLen, random, shuffled } from "./music.js";
 import { CARDS, dealCards, cardPoints } from "./cards.js";
 import { compose } from "./compose.js";
+import { checkSong } from "./file.js";
 import { scope } from "../../i18n.js";
 
 const { t, tr } = scope("cantiga");
@@ -29,6 +31,10 @@ const copy = g => JSON.parse(JSON.stringify(g));
 const seedOf = now => Math.floor(Math.abs(now || 0)) % 2147483646 + 1;
 const has = (table, k) => typeof k === "string" && Object.hasOwn(table, k);
 
+const nobody = () => Object.fromEntries(STAGES.map(p => [p, []]));
+// What tells a song from the others a device keeps (shelf.js).
+export const keyOf = (g, i) => g.songs[i].key ?? g.seed + i;
+
 export function newGame(players, settings, now = 0) {
   const seed = seedOf(now), rand = random(seed), jam = settings.mode === "jam", n = players.length;
   const styles = has(STYLES, settings.style) ? [settings.style] : shuffled(STYLE_IDS, rand), titles = shuffled(TITLES.map((_, i) => i), rand);
@@ -37,7 +43,7 @@ export function newGame(players, settings, now = 0) {
     jam, set: { time: jam ? 0 : settings.time ?? 90 }, seed,
     songs: Array.from({ length: jam ? 1 : n }, (_, i) => ({
       ...newSong(styles[i % styles.length], titles[i % titles.length]),
-      by: Object.fromEntries(STAGES.map(p => [p, []])), claps: {},
+      by: nobody(), claps: {}, key: seed + i,
       cards: Object.fromEntries(STAGES.map(p => [p, jam ? [] : dealCards(p, shuffled(Object.keys(CARDS), rand))])),
     })),
     phase: "write", turn: 0, stage: 0, song: 0, at: 0, ends: 0, ready: [], bots: {}, wrote: 0, scores: players.map(() => 0), done: false,
@@ -51,7 +57,7 @@ export const isBot = (g, seat) => !!g.players[seat].bot;
 // The part a seat writes in this stage of passing round, as {song, part}.
 export const jobOf = (g, seat) => g.jam || g.phase !== "write" || seat < 0 ? null : { song: (seat + g.stage) % g.songs.length, part: STAGES[g.stage] };
 // Whoever is writing any part of a song now: they may change its tempo too. In a jam that is everybody.
-export const writesIn = (g, seat, song) => g.phase === "write" && !g.ready[seat] && !g.players[seat].out && song === (g.jam ? 0 : jobOf(g, seat).song);
+export const writesIn = (g, seat, song) => g.phase === "write" && (g.jam || !g.ready[seat]) && !g.players[seat].out && song === (g.jam ? 0 : jobOf(g, seat).song);
 export const canWrite = (g, seat, song, part) => writesIn(g, seat, song) && (g.jam || jobOf(g, seat).part === part);
 // The parts a seat may clap for: those with something in them that somebody else wrote.
 export const clappable = (g, seat, song = g.songs[g.song]) => g.jam ? [] : STAGES.filter(p => song.by[p].some(s => s !== seat) && !song.by[p].includes(seat) && song.grid[p].flat().some(Boolean));
@@ -119,7 +125,7 @@ export const pointsFor = (song, part) => cardPoints(song, song.cards[part]) + CL
 // Everyone has finished with this stage or song.
 function settled(g, now) {
   const seats = g.players.map((_, i) => i);
-  if (g.phase === "write") return seats.every(i => g.players[i].out || g.ready[i]) && (!g.jam || seats.some(i => here(g, i)));
+  if (g.phase === "write") return !g.jam && seats.every(i => g.players[i].out || g.ready[i]);
   if (seats.some(i => here(g, i)) && seats.every(i => !here(g, i) || g.ready[i])) return true;
   return now >= songEnds(g) + SETTLE_MS && seats.every(i => !here(g, i) || g.songs[g.song].claps[i] || !clappable(g, i).length);
 }
@@ -143,7 +149,7 @@ const ACTIONS = {
       touched(g, seat, a);
     },
     style(g, seat, a) {
-      if (!g.jam || g.ready[seat] || !has(STYLES, a.style) || g.songs[0].style === a.style) return false;
+      if (!g.jam || !has(STYLES, a.style) || g.songs[0].style === a.style) return false;
       const song = g.songs[0], own = tempoOf(song) === styleTempo(song);
       song.style = a.style;
       if (own) song.bpm = styleTempo(song);   // a speed somebody chose stays
@@ -155,9 +161,16 @@ const ACTIONS = {
       song.bpm = bpm;
     },
     ready(g, seat, a) {
-      if (g.ready[seat] === !!a.on) return false;
-      if (g.jam && a.on && !slotsOf(g.songs[0]).length) return false;
+      if (g.jam || g.ready[seat] === !!a.on) return false;
       g.ready[seat] = !!a.on;
+    },
+    // a song from a file or a device's shelf, in place of the jam's own
+    open(g, seat, a, now) {
+      const song = g.jam && checkSong(a.song);
+      if (!song) return false;
+      Object.assign(g.songs[0], song, { by: nobody(), key: Number.isSafeInteger(a.key) && a.key > 0 ? a.key : seedOf(now) });
+      for (const s of Object.keys(g.bots)) { delete g.bots[s]; g.ready[s] = true; }
+      g.turn++;
     },
   },
   listen: {
@@ -188,12 +201,13 @@ export function act(g, seat, a, now) {
   const p = g.players[seat], f = p && !p.out && a && !g.done && a.turn === g.turn && has(ACTIONS[g.phase], a.t) && ACTIONS[g.phase][a.t];
   if (!f) return null;
   const next = copy(g);
-  if (f(next, seat, a) === false) return null;
+  if (f(next, seat, a, now) === false) return null;
   return settled(next, now) ? advance(next, now) : next;
 }
 
 export function tick(g, now) {
   if (g.done) return null;
+  if (g.jam && g.phase === "listen" && !empty(g)) return backToWriting(copy(g), now);
   if (g.phase === "write" && Object.keys(g.bots).length) {
     const upTo = Math.floor((now - g.at) / COLUMN_MS);
     if (upTo > g.wrote) {
@@ -206,7 +220,15 @@ export function tick(g, now) {
   return null;
 }
 // A jam with only computers in it ends by itself, once they have played with it a while.
-const alone = (g, now) => !g.players.some((_, i) => here(g, i)) && !Object.keys(g.bots).length && now > g.at + 30000;
+const empty = g => !g.players.some((_, i) => here(g, i));
+const alone = (g, now) => empty(g) && !Object.keys(g.bots).length && now > g.at + 30000;
+
+// A jam saved while everybody listened, from when that was its end: it goes on.
+function backToWriting(g, now) {
+  g.phase = "write"; g.at = now; g.ends = 0; g.bots = {}; g.turn++;
+  g.ready = g.players.map(p => !!(p.out || p.bot));
+  return g;
+}
 
 // Whoever leaves a passing game is replaced, for the parts they still owe, by a computer that scores nothing for them.
 export function removePlayer(g, seat, now) {

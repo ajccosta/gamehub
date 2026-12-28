@@ -12,11 +12,10 @@ export default {
     "Cada parte traz duas <b>cartas de regra</b>, que valem 1 ou 2 pontos cada se a parte terminada as cumprir. Um visto mostra quando isso acontece.",
   "At the end you all hear every song and <b>clap</b> for the part you liked best, other than your own: 2 points for whoever wrote it. The most points win.":
     "No fim, ouvem todas as canções em conjunto e cada um <b>bate palmas</b> à parte de que mais gostou, sem ser a sua: 2 pontos para quem a escreveu. Ganha quem tiver mais pontos.",
-  "In a <b>free jam</b> there is one song, everybody writes any part of it whenever they like, and there are no points and no clock.":
-    "Na <b>improvisação livre</b> há uma só canção, toda a gente escreve qualquer parte quando quiser, e não há pontos nem relógio.",
+  "In a <b>free jam</b> there is one song and everybody writes any part of it whenever they like, with no points and no clock. Go back and forth between the instruments and listen to the whole song as often as you want: it goes on <b>until you leave</b>, and this device keeps the song for another day.": "Na <b>improvisação livre</b> há uma só canção e todos escrevem qualquer parte dela quando quiserem, sem pontos nem relógio. Anda de instrumento em instrumento e ouve a canção inteira as vezes que quiseres: só acaba <b>quando saíres</b>, e este dispositivo guarda a canção para outro dia.",
   "Every song starts at its style's speed. Whoever is writing in it can make it <b>slower or faster</b>; a press on the number goes back.":
     "Cada canção começa à velocidade do seu estilo. Quem estiver a escrever nela pode torná-la <b>mais lenta ou mais rápida</b>; um toque no número volta atrás.",
-  "Songs can be saved as a sound, as notes for a music program, or as a song file.": "As canções podem ser guardadas como som, como notas para um programa de música ou como ficheiro de canção.",
+  "Songs can be saved as a sound, as notes for a music program, or as a <b>song file</b>, which a free jam opens again to go on writing it. It opens the sounds this game saved too.": "As canções podem ser guardadas como som, como notas para um programa de música ou como <b>ficheiro de canção</b>, que a improvisação livre volta a abrir para continuares a escrevê-la. Também abre os sons que este jogo guardou.",
 
   // settings
   "Game": "Jogo",
@@ -189,6 +188,7 @@ export default {
   "Making the file…": "A criar o ficheiro…",
 
   // saving and opening
+  "Song##tab": "Canção",
   "Save the song": "Guardar a canção",
   "Sound (WAV)": "Som (WAV)",
   "To listen to anywhere. This game can open it again too.": "Para ouvir em qualquer lado. Este jogo também o consegue voltar a abrir.",

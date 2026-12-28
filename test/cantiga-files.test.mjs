@@ -72,6 +72,27 @@ test("anything that isn't a song is refused, and says why", async () => {
   assert.ok((await openFile({ size: 5, arrayBuffer: async () => { throw new Error("gone"); } })).problem);
 });
 
+test("a jam takes an opened song and goes on with it; a passing game doesn't", () => {
+  const song = written("bossa", 4), open = (g, more, seat = 0) => R.act(g, seat, { t: "open", song: toData(song), key: 77, turn: g.turn, ...more }, NOW + 5);
+  let g = R.newGame(people(2), { mode: "jam", style: "pop" }, NOW);
+  g = R.act(g, 1, { t: "cell", song: 0, part: "drums", sec: 0, col: 0, row: 0, on: true, turn: g.turn }, NOW);
+  const next = open(g);
+  assert.deepEqual(checkSong(toData(next.songs[0])), song);
+  assert.equal(R.keyOf(next, 0), 77);
+  assert.ok(Object.values(next.songs[0].by).every(b => !b.length), "whoever wrote it isn't known");
+  assert.ok(next.turn > g.turn, "a tap meant for the song before doesn't land in this one");
+  assert.ok(R.act(next, 1, { t: "cell", song: 0, part: "melody", sec: 1, col: 3, row: 2, on: !(song.grid.melody[1][3] >> 2 & 1), turn: next.turn }, NOW));
+  for (const key of [undefined, -1, 1.5, "7", {}]) assert.ok(Number.isSafeInteger(R.keyOf(open(g, { key }), 0)) && R.keyOf(open(g, { key }), 0) > 0);
+  assert.notEqual(R.keyOf(open(g, { key: undefined }), 0), R.keyOf(g, 0));
+  assert.equal(open(g, { song: { ...toData(song), title: "<b>" } }), null);
+  assert.equal(open(g, { song: undefined }), null);
+  assert.equal(open(R.newGame(people(2), { mode: "pass" }, NOW)), null);
+  // computers still at it leave the opened song alone
+  const bots = R.newGame([...people(1), { name: "B", color: "#000", ai: { level: "hard" } }], { mode: "jam" }, NOW), held = open(bots);
+  assert.deepEqual(held.bots, {});
+  assert.equal(R.tick(held, NOW + 60000), null);
+});
+
 // A MIDI file read back: [{name, notes: [{at, end, key, channel}], program, tempo}].
 function readMidi(b) {
   const v = new DataView(b.buffer), word = at => String.fromCharCode(...b.slice(at, at + 4)), out = [];

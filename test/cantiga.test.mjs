@@ -176,10 +176,47 @@ test("everything timed follows the tempo, and a song without one goes at its sty
   assert.equal(a.length, b.length);
   a.forEach((n, i) => assert.ok(Math.abs(b[i].at - 2 * n.at) < 1e-6));
   // a saved game from before: it plays on, and its listening time is the style's
-  let g = R.newGame(people(1), { mode: "jam", style: "disco" }, NOW);
-  delete g.songs[0].bpm;
-  assert.equal(R.act(g, 0, { t: "style", style: "rock", turn: g.turn }, NOW).songs[0].bpm, 132);
-  const heard = h => { const l = ready(h, [0]); return R.songEnds(l) - l.at; };
+  const jam = R.newGame(people(1), { mode: "jam", style: "disco" }, NOW), g = R.newGame(people(1), { mode: "pass", style: "disco", time: 0 }, NOW);
+  delete jam.songs[0].bpm; delete g.songs[0].bpm;
+  assert.equal(R.act(jam, 0, { t: "style", style: "rock", turn: jam.turn }, NOW).songs[0].bpm, 132);
+  const heard = h => { for (let i = 0; i < 5; i++) h = ready(h, [0]); assert.equal(h.phase, "listen"); return R.songEnds(h) - h.at; };
   assert.equal(heard(g), M.songLen(g.songs[0]) * 1000);
   assert.equal(heard(R.act(g, 0, { t: "tempo", song: 0, bpm: 60, turn: g.turn }, NOW)), 2 * heard(g));
+});
+
+test("a jam goes on until its people leave, whatever they do and however long they take", () => {
+  let g = R.newGame(people(2), { mode: "jam", style: "pop" }, NOW);
+  const put = (h, seat, part, col, row = 0, now = NOW) => R.act(h, seat, { t: "cell", song: 0, part, sec: 0, col, row, on: true, turn: h.turn }, now);
+  for (const part of M.BAND) g = put(g, 0, part, 0);
+  assert.equal(R.act(g, 0, { t: "ready", on: true, turn: g.turn }, NOW), null, "there is nothing to be done with");
+  for (let h = 1; h < 200; h++) assert.equal(R.tick(g, NOW + h * 3600e3), null);
+  g = put(g, 1, "drums", 4, 2, NOW + 1e9);
+  assert.deepEqual(g.songs[0].by.drums, [0, 1]);
+  g = R.removePlayer(g, 0, NOW + 1e9);
+  assert.equal(g.phase, "write");
+  assert.equal(R.tick(g, NOW + 2e9), null);
+  assert.ok(put(g, 1, "bass", 3), "the other goes on alone");
+  assert.ok(R.removePlayer(g, 1, NOW + 1e9).done);
+});
+
+test("a jam with a computer: it writes its part and the person goes on", () => {
+  const mixed = [...people(1), ...people(2, "normal")];
+  let g = R.newGame(mixed, { mode: "jam" }, NOW), now = NOW;
+  for (let i = 0; i < 2000; i++) g = R.tick(g, now += 250) || g;
+  assert.equal(g.phase, "write");
+  assert.equal(M.BAND.filter(p => g.songs[0].grid[p].flat().some(Boolean)).length, 2);
+});
+
+test("jams saved when they still ended: nobody is locked out, and one being listened to goes back to writing", () => {
+  const g = R.newGame(people(2), { mode: "jam" }, NOW);
+  delete g.songs[0].key;
+  assert.ok(R.keyOf(g, 0) > 0);
+  const waiting = { ...g, ready: [true, false] };
+  assert.ok(R.act(waiting, 0, { t: "cell", song: 0, part: "drums", sec: 0, col: 0, row: 0, on: true, turn: 0 }, NOW));
+  const heard = { ...g, phase: "listen", turn: 1, at: NOW, ends: NOW + 40000, ready: [false, false] }, back = R.tick(heard, NOW + 10);
+  assert.equal(back.phase, "write");
+  assert.ok(back.turn > heard.turn && !back.ends && R.canWrite(back, 0, 0, "melody") && R.canWrite(back, 1, 0, "plan"));
+  assert.equal(R.tick(back, NOW + 1e9), null);
+  const over = { ...g, phase: "done", done: true };
+  assert.equal(R.tick(over, NOW + 1e9), null);
 });

@@ -15,6 +15,7 @@ export function demo(g, rand) {
     return { seat, action: { t: "clap", part: can[Math.floor(rand() * can.length)], turn } };
   }
   const moves = seats.map(seat => ({ seat, action: next(g, seat) }));
+  if (g.jam && moves.every(m => m.action.t === "ready")) return null;   // a jam has no end: all is written
   return moves.find(m => m.seat && m.action.t === "fill") || moves.find(m => m.action.t === "fill") || moves[0];
 }
 function next(g, seat) {

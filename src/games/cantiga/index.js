@@ -30,9 +30,9 @@ export default {
     "A song has a <b>verse</b> and a <b>chorus</b>, two bars each. The structure says in which order they come and who plays when.",
     "Each part comes with two <b>rule cards</b>, worth 1 or 2 points each if the finished part keeps them. A tick shows when it does.",
     "At the end you all hear every song and <b>clap</b> for the part you liked best, other than your own: 2 points for whoever wrote it. The most points win.",
-    "In a <b>free jam</b> there is one song, everybody writes any part of it whenever they like, and there are no points and no clock.",
+    "In a <b>free jam</b> there is one song and everybody writes any part of it whenever they like, with no points and no clock. Go back and forth between the instruments and listen to the whole song as often as you want: it goes on <b>until you leave</b>, and this device keeps the song for another day.",
     "Every song starts at its style's speed. Whoever is writing in it can make it <b>slower or faster</b>; a press on the number goes back.",
-    "Songs can be saved as a sound, as notes for a music program, or as a song file.",
+    "Songs can be saved as a sound, as notes for a music program, or as a <b>song file</b>, which a free jam opens again to go on writing it. It opens the sounds this game saved too.",
   ],
   settings: SETTINGS,
   newGame: (players, settings, now) => newGame(players, settings, now),
@@ -43,14 +43,14 @@ export default {
   score: (g, i) => g.jam ? "" : String(g.scores[i]),
   note(g, i) {
     if (g.done || g.players[i].out) return "";
-    if (g.phase === "write") return g.ready[i] ? t("done") : g.jam ? "" : t("writing");
+    if (g.phase === "write") return g.jam ? "" : g.ready[i] ? t("done") : t("writing");
     return g.songs[g.song].claps[i] ? t("clapped") : "";
   },
   status(g, ctx) {
     if (g.done) return g.jam ? t("The song is finished") : t("All the songs are finished");
     const seat = ctx.mine.length ? ctx.mine[0] : -1;
     if (g.phase === "listen") return ctx.now() > songEnds(g) && !g.jam ? t("Last chance to clap") : t("Listening to “{title}”", { title: title(g.songs[g.song]) });
-    if (seat >= 0 && g.ready[seat]) return t("Waiting for the others…");
+    if (seat >= 0 && !g.jam && g.ready[seat]) return t("Waiting for the others…");
     if (g.jam) return t("Everyone is writing the same song");
     const job = jobOf(g, Math.max(0, seat)), v = { part: tr(PARTS[job.part].name), title: title(g.songs[job.song]) };
     return seat >= 0 ? t("{part}: write this part of “{title}”", v) : t("{part}: everyone is writing", v);

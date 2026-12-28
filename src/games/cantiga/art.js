@@ -15,6 +15,8 @@ export const ART = {
   bass:   `<path d="M13 9l6-7 3 2-6 8z" fill="${INK}"/><path d="M4 12c2-3 4-1 6-3s4 1 5 3-2 3-3 5-1 5-5 5-6-6-3-10z" fill="${c("bass")}"/><circle cx="8" cy="16" r="2" fill="${PALE}"/><path d="M8 16L19 4" stroke="${PALE}" stroke-width="1"/>`,
   melody: `<path d="M9 3l12-1v4L11 7v11H9z" fill="${c("melody")}"/><path d="M19 4h2v11h-2z" fill="${c("melody")}"/><ellipse cx="7.5" cy="18.5" rx="3.8" ry="3" fill="${c("melody")}"/><ellipse cx="17.5" cy="15.5" rx="3.8" ry="3" fill="${c("melody")}"/>`,
   plan:   `<path d="M2 5h9v4H2zM13 5h9v4h-9z" fill="${c("plan")}"/><path d="M2 11h5v4H2zM9 11h13v4H9z" fill="${c("bass")}"/><path d="M6 17h16v4H6z" fill="${c("drums")}"/>`,
+  // the whole song: a cassette
+  whole:  `<rect x="1" y="4" width="22" height="16" rx="2" fill="#c2447e"/><path d="M4 7h16v7H4z" fill="${PALE}"/><circle cx="8.5" cy="10.5" r="2.2" fill="${INK}"/><circle cx="15.5" cy="10.5" r="2.2" fill="${INK}"/><path d="M7 16h10l1.5 4h-13z" fill="${INK}"/>`,
   // the drums
   kick:   `<circle cx="12" cy="12" r="10" fill="${RED}"/><circle cx="12" cy="12" r="7.5" fill="${PALE}"/><circle cx="12" cy="12" r="2.5" fill="${INK}"/>`,
   snare:  drum(4, 9, 16, 8, PALE) + `<path d="M7 12l2 3 2-3 2 3 2-3 2 3" stroke="${INK}" stroke-width="1.3" fill="none"/>`,
