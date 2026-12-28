@@ -33,6 +33,10 @@ export function ready() {
   if (navigator.userActivation && navigator.userActivation.hasBeenActive) wake();
 }
 
+// For a game that plays music of its own: the audio context, and where to connect so the volume and the
+// limiter apply. Null until the browser allows sound.
+export const desk = () => ac && ac.state === "running" ? { ac, out } : null;
+
 const slide = (param, f, t, len) => {
   if (!Array.isArray(f)) { param.value = f; return; }
   param.setValueAtTime(f[0][1], t);
