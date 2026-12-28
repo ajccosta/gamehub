@@ -2,10 +2,10 @@
 import { ACTIONS } from './pads.js'
 import { t } from './words.js'
 
-// `on` tells whether keys are for the game now; `changed` is called after anything is pressed, moved or let go.
-export function hands(pads, { on, changed = () => {} }) {
-  const make = (id, parent) => parent.appendChild(Object.assign(document.createElement('div'), { id }))
-  const pad = document.getElementById('pad'), stick = make('stick', pad), knob = make('knob', stick)
+// Plain touch controls: a stick and the buttons.
+function plain(pads) {
+  const pad = document.getElementById('pad'), make = (id, parent) => parent.appendChild(Object.assign(document.createElement('div'), { id }))
+  const stick = make('stick', pad), knob = make('knob', stick)
   const extras = make('extras', pad), buttons = make('buttons', pad)
   const steer = e => {
     const r = stick.getBoundingClientRect(), half = r.width / 2
@@ -25,6 +25,12 @@ export function hands(pads, { on, changed = () => {} }) {
     b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); pads.touch.buttons.add(name); pads.touch.tapped.add(name) })
     for (const end of ['pointerup', 'pointercancel']) b.addEventListener(end, () => pads.touch.buttons.delete(name))
   }
+}
+// `on` tells whether keys are for the game now; `changed` is called after anything is pressed, moved or let go; `draw`
+// makes the touch controls (keys.js has better ones).
+export function hands(pads, { on, changed = () => {}, draw = plain }) {
+  const pad = document.getElementById('pad')
+  draw(pads, changed)
   for (const what of ['contextmenu', 'touchstart']) pad.addEventListener(what, e => e.preventDefault(), { passive: false })
 
   addEventListener('keydown', e => {

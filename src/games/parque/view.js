@@ -280,7 +280,7 @@ const hold = (k, down) => { if (down) held.add(k); else held.delete(k); };
 view.pad = {
   seats: () => me ? ctx.mine.filter(i => i === mySeat()) : [],
   controls: [
-    { on: "move", name: msg("Steer"), do: (seat, v) => { wheel = v.x; } },
+    { on: "move", steer: true, name: msg("Steer"), do: (seat, v) => { wheel = v.x; } },
     { on: "r2", amount: true, name: msg("Accelerate"), do: (seat, v) => { pedals.gas = v; } },
     { on: "l2", amount: true, name: msg("Brake and back up"), do: (seat, v) => { pedals.back = v; } },
     { on: "a", more: true, name: msg("Accelerate"), do: (seat, on) => hold("gas", on) },

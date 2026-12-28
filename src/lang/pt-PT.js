@@ -773,6 +773,8 @@ export default {
   "Controller": "Comando",
   "Menus and other buttons": "Menus e outros botões",
   "Menus": "Menus",
+  "Stick": "Manípulo",
+  "Arrows": "Setas",
   "The small button on the left goes between playing and the buttons on the screen.": "O botão pequeno da esquerda alterna entre jogar e os botões do ecrã.",
   "Forget my assignment": "Esquecer a minha atribuição",
   "Leave the game": "Sair do jogo",

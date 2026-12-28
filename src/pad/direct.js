@@ -8,6 +8,7 @@
 //   do     button: (seat, true or false); with `amount`, (seat, 0..1) each time it changes
 //          stick: (seat, {x, y}, {dt}) on every frame it's held out, and once with zeros when it's back
 //   every  a button's `do` too on every frame it's held: (seat, true, {dt}), dt being seconds
+//   steer  true on a stick that steers: a phone shows two keys to hold in its place, turning it from side to side
 //   gone   in the last argument when it ends without being let go (the controller dropped out, the tab was left)
 //   again  a button's `do(seat, true)` repeats while it's held
 import { STICKS } from "./layouts.js";

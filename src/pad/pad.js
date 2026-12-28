@@ -284,22 +284,24 @@ function faceNow() {
 }
 export function faceOf({ g, play, menu, writing, point, spec, lent }) {
   const hub = x => t(x.k), controls = [];
-  const add = (on, text, off) => controls.push({ on: [].concat(on), text, off: !!off });
+  const add = (on, text, off, steer) => controls.push({ on: [].concat(on), text, off: !!off, ...(steer && { steer }) });
   const own = !writing && play && play.spec.own && play.spec.own(), deaf = own && !lent(own);
   if (writing) for (const c of [MOVES[0], ...TYPING]) add(c.on, hub(c.name));
   else if (play) {
     const say = wordsOf(g);
     if (!deaf) for (const c of play.spec.controls) {
       const name = typeof c.name === "function" ? c.name(play.g, play.ctx) : c.name;
-      add(c.on, name || c.all ? say(name || c.all) : "", !name && !!(c.all || typeof c.name === "function"));
+      add(c.on, name || c.all ? say(name || c.all) : "", !name && !!(c.all || typeof c.name === "function"), c.steer);
     }
+    // Its own menus need more than left and right.
+    if (own && !deaf && play.spec.controls.some(c => c.steer)) add("dpad", t("Menus"));
   } else for (const c of MOVES) { const own = point && point[c.on]; add(c.on, own ? point.tr(own) : hub(c.name)); }
   if (!writing) {
     if (play || menu) add("select", play ? t("Other buttons") : t("Back to playing"));
     if (!own) add("start", t("Controls"));
   }
   const note = deaf ? t("This game only takes controllers plugged in to the screen. From here, the small button reaches the buttons around it.") : !play && spec && spec.none ? wordsOf(g)(spec.none) : "";
-  return { title: g ? g.name : "GameHub", lang: language(), kind: writing ? "write" : play ? "play" : "menu", note, controls };
+  return { title: g ? g.name : "GameHub", lang: language(), kind: writing ? "write" : play ? "play" : "menu", note, buzz: !!pref("rumble"), controls };
 }
 // A game in a frame that reads the controllers itself (`pad.own`) finds the phones among them. A page from another
 // site can't be reached, so a phone can't play that one.

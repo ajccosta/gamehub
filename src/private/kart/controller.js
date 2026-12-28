@@ -3,6 +3,7 @@
 // opened from the game's own page, it is in the address, as #CODE.
 import { inHub } from './hub.js'
 import { HUB, enterRoom, keepSeat, readCode, whoAmI } from './meet.js'
+import { tactile } from './keys.js'
 import { controllers } from './pads.js'
 import { controllerRoom } from './seat.js'
 import { awake, fullScreen, hands, seatsText } from './touch.js'
@@ -27,7 +28,7 @@ function names() {
 
 let said = performance.now()
 const say = () => { const now = performance.now(); room.hold(pads.mine(room.driving, Math.min((now - said) / FRAME, 3))); said = now }
-hands(pads, { on: () => !!door && !over, changed: say })
+hands(pads, { on: () => !!door && !over, changed: say, draw: tactile })
 // Sticks and gamepads tell nobody when they move: looked at with every picture, up to some 60 times a second.
 const watch = now => { requestAnimationFrame(watch); if (now - said > 12) say() }
 
