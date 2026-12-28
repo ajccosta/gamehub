@@ -5,4 +5,5 @@ tools/cpp/chainpop
 tools/cpp/settlers
 relay/data.json
 relay/feedback.jsonl
+relay/shown.json
 android/out/

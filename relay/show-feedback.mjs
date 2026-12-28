@@ -36,6 +36,7 @@ export function show(file, days, now = Date.now(), columns = 80) {
     count++;
     const kind = KINDS.find(k => k.id === n.kind);
     out.push("", [n.day, kind ? kind.name : "?", n.game === undefined ? "the hub" : word(n.game), word(n.lang)].join(" · ")
+      + (n.about === undefined ? "" : ` · about the note "${word(n.about)}"`)
       + (typeof n.name === "string" ? ` · signed "${oneLine(n.name).slice(0, 40)}"` : ""),
       ...clean(n.text).split("\n").flatMap(t => wrap(t, Math.max(10, Math.min(columns, 100) - 5))).map(t => "  | " + t));
   }
