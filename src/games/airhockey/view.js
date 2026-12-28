@@ -21,7 +21,7 @@ import { Timeline } from "../../shared.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, snap as heard } from "./sounds.js";
 
-const { t: tx, msg } = scope("airhockey");
+const { t: tx, msg, tr } = scope("airhockey");
 
 export const view = makeView(rules, art, SOUNDS);
 
@@ -85,6 +85,7 @@ export function makeView({ W, H, PR, MR, DT, net, keepIn, home, moveMallet, lead
     },
     // The controller (src/pad): either stick slides the mallet, the faster the further it's pushed.
     pad: {
+      tr,   // Touch Hockey shows these too
       seats: () => mySides(),
       controls: ["move", "aim"].map((on, i) => ({ on, name: msg("Move the mallet"), more: i > 0, do: slide })),
       rumble: { mallet: [.5, .5, 60], wall: [0, .2, 40], goal: [.8, .8, 350] },

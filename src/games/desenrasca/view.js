@@ -3,7 +3,7 @@
 // The word is put on the page only by secret() and, once a turn is over, by the panel between turns.
 import { teamOf, mates, wordOf, canSwap } from "./rules.js";
 import { pic, TEAM_COLORS } from "./art.js";
-import { makePaper, BEAT_MS } from "../rabisco/paper.js";
+import { makePaper, BEAT_MS, PEN } from "../rabisco/paper.js";
 import { el } from "../../utils.js";
 import { scope, language, who as shown } from "../../i18n.js";
 
@@ -44,6 +44,7 @@ export const view = {
     draw();
   },
   live: (seat, d) => paper.live(seat, d),
+  pad: { point: PEN },
 };
 
 function beat() {

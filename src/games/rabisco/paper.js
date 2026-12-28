@@ -17,13 +17,16 @@ import { makeAlbum } from "./album.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
 
-const { t, tr } = scope("rabisco");
+const { t, msg, tr } = scope("rabisco");
 
 export const BEAT_MS = 50;            // how often what's new goes out live
 const KEEP_MS = 2500;                 // and how often into the game
 const LIVE_CHARS = 240;               // letters in one live message, which the hub caps at 300 in all
 // The palette as the canvas wants it: a 32-bit colour per entry (red in the lowest byte).
 const RGBA = PALETTE.map(c => { const n = parseInt(c.slice(1), 16); return (0xff000000 | (n & 255) << 16 | (n & 0xff00) | n >> 16) >>> 0; });
+
+// Drawing with a controller, for the view's `pad` (src/pad): its pointer is the pen.
+export const PEN = { at: ".rb-sheet.drawing canvas", aim: msg("Move the pen"), a: msg("Hold to draw"), tr };
 
 export function makePaper(word) {
   let G = null, ctx = null, painting = false;

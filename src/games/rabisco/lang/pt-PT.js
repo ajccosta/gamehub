@@ -76,5 +76,7 @@ export default {
   "Save “{word}”": "Guardar «{word}»",
   "Saved": "Guardado",
   "The picture couldn't be saved.": "Não foi possível guardar a imagem.",
+  "Move the pen": "Mexer a caneta",
+  "Hold to draw": "Desenhar (sem largar)",
   "The paper is full: undo or clear to draw more.": "A folha está cheia: anula ou limpa para desenhares mais.",
 };

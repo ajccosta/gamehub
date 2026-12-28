@@ -67,6 +67,9 @@
 //       seats(game, ctx) -> the seats controllers can have, when not all of this device's
 //       back?(game, ctx): what the back button closes in a game of choices, true if there was something
 //       pick: a selector (or (game, ctx) -> one) for what the highlight goes between, when the hand doesn't say it
+//       point: {at, aim, a, tr}: what the pointer (right stick) is for in a game of choices, while the element `at`
+//         (a selector) is there: msgs for moving it and for holding A, and the `tr` of the folder they're in
+//       tr: the `tr` of the folder the words here are in, when it isn't this game's own
 //       rumble: {sound: [strong, weak, ms]}: the game's sounds that shake the controller (0..1)
 //       sounds: the table those are in, when the game has no `sounds` of its own here
 //       note: msg with what else there is to know, for the overview

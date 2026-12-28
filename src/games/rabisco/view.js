@@ -2,7 +2,7 @@
 // (paper.js) or the guessers' field, and the guesses. The field sits above the paper so a phone's
 // keyboard never covers it, and the rest shrinks to fit.
 import { hint, hasGot, isGuesser, teamOf, GUESS_MAX } from "./rules.js";
-import { makePaper, BEAT_MS } from "./paper.js";
+import { makePaper, BEAT_MS, PEN } from "./paper.js";
 import { el } from "../../utils.js";
 import { scope, language, who as shown } from "../../i18n.js";
 
@@ -59,6 +59,7 @@ export const view = {
   },
 
   live: (seat, d) => paper.live(seat, d),
+  pad: { point: PEN },
 };
 
 function beat() {

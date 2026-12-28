@@ -20,7 +20,7 @@ import { makePads } from "./pads.js";
 import { makeDirect } from "./direct.js";
 import { hand } from "./pointer.js";
 import { choices, toward, nearest, rectOf, pointOn, scrollerOf } from "./nav.js";
-import { listFor, slide, writeIn, typing, typeKey, TYPED } from "./boxes.js";
+import { listFor, slide, writeIn, typing, typeKey, keepTyping, TYPED } from "./boxes.js";
 import { assign, assigning, mapOf, forget } from "./assign.js";
 import { startRumble, feel, shake } from "./rumble.js";
 
@@ -66,6 +66,20 @@ const look = () => {
   return choices(layer, { pick: typeof pick === "function" ? pick(p.g, p.ctx) : pick || null, stage: $("turner"), skip: ".pad-cover, .pad-strip, [inert]" });
 };
 const away = r => !r || r.bottom > innerHeight - 56 || r.top < 8;
+// What the pointer is for on this board just now (`pad.point`), as {e, spec}: a paper to draw on, say.
+function forPointer() {
+  const p = shown("game") && bare(layer) ? onStage() : null, spec = p && p.game.view.pad && p.game.view.pad.point;
+  const e = spec && $("turner").querySelector(spec.at);
+  return e && rectOf(e) ? { e, spec } : null;
+}
+let spot = null;        // where the pointer last was there
+// Where the pointer comes up: there, where it was left or else in the middle; otherwise from the highlight.
+function comeUp() {
+  const f = forPointer();
+  if (!f) { if (rect) hand.move(rect.left + rect.width / 2, rect.top + rect.height / 2); return; }
+  const r = rectOf(f.e), back = spot && spot.e === f.e && spot.x < r.width && spot.y < r.height ? spot : { x: r.width / 2, y: r.height / 2 };
+  hand.move(r.left + back.x, r.top + back.y);
+}
 const toView = e => e.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
 const board = () => look().filter(it => $("turner").contains(it.e));
 let ready = true;       // the board had something to choose when last looked at
@@ -153,6 +167,7 @@ function draw(on) {
 }
 
 function choosing(pad, dt, time) {
+  keepTyping();
   const was = layer;
   layer = layerNow();
   if (was !== layer) { if (hand.pressing) hand.cancel(); at = null; if (bare(layer) && was && bare(was)) rect = null; else { rect = null; pointing = false; } looked = 0; }
@@ -165,10 +180,12 @@ function choosing(pad, dt, time) {
   if (typing()) for (const b in TYPED) if (pad.again(b)) typeKey(TYPED[b]);
   const aim = pad.stick("aim"), wide = Math.max(innerWidth, innerHeight);
   if (aim.x || aim.y) {
-    if (!pointing && !hand.pressing && rect) hand.move(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (!pointing && !hand.pressing) comeUp();
     pointing = true;
     const fast = Math.hypot(aim.x, aim.y) * wide * .85 * dt;
     hand.move(Math.max(1, Math.min(innerWidth - 2, hand.x + aim.x * fast)), Math.max(1, Math.min(innerHeight - 2, hand.y + aim.y * fast)));
+    const on = forPointer(), r = on && rectOf(on.e);
+    if (r && hand.x >= r.left && hand.x < r.right && hand.y >= r.top && hand.y < r.bottom) spot = { e: on.e, x: hand.x - r.left, y: hand.y - r.top };
     const box = !hand.pressing && scrollerOf(document.elementFromPoint(hand.x, hand.y));
     if (box && (hand.y < 12 && aim.y < 0 || hand.y > innerHeight - 14 && aim.y > 0)) box.scrollTop += aim.y * 900 * dt;
   }
@@ -221,12 +238,17 @@ function line(c, say, kind, p) {
   row.append(el("b", null, say(name)));
   return row;
 }
+// The highlight's own controls, with the words a game has for its pointer (`pad.point`, now or in general).
+const moves = (rows, kind, point) => rows.map(c => point && point[c.on]
+  ? line({ ...c, name: point[c.on] }, point.tr, kind) : line(c, x => t(x.k), kind));
+// A game's words, also when its controls come from another's folder.
+const wordsOf = g => g.view && g.view.pad && g.view.pad.tr || gameText(g).tr;
 const strip = el("div", "pad-strip"), stripes = { key: "" };
 strip.setAttribute("aria-hidden", "true");
 function hints(p) {
-  const kind = inUse ? inUse.kind : "other", tr = p ? gameText(p.game).tr : null, hub = x => t(x.k);
+  const kind = inUse ? inUse.kind : "other", tr = p ? wordsOf(p.game) : null, hub = x => t(x.k);
   const rows = typing() ? TYPING.map(c => line(c, hub, kind))
-    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kind, p)) : MOVES.filter(c => !c.more).map(c => line(c, hub, kind));
+    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kind, p)) : moves(MOVES.filter(c => !c.more), kind, forPointer()?.spec);
   const spec = !p && menu;
   if (!typing()) {
     if (p || spec) rows.push(line({ on: "select", name: p ? msg("Other buttons") : msg("Back to playing") }, hub, kind));
@@ -258,10 +280,10 @@ function fillSheet() {
   head.append(el("h2", null, t("Controller")), close);
   box.replaceChildren(head);
   const table = (title, rows) => { const list = el("div", "pad-table"); list.append(...rows.filter(Boolean)); box.append(el("h3", null, title), list); };
-  if (spec && spec.controls) table(gameText(g).t(g.name), spec.controls.map(c => line(c.all ? { ...c, name: c.all } : c, gameText(g).tr, kind, p)));
-  if (spec && spec.none) box.append(el("p", "note", gameText(g).tr(spec.none)));
-  if (spec && spec.note) box.append(el("p", "note", gameText(g).tr(spec.note)));
-  table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), MOVES.map(c => line(c, x => t(x.k), kind)));
+  if (spec && spec.controls) table(gameText(g).t(g.name), spec.controls.map(c => line(c.all ? { ...c, name: c.all } : c, wordsOf(g), kind, p)));
+  if (spec && spec.none) box.append(el("p", "note", wordsOf(g)(spec.none)));
+  if (spec && spec.note) box.append(el("p", "note", wordsOf(g)(spec.note)));
+  table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), moves(MOVES, kind, spec && spec.point));
   if (spec && spec.controls) box.append(el("p", "note", t("The small button on the left goes between playing and the buttons on the screen.")));
   const buttons = el("div", "row"), b = (text, on) => { const x = el("button", "ghost", text); x.type = "button"; x.addEventListener("click", on); buttons.append(x); };
   if (inUse) {

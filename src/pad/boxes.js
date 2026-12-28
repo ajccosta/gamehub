@@ -50,9 +50,13 @@ const PAGES = [
   ["?!#", ["1234567890", ".,;:?!…\"'", "@#&%€$+=*/", "()[]{}<>_-~"]],
 ];
 export const TYPED = { x: "back", y: "space", l1: "caps", r1: "page", start: "done" };   // buttons that type without going to the key
-let open = null;   // {act}
+let open = null;   // {act, field, box}
 export const typing = () => !!open;
 export const typeKey = what => open && open.act(what);
+// The game may take the field away while somebody writes (the round ended, the answer was right): the keyboard goes too.
+export function keepTyping() {
+  if (open && (!open.field.getClientRects().length || open.field.disabled || open.field.readOnly)) open.box.close();
+}
 
 export function writeIn(field) {
   const editable = field.isContentEditable, d = box("pad-keys", nameOf(field));
@@ -83,7 +87,7 @@ export function writeIn(field) {
   }
   d.append(shown, keys);
   say(); draw();
-  open = { act };
+  open = { act, field, box: d };
   d.addEventListener("close", () => { open = null; });
   d.showModal();
 }
