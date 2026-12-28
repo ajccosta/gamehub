@@ -8,6 +8,7 @@ import { W, H } from "./run.js";
 import { LOOKS, TOWN } from "./art.js";
 import { el, store } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 import { Fade } from "../../smooth.js";
 import { Timeline } from "../../shared.js";
 import { frames } from "../noisy.js";
@@ -78,7 +79,7 @@ export const view = {
     if (fresh) begin();
     line.rebase(g, ctx.now());
     showKeys();
-    if (mySeats().length && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (mySeats().length) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
   live(seat, data) {

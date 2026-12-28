@@ -11,6 +11,7 @@ import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { ready, play } from "../../sound.js";
 import { scope } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 
 const { t: tx, tr, msg } = scope("espinho");
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
@@ -78,7 +79,7 @@ export const view = {
     if (missed.length && Math.abs(now - asked) > RESEND) { asked = now; for (const { s, ...a } of missed) ctx.act({ t: "in", ...a }, s); }
     stale = true;
     pads(mine);
-    if (mine.length && document.activeElement !== root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (mine.length) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
 };

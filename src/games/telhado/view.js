@@ -12,6 +12,7 @@ import { play, ready } from "../../sound.js";
 import { Fade } from "../../smooth.js";
 import { Timeline } from "../../shared.js";
 import { scope, who } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 
 const { t: tx, tr, msg } = scope("telhado");
 const NS = "http://www.w3.org/2000/svg";
@@ -75,7 +76,7 @@ export const view = {
     line.rebase(g, ctx.now());
     drawPads();
     const mine = mySeats();
-    if (mine.length && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (mine.length) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
   live(seat, data) {

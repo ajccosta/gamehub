@@ -11,6 +11,7 @@ import { CELL, GW, GH, FUSE_MS, FLAME_MS, OVER_MS, SHADOW_MS, SPIRAL, STONE, SOF
 import { tile, bomb, flame, picker, picSvg, headSvg, COLORS } from "./art.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 import { frames } from "../noisy.js";
 import { SOUNDS } from "./sounds.js";
 
@@ -71,7 +72,7 @@ export const view = {
     const mine = mySeats();
     for (const seat of late) if (mine.includes(seat) && !pending.some(a => a.s === seat)) { controls(seat).sent = ""; queueMicrotask(() => send(seat)); }
     touch.hidden = !mine.length;
-    if (mine.length && document.activeElement !== root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (mine.length) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
 };

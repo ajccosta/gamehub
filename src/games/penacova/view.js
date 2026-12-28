@@ -14,6 +14,7 @@ import { frames } from "../noisy.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { scope, who } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 
 const { t: tx, tr, msg } = scope("penacova");
 
@@ -118,7 +119,7 @@ export const view = {
     touch.hidden = keysEl.hidden = !mine.length;
     drawPick(mine);
     drawKeys(mine);
-    if (mine.length && document.activeElement !== root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (mine.length) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
 };

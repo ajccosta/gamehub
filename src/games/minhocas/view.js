@@ -25,6 +25,7 @@ import { ready } from "../../sound.js";
 import { shake } from "../../pad/rumble.js";
 import { el } from "../../utils.js";
 import { scope, language } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 
 const { t: tx, tr } = scope("minhocas");
 
@@ -87,7 +88,7 @@ export const view = {
     }
     if (labelled !== language() + !!g.swing) label();
     drawTray();
-    if (myTurn() && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (myTurn()) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
   live(seat, d) {

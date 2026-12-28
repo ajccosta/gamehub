@@ -18,6 +18,7 @@ import { frames } from "../noisy.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { who } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 import { t as tx, tr, msg } from "./words.js";
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
@@ -100,8 +101,7 @@ export const view = {
     stale = true;
     for (const i of mine) change(i, {});     // what was held while choosing counts from the start
     for (const e of touch) e.hidden = !mine.length || g.phase !== "play";
-    const near = document.activeElement;
-    if (mine.length && near !== root && !root.contains(near)) root.focus({ preventScroll: true });
+    if (mine.length) takeKeys(root);
     drawPanel();
     drawKeys(mine);
     if (!raf) raf = requestAnimationFrame(frame);

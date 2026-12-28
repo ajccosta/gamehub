@@ -18,6 +18,7 @@ import { ready, play } from "../../sound.js";
 import { Fade } from "../../smooth.js";
 import { el } from "../../utils.js";
 import { scope } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 
 const { t: tx, msg, tr } = scope("portals");
 
@@ -98,7 +99,7 @@ export const view = {
     root.classList.toggle("bare", !plays);
     svg.classList.toggle("aims", plays);
     if (plays && seat !== padSeat) dress(seat);
-    if (plays && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (plays) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
 };

@@ -16,6 +16,7 @@ import { COLORS, ITEMS, SHOTS, itemSvg, wallTile, standing } from "./art.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { scope } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, heard } from "./sounds.js";
 
@@ -91,7 +92,7 @@ export const view = {
     if (missed.length && Math.abs(now - asked) > RESEND) { asked = now; for (const { s, ...a } of missed) ctx.act({ t: "in", ...a }, s); }
     stale = true;
     touch.hidden = !mySeats().length;
-    if (mySeats().length && document.activeElement !== root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+    if (mySeats().length) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
 };

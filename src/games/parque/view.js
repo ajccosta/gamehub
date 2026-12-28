@@ -15,6 +15,7 @@ import { ready, play } from "../../sound.js";
 import { Track } from "../../smooth.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
+import { takeKeys } from "../../keys.js";
 
 const { t: tx, tr, msg } = scope("parque");
 
@@ -64,7 +65,7 @@ export const view = {
       else if (step(g.p[seat]) >= step(me.p)) { me.sent = 0; if (step(g.p[seat]) > step(me.p)) take(g.p[seat]); else me.p = clone(g.p[seat]); }
     }
     touch.hidden = seat < 0 || g.done;
-    if (seat >= 0 && document.activeElement !== root && !root.contains(document.activeElement) && !typing()) root.focus({ preventScroll: true });
+    if (seat >= 0) takeKeys(root);
     if (!raf) raf = requestAnimationFrame(frame);
   },
   live(seat, d, when) {
@@ -77,7 +78,6 @@ export const view = {
   },
 };
 const clone = v => JSON.parse(JSON.stringify(v));
-const typing = () => { const a = document.activeElement; return a && a.matches("input, textarea, select"); };
 
 // ---- Controls -----------------------------------------------------------------------------------
 
