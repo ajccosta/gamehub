@@ -31,6 +31,7 @@ export const calm = said => said === OFF || said === PROBLEMS.noPasskey;
 // Per game: {mine: undefined until looked up, null while locked, or {kept, have}; busy, said: texts to show;
 // fresh: the password was just given, and a passkey is to be offered before the game opens; stuck: the passkey
 // didn't do, so the password is asked for too; token: at hand for the next start, so nobody is asked twice}.
+// controller: the player wants this device to be only a controller, where the game has a page for that (games.js).
 // `kept` is keep.js's, with asked: true once a passkey was taken or turned down; or {old: key}.
 const all = new Map(), watchers = new Set();
 let can = false;   // whether passkeys can be offered here
@@ -38,10 +39,16 @@ export const canPasskey = () => can;
 export function device(game) {
   let d = all.get(game.id);
   if (!d) {
-    all.set(game.id, d = { mine: undefined, busy: null, said: null, fresh: false, stuck: false, token: null });
+    all.set(game.id, d = { mine: undefined, busy: null, said: null, fresh: false, stuck: false, token: null, controller: remembered(game) });
     known(game).catch(e => { console.error(e); return null; }).then(mine => { if (d.mine === undefined) set(d, { mine }); });
   }
   return d;
+}
+const choice = game => "private-controller-" + game.id;
+function remembered(game) { try { return !!localStorage[choice(game)]; } catch { return false; } }
+export function asController(game, on) {
+  try { if (on) localStorage[choice(game)] = 1; else delete localStorage[choice(game)]; } catch {}
+  set(device(game), { controller: on, said: null });
 }
 export const ready = game => !!device(game).mine;
 // Calls `changed` whenever a game's state here changes, until it returns false.

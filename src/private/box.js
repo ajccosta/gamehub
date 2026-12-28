@@ -2,25 +2,27 @@
 // it's ready on this device and what opens it there (device.js).
 import { el } from "../utils.js";
 import { t, tr } from "../i18n.js";
-import { calm, canPasskey, device, forget, unlock, usePasskey, watch, works } from "./device.js";
+import { asController, calm, canPasskey, device, forget, unlock, usePasskey, watch, works } from "./device.js";
 
-const shown = new WeakMap();   // box -> {game, changed, open}
+const shown = new WeakMap();   // box -> {game, changed, open, guest}
 let ids = 0;
 
 // Shows `game`'s box in `box`, or hides it (null), and keeps it current while it's in the page.
 // `changed` is called each time it's drawn. With `open`, it has a button that calls that to open the game.
-export function lockBox(box, game, changed = () => {}, open = null) {
+// `guest` tells whether somebody else's screen shows the game, so that this device may be only a controller,
+// which needs no password.
+export function lockBox(box, game, { changed = () => {}, open = null, guest = () => false } = {}) {
   const first = !shown.has(box);
-  shown.set(box, { game, changed, open });
+  shown.set(box, { game, changed, open, guest });
   draw(box);
   if (first) watch(() => box.isConnected && (draw(box), true));
 }
 
 function draw(box) {
-  const { game, changed, open } = shown.get(box);
+  const { game, changed, open, guest } = shown.get(box);
   box.hidden = !game;
   if (!game) return;
-  const { mine, busy, said, fresh, stuck } = device(game), typed = box.dataset.game === game.id ? box.querySelector("input")?.value ?? "" : "";
+  const { mine, busy, said, fresh, stuck, controller } = device(game), pads = !!game?.controller && guest(), typed = box.dataset.game === game.id ? box.querySelector("input")?.value ?? "" : "";
   box.dataset.game = game.id;
   const button = (text, cls, run) => {
     const b = el("button", cls, text);
@@ -42,6 +44,12 @@ function draw(box) {
     form.append(label, row(input, submit));
     return form;
   };
+  if (pads && controller) {
+    box.replaceChildren(note(t("This device is a controller. You look at the first player's screen.")));
+    if (open) box.append(button(t("Open"), "", open));
+    box.append(button(t("Play on this device instead"), "ghost small", () => asController(game, false)));
+    return changed();
+  }
   if (!works()) box.replaceChildren(el("p", "error", t("This browser can't open private games. Try a normal window, not a private one, or a newer browser.")));
   else if (mine === undefined) box.replaceChildren();
   else if (!mine) box.replaceChildren(password(), note(t("The game is downloaded to this device once the password is right.")));
@@ -62,5 +70,7 @@ function draw(box) {
     if (!fresh) parts.push(small(t("Forget on this device"), () => forget(game)));
     box.replaceChildren(...parts);
   }
+  if (pads) box.append(button(t("Use as a controller"), "ghost", () => asController(game, true)),
+    el("p", "note", t("A controller needs no password and no file: you look at the first player's screen.")));
   changed();
 }

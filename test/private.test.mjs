@@ -182,3 +182,25 @@ test("each page of a game is told the address to make its links from", () => {
 test("the service worker reads the cache the package is put in", () => {
   assert.ok(readFileSync(new URL("../private/sw.js", import.meta.url), "utf8").includes(`"${cacheName("")}" + id`));
 });
+
+test("a controller's page is all in the hub, and has nothing of the locked game", () => {
+  const games = PRIVATE.filter(g => g.controller);
+  assert.ok(games.length);
+  for (const { controller } of games) {
+    const at = new URL(controller), root = new URL("../src/private/", import.meta.url).href;
+    assert.ok(at.href.startsWith(root));
+    const page = readFileSync(at, "utf8");
+    assert.match(page, /<meta name="address"/, "the frame knows it by this (frame.js)");
+    assert.ok(readFileSync(new URL(page.match(/<meta name="hub" content="([^"]+)"/)[1] + "src/net.js", at), "utf8"));
+    const seen = new Set(), folder = new URL("./", at).href;
+    const look = url => {
+      if (seen.has(url.href)) return;
+      seen.add(url.href);
+      assert.ok(url.href.startsWith(folder), url.href);
+      const text = url === at ? page : readFileSync(url, "utf8");
+      for (const [, a, b] of text.matchAll(/\bfrom ["'](\.[^"']+)["']|\b(?:src|href)="([^":]+)"/g)) look(new URL(a ?? b, url));
+    };
+    look(at);
+    assert.ok(seen.size > 3);
+  }
+});

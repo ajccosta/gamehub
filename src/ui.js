@@ -153,7 +153,7 @@ export function renderHome() {
   gameCards($("home-games"), picked.id, pickHome, true, true);
   // A private game makes rooms once it's open on this device.
   $("create").hidden = !!picked.lock;
-  lockBox($("private"), picked.lock ? picked : null, () => { $("create").hidden = !ready(picked); });
+  lockBox($("private"), picked.lock ? picked : null, { changed: () => { $("create").hidden = !ready(picked); } });
   $("create").textContent = t("Create room · {game}", { game: picked.name });
   $("vs-ai").hidden = !picked.ai || !!picked.bigScreen;   // this device would show the game, not play it
   $("watch-ai").hidden = !canWatch(picked);

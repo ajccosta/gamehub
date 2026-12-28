@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="address" content="../">
+<meta name="hub" content="../../../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controller</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="pad.css">
+<style>
+  /* No picture here, so large controls, and whose they are in the middle. */
+  body { height: 100dvh; position: relative; touch-action: none; overflow: hidden; }
+  #bar { z-index: 1; }
+  #pad { --key: min(17.5vw, 23dvh, 104px); --stick: calc(var(--key) * 2.4); }
+  #pad button { font-size: 1rem; }
+  #pad .small { width: 72px; height: 44px; border-radius: 22px; }
+  #seat { display: grid; justify-items: center; gap: 4px; position: absolute; left: 16px; right: 16px; bottom: calc(77dvh - 84px); text-align: center; pointer-events: none; }
+  #notice:not(:empty) ~ #seat { visibility: hidden; }
+  #mine { font-size: 1.7rem; line-height: 1.25; font-weight: 700; } #delay { color: var(--soft); font-size: .9rem; min-height: 1.5em; }
+  #extras { left: 0; right: 0; bottom: auto; top: calc(23dvh + 92px); justify-content: center; }
+  @media (orientation: landscape) and (max-height: 560px) {
+    #seat { top: 76px; bottom: auto; left: 32%; right: 32%; } #mine { font-size: 1.3rem; line-height: 1.25; }
+    #extras { left: 32%; right: 32%; top: auto; bottom: 28px; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div id="bar"><button id="full" data-t>Full screen</button><button id="swap" data-t>Show the game here</button><button id="leave" data-t>Leave</button><span id="players"></span></div>
+<div id="notice" role="status"></div>
+<div id="seat"><div id="mine"></div><div id="delay"></div></div>
+<div id="pad"></div>
+<script type="module" src="controller.js"></script>
+</body>
+</html>

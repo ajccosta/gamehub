@@ -2,14 +2,17 @@
 // (box.js). The pages play each other through the room. A page is told its part in its address,
 // ?room=host (the first seat), guest, or solo when there's no one else, and talks by postMessage:
 //   page -> hub  {hub: "send", data}   passed on to the other player's page
+//                {hub: "as", controller}  this device goes on as only a controller (true), or with the game
 //   hub -> page  {hub: "data", data}   what the other page sent
 //                {hub: "left"}         the other player left the game for good
 // A page on its own also gets what a friend's link sent it (src/invite.js), and every page the address to make
 // such links from, as <meta name="address">.
+// A game with a page that is only a controller (`controller` in games.js) opens that instead, without the password,
+// for players who choose it and look at the first player's screen.
 // Messages can be lost while a device reconnects, so a page that can't miss any asks for them again.
 import { el } from "../utils.js";
 import { t, who } from "../i18n.js";
-import { device, didntStart, opensAlone, start } from "./device.js";
+import { asController, device, didntStart, opensAlone, start } from "./device.js";
 import { state } from "../state.js";
 import { inviteAddress, takeInvitation } from "../invite.js";
 import { giveAddress, loadGame } from "./frame.js";
@@ -20,19 +23,27 @@ export function roomView(game) {
   let root, ctx, G, frame, tried, alone, heard;
   const me = () => ctx.mine.find(i => !G.players[i].out);
   const others = () => G.players.some((p, i) => !p.out && !ctx.mine.includes(i));
+  const guest = () => others() && me() > 0, pads = () => !!game.controller && guest() && device(game).controller;
   const post = m => frame?.contentWindow?.postMessage(m, location.origin);
 
   function onMessage(e) {
-    if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || e.data?.hub !== "send") return;
+    if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !e.data) return;
+    if (e.data.hub === "as" && game.controller && guest()) {
+      frame = null; tried = null;
+      root.replaceChildren();
+      asController(game, !!e.data.controller);
+      return draw();
+    }
+    if (e.data.hub !== "send") return;
     for (const p of pieces(e.data.data)) ctx.live(p, me());
   }
   function note(text) { root.replaceChildren(el("p", "private-box note", text)); }
 
   async function open() {
-    const here = root;
-    const url = await start(game);
-    if (root !== here || !root.isConnected) return;   // another game, or back in the lobby, meanwhile
-    if (!url || me() === undefined) return draw();
+    const here = root, controller = pads();
+    const url = controller ? game.controller : await start(game);
+    if (root !== here || !root.isConnected || frame) return;   // another game, or back in the lobby, meanwhile
+    if (!url || me() === undefined || controller !== pads()) return draw();
     alone = !others();
     frame = el("iframe", "private-frame");
     frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock"].join(";");
@@ -42,7 +53,7 @@ export function roomView(game) {
     root.replaceChildren(frame);
     frame.focus();
     const loaded = await loading;
-    if (loaded && game.invite) giveAddress(mine, inviteAddress(game));
+    if (loaded && !controller && game.invite) giveAddress(mine, inviteAddress(game));
     if (loaded || frame !== mine) return;
     frame = null;
     didntStart(game);
@@ -59,18 +70,18 @@ export function roomView(game) {
     const box = el("div", "private-box field");
     root.replaceChildren(box);
     // Once it's open here it starts by itself, after the offer of a passkey. With one, it may take a press.
-    lockBox(box, game, () => {
-      const d = device(game);
-      if (!d.mine || d.fresh) tried = false;
-      else if (!d.busy && !tried && opensAlone(game)) { tried = true; open(); }
-    }, open);
+    lockBox(box, game, { open, guest, changed() {
+      const d = device(game), what = pads() ? "controller" : "game";
+      if (what === "game" && (!d.mine || d.fresh)) tried = null;
+      else if (!d.busy && tried !== what && (what === "controller" || opensAlone(game))) { tried = what; open(); }
+    } });
   }
 
   return {
     keep: true,   // a new language mustn't load the game again
     exact: true,  // what the pages say to each other isn't the hub's to change (tidy.js)
     mount(stage, c) {
-      ctx = c; frame = null; tried = false; alone = false; heard = new Map();
+      ctx = c; frame = null; tried = null; alone = false; heard = new Map();
       root = el("div", "private-stage");
       stage.append(root);
       removeEventListener("message", onMessage);

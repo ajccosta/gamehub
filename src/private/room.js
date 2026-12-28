@@ -21,7 +21,7 @@ export const inRooms = entry => {
     result: () => null,   // the game tells its players itself; the host stops it when they've had enough
     // Everyone opens the game on their own device while they wait in the lobby.
     setup: {
-      mount(box) { const b = el("div", "field"); box.append(b); lockBox(b, game); },
+      mount(box, { host } = {}) { const b = el("div", "field"); box.append(b); lockBox(b, game, { guest: () => !host }); },
       render() {},
     },
     ...entry,

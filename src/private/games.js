@@ -3,7 +3,8 @@
 //
 // An entry has what its card shows, as in games/index.js (id, name, category, icon, tagline, players, rules),
 // `invite` when its page makes links of its own for a friend: what they may carry, each name with its format
-// (src/invite.js), and `lock`: the address of the game's package (tools/private/pack.mjs) and a token that can
+// (src/invite.js), `controller` when a device can be only a controller, for somebody else's screen: that page's
+// address, kept here in the open, as it needs no password (view.js), and `lock`: the address of the game's package (tools/private/pack.mjs) and a token that can
 // read it, scrambled with the password (crypt.js). All of it is public, so the texts and the repository's name
 // shouldn't say more than anyone may know. tools/private/lock.html makes the lock; a new password or token is
 // a new lock in place of the old. The texts are translated in the hub's own src/lang (`lang: ""`).
@@ -40,11 +41,12 @@ export const PRIVATE = [
     id: "kart", name: "Kart", category: "action", sub: "3d", icon: kart, lang: "",
     tagline: "Kart races for up to four, each on their own device.",
     minPlayers: 1, maxPlayers: 5,   // four karts, and a screen for players with only a controller
+    controller: new URL("./kart/controller.html", import.meta.url).href,
     rules: [
       "This game needs a password: ask whoever told you about it. You type it once on each device.",
       "It also needs your own cartridge file, which it asks for when it opens. The file stays on your device.",
       "Everyone opens the game on their own device, and presses something there to take a seat. Then the first player picks the race.",
-      "A phone can be just a controller: open the game on the computer first, then join with the phone and choose Use as a controller. It needs no file, and you look at the computer's screen. Four phones and a screen fit in one room.",
+      "A phone can be just a controller, with no password and no file: create the room on the computer, join it with the phone and choose Use as a controller. You look at the computer's screen. Four phones and a screen fit in one room.",
     ],
     lock: box("6b1e93c8", "kart.bin"),
   }),

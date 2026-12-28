@@ -163,6 +163,10 @@ A game's page can also invite a friend by a link of its own. It adds what the fr
 link may carry, and in what format (`invite: { join: /^[A-Z0-9]{5}$/i }`). The hub keeps it while the friend gives
 the password, then opens the game with it in the page's address, as `?room=solo&join=CODE` (see `src/invite.js`).
 
+A device can also be only a controller for the first player's screen. The page for that is in this repository, as it holds
+nothing of the game, so it needs no password: the game's entry names it (`controller: <address>`), and players who
+didn't create the room get **Use as a controller** beside the password. Kart's is in `src/private/kart/`.
+
 1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
 2. Put `package.bin` in a private repository that holds nothing but such packages. Its name is public.
 3. Open `tools/private/lock.html` from a local copy, give it a fine-grained token (that repository only,

@@ -1,0 +1,20 @@
+/* The touch controls, and what the game's page and the controller's share. */
+:root { --back: #10151f; --panel: #1b2333; --ink: #eef2f8; --soft: #9fb0c8; --go: #ffd23e; --bad: #ff8d7a; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; background: var(--back); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+button, .pick { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #33415c; border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+button:focus-visible, .pick:focus-within { outline: 3px solid var(--go); outline-offset: 2px; }
+#bar { position: absolute; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; align-items: center; }
+#bar button { padding: 4px 10px; white-space: nowrap; font-size: .85rem; background: #1b2333cc; }
+#players { margin-left: auto; font-size: .85rem; color: var(--soft); white-space: pre; overflow: hidden; }
+#notice { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 10px; background: #1b2333ee; border: 1px solid #33415c; text-align: center; }
+#notice:empty { display: none; }
+#pad { --key: 64px; --stick: 136px; }
+#pad, #pad * { touch-action: none; user-select: none; -webkit-user-select: none; }
+#stick { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 28px; width: var(--stick); height: var(--stick); border-radius: 50%; background: #ffffff1c; border: 2px solid #ffffff44; display: grid; place-items: center; }
+#knob { width: 41%; height: 41%; border-radius: 50%; background: #ffffff88; pointer-events: none; }
+#buttons { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 28px; display: flex; flex-flow: row-reverse wrap-reverse; width: calc(var(--key) * 2.4 + 1px); gap: calc(var(--key) * .18); align-items: center; }
+#extras { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 196px; display: flex; gap: 8px; }
+#pad button { width: var(--key); height: var(--key); padding: 0; border-radius: 50%; background: #ffffff2b; border: 2px solid #ffffff55; font-size: .85rem; }
+#pad .big { width: calc(var(--key) * 1.18); height: calc(var(--key) * 1.18); background: #3f7be899; }
+#pad .small { width: 58px; height: 34px; border-radius: 17px; }

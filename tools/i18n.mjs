@@ -100,16 +100,16 @@ export async function tableText(dir) {
   const { PRIVATE } = await import("../src/private/games.js");
   const { KINDS } = await import("../src/feedback-rules.js"), { FORMATS } = await import("../src/league.js"), { SIDES, PLACES } = await import("../src/table.js"), { SPEEDS } = await import("../src/watch.js");
   return [{ name: "Player" }, { name: "Computer" }, ...brainsOf({}), ...CATEGORIES, ...CATEGORIES.flatMap(c => c.subs || []), ...LEVELS, ...SPEEDS, ...CLASSES, FORCED, ...Object.values(FORMATS), ...KINDS].map(x => x.name)
-    .concat(SIDES.map(s => s.faces), PLACES.flatMap(p => [p.label, p.sits]), prefText(), htmlText(), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
+    .concat(SIDES.map(s => s.faces), PLACES.flatMap(p => [p.label, p.sits]), prefText(), htmlText(join(ROOT, "index.html")), PRIVATE.filter(g => g.controller).flatMap(g => htmlText(fileURLToPath(g.controller))), PRIVATE.flatMap(g => [g.tagline, ...g.rules]));
 }
 // prefs.js needs a page, so its table is read from the source.
 const prefText = () => {
   const src = readFileSync(join(SRC, "prefs.js"), "utf8");
   return literals(src).filter(l => /(\b(label|hint|group|title):|, ?)\s*$/.test(l.before) && /^[A-Z].*[a-z]/.test(l.text) && !/^(Arrow|Key)/.test(l.text)).map(l => l.text);
 };
-// What index.html marks with data-t, as translatePage (i18n.js) reads it.
-function htmlText() {
-  const html = readFileSync(join(ROOT, "index.html"), "utf8"), out = [];
+// What a page (index.html, a private game's controller) marks with data-t, as translatePage (i18n.js) reads it.
+function htmlText(page) {
+  const html = readFileSync(page, "utf8"), out = [];
   for (const m of html.matchAll(/<([\w-]+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*>/g)) {
     const mark = m[2].match(/\sdata-t(?:="([^"]*)")?(?=\s|$)/);
     if (!mark) continue;
@@ -165,6 +165,7 @@ export const NOT_TEXT = [
   ["pad/pad.js", "Escape"],                        // a key
   ["feedback.js", "(pointer: fine)"],
   ["facing.js", "(pointer: coarse)"],
+  ["private/kart/pads.js", "Enter"],               // a key
   ["private/package.js", "Bearer "],               // a request header
   ["tournaments.js", "${}'s ${} cup"],             // what the server keeps, shown by cupName
   ["tournaments.js", "ghost small"],
