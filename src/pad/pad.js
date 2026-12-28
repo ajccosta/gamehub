@@ -336,7 +336,7 @@ function turnOver(time) {
   if (busy.length && !busy.includes(inUse)) {
     const fresh = !inUse;
     use(busy[0]);
-    if (fresh && !directNow(layerNow())) pads.quiet();
+    if (fresh) { if (directNow(layerNow()) && !menu) played = true; else pads.quiet(); }
   }
   const p = onStage(), g = shown("game") && p ? p.game : null;
   if (g !== game) { game = g; menu = false; at = rect = null; feel(g); }   // the highlight starts afresh, not where Start was
