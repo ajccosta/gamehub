@@ -39,11 +39,12 @@ export const PRIVATE = [
   inRooms({
     id: "kart", name: "Kart", category: "action", sub: "3d", icon: kart, lang: "",
     tagline: "Kart races for up to four, each on their own device.",
-    minPlayers: 1, maxPlayers: 4,
+    minPlayers: 1, maxPlayers: 5,   // four karts, and a screen for players with only a controller
     rules: [
       "This game needs a password: ask whoever told you about it. You type it once on each device.",
       "It also needs your own cartridge file, which it asks for when it opens. The file stays on your device.",
       "Everyone opens the game on their own device, and presses something there to take a seat. Then the first player picks the race.",
+      "A phone can be just a controller: open the game on the computer first, then join with the phone and choose Use as a controller. It needs no file, and you look at the computer's screen. Four phones and a screen fit in one room.",
     ],
     lock: box("6b1e93c8", "kart.bin"),
   }),

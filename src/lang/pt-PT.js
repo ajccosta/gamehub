@@ -469,6 +469,7 @@ export default {
   "Kart races for up to four, each on their own device.": "Corridas de karts para até quatro, cada um no seu dispositivo.",
   "It also needs your own cartridge file, which it asks for when it opens. The file stays on your device.": "Também precisa do teu próprio ficheiro do cartucho, que pede quando abre. O ficheiro não sai do teu dispositivo.",
   "Everyone opens the game on their own device, and presses something there to take a seat. Then the first player picks the race.": "Cada um abre o jogo no seu dispositivo e carrega em qualquer coisa para ter lugar. Depois o primeiro jogador escolhe a corrida.",
+  "A phone can be just a controller: open the game on the computer first, then join with the phone and choose Use as a controller. It needs no file, and you look at the computer's screen. Four phones and a screen fit in one room.": "Um telemóvel pode ser só um comando: abre o jogo primeiro no computador, depois entra com o telemóvel e escolhe Use as a controller. Não precisa de ficheiro, e olhas para o ecrã do computador. Cabem quatro telemóveis e um ecrã numa sala.",
   "Checking the password…": "A verificar a palavra-passe…",
   "That's not the password.": "Essa não é a palavra-passe.",
   "Getting the game…": "A obter o jogo…",
