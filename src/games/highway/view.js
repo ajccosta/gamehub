@@ -78,3 +78,21 @@ export const view = {
     root.append(frame);
   },
 };
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+// The build reads the controller itself. These are the buttons it starts with (PadBindings.cs there), which its
+// CONTROLLER screen can change.
+view.pad = {
+  own: () => frame,
+  when: () => !!frame,
+  controls: [
+    { on: "lstick", name: say("Steer") },
+    { on: ["r2", "a"], name: say("Accelerate") },
+    { on: ["l2", "x"], name: say("Brake and reverse") },
+    { on: "y", name: say("Back on the road") },
+    { on: "r3", name: say("Change camera") },
+    { on: "start", name: say("Pause") },
+  ],
+  note: say("The game's own menus have a screen where you can change its buttons."),
+};

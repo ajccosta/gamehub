@@ -14,7 +14,7 @@ import { state } from "../state.js";
 import { openSheet, closeSheet, sheetOpen, onSheet } from "../sheets.js";
 import { stepBack } from "../app.js";
 import { gameById } from "../games/index.js";
-import { prefControl, onPref } from "../prefs.js";
+import { pref, prefControl, onPref } from "../prefs.js";
 import { glyph, BUTTONS, STICKS } from "./layouts.js";
 import { makePads } from "./pads.js";
 import { makeDirect } from "./direct.js";
@@ -230,7 +230,7 @@ function hints(p) {
   const spec = !p && menu;
   if (!typing()) {
     if (p || spec) rows.push(line({ on: "select", name: p ? msg("Other buttons") : msg("Back to playing") }, hub, kind));
-    rows.push(line({ on: "start", name: msg("Controls") }, hub, kind));
+    if (!(p && p.spec.own)) rows.push(line({ on: "start", name: msg("Controls") }, hub, kind));
   }
   const key = rows.map(r => r ? r.outerHTML : "").join("");
   const host = layer && layer.localName === "dialog" ? layer : shown("game") && bare(layer) && !document.body.classList.contains("stage-only") ? $("stage") : document.fullscreenElement || document.body;
@@ -259,6 +259,7 @@ function fillSheet() {
   box.replaceChildren(head);
   const table = (title, rows) => { const list = el("div", "pad-table"); list.append(...rows.filter(Boolean)); box.append(el("h3", null, title), list); };
   if (spec && spec.controls) table(gameText(g).t(g.name), spec.controls.map(c => line(c.all ? { ...c, name: c.all } : c, gameText(g).tr, kind, p)));
+  if (spec && spec.none) box.append(el("p", "note", gameText(g).tr(spec.none)));
   if (spec && spec.note) box.append(el("p", "note", gameText(g).tr(spec.note)));
   table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), MOVES.map(c => line(c, x => t(x.k), kind)));
   if (spec && spec.controls) box.append(el("p", "note", t("The small button on the left goes between playing and the buttons on the screen.")));
@@ -314,13 +315,15 @@ function turnOver(time) {
   if (!inUse) return;
   let play = directNow(layerNow());
   if (play && inUse.down("select")) { menu = !menu; pads.quiet(); direct.release(); at = rect = null; }
-  if (inUse.down("start") && !typing() && !document.querySelector("dialog[open]")) { sheetOpen(SHEET) ? closeSheet() : openSheet(SHEET); pads.quiet(); play = null; }
+  if (inUse.down("start") && !(play && !menu && play.spec.own) && !typing() && !document.querySelector("dialog[open]")) { sheetOpen(SHEET) ? closeSheet() : openSheet(SHEET); pads.quiet(); play = null; }
   // Between the two, what's held counts as let go; and the button being hammered when a game ends or asks
   // something doesn't answer at once.
   if (played !== !!(play && !menu)) { played = !played; pads.quiet(); if (!played) calm = time + (menu ? 0 : BREATH); }
   if (play && !menu) {
     if (hand.pressing) hand.cancel();
     layer = layerNow(); pointing = false; at = null;
+    const own = play.spec.own && play.spec.own();
+    if (own && document.activeElement !== own) own.focus({ preventScroll: true });
     direct.step(now, play.spec, play.game, play.g, play.ctx, dt);
     draw(false); hints(play);
   } else {

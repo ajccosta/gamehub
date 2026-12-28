@@ -108,4 +108,11 @@ export default {
   "The race is over.": "A corrida acabou.",
   "Setting up the race…": "A preparar a corrida…",
   "{n} {n|driver is|drivers are} racing.": "{n|Está|Estão} {n} {n|piloto|pilotos} em pista.",
+  "Steer": "Virar",
+  "Accelerate": "Acelerar",
+  "Brake and reverse": "Travar e fazer marcha-atrás",
+  "Back on the road": "Voltar à estrada",
+  "Change camera": "Mudar de câmara",
+  "Pause": "Pausa",
+  "The game's own menus have a screen where you can change its buttons.": "Os menus do próprio jogo têm um ecrã onde podes mudar os botões.",
 };

@@ -166,4 +166,5 @@ export default {
   "This page may not read the phone's motion. Allow it in the browser's settings for this site, then reload.": "Esta página não pode ler o movimento do telemóvel. Autoriza-o nas definições do browser para este site e recarrega.",
   "No motion sensors here: join with a phone.": "Aqui não há sensores de movimento: entra com um telemóvel.",
   "That file isn't a recording.": "Esse ficheiro não é uma gravação.",
+  "Your phone is the paddle here: the game follows how you move it, which a controller can't tell the browser.": "Aqui a raquete é o telemóvel: o jogo segue a forma como o mexes, e isso um comando não o consegue dizer ao browser.",
 };

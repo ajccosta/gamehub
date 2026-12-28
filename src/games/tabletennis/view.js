@@ -4,8 +4,11 @@ import { net } from "./rules.js";
 import { makeTable } from "./table.js";
 import { makePaddle } from "./paddle.js";
 import { files } from "./files.js";
+import { scope } from "../../i18n.js";
 
 let stage, shown = null, kind = "";
+const { msg } = scope("tabletennis");
+
 export const view = {
   latest: true, files,
   mount(s) { if (shown) shown.close(); stage = s; shown = null; kind = ""; },
@@ -21,3 +24,7 @@ export const view = {
   busy: () => !!(shown && shown.busy && shown.busy()),
   live(seat, data, when) { if (shown && data && (seat === 0 || seat === 1)) shown.live(seat, data, net.acts(data), when); },
 };
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = { none: msg("Your phone is the paddle here: the game follows how you move it, which a controller can't tell the browser.") };
