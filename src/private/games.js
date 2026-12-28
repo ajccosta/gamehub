@@ -38,7 +38,7 @@ export const PRIVATE = [
       "Up to eight can race, sharing screens, each on their own, or both. Players on one screen use the keyboard and controllers. A phone can be a controller too, with no password and no file.",
     ],
     pad: [
-      { on: "move", name: msg("Steer") }, { on: "a", name: msg("Go##kart") }, { on: "x", name: msg("Brake##kart") },
+      { on: "move", steer: true, name: msg("Steer") }, { on: "a", name: msg("Go##kart") }, { on: "x", name: msg("Brake##kart") },
       { on: "l1", name: msg("Look back"), more: true }, { on: ["l2", "r2"], name: msg("Change gear"), more: true },
       { on: "start", name: msg("Pause##kart") },
     ],
