@@ -22,6 +22,7 @@ const HEAD = { z: 85, out: 55 }, WATCH = { z: 125, out: 120 };   // cm up from t
 const Z = [22, 140], OUT = [15, 175];      // as low and high, and as close and far, as you can be
 const DOWN = 95, LOW = 27, LOWS = [15, 65]; // down on the shot: behind the white, and up from the cloth
 const OVER = 13;                           // the eye above the cue, at least
+const WALK = 170, RISE = 90;               // cm/s, by a controller's stick: along the floor, and the head
 const STRIDE = .5;                         // cm/ms, walking round to a shot
 const EASE = 90, KNEEL = 380;              // ms: to follow the finger, and to get down or up
 const TURN = .5;                           // how much of a finger's way the picture turns, down on the shot
@@ -311,6 +312,11 @@ export const view = makeView(P => {
     el: box, build, resize, upright, show, drop, cue, marks, key,
     reset() { drag = null; wake(); },
     down: () => isDown,
+    // The controller: walk round and closer or back, look from higher or lower, and get down or up.
+    way(x, y) { const h = cam ? cam.heading : 0, c = Math.cos(h), s = Math.sin(h); return { x: -s * x - c * y, y: c * x - s * y }; },
+    walk(x, y, dt) { arrive(); goal.u -= x * WALK * dt; goal.out = clamp(goal.out + y * WALK * dt, ...OUT); walked(); },
+    look(y, dt) { arrive(); goal.z = clamp(goal.z - y * RISE * dt, ...Z); wake(); },
+    kneel,
     first() { arrive(); return isDown && line ? line.a : sight(); },
   };
 });

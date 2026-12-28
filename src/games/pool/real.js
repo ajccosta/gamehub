@@ -42,7 +42,7 @@ export default {
   status(g, ctx) {
     if (g.done || !ctx.mine.includes(g.turn) || g.players[g.turn].computer) return pool.status(g, ctx);
     const what = { game: g.sides ? `${t("Team {n}", { n: g.sides[g.turn] + 1 })} · ${tr(VARIANTS[g.variant].name)}` : VARIANTS[g.variant].name, target: targetOf(g) };
-    if (mustCall(g)) return t("{game}, {target}: tap the pocket you're going for, get down behind the white, then pull the cue back and let go", what);
+    if (mustCall(g)) return t("{game}, {target}: pick the pocket you're going for, get down behind the white, then pull the cue back and let go", what);
     return g.inHand ? t("{game}, {target}: place the white, get down behind it, then pull the cue back and let go", what)
       : t("{game}, {target}: walk round to line it up, get down, then pull the cue back and let go", what);
   },

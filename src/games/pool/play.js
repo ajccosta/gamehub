@@ -18,6 +18,8 @@
 //   reset()                   the last shot's aim is forgotten
 // and, if it needs them, down() (is the player at the table down on the shot? only then can they strike),
 // first() (where the cue points before anyone aims) and key(e) (true if it took it).
+// For the controller: way(x, y) (which way over the cloth {x, y} is, on the screen) and, with down(), what
+// the player standing there does: walk(x, y, dt) for the left stick, look(y, dt) for the right one, kneel(yes).
 import { start, step, firstBall, toCushion, geometry, DT } from "./physics.js";
 import { tableOf, canPlace, onBalls, targetOf, mustCall, sideOf, membersOf, tray, clock, STRIKE_MS, RATE } from "./rules.js";
 import { ball } from "./art.js";
@@ -27,7 +29,7 @@ import { ready, play } from "../../sound.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 
-const { t, tr } = scope("pool");
+const { t, tr, msg } = scope("pool");
 
 const SEND_MS = 60;           // between two looks at my aim for the others
 const WIND_MS = 450;          // the cue drawn back, for a shot nobody saw being aimed
@@ -36,6 +38,8 @@ const FALL_MS = 220;          // a ball dropping into a pocket
 const WAIT_MS = 3000;         // for the host to answer a shot before I may try again
 const LOW_MS = 5000;          // the clock turns red
 const KNOCKS = 6;             // sounds a frame at most, the loudest ones
+const PUSH = v => v * Math.abs(v) ** 1.5;   // a controller's stick: a small push for a small turn
+const STICK = { turn: 95, fine: 6, pull: .9, tip: 1.6, place: 70 };   // at a full push, a second: degrees, pulls, tips, cm
 const GUIDE = 34;             // cm: the longest line for where a ball goes next
 
 export const unit = (x, y) => { const d = Math.hypot(x, y); return d > 1e-6 ? { dx: x / d, dy: y / d } : null; };
@@ -416,9 +420,55 @@ export function makeView(scene) {
     if (G.done) return last;
     const target = targetOf(G), name = G.players[G.turn].name;
     const shot = ctx.you(G.turn) ? t("Your shot: {target}", { target }) : t("{name}'s shot: {target}", { name, target });
-    const call = calling() && called === null ? " " + t("Tap the pocket you're calling.") : "";
+    const call = calling() && called === null ? " " + t("Pick the pocket you're calling.") : "";
     return `${last} ${shot}${G.inHand ? " · " + HAND[G.inHand]() : ""}.${call}`.trim();
   }
+
+  // ---- Controller (src/pad) ---------------------------------------------------------------------------
+
+  // The left stick turns the cue, the right one draws it back (and it stays there), a button strikes. With
+  // the big white open, the left stick moves the tip over it. Standing at the table, the sticks walk.
+  const tipping = () => padEl.classList.contains("open"), standing = () => !!sc.down && !sc.down();
+  const steer = (x, y, dt, fast) => {
+    if (!myShot()) return;
+    if (tipping()) {
+      side += x * STICK.tip * dt; spin -= y * STICK.tip * dt;
+      const d = Math.max(1, Math.hypot(side, spin));
+      side /= d; spin /= d;
+      aimed();
+    } else if (standing()) sc.walk(fast ? PUSH(x) : x * .1, fast ? PUSH(y) : y * .1, dt);
+    else turn((fast ? PUSH(x) * STICK.turn : x * STICK.fine) * dt);
+  };
+  const now = (mine, stands) => () => !myShot() ? null : tipping() ? msg("Move the tip") : standing() ? stands : mine;
+  view.pad = {
+    turns: true,
+    controls: [
+      { on: "lstick", all: msg("Turn the cue, or walk"), name: now(msg("Turn the cue"), msg("Walk")), do: (_, v, { dt }) => steer(v.x, v.y, dt, true) },
+      { on: "dpad", all: msg("Turn it a little, or place the white"), name: () => !myShot() ? null : G.inHand && !tipping() ? msg("Place the white") : tipping() ? null : msg("A little"), do(_, v, { dt }) {
+        if (!G.inHand || tipping() || !myShot() || !cueAt) return steer(v.x, v.y, dt, false);
+        const d = sc.way(v.x, v.y);
+        place(cueAt.x + d.x * STICK.place * dt, cueAt.y + d.y * STICK.place * dt);
+        if (standing()) sc.walk(0, 0, dt);
+      } },
+      { on: "aim", all: msg("Down: draw the cue back"), name: () => !myShot() || tipping() ? null : standing() ? msg("Head up or down") : msg("Down: draw the cue back"), do(_, v, { dt }) {
+        if (!myShot() || tipping()) return;
+        if (standing()) sc.look(v.y, dt);
+        else if (v.y) { pull = clamp(pull + v.y * STICK.pull * dt, 0, 1); aimed(); }
+      } },
+      { on: ["a", "r2"], all: msg("Strike"), name: () => !myShot() ? null : tipping() ? msg("Done") : standing() ? msg("Get down") : pull >= LEAST ? msg("Strike") : null, do(_, on) {
+        if (!on || !myShot()) return;
+        if (tipping()) { padEl.classList.remove("open"); draw(); } else if (standing()) sc.kneel(true); else strike();
+      } },
+      { on: "b", all: msg("Let the cue go"), name: () => !myShot() || standing() || tipping() ? null : pull > 0 ? msg("Let the cue go") : sc.kneel ? msg("Stand up") : null, do(_, on) {
+        if (!on || !myShot()) return;
+        if (tipping()) { padEl.classList.remove("open"); draw(); } else if (pull > 0) relax(); else if (sc.kneel) sc.kneel(false);
+      } },
+      { on: "x", all: msg("Call the next pocket"), name: () => calling() && myShot() ? msg("Call the next pocket") : null, do(_, on) { if (on && calling() && myShot()) { called = ((called ?? -1) + 1) % 6; aimed(); } } },
+      { on: "y", name: () => myShot() ? msg("Where the cue hits the white") : null, all: msg("Where the cue hits the white"), do(_, on) { if (on && myShot()) { padEl.classList.toggle("open"); draw(); } } },
+    ],
+    sounds: SOUNDS,
+    rumble: { cue: [.3, .5, 80], ball: [0, .15, 30], pocket: [.4, .2, 130] },
+  };
 
   return view;
 }

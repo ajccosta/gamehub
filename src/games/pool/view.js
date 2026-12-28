@@ -119,5 +119,7 @@ export const view = makeView(P => {
   }
   const pocketAt = p => geometry(P.T).pockets.findIndex(o => Math.hypot(o.x - p.x, o.y - p.y) < P.T.R * CALL);
 
-  return { el: svg, build, resize, upright, show, drop, cue, marks, reset() { drag = null; } };
+  const way = (x, y) => tall ? { x: -y, y: x } : { x, y };
+
+  return { el: svg, build, resize, upright, show, drop, cue, marks, way, reset() { drag = null; } };
 });

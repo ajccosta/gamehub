@@ -45,7 +45,7 @@ export default {
     const V = VARIANTS[g.variant], mine = ctx.mine.includes(g.turn) && !g.players[g.turn].computer;
     const what = { game: g.sides ? `${teamName(sideOf(g, g.turn))} · ${tr(V.name)}` : V.name, target: targetOf(g) };
     if (!mine) return t("{game}, {target}: waiting for {name}…", { ...what, name: g.players[g.turn].name });
-    if (mustCall(g)) return t("{game}, {target}: tap the pocket you're going for, aim, then pull the cue back and let go", what);
+    if (mustCall(g)) return t("{game}, {target}: pick the pocket you're going for, aim, then pull the cue back and let go", what);
     return g.inHand ? t("{game}, {target}: place the white, aim, then pull the cue back and let go", what)
       : t("{game}, {target}: aim, then pull the cue back and let go", what);
   },
