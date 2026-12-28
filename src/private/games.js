@@ -29,12 +29,18 @@ const box = (id, file) => ({"id":id,"url":"https://api.github.com/repos/ajccosta
 export const PRIVATE = [
   inRooms({
     id: "garage", name: "Garage", category: "action", sub: "3d", icon: garage, lang: "",
-    tagline: "Look over the cars and race a friend online.",
-    minPlayers: 1, maxPlayers: 2, invite: { join: /^[A-Z0-9]{5}$/i, net: /^(relay|pipe)$/ },
+    tagline: "Look over the cars and race up to seven others, on one screen or on many.",
+    minPlayers: 1, maxPlayers: 8, invite: { join: /^[A-Z0-9]{5}$/i, net: /^(relay|pipe)$/ },
     rules: [
       "This game needs a password: ask whoever told you about it. You type it once on each device.",
       "It also needs a file of your own, which it asks for when it opens. The file stays on your device.",
-      "On your own you can look around and race. With a friend in the room, the first player sets up the race.",
+      "On your own you can look around and race. With others in the room, the first player sets up the race.",
+      "Up to eight can race, sharing screens, each on their own, or both. Players on one screen use the keyboard and controllers. A phone can be a controller too, with no password and no file.",
+    ],
+    pad: [
+      { on: "move", name: msg("Steer") }, { on: "a", name: msg("Go##kart") }, { on: "x", name: msg("Brake##kart") },
+      { on: "l1", name: msg("Look back"), more: true }, { on: ["l2", "r2"], name: msg("Change gear"), more: true },
+      { on: "start", name: msg("Pause##kart") },
     ],
     lock: box("d7510224", "package.bin"),
   }),
