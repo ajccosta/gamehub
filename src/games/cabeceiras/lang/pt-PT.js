@@ -133,4 +133,6 @@ export default {
   "{name}: {n} {n|goal|goals}": "{name}: {n} {n|golo|golos}",
   "{name}: {n} {n|goal|goals} (left)": "{name}: {n} {n|golo|golos} (saiu)",
   "{name}'s feats: {list}": "Proezas de {name}: {list}",
+  "Run": "Correr",
+  "Hold to kick": "Manter para rematar",
 };

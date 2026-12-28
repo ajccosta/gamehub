@@ -17,10 +17,10 @@ const { t: tx, tr, msg } = scope("telhado");
 const NS = "http://www.w3.org/2000/svg";
 
 // The two buttons: `field` is what a press sends (rules.js), `keys` its key for the first and the second
-// player on a device; someone alone on theirs may use both, and `also`.
+// player on a device; someone alone on theirs may use both, and `also`; `pad` the controller's buttons.
 export const BUTTONS = [
-  { field: "j", name: msg("Jump"), keys: ["w", "i"], also: ["ArrowUp"], picture: () => jumpIcon },
-  { field: "f", name: msg("Hold to aim, let go to shoot"), keys: ["e", "o"], also: [" "], picture: s => weaponIcon(s.weapon) },
+  { field: "j", name: msg("Jump"), keys: ["w", "i"], also: ["ArrowUp"], pad: ["a"], picture: () => jumpIcon },
+  { field: "f", name: msg("Hold to aim, let go to shoot"), keys: ["e", "o"], also: [" "], pad: ["x", "r2"], picture: s => weaponIcon(s.weapon) },
 ];
 
 const GLIDE = 160, FAR = 90;        // ms to glide to a corrected place; from further than FAR it just goes there
@@ -128,7 +128,7 @@ function drawPads() {
       btn.type = "button"; btn.tabIndex = -1;
       btn.dataset.seat = seat; btn.dataset.field = b.field;
       btn.setAttribute("aria-label", tr(b.name)); btn.title = tr(b.name);
-      btn.innerHTML = `<span class="tlh-pic"></span><kbd>${b.keys[n].toUpperCase()}</kbd>`;
+      btn.innerHTML = `<span class="tlh-pic"></span><kbd class="pad-swap">${b.keys[n].toUpperCase()}</kbd>`;
       btn.addEventListener("pointerdown", e => { e.preventDefault(); root.focus({ preventScroll: true }); btn.setPointerCapture(e.pointerId); hold(seat, b.field, e.pointerId, true); });
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(type, e => hold(seat, b.field, e.pointerId, false));
       btn.addEventListener("contextmenu", e => e.preventDefault());
@@ -342,3 +342,11 @@ function drawWords(s, w) {
     for (const b of pads.querySelectorAll(".tlh-btn")) fill(b.firstElementChild, BUTTONS.find(e => e.field === b.dataset.field).picture(s));
   }
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => mySeats(),
+  controls: BUTTONS.map(b => ({ on: b.pad, name: b.name, do: (seat, down) => hold(seat, b.field, "pad", down) })),
+  rumble: { pop: [.2, .3, 60], boom: [.9, .5, 220], blast: [1, .7, 320], hit: [.7, .4, 160], fall: [.8, .4, 300], crumble: [.5, .3, 250] },
+};

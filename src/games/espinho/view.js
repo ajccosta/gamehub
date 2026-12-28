@@ -12,7 +12,7 @@ import { Fade } from "../../smooth.js";
 import { ready, play } from "../../sound.js";
 import { scope } from "../../i18n.js";
 
-const { t: tx, tr } = scope("espinho");
+const { t: tx, tr, msg } = scope("espinho");
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
 const GLIDE = 200, FAR = 170;   // ms a correction takes to glide; further than FAR it just goes there
 const RECENT = 3;               // control changes in a live message, should an earlier one be lost
@@ -58,7 +58,7 @@ export const view = {
     back.innerHTML = court;
     layer = document.createElementNS(NS, "g");
     svg.append(back, layer);
-    keysEl = el("div", "es-keys");
+    keysEl = el("div", "es-keys pad-swap");
     touch = el("div", "es-touch");
     root.append(svg, keysEl, touch);
     stage.append(root);
@@ -290,3 +290,20 @@ function words(s) {
   if (s.ph === "serve" && mine.includes(s.server)) return say(mine.length > 1 ? tx("{name} serves", { name: esc(name(G.players[s.server])) }) : tx("Your serve"), 44, 40) + (s.score[0] + s.score[1] ? "" : say(tx("First to {n}", { n: s.target }), 30, -10));
   return "";
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+const does = (on, name, what) => ({ on, name, do: (seat, down) => hold(seat, what, down) });
+view.pad = {
+  seats: () => mySeats(),
+  controls: [
+    { on: "move", show: ["move"], name: msg("Run"), do: (seat, v) => {
+      const { held } = controls(seat), way = v.x < -.35 ? "l" : v.x > .35 ? "r" : "";
+      for (const k of "lr") if (held.has(k) !== (k === way)) hold(seat, k, k === way);
+    } },
+    does("a", msg("Jump"), "u"),
+    does("b", msg("Dive"), "k"),
+    does(["x", "r2"], msg("Serve"), "f"),
+  ],
+  rumble: { hit: [.2, .4, 70], serve: [.2, .4, 70], thud: [.6, .3, 160], point: [.5, .5, 260], boom: [1, .6, 300] },
+};

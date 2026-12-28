@@ -52,4 +52,5 @@ export default {
   "The computer wins": "O computador ganhou",
   "{name}: {n} {n|car|cars}": "{name}: {n} {n|carro|carros}",
   "{name}: {n} {n|car|cars} (left)": "{name}: {n} {n|carro|carros} (saiu)",
+  "Only brake": "Só travar",
 };

@@ -89,7 +89,7 @@ export const view = {
     msgEl = el("div", "pv-msg");
     pickEl = el("div", "pv-pick");
     wrap.append(svg, hud, msgEl, pickEl);
-    keysEl = el("div", "pv-keys");
+    keysEl = el("div", "pv-keys pad-swap");
     touch = el("div", "pv-touch");
     touch.innerHTML = `<div class="pv-run" role="group" aria-label="${tx("move")}"><i>${arrow(180)}</i><i>${arrow(0)}</i></div>
       <div class="pv-btns">${BUTTONS.map(b => `<button class="pv-${b.id}" data-b="${b.id}" aria-label="${tr(b.name)}">${b.text ? tr(b.name) : b.art}</button>`).join("")}</div>`;
@@ -204,8 +204,7 @@ function change(seat) {
   if (ctx.live) ctx.live(c.recent, seat);
   ctx.act(a, seat);
 }
-function touched(name, bits) {
-  const seat = mySeats()[0];
+function touched(name, bits, seat = mySeats()[0]) {
   if (seat === undefined) return;
   const c = controls(seat);
   if (bits) c.touch.set(name, bits); else c.touch.delete(name);
@@ -339,3 +338,16 @@ function drawHud(s, t) {
   if (msgEl.textContent !== text) msgEl.textContent = text;
   msgEl.classList.toggle("small", s.phase === "serve");
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => mySeats(),
+  when: g => g.phase !== "pick",      // the players are chosen like any buttons
+  controls: [
+    { on: "move", name: msg("Run"), do: (seat, v) => touched("run", v.x < -.35 ? KEYS.left : v.x > .35 ? KEYS.right : 0, seat) },
+    ...[["a", KEYS.jump, msg("Jump")], [["x", "r2"], KEYS.swing, msg("Swing")], ["b", SOFT, msg("Soft shot")]]
+      .map(([on, bits, name]) => ({ on, name, show: [].concat(on).slice(0, 1), do: (seat, down) => touched("pad" + bits, down ? bits : 0, seat) })),
+  ],
+  rumble: { hit: [.1, .4, 60], smash: [.7, .6, 140], point: [.5, .5, 260] },
+};

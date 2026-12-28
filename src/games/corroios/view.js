@@ -13,7 +13,7 @@ import { Timeline } from "../../shared.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, heard } from "./sounds.js";
 
-const { t } = scope("corroios");
+const { t, msg } = scope("corroios");
 
 // The key of each player at this device, first to last; one alone may use any of ALONE.
 const KEYS = [["Space", () => t("Space")], ["KeyP", () => "P"], ["KeyQ", () => "Q"], ["KeyM", () => "M"], ["KeyC", () => "C"], ["Enter", () => t("Enter")]];
@@ -51,7 +51,7 @@ export const view = {
     world = group(svg);
     tiles = group(world); tiles.setAttribute("shape-rendering", "crispEdges");
     msgEl = el("div", "cr-msg");
-    keys = el("div", "cr-keys ui-scale");
+    keys = el("div", "cr-keys ui-scale pad-swap");
     wrap.append(svg, msgEl);
     root.append(bar, wrap, keys);
     stage.append(root);
@@ -222,3 +222,11 @@ function drawBar(s, mine) {
     return box;
   }));
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => mySeats(),
+  controls: [{ on: ["a", "b", "x", "y", "r1", "r2"], show: ["a"], name: msg("Turn over"), do: (seat, on) => on && flip(seat) }],
+  rumble: { out: [1, .6, 350], boost: [.3, .6, 180] },
+};

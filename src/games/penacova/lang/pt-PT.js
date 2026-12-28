@@ -57,4 +57,6 @@ export default {
   "Steady": "Regular",
   "Sharp": "Forte",
   "Champion": "Campeão",
+  "Run": "Correr",
+  "Soft shot": "Amortie",
 };

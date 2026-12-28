@@ -19,7 +19,7 @@ import { scope } from "../../i18n.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, heard } from "./sounds.js";
 
-const { t: tx, tr } = scope("mortagua");
+const { t: tx, tr, msg } = scope("mortagua");
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
 const GLIDE = 200, FAR = TILE * 5;   // ms a body takes to glide to its corrected place; further than FAR it just goes
@@ -306,3 +306,16 @@ function drawHud(s) {
   const msg = s.done ? "" : t < banner.until ? banner.text : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => mySeats(),
+  controls: [
+    { on: "move", name: msg("Run"), do: (seat, v) => change(seat, { sx: v.x, sy: v.y }) },
+    { on: ["a", "r2"], name: msg("Shoot"), do: (seat, on) => change(seat, { f: on }) },
+    { on: ["r1", "y"], show: ["r1"], name: msg("Next weapon"), do: (seat, on) => on && cycle(seat, 1) },
+    { on: "l1", more: true, name: msg("Previous weapon"), do: (seat, on) => on && cycle(seat, -1) },
+  ],
+  rumble: { boom: [.9, .6, 260], hurt: [.6, .3, 160], fall: [1, .6, 400], shotgun: [.4, .3, 90], railgun: [.3, .6, 120] },
+};

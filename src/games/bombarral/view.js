@@ -14,7 +14,7 @@ import { scope } from "../../i18n.js";
 import { frames } from "../noisy.js";
 import { SOUNDS } from "./sounds.js";
 
-const { t: tx, tr } = scope("bombarral");
+const { t: tx, tr, msg } = scope("bombarral");
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
 const T = 10, RIM = 4, U = T / CELL;           // drawing units: a cell, the rim round the grid, one unit of the rules
@@ -127,24 +127,30 @@ function send(seat, lay = false) {
   ctx.act(a, seat);
 }
 
-// The touch stick: drag from its middle to walk that way; well off the straight, the other way counts too.
+// Walks the way a stick leans (0, 0: stands still); well off the straight, the other way counts too.
+function aim(seat, x, y) {
+  if (seat === undefined) return;
+  const c = controls(seat), h = x > 0 ? 0 : 2, v = y > 0 ? 1 : 3, ax = Math.abs(x), ay = Math.abs(y);
+  // The way it's going holds until the stick is clearly nearer the other one.
+  const bias = c.d < 0 ? 1 : c.d % 2 ? .8 : 1.25, across = ax * bias < ay, minor = across ? ax / ay : ay / ax;
+  Object.assign(c, !x && !y ? { d: -1, e: -1 } : { d: across ? v : h, e: minor > .35 ? (across ? h : v) : -1 });
+  send(seat);
+}
+
+// The touch stick: drag from its middle to walk that way.
 function stick(box) {
   const knob = box.firstElementChild;
   let id = null;
-  const set = (d, e) => { const seat = touchSeat(); if (seat === undefined) return; Object.assign(controls(seat), { d, e }); send(seat); };
+  const set = (x, y) => aim(touchSeat(), x, y);
   const move = ev => {
     if (ev.pointerId !== id) return;
     const r = box.getBoundingClientRect(), x = ev.clientX - r.left - r.width / 2, y = ev.clientY - r.top - r.height / 2, n = Math.hypot(x, y);
     const k = Math.min(1, n / (r.width / 2));
     knob.style.transform = n ? `translate(${x / n * k * r.width / 3}px, ${y / n * k * r.width / 3}px)` : "";
-    if (n < r.width * .12) return set(-1, -1);
-    const h = x > 0 ? 0 : 2, v = y > 0 ? 1 : 3, ax = Math.abs(x), ay = Math.abs(y);
-    // The way it's going holds until the thumb is clearly nearer the other one.
-    const was = touchSeat() === undefined ? -1 : controls(touchSeat()).d, bias = was < 0 ? 1 : was % 2 ? .8 : 1.25;
-    const across = ax * bias < ay, minor = across ? ax / ay : ay / ax;
-    set(across ? v : h, minor > .35 ? (across ? h : v) : -1);
+    if (n < r.width * .12) return set(0, 0);
+    set(x, y);
   };
-  const end = ev => { if (ev.pointerId !== id) return; id = null; knob.style.transform = ""; set(-1, -1); };
+  const end = ev => { if (ev.pointerId !== id) return; id = null; knob.style.transform = ""; set(0, 0); };
   box.addEventListener("pointerdown", ev => { ev.preventDefault(); id = ev.pointerId; box.setPointerCapture(id); move(ev); });
   box.addEventListener("pointermove", move);
   box.addEventListener("pointerup", end);
@@ -244,3 +250,14 @@ function drawHud(s) {
     : t >= s.suddenAt && t < s.suddenAt + 1500 ? tx("Time's up!") : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => mySeats(),
+  controls: [
+    { on: "move", name: msg("Walk"), do: (seat, v) => aim(seat, v.x, v.y) },
+    { on: ["a", "x", "r2"], show: ["a"], name: msg("Lay a bomb"), do: (seat, on) => on && send(seat, true) },
+  ],
+  rumble: { blast: [.5, .3, 160], dead: [1, .6, 350], power: [0, .4, 80] },
+};

@@ -69,4 +69,6 @@ export default {
   "more ammo": "mais munições",
   "bigger blast": "explosão maior",
   "stronger blast": "explosão mais forte",
+  "Run": "Correr",
+  "Previous weapon": "Arma anterior",
 };

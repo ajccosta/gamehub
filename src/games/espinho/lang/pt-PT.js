@@ -51,4 +51,5 @@ export default {
   "Point to {name}": "Ponto para {name}",
   "Four touches!": "Quatro toques!",
   "Too slow to serve!": "Demorou a servir!",
+  "Run": "Correr",
 };

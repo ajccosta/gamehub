@@ -43,4 +43,5 @@ export default {
   "{name}: {n} m": "{name}: {n} m",
   "{name}: {n} {n|round|rounds}": "{name}: {n} {n|ronda|rondas}",
   "{name}: {n} {n|round|rounds} (left)": "{name}: {n} {n|ronda|rondas} (saiu)",
+  "Turn over": "Inverter a gravidade",
 };

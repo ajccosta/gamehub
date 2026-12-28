@@ -18,7 +18,7 @@ import { frames } from "../noisy.js";
 import { el } from "../../utils.js";
 import { Fade } from "../../smooth.js";
 import { who } from "../../i18n.js";
-import { t as tx, tr } from "./words.js";
+import { t as tx, tr, msg } from "./words.js";
 
 const NS = "http://www.w3.org/2000/svg", MAX_RUN = 4000;
 const GLIDE = 180, FAR = 260;        // ms a body takes to glide to its corrected place; further than FAR it just goes
@@ -71,7 +71,7 @@ export const view = {
     svg = document.createElementNS(NS, "svg");
     svg.classList.add("cb-pitch");
     [backEl, goalsEl, layer] = [0, 1, 2].map(() => svg.appendChild(document.createElementNS(NS, "g")));
-    msgEl = el("div", "cb-msg"); noteEl = el("div", "cb-note"); panel = el("div", "cb-panel"); keysEl = el("div", "cb-keys");
+    msgEl = el("div", "cb-msg"); noteEl = el("div", "cb-note"); panel = el("div", "cb-panel"); keysEl = el("div", "cb-keys pad-swap");
     const wrap = el("div", "cb-wrap");
     wrap.append(svg, msgEl, noteEl, panel);
     touch = [el("div", "cb-pad"), el("div", "cb-btns")];
@@ -332,3 +332,16 @@ function drawHud(s) {
   const e = s.fx.filter(e => (e.k === "power" || e.k === "feat") && e.at <= s.t).pop();
   put(noteEl, !e || s.phase !== "play" ? "" : e.k === "feat" ? `<span class="cb-feat">★ ${esc(who(G.players[e.s].name))}: ${tr(featOf(e.id).name)}</span>` : `<span>${powerSvg(e.id)} ${powerOf(e.id).who === "ball" ? "" : `<b style="color:${colorOf(e.s)}">${esc(who(G.players[e.s].name))}</b> `}${tr(powerOf(e.id).name)}</span>`);
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => mySeats(),
+  when: g => g.phase === "play",      // the upgrades are chosen like any buttons
+  controls: [
+    { on: "move", name: msg("Run"), do: (seat, v) => change(seat, { tm: v.x < -.35 ? -1 : v.x > .35 ? 1 : 0 }) },
+    { on: "a", name: msg("Jump##button"), do: (seat, on) => change(seat, { tj: on }) },
+    { on: ["x", "r2"], show: ["x"], name: msg("Hold to kick"), do: (seat, on) => change(seat, { tk: on }) },
+  ],
+  rumble: { kick: [.3, .5, 90], bar: [.4, .6, 140], shove: [.5, .3, 120], goal: [.9, .7, 450], boom: [1, .6, 300] },
+};

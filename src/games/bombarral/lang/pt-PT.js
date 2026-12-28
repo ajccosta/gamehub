@@ -47,4 +47,5 @@ export default {
   "You take the round": "Ganhaste a ronda",
   "{name} takes the round": "{name} ganhou a ronda",
   "Time's up!": "Acabou o tempo!",
+  "Walk": "Andar",
 };

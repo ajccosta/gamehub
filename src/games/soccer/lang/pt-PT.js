@@ -43,4 +43,6 @@ export default {
   "Own goal!": "Autogolo!",
   "Conceded": "Golo sofrido",
   "Again!": "Joga outra vez!",
+  "Run": "Correr",
+  "Kick": "Rematar",
 };

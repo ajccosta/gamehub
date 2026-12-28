@@ -12,13 +12,13 @@ import { scope } from "../../i18n.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, snap as heard } from "./sounds.js";
 
-const { t: tx } = scope("soccer");
+const { t: tx, msg } = scope("soccer");
 
 const SEND_MS = 40, HIT_GAP = 60, PRED_MS = 1000, GOAL_MS = 1300, MAX_FRAME = 50, KICK_WAIT = 220, TAP_MS = 250;
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
 
 let root, P, ballEl, discEls, meEl, scoreEl, msgEl, ctx, G, raf = 0, last = 0;
-let pred, sim, me, remote, held, seenGoal, tap;
+let pred, sim, me, remote, held, lean, seenGoal, tap;   // lean: a controller's stick {x, y}, or null
 const ears = frames(SOUNDS, heard);
 
 // This device's player: the first of its seats whose place a person steers.
@@ -27,7 +27,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const view = {
   mount(stage, c) {
-    ctx = c; G = null; pred = null; sim = null; last = 0; me = null; remote = {}; held = new Set(); seenGoal = null; tap = null; ears.reset();
+    ctx = c; G = null; pred = null; sim = null; last = 0; me = null; remote = {}; held = new Set(); lean = null; seenGoal = null; tap = null; ears.reset();
     root = el("div", "sc");
     root.tabIndex = 0;
     P = makePitch("sc-pitch");
@@ -115,6 +115,7 @@ function run(m, s) {
     m.tx = m.x + d.x / n * 20; m.ty = m.y + d.y / n * 20;
   }
   const max = RUN_V * DT;
+  if (lean) { const d = screenDir(P, lean.x, lean.y), n = Math.hypot(d.x, d.y) || 1, far = max * Math.min(1, Math.hypot(lean.x, lean.y)); m.tx = m.x + d.x / n * far; m.ty = m.y + d.y / n * far; }
   let dx = m.tx - m.x, dy = m.ty - m.y;
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d > max) { dx *= max / d; dy *= max / d; }
@@ -209,3 +210,14 @@ function draw(s, now) {
     : !s.done && s.t <= s.serveAt && !l ? tx("Kick-off") : "";
   if (msgEl.textContent !== msg) msgEl.textContent = msg;
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+view.pad = {
+  seats: () => me ? [me.seat] : [],
+  controls: [
+    { on: "move", name: msg("Run"), do: (seat, v) => { lean = v.x || v.y ? { x: v.x, y: v.y } : null; if (!lean && me) { me.tx = me.x; me.ty = me.y; } } },
+    { on: ["a", "x", "r2"], show: ["a"], name: msg("Kick"), do: (seat, on) => { if (on && me) me.kick = ctx.now(); } },
+  ],
+  rumble: { kick: [.3, .5, 90], board: [.2, .2, 60], goal: [.9, .7, 450] },
+};

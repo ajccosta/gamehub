@@ -16,7 +16,7 @@ import { Track } from "../../smooth.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 
-const { t: tx, tr } = scope("parque");
+const { t: tx, tr, msg } = scope("parque");
 
 const SEND_MS = 75, UNHEARD_MS = 2500;         // how often our car's place is sent; how long the host may take over a parked one
 const STILL = .35, STILL_S = .05;              // it stands when slower than this, for this long
@@ -273,3 +273,19 @@ function draw(now) {
   const tip = me && !G.done && !p.n && p.f === 0 && !over ? tx("Stop inside a green bay to park") : "";
   if (was.tip !== tip) tipEl.textContent = was.tip = tip;
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+const hold = (k, down) => { if (down) held.add(k); else held.delete(k); };
+view.pad = {
+  seats: () => me ? ctx.mine.filter(i => i === mySeat()) : [],
+  controls: [
+    { on: "move", name: msg("Steer"), do: (seat, v) => { wheel = v.x; } },
+    { on: "r2", amount: true, name: msg("Accelerate"), do: (seat, v) => { pedals.gas = v; } },
+    { on: "l2", amount: true, name: msg("Brake and back up"), do: (seat, v) => { pedals.back = v; } },
+    { on: "a", more: true, name: msg("Accelerate"), do: (seat, on) => hold("gas", on) },
+    { on: "b", more: true, name: msg("Brake and back up"), do: (seat, on) => hold("back", on) },
+    { on: "x", name: msg("Only brake"), do: (seat, on) => hold("stop", on) },
+  ],
+  rumble: { bump: [.8, .4, 200], park: [.1, .4, 90] },
+};
