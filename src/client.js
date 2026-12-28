@@ -8,7 +8,7 @@
 import { state } from "./state.js";
 import { deaf } from "./hear.js";
 import { $, TOKEN, peerId } from "./utils.js";
-import { hostAct, hostLive, chatFrom, closeRoom, backToLobby, takeRoom, renameSeat, hostVoice } from "./host.js";
+import { hostAct, hostLive, chatFrom, closeRoom, backToLobby, takeRoom, renameSeat, setRole, hostVoice } from "./host.js";
 import { dial } from "./link.js";
 import { myPid } from "./profile.js";
 import { healPeer, peerHealthy, stopHealing, keepAwake, peerOptions, PING_EVERY, STALE_AFTER } from "./net.js";
@@ -275,6 +275,12 @@ function shipLive(seat, data, at, latest) {
 export function sendName(seat, name) {
   if (state.role === "host") renameSeat(seat, name);
   else if (state.hostConn && state.hostConn.open) state.hostConn.send({ t: "name", seat, name });
+}
+
+// Shown at once here; the host's next word on the room is what counts.
+export function sendRole(seat, role) {
+  if (state.role === "host") setRole(seat, role);
+  else if (state.hostConn && state.hostConn.open && state.room.seats[seat]) { state.room.seats[seat].role = role; state.hostConn.send({ t: "role", seat, role }); }
 }
 
 export function sendChat(text) {

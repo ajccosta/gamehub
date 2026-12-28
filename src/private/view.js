@@ -1,6 +1,7 @@
 // A private game on the hub's stage: its page in a frame, on each player's device, once it's open there
 // (box.js). The pages play each other through the room. A page is told its part in its address,
-// ?room=host (the first seat), guest, or solo when there's no one else, and talks by postMessage:
+// ?room=host (the first seat; with &plays=0 when it only shows the game to controllers), guest, or solo when
+// there's no one else, and talks by postMessage:
 //   page -> hub  {hub: "send", data}   passed on to the other player's page
 //                {hub: "as", controller}  this device goes on as only a controller (true), or with the game
 //   hub -> page  {hub: "data", data}   what the other page sent
@@ -13,6 +14,8 @@
 import { el } from "../utils.js";
 import { t, who } from "../i18n.js";
 import { asController, device, didntStart, opensAlone, start } from "./device.js";
+import { PAD, PLAY, SCREEN } from "./roles.js";
+import { roleOf } from "../roles.js";
 import { state } from "../state.js";
 import { inviteAddress, takeInvitation } from "../invite.js";
 import { giveAddress, loadGame } from "./frame.js";
@@ -31,6 +34,7 @@ export function roomView(game) {
     if (e.data.hub === "as" && game.controller && guest()) {
       frame = null; tried = null;
       root.replaceChildren();
+      ctx.role(e.data.controller ? PAD : PLAY);
       asController(game, !!e.data.controller);
       return draw();
     }
@@ -49,7 +53,8 @@ export function roomView(game) {
     frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock"].join(";");
     frame.title = game.name;
     const sent = Object.entries(alone ? takeInvitation(game, state.room.startedAt) : {}).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
-    const mine = frame, loading = loadGame(frame, `${url}?room=${alone ? "solo" : me() === 0 ? "host" : "guest"}${sent}`);
+    const shows = !alone && me() === 0 && roleOf(game, state.room.seats, 0)?.id === SCREEN;
+    const mine = frame, loading = loadGame(frame, `${url}?room=${alone ? "solo" : me() === 0 ? "host" : "guest"}${shows ? "&plays=0" : ""}${sent}`);
     root.replaceChildren(frame);
     frame.focus();
     const loaded = await loading;
@@ -70,7 +75,7 @@ export function roomView(game) {
     const box = el("div", "private-box field");
     root.replaceChildren(box);
     // Once it's open here it starts by itself, after the offer of a passkey. With one, it may take a press.
-    lockBox(box, game, { open, guest, changed() {
+    lockBox(box, game, { open, guest, become: id => ctx.role(id), changed() {
       const d = device(game), what = pads() ? "controller" : "game";
       if (what === "game" && (!d.mine || d.fresh)) tried = null;
       else if (!d.busy && tried !== what && (what === "controller" || opensAlone(game))) { tried = what; open(); }

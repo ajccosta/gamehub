@@ -85,7 +85,11 @@
 // Optional:
 //   setup: {mount(el, ctx), render(settings, ctx)}: the game's own lobby panel, in place of the
 //     dropdowns, when choosing needs pictures. Everyone in the room sees it; ctx = {host, set(key,
-//     value)}, and only the host may set. It still works from `settings`. Another language mounts it again.
+//     value), seat, role(id)}, and only the host may set. It still works from `settings`. Another language mounts it again.
+//   roles: [{id, name: msg(...), at?(seat), usual?(seats), idle?}] when devices do different things (one shows
+//     the game, another is a controller; src/roles.js). The lobby then has a picker beside each player: the
+//     host picks for everyone, the others for themselves. `at` says which seats may have it, `usual` when
+//     it's the one without a pick (else the first), `idle` that it doesn't count as a player.
 //   teams(n): how many teams n players make, 0 for none, for a game whose teams can be any size. The
 //     lobby then shows everyone's team and the host changes them; newGame gets the picks as the players'
 //     `team` and fills in the rest with dealTeams (src/teams.js).

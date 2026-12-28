@@ -12,10 +12,11 @@ import { dealTeams } from "./teams.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
 import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam, setAILevel, orderSeats } from "./host.js";
+import { roleOf, rolesAt, thatPlay } from "./roles.js";
 import { canWatch, isWatched, ownComputers, fewestSeats, people, SPEEDS, speedOf, hasSpeed } from "./watch.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
-import { sendAction, sendLive, sendLobby, joinGame, sendName } from "./client.js";
+import { sendAction, sendLive, sendLobby, joinGame, sendName, sendRole } from "./client.js";
 import { giveFile } from "./giving.js";
 import { canEndGame, endButton } from "./stop.js";
 import { seenBy, hushed } from "./seen.js";
@@ -254,6 +255,7 @@ function renderLobby() {
       if (host) { team.title = t("Change team"); team.addEventListener("click", () => changeTeam(i)); }
       li.append(team);
     }
+    if (i < room.seats.length && rolesAt(game, i).length > 1) li.append(rolePick(game, room.seats, i, host || mine.includes(i)));
     const voice = voiceBadge(s);
     if (voice) li.append(voice);
     if (host && canHost(s)) {
@@ -287,18 +289,18 @@ function renderLobby() {
   if (host) {
     $("settings").hidden = !!game.setup;
     if (!game.setup) renderSettings(game, st);
-    const n = room.seats.length, min = fewestSeats(room, game), full = n >= game.maxPlayers;
+    const n = room.seats.length, plays = thatPlay(game, room.seats).length, min = fewestSeats(room, game), full = n >= game.maxPlayers;
     $("add-local-row").hidden = full || watched || !!game.onePerDevice;
     $("add-ai-row").hidden = full || !game.ai;
     if (game.ai) aiChoices(game);
     const shared = sharesDevice(room, game);
-    $("start").disabled = n < min || n > game.maxPlayers || shared || lacksTeam(room);
-    $("start").textContent = n < min ? t("Need at least {n} {n|player|players}", { n: min })
+    $("start").disabled = plays < min || n > game.maxPlayers || shared || lacksTeam(room);
+    $("start").textContent = plays < min ? t("Need at least {n} {n|player|players}", { n: min })
       : shared ? t("{game} needs a device per player: remove the extra players here", { game: game.name })
       : n > game.maxPlayers ? t("{game} takes at most {n}", { game: game.name, n: game.maxPlayers })
       : lacksTeam(room) ? t("Each team needs a player")
       : watched ? t("Watch {game}", { game: game.name })
-      : t("Start {game} · {n} {n|player|players}", { game: game.name, n })
+      : t("Start {game} · {n} {n|player|players}", { game: game.name, n: plays })
         + (game.fillSeats && game.ai && n < game.maxPlayers ? t(" + {n} {n|computer|computers}", { n: game.maxPlayers - n }) : "");
   }
 }
@@ -318,6 +320,17 @@ function levelPick(game, level, pick) {
   sel.addEventListener("change", () => pick(sel.value));
   return sel;
 }
+// What a seat's device does (roles.js): to pick, or just told.
+function rolePick(game, seats, i, can) {
+  const now = roleOf(game, seats, i);
+  if (!can) return el("span", "tag", tr(now.name));
+  const sel = el("select", "seat-level seat-role");
+  sel.ariaLabel = t("What {name}'s device does", { name: who(seats[i].name) });
+  sel.append(...rolesAt(game, i).map(r => { const o = el("option", null, tr(r.name)); o.value = r.id; return o; }));
+  sel.value = now.id;
+  sel.addEventListener("change", () => { sendRole(i, sel.value); render(); });
+  return sel;
+}
 // The level and brain pickers for adding a computer, refilled when the game changes (keeping the picks).
 function aiChoices(game) {
   const fill = (sel, list, def) => {
@@ -334,9 +347,12 @@ function aiChoices(game) {
   $("ai-brain").hidden = brains.length < 2;
 }
 
+// For a game with roles: this device's seat (undefined: it only watches), and picking its role.
+const ownRole = () => { const seat = state.mine[0]; return { seat, role: id => sendRole(seat, id) }; };
+
 // The game's own lobby panel (its `setup`), if it has one, built again when the game, the host or the language changes.
 function renderSetup(game, st, host) {
-  const box = $("lobby-setup"), ctx = { host, set: setSetting }, key = game.setup ? `${game.id} ${host} ${language()}` : "";
+  const box = $("lobby-setup"), ctx = { host, set: setSetting, ...ownRole() }, key = game.setup ? `${game.id} ${host} ${language()}` : "";
   box.hidden = !game.setup;
   if (box.dataset.key !== key) {
     box.dataset.key = key;
@@ -444,6 +460,7 @@ function renderGame() {
     // Acts as `seat` (default: whoever's turn it is), if that seat is on this device.
     act: (action, seat = game.turnOf(state.room.game)) => { if (mine.includes(seat)) sendAction(seat, action); },
     // Passes `data` to the other devices' view.live without changing the game (where a mallet is).
+    role: ownRole().role,
     live: (data, seat) => { if (mine.includes(seat)) sendLive(seat, data, !!game.view.latest); },
     // Sends a file to the host's device; its view.files takes it. Gives back how that is going (parcels.js).
     give: (blob, about, seat, ready) => mine.includes(seat) ? giveFile(blob, about, seat, ready) : null,

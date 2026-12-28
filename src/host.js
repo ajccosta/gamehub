@@ -24,6 +24,7 @@ import { seenBy, hushed, newsFor } from "./seen.js";
 import { tidyMessage } from "./tidy.js";
 import { fileCame, forgetFiles } from "./giving.js";
 import { needGame, here } from "./loading.js";
+import { rolesAt } from "./roles.js";
 import { canWatch, fewestSeats, isWatched, people, watchSeats } from "./watch.js";
 
 const CHAT_KEEP = 60;
@@ -212,6 +213,8 @@ function onHostData(conn, msg, fast = false) {
     fileCame(conn.token, msg, answer => send(conn, answer));
   } else if (msg.t === "name" && conn.token) {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) renameSeat(msg.seat, String(msg.name || ""));
+  } else if (msg.t === "role" && conn.token) {
+    if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) setRole(msg.seat, msg.role);
   } else if (msg.t === "chat" && conn.token) {
     chatFrom(conn.token, conn.playerName, msg.text);
   } else if (msg.t === "voice" && conn.token) {
@@ -435,6 +438,14 @@ export function renameSeat(i, rawName) {
   const room = state.room, seat = room.seats[i], name = rawName.trim().slice(0, 16);
   if (room.phase !== "lobby" || !seat || !name || seat.name === name) return;
   seat.name = name;
+  broadcast();
+}
+
+// What the device of seat i does, in a game with roles (roles.js). The host picks for anyone, others for themselves.
+export function setRole(i, id) {
+  const room = state.room, seat = room.seats[i];
+  if (!seat || seat.role === id || !rolesAt(gameById(room.gameId), i).some(r => r.id === id)) return;
+  seat.role = id;
   broadcast();
 }
 

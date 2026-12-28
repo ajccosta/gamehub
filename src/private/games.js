@@ -47,6 +47,7 @@ export const PRIVATE = [
       "It also needs your own cartridge file, which it asks for when it opens. The file stays on your device.",
       "Everyone opens the game on their own device, and presses something there to take a seat. Then the first player picks the race.",
       "A phone can be just a controller, with no password and no file: create the room on the computer, join it with the phone and choose Use as a controller. You look at the computer's screen. Four phones and a screen fit in one room.",
+      "Beside each player in the room is what their device does. With a phone as the controller the computer is only the screen, so one person can play alone. To drive on the computer too, pick Plays here for it.",
     ],
     lock: box("6b1e93c8", "kart.bin"),
   }),

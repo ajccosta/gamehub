@@ -165,7 +165,9 @@ the password, then opens the game with it in the page's address, as `?room=solo&
 
 A device can also be only a controller for the first player's screen. The page for that is in this repository, as it holds
 nothing of the game, so it needs no password: the game's entry names it (`controller: <address>`), and players who
-didn't create the room get **Use as a controller** beside the password. Kart's is in `src/private/kart/`.
+didn't create the room get **Use as a controller** beside the password. In
+the lobby each player has a picker for what their device does (`src/roles.js`, a game's `roles`): the host picks for
+anyone, the others for themselves, and once a phone is a controller the first player's device is only the screen. Kart's is in `src/private/kart/`.
 
 1. `node tools/private/pack.mjs <folder> <page.html> package.bin <name> [extra files...]` packs a page and what it loads.
 2. Put `package.bin` in a private repository that holds nothing but such packages. Its name is public.

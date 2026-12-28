@@ -5,7 +5,7 @@ const AGAIN = 2000
 
 // This device's part: 'host' or 'guest', or null on its own.
 export function inHub(win = window) {
-  const part = new URLSearchParams(win.location.search).get('room')
+  const asked = new URLSearchParams(win.location.search), part = asked.get('room')
   if (win.parent === win || !['host', 'guest'].includes(part)) return null
   const post = data => win.parent.postMessage({ hub: 'send', data }, win.location.origin)
   let code = null, found, used = null
@@ -23,6 +23,8 @@ export function inHub(win = window) {
   })
   return {
     part,
+    // Whether this device's own controls drive. Not when it only shows the game to controllers.
+    plays: asked.get('plays') !== '0',
     // This device goes on as only a controller, or with the game: the hub opens the other page in place of this one.
     become(controller) { win.parent.postMessage({ hub: 'as', controller }, win.location.origin) },
     // Host: the room is open.
