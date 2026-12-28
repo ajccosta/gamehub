@@ -20,6 +20,7 @@ export default {
   tagline: "A village hunts the wolves among its own.",
   minPlayers: 5,
   maxPlayers: 13,
+  hands: true,
   onePerDevice: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [

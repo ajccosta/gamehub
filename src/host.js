@@ -11,6 +11,7 @@ import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
 import { dealTeams, emptyTeam } from "./teams.js";
 import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
+import { fitHere, playersHere } from "./hands.js";
 import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
 import { becomeClient, dropNearby, leave, NO_SERVER } from "./client.js";
 import { msg as say } from "./i18n.js";
@@ -397,7 +398,8 @@ export const teamsIn = room => { const game = gameById(room.gameId); return game
 export const lacksTeam = room => { const n = teamsIn(room); return n > 0 && emptyTeam(dealTeams(room.seats, n), n); };
 
 // True when a game that wants a device per player has extra players on the host's.
-export const sharesDevice = (room, game) => !!game.onePerDevice && room.seats.some(s => s.ctrl.startsWith("local-"));
+// Phones that show their own player's cards make up for it (hands.js).
+export const sharesDevice = (room, game) => !!game.onePerDevice && room.seats.some(s => s.ctrl.startsWith("local-")) && !(game.hands && fitHere(game, playersHere(room.seats, state.mine).length));
 
 export function startGame() {
   const room = state.room, game = gameById(room.gameId);
@@ -461,7 +463,8 @@ export function orderSeats(ctrls) {
 
 export function addLocalPlayer(rawName) {
   const room = state.room;
-  if (room.seats.length >= gameById(room.gameId).maxPlayers || gameById(room.gameId).onePerDevice) return;
+  const game = gameById(room.gameId);
+  if (room.seats.length >= game.maxPlayers || !fitHere(game, playersHere(room.seats, state.mine).length + 1)) return;
   const name = rawName.trim().slice(0, 16) || `Player ${room.seats.length + 1}`;
   room.seats.push({ name, color: "", ctrl: "local-" + (++state.localCounter), online: true });
   recolor();

@@ -6,14 +6,18 @@
 //                                              browser's standard order), how often each was pressed (three bits
 //                                              each, so that a tap counts even when its message got lost) and the
 //                                              sticks [lx, ly, rx, ry], -100..100
+//                  {act} and {live}            its player's move and live data, from the game drawn there (hand.js)
 //                  {bye: 1}                    it goes away for good
 // screen -> phone  {you, key}                  let in, as phone number `you`; the key to come back with
 //                  {face}                      what to show: see readFace
 //                  {shake: [strong, weak, ms]}
+//                  {hand}                      its player's side of the game to draw, or null: see readHand
+//                  {live, seat}                live data from another player (ctx.live)
 //                  {away: true or false}       the screen isn't being looked at
 //                  {bye: "off", "full" or "code"}   not let in, or not any more
 // Whatever arrives is checked here first: only these shapes, within these bounds, get any further.
 import { CODE_CHARS, rand } from "../utils.js";
+import { tidy } from "../tidy.js";
 import { BUTTONS, STICKS } from "./layouts.js";
 
 export const PEER = "gamehub-pad-v1-";
@@ -56,6 +60,21 @@ export function readFace(m) {
   });
   return { title: words(m.title, 80), lang: words(m.lang, 12), kind: m.kind, note: words(m.note, 400), controls };
 }
+// A player's side of a game: {game: its id, seat, seats, g: the state as that seat may see it, clock, lang}.
+export function readHand(m) {
+  if (!m || typeof m !== "object" || typeof m.game !== "string" || !/^[\w-]{1,40}$/.test(m.game) || !m.g || typeof m.g !== "object" || !Number.isFinite(m.clock)
+    || !Array.isArray(m.seats) || m.seats.length > 40 || !whole(m.seat, 0, m.seats.length - 1)) return null;
+  const seats = m.seats.map(s => ({ name: words(s && s.name, 40), color: words(s && s.color, 40), online: !!(s && s.online), ...(s && s.ai && { ai: true }) }));
+  return tidy({ game: m.game, seat: m.seat, seats, g: m.g, clock: m.clock, lang: words(m.lang, 12) });
+}
+// A move or live data from a phone: small and plain, or undefined. The game's rules then check it like anybody's.
+export function readDeed(v, most) {
+  if (v === undefined || v === null) return undefined;
+  let text;
+  try { text = JSON.stringify(v); } catch { return undefined; }
+  return text && text.length <= most ? tidy(JSON.parse(text)) : undefined;
+}
+export const ACT_MOST = 20000, LIVE_MOST = 300;
 // How long to buzz for, in ms: a phone can't be told how hard, so a weak shake is a shorter one.
 export function readShake(v) {
   if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) return 0;

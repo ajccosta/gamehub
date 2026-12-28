@@ -21,6 +21,7 @@ export default {
   tagline: "One draws, the rest race to guess the word.",
   minPlayers: 2,
   maxPlayers: 10,
+  hands: true,
   onePerDevice: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [

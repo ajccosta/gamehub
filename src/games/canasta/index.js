@@ -22,6 +22,7 @@ export default {
   minPlayers: 1,
   watch: "own",
   maxPlayers: 4,
+  hands: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     `Two decks and four jokers. Four play as two partnerships sitting crosswise, or two head to head; computers fill the empty seats. Each gets 11 cards (15 head to head).`,

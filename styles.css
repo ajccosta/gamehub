@@ -146,7 +146,8 @@ button.game-card:hover { filter: none; border-color: color-mix(in srgb, var(--ac
 .share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .qr { background: #fff; border-radius: 12px; overflow: hidden; }
 .qr svg { display: block; width: 100%; }
-button.qr.small { width: 92px; padding: 0; border: 2px solid var(--line); }
+/* Large enough for a phone's camera to read off the screen without opening it. */
+button.qr.small { flex: none; width: min(220px, 100%); padding: 0; border: 2px solid var(--line); }
 .scan { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .scan svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .scan svg .fill { fill: currentColor; stroke: none; }
@@ -619,4 +620,12 @@ body.stage-only.immersive #exit-stage { display: grid; position: absolute; z-ind
 @media (max-width: 480px) {
   .call-who { grid-template-columns: 30px minmax(0, 1fr); row-gap: 2px; }
   .call-who .slider { grid-column: 1 / -1; }
+}
+/* A player's side of a game on a phone held sideways (hand.html): who plays and what's happening share a line. */
+@media (orientation: landscape) and (max-height: 430px) {
+  body.hand { padding-block: 4px; }
+  body.hand .game-col { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); gap: 4px 12px; align-items: center; }
+  body.hand .status { grid-area: 1 / 1; font-size: 14px; }
+  body.hand .chips { grid-area: 1 / 2; }
+  body.hand #stage { grid-column: 1 / -1; align-self: stretch; }
 }

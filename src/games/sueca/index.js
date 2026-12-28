@@ -18,6 +18,7 @@ export default {
   tagline: "Partners across the table chase 61 of the 120 points.",
   minPlayers: 1,
   maxPlayers: 4,
+  hands: true,
   onePerDevice: true,   // each hand is private
   fillSeats: true,      // always four at the table: computers take the empty seats
   css: new URL("./style.css", import.meta.url).href,

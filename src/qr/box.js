@@ -5,16 +5,28 @@ import { qrSvg } from "./encode.js";
 import { watchCodes } from "./camera.js";
 
 // An open box with a title and a Close button: {box, say(line), close()}. `closed` runs once it's gone, however
-// that happened (the button, Escape, the app's back button).
-export function openBox(title, closed) {
+// that happened (the button, Escape, a click beside the box, the app's back button). `stays` keeps it open
+// at a click beside it, for a box with something half done in it.
+export function openBox(title, closed, { stays = false } = {}) {
   const box = el("dialog", "qr-box"), note = el("p", "note"), close = el("button", "ghost", t("Close"));
   note.setAttribute("role", "status");
   close.addEventListener("click", () => box.close());
   box.append(el("h2", "", title), note, close);
   box.addEventListener("close", () => { box.remove(); closed(); });
+  if (!stays) closeBeside(box);
   document.body.append(box);
   box.showModal();
   return { box, note, say: line => { note.textContent = tr(line); }, close: () => box.close() };
+}
+// Closes `box` at a click beside it. The press has to start there too: a drag out of the box is no click beside it.
+function closeBeside(box) {
+  const beside = e => {
+    const r = box.getBoundingClientRect();
+    return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  let pressed = false;
+  box.addEventListener("pointerdown", e => { pressed = beside(e); });
+  box.addEventListener("click", e => { if (pressed && beside(e)) box.close(); });
 }
 // A QR code of `text`, as an element.
 export function qrPicture(text, cls = "") {

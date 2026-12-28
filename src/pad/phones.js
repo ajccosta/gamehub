@@ -2,11 +2,13 @@
 // (controller.html, phone.js) becomes one more controller, and the rest of src/pad/ can't tell it from a real one.
 // Nothing of it goes through a game or a room, and a phone only ever reaches the screen whose code it was given.
 import { el, newCode } from "../utils.js";
-import { t, msg, onLanguage } from "../i18n.js";
+import { t, msg, language, onLanguage } from "../i18n.js";
 import { openBox, qrPicture } from "../qr/box.js";
 import { SITE } from "../room-code.js";
+import { seenBy } from "../seen.js";
+import { onScreen, phonesChanged, seatOf, setPhones } from "../hands.js";
 import { openPlace } from "./link.js";
-import { KEY, MOST, PLACE, codeText, makePhone, meter, readHello } from "./wire.js";
+import { ACT_MOST, KEY, LIVE_MOST, MOST, PLACE, codeText, makePhone, meter, readDeed, readHello } from "./wire.js";
 
 const KEPT = "gh-phones";                 // sessionStorage: this tab's code, so that phones find it after a reload
 const GRACE = 40e3;                       // ms a phone that dropped out keeps its place, with nothing held
@@ -25,11 +27,42 @@ export const phoneRaws = () => { const now = performance.now(); return [...phone
 export const anyPhone = () => phones.size > 0;
 // What the phones show: sent when it changes.
 export function showFace(now) {
+  if (dealt && !onScreen().now()) showHands();   // the room was left
   const text = JSON.stringify(now);
   if (face && face.text === text) return;
   face = { text, now };
   for (const p of phones.values()) if (p.link) p.link.send({ face: now });
 }
+
+// --- as their players' own screens (hands.js) ---------------------------------------------------------------------
+
+let dealt = false;                        // some phone shows its player's side of a game
+const seatFor = (p, now) => now ? seatOf(p.number, now.seats, now.mine) : -1;
+// Each phone gets its player's side of the game, when it changes.
+function showHands() {
+  const now = onScreen() && onScreen().now();
+  dealt = !!now;
+  for (const p of phones.values()) {
+    const seat = seatFor(p, now), has = seat >= 0;
+    const hand = has ? { game: now.game.id, seat, seats: now.seats.map(s => ({ name: s.name, color: s.color, online: s.online, ai: !!s.ai })), g: seenBy(now.game, now.g, [seat]), lang: language() } : null;
+    const text = JSON.stringify(hand);
+    if (!p.link || p.hand === text) continue;
+    p.hand = text;
+    p.link.send({ hand: hand && { ...hand, clock: now.clock } });
+  }
+}
+function showLive(seat, data) {
+  const now = onScreen() && onScreen().now();
+  for (const p of phones.values()) if (p.link && seatFor(p, now) >= 0 && seatFor(p, now) !== seat) p.link.send({ live: data, seat });
+}
+// A phone plays for its own player and nobody else.
+function deed(p, m) {
+  const seat = seatFor(p, onScreen() && onScreen().now()), act = readDeed(m.act, ACT_MOST), live = readDeed(m.live, LIVE_MOST);
+  if (seat < 0) return;
+  if (act !== undefined) onScreen().act(seat, act);
+  else if (live !== undefined) onScreen().live(seat, live);
+}
+setPhones({ numbers: () => [...phones.values()].map(p => p.number), show: showHands, live: showLive });
 
 // --- letting them in ----------------------------------------------------------------------------------------------
 
@@ -73,7 +106,7 @@ function knock(link) {
     if (!allow(now)) return;
     if (p) {
       if (p.link !== link) return;
-      if (m.bye) { p.link = null; link.close(); leave(p); } else p.phone.take(m, now);
+      if (m.bye) { p.link = null; link.close(); leave(p); } else if ("act" in m || "live" in m) deed(p, m); else p.phone.take(m, now);
       return;
     }
     if (!waiting) return;
@@ -87,6 +120,9 @@ function knock(link) {
     link.send({ you: p.number, key });
     if (document.hidden) link.send({ away: true });
     if (face) link.send({ face: face.now });
+    p.hand = "null";
+    phonesChanged();
+    showHands();
     draw();
   });
 }
@@ -117,6 +153,7 @@ function leave(p) {
   clearTimeout(p.lost);
   if (phones.get(p.who) === p) phones.delete(p.who);
   if (!phones.size && !box) stop();
+  phonesChanged();
   draw();
 }
 // Sent away: it can't come back with the code it had, and the others get the new one.
@@ -154,11 +191,13 @@ export function openPhones() {
 function draw() {
   if (!box) return;
   box.box.querySelector("h2").textContent = t("Use a phone as a controller");
+  const now = onScreen() && onScreen().now();
   const rows = [...phones.values()].map(p => {
+    const seat = seatFor(p, now);
     const row = el("li"), off = el("button", "ghost small", t("Disconnect"));
     off.type = "button";
     off.addEventListener("click", () => sendAway(p));
-    row.append(el("b", null, t("Phone {n}", { n: p.number })), el("span", "note", p.link ? "" : t("Reconnecting…")), off);
+    row.append(el("b", null, t("Phone {n}", { n: p.number })), el("span", "note", !p.link ? t("Reconnecting…") : seat >= 0 ? now.seats[seat].name : ""), off);
     return row;
   });
   const parts = [];

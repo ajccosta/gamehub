@@ -18,6 +18,7 @@ import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName, sendRole } from "./client.js";
 import { giveFile } from "./giving.js";
+import { fitHere, playersHere, seatsShown, setScreen, showHands, tellHands } from "./hands.js";
 import { canEndGame, endButton } from "./stop.js";
 import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
@@ -93,6 +94,7 @@ export function liveIn(seat, data, when) {
   if (!game || !game.view.live || (game.view.latest && !inbox.fresh(seat, when))) return;
   recordLive(seat, data, when, hostNow());
   game.view.live(seat, data, when);
+  if (game.hands) tellHands(seat, data);
 }
 
 export const hostNow = () => state.role === "client" ? state.clock.now(Date.now()) : Date.now();
@@ -100,6 +102,7 @@ export const hostNow = () => state.role === "client" ? state.clock.now(Date.now(
 export function render() {
   const room = state.room;
   if (!room) return;
+  showHands();
   $("hdr-code").textContent = state.role === "host" && !state.peer ? "" : room.code;
   renderChat();
   document.body.classList.toggle("in-game", room.phase === "game");
@@ -290,7 +293,8 @@ function renderLobby() {
     $("settings").hidden = !!game.setup;
     if (!game.setup) renderSettings(game, st);
     const n = room.seats.length, plays = thatPlay(game, room.seats).length, min = fewestSeats(room, game), full = n >= game.maxPlayers;
-    $("add-local-row").hidden = full || watched || !!game.onePerDevice;
+    $("add-local-row").hidden = full || watched || !fitHere(game, playersHere(room.seats, state.mine).length + 1);
+    $("hands-hint").hidden = !game.hands || watched;
     $("add-ai-row").hidden = full || !game.ai;
     if (game.ai) aiChoices(game);
     const shared = sharesDevice(room, game);
@@ -438,9 +442,31 @@ let mounted = null; // {id} of the game view currently in #stage
 export function forgetView() { mounted = null; }
 // The game as this device may see it: a guest is sent just that, and the host's tab, which holds all of
 // it, shows its players no more than their share.
-const seenGame = (room = state.room, mine = state.mine) => state.role === "host" ? seenBy(gameById(room.gameId), room.game, mine) : room.game;
+const seenGame = (room = state.room, mine = shownSeats(room)) => state.role === "host" ? seenBy(gameById(room.gameId), room.game, mine) : room.game;
+// The seats it's drawn for: not those whose player has it on a phone (hands.js).
+const shownSeats = room => { const game = gameById(room.gameId); return seatsShown(game, room.seats, state.mine, game.hands ? game.turnOf(room.game) : -1); };
+// What the phones here draw.
+setScreen({
+  now() {
+    const room = state.room, game = room && room.phase === "game" && gameById(room.gameId);
+    return game && game.hands && room.game ? { game, g: room.game, seats: room.seats, mine: state.mine, clock: hostNow() } : null;
+  },
+  redraw: () => render(),
+  act(seat, action) { if (state.mine.includes(seat)) sendAction(seat, action); },
+  live(seat, data) { if (state.mine.includes(seat)) liveOut(seat, data, true); },
+});
+// Live data from this device. The host's comes back to it through liveIn, a guest's doesn't: `ownView` when the view
+// here hasn't got it yet.
+function liveOut(seat, data, ownView) {
+  const game = gameById(state.room.gameId);
+  sendLive(seat, data, !!game.view.latest);
+  if (state.role === "host" || !game.hands) return;
+  if (ownView && mounted && game.view.live) game.view.live(seat, data, hostNow());
+  tellHands(seat, data);
+}
 function renderGame() {
-  const room = state.room, g = seenGame(), game = gameById(room.gameId), mine = state.mine;
+  const room = state.room, all = state.mine, mine = shownSeats(room), g = seenGame(room, mine), game = gameById(room.gameId);
+  const isYou = i => all.length === 1 && mine[0] === i;
   const turn = game.turnOf(g), res = game.result(g);
   const viewing = viewedSeat(game, g, turn);
   const pick = game.pickPlayer && (i => { state.viewing = i === turn ? null : i; render(); });
@@ -461,7 +487,7 @@ function renderGame() {
     act: (action, seat = game.turnOf(state.room.game)) => { if (mine.includes(seat)) sendAction(seat, action); },
     // Passes `data` to the other devices' view.live without changing the game (where a mallet is).
     role: ownRole().role,
-    live: (data, seat) => { if (mine.includes(seat)) sendLive(seat, data, !!game.view.latest); },
+    live: (data, seat) => { if (mine.includes(seat)) liveOut(seat, data); },
     // Sends a file to the host's device; its view.files takes it. Gives back how that is going (parcels.js).
     give: (blob, about, seat, ready) => mine.includes(seat) ? giveFile(blob, about, seat, ready) : null,
   };
@@ -502,7 +528,7 @@ function renderGame() {
   }
   renderEnd(!!res);
   const busy = !!(game.view.busy && game.view.busy());
-  hear(game, g, { raw: room.game, mine, turn, res, busy, clock: hostNow });
+  hear(game, g, { raw: room.game, mine: all, turn, res, busy, clock: hostNow });
   renderSpeed(room, game);
   // Let the board finish animating the last move before covering it with the result.
   renderResult(game, g, res && !busy ? res : null);

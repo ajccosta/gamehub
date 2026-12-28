@@ -19,6 +19,7 @@ export default {
   tagline: "Railways from Vigo to Sevilla: collect cards, claim routes, join your secret tickets.",
   minPlayers: 2,
   maxPlayers: 5,
+  hands: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     "Everyone starts with four train cards and three <b>destination tickets</b> (one long), and keeps at least two. Tickets are secret: join their two cities with your own routes by the end and score them; miss one and lose its points.",

@@ -10,7 +10,7 @@ const COPIES = "hub-copy-", NOTES = "hub-offline";   // the caches; src/offline.
 const SAME = 30_000;   // files published together are dated within this many ms of each other
 const PATIENCE = 5000; // how long the site may take to answer before the copy opens
 const FRESH = 600_000; // a copy this new may still be being written
-const scope = registration.scope, PAGES = { "": "", "index.html": "", "replay.html": "replay.html", "controller.html": "controller.html" };
+const scope = registration.scope, PAGES = { "": "", "index.html": "", "replay.html": "replay.html", "controller.html": "controller.html", "hand.html": "hand.html" };
 
 addEventListener("install", () => skipWaiting());
 addEventListener("activate", e => e.waitUntil(clients.claim()));

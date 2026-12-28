@@ -20,7 +20,7 @@ const REPLY_HINT = msg("Hold this code up to the host's camera. You're in as soo
 export function hostNearby(code, accept) {
   let offer = null, linking = false, over = false, last = null;
   const { view, video } = cameraView();
-  const b = openBox(t("Play nearby"), () => { over = true; stop(); if (offer && !linking) offer.conn.close(); });
+  const b = openBox(t("Play nearby"), () => { over = true; stop(); if (offer && !linking) offer.conn.close(); }, { stays: true });
   b.box.classList.add("nearby");
   b.box.insertBefore(view, b.note);
   b.say(HOST_HINT);
@@ -59,7 +59,7 @@ export function hostNearby(code, accept) {
 export function joinNearby(ticket) {
   return new Promise(done => {
     let conn = null, over = false;
-    const b = openBox(t("Play nearby"), () => { over = true; if (conn && !conn.open) conn.close(); done(conn && conn.open ? conn : null); });
+    const b = openBox(t("Play nearby"), () => { over = true; if (conn && !conn.open) conn.close(); done(conn && conn.open ? conn : null); }, { stays: true });
     answerLink(ticket).catch(() => null).then(made => {
       if (!made) { if (!over) b.say(NO_NETWORK); return; }
       conn = made.conn;

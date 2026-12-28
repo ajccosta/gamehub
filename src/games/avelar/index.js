@@ -31,6 +31,7 @@ export default {
   tagline: "Loyal knights and hidden traitors: send the right ones on the quest.",
   minPlayers: 5,
   maxPlayers: 10,
+  hands: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     "Everyone gets a secret character, <b>good</b> (Arthur's servants) or <b>evil</b> (Mordred's minions). Evil players know each other; <b>Merlin</b> knows who is evil, and the <b>Assassin</b> is evil.",

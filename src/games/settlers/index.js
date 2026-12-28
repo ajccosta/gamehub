@@ -35,6 +35,7 @@ export default {
   tagline: "Settle the island, trade, and race to ten.",
   minPlayers: 2,
   maxPlayers: 4,
+  hands: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     "Everyone places <b>two settlements</b> and a road each, in order and then back again. Your second settlement pays one of each resource around it.",

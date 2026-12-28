@@ -113,6 +113,10 @@
 //   pickPlayer: true when each player has their own board; the strip then picks ctx.viewing
 //   onePerDevice: true when each player needs a screen of their own (a real-time game where everyone
 //     steers at once): the lobby then offers no extra players on the host's device
+//   hands: true when players have something to hide from each other (cards in hand, a word to draw). A phone
+//     used as a controller then draws the game for its own player, and the shared screen as for somebody
+//     watching (src/hands.js), so the view has to do with any `ctx.mine`, an empty one too. With
+//     onePerDevice, players with a phone each can then share a device.
 //   redact(game, seats) -> the game as the device playing `seats` may see it ([]: somebody watching), for
 //     a game with secrets worth keeping from a curious player. Without it every device holds the whole
 //     state and only the view hides things. With it the host sends each device just its share, draws its

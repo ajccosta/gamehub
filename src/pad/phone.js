@@ -4,7 +4,7 @@ import { $, el } from "../utils.js";
 import { t, msg, tr, language, setLanguage, onLanguage } from "../i18n.js";
 import { BUTTONS, glyph } from "./layouts.js";
 import { PARTS, keysOf, leanAt, waysAt } from "./keys.js";
-import { codeText, hello, makeHands, newWho, readFace, readHello, readPhoneCode, readShake } from "./wire.js";
+import { codeText, hello, makeHands, newWho, readDeed, readFace, readHand, readHello, readPhoneCode, readShake } from "./wire.js";
 import { seek } from "./link.js";
 
 const GAP = 12;                          // ms between messages at least
@@ -116,8 +116,35 @@ function draw() {
   $("state").textContent = state ? tr(state) : away ? t("The screen shows something else now.") : t("Phone {n}", { n: number });
   $("state").classList.toggle("bad", !!state || away);
   $("pad").classList.toggle("apart", !!state);
+  $("swap").hidden = !hand;
+  $("swap").textContent = cards ? t("Buttons") : t("My cards");
+  $("hand").hidden = !(hand && cards);
+  $("pad").classList.toggle("cards", !!(hand && cards));
 }
 function letGoAll() { for (const part of PARTS) keys[part].letGo(); hands.letGo(); touched(); }
+
+// --- the player's own side of a game ------------------------------------------------------------------------------
+
+// In a game with something to hide the phone draws it as its player sees it, in a page of its own (hand.html), and
+// "Buttons" brings the controller back.
+let hand = null, cards = true, up = false;
+const page = () => $("hand").contentWindow;
+const pass = m => { if (up) page().postMessage(m, location.origin); };
+function deal(now) {
+  if (now && (!hand || hand.game !== now.game)) { cards = true; letGoAll(); }
+  hand = now;
+  if (now && !$("hand").src) $("hand").src = "hand.html";
+  pass({ hand });
+  draw();
+}
+addEventListener("message", e => {
+  if (e.source !== page() || e.origin !== location.origin || !e.data) return;
+  const { ready, act, live } = e.data;
+  if (ready) { up = true; pass({ hand }); }
+  else if (link && number && act !== undefined) link.send({ act });
+  else if (link && number && live !== undefined) link.send({ live });
+});
+$("swap").addEventListener("click", () => { cards = !cards; letGoAll(); draw(); });
 
 // --- the link -----------------------------------------------------------------------------------------------------
 
@@ -157,7 +184,9 @@ function heard(m) {
     face = f;
     if (f.lang && f.lang !== language()) setLanguage(f.lang).then(draw, () => {});
     draw();
-  } else if (m.shake) { const ms = readShake(m.shake); if (ms) buzz(ms); }
+  } else if ("hand" in m) deal(readHand(m.hand));
+  else if ("live" in m) { const live = readDeed(m.live, 2000); if (Number.isInteger(m.seat) && live !== undefined) pass({ live, seat: m.seat }); }
+  else if (m.shake) { const ms = readShake(m.shake); if (ms) buzz(ms); }
   else if ("away" in m) { away = !!m.away; draw(); }
   else if (Object.hasOwn(BYE, m.bye)) ask(BYE[m.bye]);
 }
@@ -165,6 +194,7 @@ function ask(why = null) {
   letGoAll();
   if (line) line.close();
   line = link = null; number = 0;
+  deal(null);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $("enter").hidden = false; $("pad").hidden = true;
   $("why").textContent = why ? tr(why) : "";

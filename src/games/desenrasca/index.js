@@ -19,6 +19,7 @@ export default {
   tagline: "Draw and guess in teams on one screen: the others look away while you read the word.",
   minPlayers: 4,
   maxPlayers: 12,
+  hands: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [
     "Everyone can play on <b>one screen</b>. The teams take turns: one player draws and their team guesses <b>out loud</b>. Nobody types. The players in the list go to the teams in turn: first, second, first, second…",
