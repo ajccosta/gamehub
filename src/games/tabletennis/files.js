@@ -9,7 +9,7 @@ import { isId, KINDS } from "./record.js";
 import { zipEntry, zipOf } from "../../zip.js";
 import { fileName, offerFile, saves } from "../../save.js";
 import { el } from "../../utils.js";
-import { scope } from "../../i18n.js";
+import { scope, language } from "../../i18n.js";
 
 const { t } = scope("tabletennis");
 export const MOST = 30e6;               // bytes, one recording; a phone stops at a little less (record.js BIG)
@@ -82,7 +82,7 @@ export const finished = since => list.some(f => f.of === "whole" && f.at > since
 // Its part of the corner of a table's screen, or of whatever the hub has on instead (view.shelf). One at a time.
 export function makeFiles(corner) {
   const root = el("div", "tt-files"), lines = el("div"), row = el("div", "tt-row"), away = el("button", "ghost small"), again = el("button", "small"), fold = el("button", "ghost small tt-fold");
-  let offer = null, offered = null;
+  let offer = null, offered = null, spoken = "";
   root.append(lines, row, fold);
   // Over a table that is being played at they are one small button until asked for (style.css).
   let open = false;
@@ -104,10 +104,10 @@ export function makeFiles(corner) {
     fold.hidden = !list.length;
     fold.textContent = open ? t("Close") : t("Recorded: {n} {n|file|files}", { n: list.length });
     if (lines.textContent !== said.join("")) lines.replaceChildren(...said.map(x => el("p", "", x)));
-    // Made once for each zip, so that what came of a tap stays to be read.
-    if (offered !== zip) {
+    // Made once for each zip (and language), so that what came of a tap stays to be read.
+    if (offered !== zip || spoken !== language()) {
       if (offer) offer.remove();
-      offered = zip;
+      offered = zip; spoken = language();
       offer = zip && offerFile(zip, what => { if (what !== "closed" && what !== "failed") { safe = true; changed(); } }, { save: t("Download everything (.zip)"), first: "save" });
       if (offer) lines.after(offer);
     }
