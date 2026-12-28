@@ -10,7 +10,9 @@
 //
 // The first state after joining, coming back or opening a game is never news, so nothing is replayed;
 // neither is a redraw, as nothing changed. Previews, reviews and recordings don't come through here.
+// A game's music (music.js) starts and stops along with them.
 import { play, ready } from "./sound.js";
+import { music, hush } from "./music.js";
 import { notes, fanfare, sad } from "./games/noises.js";
 
 const MOST = 3;           // at most this many sounds for one change
@@ -91,8 +93,9 @@ export function listener({ out = play, wait = setTimeout, stop = clearTimeout, c
 }
 
 const ears = listener();
-export const deaf = ears.deaf;
+export function deaf() { ears.deaf(); hush(); }
 export function hear(game, g, now) {
   if (game.sounds) ready();
   ears.hear(game, g, now);
+  music(game, g, now);
 }

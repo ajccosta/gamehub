@@ -5,8 +5,8 @@
 import { net, DT, VIEW_W, VIEW_H, LINE, READY_MS, solo, seedOf, metres } from "./rules.js";
 import { T, trackOf, colAt } from "./tracks.js";
 import { W, H } from "./run.js";
-import { COLORS, runner, streaks, drone, column, FAR, NEAR, TOWN } from "./art.js";
-import { el } from "../../utils.js";
+import { LOOKS, TOWN } from "./art.js";
+import { el, store } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 import { Fade } from "../../smooth.js";
 import { Timeline } from "../../shared.js";
@@ -23,14 +23,16 @@ const TURN_MS = 110;               // turning over, in the drawing
 const GONE_MS = 450;               // a runner who's out fades away
 const NAMES_MS = 3000;             // the others' names show this long into a round; then they'd only get in the way
 const STRIDE = 34;                 // px a leg's step takes
-const LAYERS = [[FAR, .15], [NEAR, .35]];   // the town, and how fast it goes by
+const LAYERS = [["far", .15], ["near", .35]];   // the town, and how fast it goes by
+const LOOK = "gh-corroios-look";   // which of LOOKS this device shows; the others in the room pick their own
 const NS = "http://www.w3.org/2000/svg";
 
 const ears = frames(SOUNDS, heard);
-let root, svg, town, world, tiles, droneEl, men, bar, keys, msgEl, ctx, G, raf, line, slip, face, told, cols, was, droneY, shown;
+let look, root, svg, back, lookBtn, town, world, tiles, droneEl, men, bar, keys, msgEl, ctx, G, raf, line, slip, face, told, cols, was, droneY, shown;
 
 const group = (parent, inner = "", cls) => { const g = document.createElementNS(NS, "g"); if (cls) g.setAttribute("class", cls); g.innerHTML = inner; parent.append(g); return g; };
 const move = (node, x, y, more = "") => node.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})${more}`);
+const kept = () => LOOKS[store.get(LOOK)] ? store.get(LOOK) : Object.keys(LOOKS)[0];
 const text = (node, s) => { if (node.textContent !== s) node.textContent = s; };
 const colour = i => G.players[i].color || "#888";
 const mySeats = () => G ? ctx.mine.filter(i => G.players[i] && !G.robot[i] && !G.gone[i]) : [];
@@ -46,14 +48,24 @@ export const view = {
     svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", `0 0 ${VIEW_W} ${VIEW_H}`);
     svg.classList.add("cr-track");
-    svg.innerHTML = `<rect width="${VIEW_W}" height="${VIEW_H}" fill="${COLORS.sky}"/>`;
-    town = LAYERS.map(([art]) => group(svg, [0, 1, 2].map(k => `<g transform="translate(${k * TOWN} 0)">${art}</g>`).join("")));
+    back = group(svg);
+    town = LAYERS.map(() => group(svg));
     world = group(svg);
     tiles = group(world); tiles.setAttribute("shape-rendering", "crispEdges");
     msgEl = el("div", "cr-msg");
     keys = el("div", "cr-keys ui-scale");
     wrap.append(svg, msgEl);
+    // Previews, reviews and recordings show the look picked here, without the button.
+    lookBtn = c.quiet ? null : el("button", "ghost small cr-look");
+    if (lookBtn) {
+      lookBtn.type = "button";
+      lookBtn.addEventListener("pointerdown", e => e.stopPropagation());    // not a flip
+      lookBtn.addEventListener("click", nextLook);
+      wrap.append(lookBtn);
+    }
     root.append(bar, wrap, keys);
+    men = droneEl = null;
+    dress(kept());
     stage.append(root);
     root.addEventListener("pointerdown", press);
     root.addEventListener("keydown", key);
@@ -73,6 +85,25 @@ export const view = {
   },
 };
 
+// Puts everything in one of LOOKS, also in the middle of a run.
+function dress(id) {
+  look = LOOKS[id];
+  root.dataset.look = id;
+  back.innerHTML = `<rect width="${VIEW_W}" height="${VIEW_H}" fill="${look.sky}"/>${look.stars}`;
+  LAYERS.forEach(([k], i) => { town[i].innerHTML = [0, 1, 2].map(n => `<g transform="translate(${n * TOWN} 0)">${look[k]}</g>`).join(""); });
+  if (men) men.forEach(({ body }, i) => { body.innerHTML = manOf(i); });
+  if (droneEl) droneEl.innerHTML = look.drone;
+  clear();
+  if (lookBtn) lookBtn.textContent = t("Look: {name}", { name: look.name });
+}
+function nextLook() {
+  const ids = Object.keys(LOOKS), id = ids[(ids.indexOf(root.dataset.look) + 1) % ids.length];
+  store.set(LOOK, id);
+  dress(id);
+  if (mySeats().length) root.focus({ preventScroll: true });   // or the space bar would press it again
+}
+const manOf = i => `<g class="cr-fast">${look.streaks}</g>${look.runner(colour(i))}`;
+
 // A game just begun: its runners and a clean track.
 function begin() {
   line = new Timeline(net, glide);
@@ -84,14 +115,14 @@ function begin() {
   if (men) for (const m of men) m.g.remove();
   if (droneEl) droneEl.remove();
   men = G.players.map((p, i) => {
-    const g = group(world, "", "cr-man"), body = group(g, `<g class="cr-fast">${streaks}</g>${runner(colour(i))}`);
+    const g = group(world, "", "cr-man"), body = group(g, manOf(i));
     const tag = document.createElementNS(NS, "text");
     tag.setAttribute("class", "cr-tag");
     tag.setAttribute("fill", colour(i));
     g.append(tag);
     return { g, body, tag };
   });
-  droneEl = group(world, drone);
+  droneEl = group(world, look.drone);
   clear();
 }
 function clear() { tiles.textContent = ""; cols = new Map(); }
@@ -171,7 +202,7 @@ function draw(s, now) {
   town.forEach((g, i) => move(g, -(cam * LAYERS[i][1] % TOWN), 0));
   const tr = trackOf(seedOf(s)), a = Math.floor(cam / T) - 1, b = Math.ceil((cam + VIEW_W) / T) + 1;
   for (const [i, node] of cols) if (i < a || i > b) { node.remove(); cols.delete(i); }
-  for (let i = a; i <= b; i++) if (!cols.has(i)) cols.set(i, group(tiles, column(colAt(tr, i), i * T)));
+  for (let i = a; i <= b; i++) if (!cols.has(i)) cols.set(i, group(tiles, look.column(colAt(tr, i), i * T)));
 
   let last = null;
   men.forEach(({ g, body, tag }, i) => {

@@ -19,7 +19,7 @@ final class Site {
   private static final Map<String, String> TYPES = Map.of(
       "html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css",
       "svg", "image/svg+xml", "png", "image/png", "json", "application/json",
-      "wasm", "application/wasm", "woff2", "font/woff2");
+      "wasm", "application/wasm", "woff2", "font/woff2", "m4a", "audio/mp4");
 
   static boolean has(Uri url) {
     return "https".equals(url.getScheme()) && HOST.equals(url.getHost()) && url.getPath() != null && url.getPath().startsWith(ROOT);

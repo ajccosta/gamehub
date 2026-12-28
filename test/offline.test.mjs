@@ -41,7 +41,7 @@ test("every file the hub runs on is kept, but for the ones left out on purpose",
     try { return answer(readFileSync(new URL(path, HERE)), TYPES[path.split(".").pop()], T1); } catch { return answer("", "text/html", 0, 404); }
   };
   const got = await collect(ROOT, get), kept = new Set(got.files.map(f => f.url.slice(ROOT.length)));
-  const OUT = [/^src\/games\/highway\/(tracks|cars)\//, /^vendor\/LICENSES\.txt$/, /\.md$/, /^src\/games\/realpool\/demo\.js$/];
+  const OUT = [/^src\/games\/highway\/(tracks|cars)\//, /^vendor\/LICENSES\.txt$/, /\.md$/, /^src\/games\/realpool\/demo\.js$/, /\.m4a$/];
   const have = ["src", "vendor"].flatMap(d => readdirSync(new URL(d, HERE), { recursive: true, withFileTypes: true })
     .filter(f => f.isFile() && !f.name.startsWith(".")).map(f => (f.parentPath ?? f.path).replaceAll("\\", "/").replace(/\/$/, "").replace(HERE.pathname.replace(/\/$/, "") + "/", "") + "/" + f.name));
   assert.ok(have.length > 500);

@@ -401,6 +401,8 @@ export default {
   "Off": "Não",
   "Game sounds": "Sons dos jogos",
   "How loud the games are on this device, those that have sounds. At 0% they're silent.": "O volume dos jogos que têm som, neste dispositivo. A 0% ficam em silêncio.",
+  "Music": "Música",
+  "Some games have music. It follows the volume of the game sounds and stays under them.": "Alguns jogos têm música. Segue o volume dos sons dos jogos e fica sempre por baixo deles.",
   "Voice calls": "Chamadas de voz",
   "In online rooms, the phone button starts a voice call and the others pick up or decline. Hold to talk: in a call, your mic is on only while you hold its button, or the V key.": "Nas salas online, o botão do telefone inicia uma chamada de voz e os outros atendem ou recusam. Premir para falar: na chamada, o microfone só está ligado enquanto manténs premido o botão dele, ou a tecla V.",
   "On or off": "Ligar e desligar",

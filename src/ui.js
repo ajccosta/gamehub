@@ -471,7 +471,7 @@ function renderGame() {
   }
   renderEnd(!!res);
   const busy = !!(game.view.busy && game.view.busy());
-  hear(game, g, { raw: room.game, mine, turn, res, busy });
+  hear(game, g, { raw: room.game, mine, turn, res, busy, clock: hostNow });
   renderSpeed(room, game);
   // Let the board finish animating the last move before covering it with the result.
   renderResult(game, g, res && !busy ? res : null);
