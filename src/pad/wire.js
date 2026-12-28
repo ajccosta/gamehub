@@ -9,6 +9,7 @@
 //                  {act} and {live}            its player's move and live data, from the game drawn there (hand.js)
 //                  {bye: 1}                    it goes away for good
 // screen -> phone  {you, key}                  let in, as phone number `you`; the key to come back with
+//                  {you, key: "", name}        the same for a player of the room (src/controllers.js), who has no code
 //                  {face}                      what to show: see readFace
 //                  {shake: [strong, weak, ms]}
 //                  {hand}                      its player's side of the game to draw, or null: see readHand

@@ -5,7 +5,7 @@ import { serverURL, peerToken, mayRegister } from "./net.js";
 import { idbGet, idbSet } from "./idb.js";
 import { state } from "./state.js";
 import { SIGN_INS } from "./accounts.js";
-import { rand, store } from "./utils.js";
+import { rand, store, TOKEN } from "./utils.js";
 import { openOutside, signInMark } from "./app.js";
 
 const KEY = "player";
@@ -109,7 +109,8 @@ let said = { game: "", next: 0 };
 export async function saySeated(room, mine, now = Date.now()) {
   const a = auth();
   if (!a || !room || room.phase !== "game" || !room.startedAt) return;
-  if (!mine.some(i => room.seats[i] && room.seats[i].pid === a.pid) || room.seats.filter(s => s.pid).length < 2) return;
+  // Also when they play from here on the host's screen (controllers.js).
+  if (!room.seats.some((s, i) => s.pid === a.pid && (mine.includes(i) || s.ctrl === TOKEN)) || room.seats.filter(s => s.pid).length < 2) return;
   const game = `${room.code} ${room.startedAt} ${a.pid}`;
   if (said.game === game && now < said.next) return;
   const mark = said = { game, next: now + TRY_AGAIN };

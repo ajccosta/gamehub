@@ -24,6 +24,7 @@ import { listFor, slide, writeIn, typing, typeKey, keepTyping, TYPED } from "./b
 import { assign, assigning, mapOf, forget } from "./assign.js";
 import { startRumble, feel, shake } from "./rumble.js";
 import { makeLender } from "./lend.js";
+import { onScreen } from "../hands.js";
 import { anyPhone, onPhone, openPhones, phoneRaws, showFace } from "./phones.js";
 
 const pads = makePads(mapOf), direct = makeDirect();
@@ -412,8 +413,8 @@ function turnOver(time) {
 // Nothing stays held when the page isn't looked at.
 function rest() { direct.release(); hand.cancel(); pads.quiet(); }
 function changed(had) {
-  const phone = now.length > had && now[now.length - 1].raw.phone;
-  notice(phone ? t("Phone {n} is now a controller", { n: phone }) : now.length > had ? t("Controller connected") : t("Controller disconnected"));
+  const { phone, owner } = now.length > had ? now[now.length - 1].raw : {}, name = owner && onScreen().nameOf(owner);
+  notice(name ? t("{name} is now a controller", { name }) : phone ? t("Phone {n} is now a controller", { n: phone }) : now.length > had ? t("Controller connected") : t("Controller disconnected"));
   if (now.length > had) shake(.3, .5, 120);
   if (inUse && !now.includes(inUse)) { rest(); use(null); }
 }

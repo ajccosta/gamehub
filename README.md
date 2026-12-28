@@ -115,6 +115,8 @@ The page shows before its code is here, so `src/early.js` keeps a tap made meanw
 
 **Hidden cards go to each player's phone.** In a game with `hands: true` (Avelar, Sueca, Settlers…) the first phone is the first player on that device, the second the second, and so on. Each phone draws the game with the game's own view, as its player sees it (`hand.html`, `src/pad/hand.js`), and plays for that player only; the shared screen draws the game as somebody watching would see it (`src/hands.js`). A player without a phone keeps their cards on the screen, so everybody needs one for nothing to show there. Sueca, Aldeia and Rabisco, otherwise one player per device, then take several on one.
 
+**A player already in the room can become a controller** of the host's screen without scanning anything: the host presses *Controller only* next to their name in the lobby, or in the box with the phones' code during a game. Their seat then plays on the host's screen, for them alone, and their device shows the same controller page, or their hidden cards, over the link it already has in the room (`src/controllers.js`). *Own screen* there, or on the device itself, undoes it. A game that needs a screen per player and has no cards to hide (The High Way, Parque, Soccer…) gives them their screen back while it's the room's game.
+
 A game still being tried out goes in `PROTOTYPES` there instead of `GAMES`: it is on no list, counts for no rating, and opens from its own link, `?try=<id>`. None is there now. Table tennis, with phones as the paddles, was the first: [how to try it on real phones](src/games/tabletennis/TRY.md).
 
 ## Languages

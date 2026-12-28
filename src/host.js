@@ -11,7 +11,8 @@ import { newCode, peerId, colorFor, TOKEN } from "./utils.js";
 import { dealTeams, emptyTeam } from "./teams.js";
 import { listenPipe } from "./pipe.js";
 import { healPeer, peerHealthy, stopHealing, STALE_AFTER, keepAwake, peerOptions } from "./net.js";
-import { fitHere, playersHere } from "./hands.js";
+import { canPad, fitHere, playersHere } from "./hands.js";
+import { isPad, padGone, padSaid, sweepPads } from "./controllers.js";
 import { myName, homeError, setNetNote, setLost, render, receive, liveIn } from "./ui.js";
 import { becomeClient, dropNearby, leave, NO_SERVER } from "./client.js";
 import { msg as say } from "./i18n.js";
@@ -37,8 +38,11 @@ const HISTORY_MAX = 5000;            // steps of a game kept for reviewing it af
 const isAI = s => !!s.ai;
 const isRemote = s => s.ctrl !== "host" && !s.ctrl.startsWith("local-") && !isAI(s);
 
+// Whether seat s plays on this screen just now, its player's device being only a controller of it.
+export const padNow = (room, s) => isRemote(s) && isPad(room, s);
 export function hostMine(token) {
-  return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token : !state.conns.has(s.ctrl) && !isRemote(s) && !isAI(s)).map(([, i]) => i);
+  const pad = s => padNow(state.room, s);
+  return state.room.seats.map((s, i) => [s, i]).filter(([s]) => token ? s.ctrl === token && !pad(s) : pad(s) || !state.conns.has(s.ctrl) && !isRemote(s) && !isAI(s)).map(([, i]) => i);
 }
 export function recolor() { state.room.seats.forEach((s, i) => s.color = colorFor(i)); }
 // The room as conn's version can read it: one from before shared.js gets a game that needs no log of hits.
@@ -59,6 +63,7 @@ export function broadcast() {
   // Voice chat lists only devices that are here now (see voice.js).
   if (voice) for (const t of Object.keys(voice)) if (t !== "host" && !(state.conns.get(t) && state.conns.get(t).open)) delete voice[t];
   for (const [token, c] of state.conns) if (c.open) sendRoom(c, token, now);
+  sweepPads(token => state.room.seats.some(s => s.ctrl === token && padNow(state.room, s)));
   save();
   advertise(true);
   report();
@@ -177,7 +182,7 @@ export function accept(conn) {
 export const reopenHost = () => openHost(true);
 
 // What may come over the fast lane.
-const FAST = new Set(["ping", "live"]);
+const FAST = new Set(["ping", "live", "pad"]);
 // `fast`: it came over the fast lane (fast.js).
 function onHostData(conn, msg, fast = false) {
   const room = state.room;
@@ -198,12 +203,14 @@ function onHostData(conn, msg, fast = false) {
     conn.shared = !!msg.shared;
     conn.behind = !!msg.behind;
     if (msg.device) devices.set(token, String(msg.device).slice(0, 32));
+    conn.pads = !!msg.pads;   // it can be a controller of this screen
     if (msg.fast) openFast(conn, m => { conn.lastSeen = Date.now(); if (FAST.has(m.t)) onHostData(conn, m, true); });
     state.conns.set(token, conn);
     clearTimeout(state.dropTimers.get(token));
     state.dropTimers.delete(token);
     reseat();
     const here = people(room), seat = here.find(s => s.ctrl === token);
+    if (seat && !conn.pads) delete seat.pad;
     if (seat) { seat.online = true; if (room.phase === "lobby") { seat.name = name; seat.pid = pid; } }
     else if (room.phase === "lobby" && here.length < gameById(room.gameId).maxPlayers) {
       here.push({ name, color: "", ctrl: token, online: true, pid }); recolor();
@@ -217,6 +224,11 @@ function onHostData(conn, msg, fast = false) {
     hostAct(own ? msg.seat : room.seats.findIndex(s => s.ctrl === conn.token), msg.action);
   } else if (msg.t === "live" && conn.token && room.phase === "game") {
     if (room.seats[msg.seat] && room.seats[msg.seat].ctrl === conn.token) hostLive(msg.seat, msg.data, conn, Number.isFinite(msg.at) ? msg.at : undefined);
+  } else if (msg.t === "pad" && conn.token) {
+    const at = () => room.seats.findIndex(s => s.ctrl === conn.token), seat = room.seats[at()];
+    if (!seat || !seat.pad) return;
+    if (msg.m && msg.m.bye) setPad(at(), false);
+    else if (padNow(room, seat)) padSaid(conn, msg.m);
   } else if (msg.t === "file" && conn.token) {
     fileCame(conn.token, msg, answer => send(conn, answer));
   } else if (msg.t === "name" && conn.token) {
@@ -248,6 +260,7 @@ export function hostVoice(token, v) {
 
 // A dropped connection only marks the seat offline: the player usually comes straight back.
 function onHostClose(conn) {
+  padGone(conn);
   if (!conn.token || state.conns.get(conn.token) !== conn) return;
   state.conns.delete(conn.token);
   const seat = people(state.room).find(s => s.ctrl === conn.token);
@@ -479,6 +492,16 @@ export function setRole(i, id) {
   broadcast();
 }
 
+// Makes the device of the player in seat i a controller of this screen and nothing else, or gives them their own screen
+// back. It lasts for the room; a game that can't be played so leaves them their screen meanwhile.
+export const canBePad = s => canHost(s) && !!state.conns.get(s.ctrl).pads && !isWatched(state.room) && canPad(gameById(state.room.gameId));
+export function setPad(i, on) {
+  const seat = state.room.seats[i];
+  if (!seat || !!seat.pad === on || !isRemote(seat) || on && !canBePad(seat)) return;
+  if (on) seat.pad = true; else delete seat.pad;
+  broadcast();
+}
+
 // Puts the seats of `ctrls` in that order, in the places those same seats have now; the others stay put.
 export function orderSeats(ctrls) {
   const room = state.room, seats = ctrls.map(c => room.seats.find(s => s.ctrl === c));
@@ -528,6 +551,7 @@ export function kick(ctrl) {
 
 // The host leaving closes the room for everyone, so tell them rather than letting them retry.
 export function closeRoom() {
+  sweepPads(() => false);
   for (const c of state.conns.values()) send(c, { t: "bye" });
   for (const t of state.dropTimers.values()) clearTimeout(t);
   state.dropTimers.clear();
@@ -552,6 +576,7 @@ export function handOver(token, staying) {
   delete handed.screen;  // this device watches the new host's room instead
   delete handed.voice;  // every device announces itself again to the new host
   for (const s of [...handed.seats, ...handed.parked || []]) s.ctrl = s.ctrl === token ? "host" : isRemote(s) || isAI(s) ? s.ctrl : TOKEN;
+  for (const s of handed.seats) delete s.pad;   // they were controllers of this screen, not of the new host's
   send(c, { t: "handover", room: roomFor(c, handed) });
   for (const [t, o] of state.conns) if (t !== token) send(o, { t: "handover", to: seat.name });
   state.handover = { token, name: seat.name, staying, timer: setTimeout(handoverFailed, HANDOVER_WAIT) };
@@ -568,6 +593,7 @@ export function hostLeave() {
 }
 
 function letGo() {
+  sweepPads(() => false);
   clearTimeout(state.handover.timer);
   for (const t of state.dropTimers.values()) clearTimeout(t);
   state.dropTimers.clear();
