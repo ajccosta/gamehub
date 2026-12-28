@@ -183,16 +183,19 @@ function choosing(pad, dt, time) {
     if (box) box.scrollTop += turn * 1100 * dt;
     else if (time - wheeled > 60) { wheeled = time; if (!pointing) middle(); hand.wheel(turn * 60); }
   }
-  if (pad.down("a")) press();
+  if (pad.down("a") && time > calm) press();
   if (pad.up("a")) release();
   if (pad.down("b")) goBack();
 }
-let wheeled = 0;
+const BREATH = 400;             // ms
+let wheeled = 0, played = false, calm = 0;
 const middle = () => { const r = $("turner").getBoundingClientRect(); hand.move(r.left + r.width / 2, r.top + r.height / 2); };
 function goBack() {
   if (hand.pressing) return hand.cancel();
   if (shown("game") && bare(layer)) {
     if (menu) { menu = false; pads.quiet(); return; }
+    const p = onStage(), own = p && p.game.view.pad && p.game.view.pad.back;
+    if (own && own(p.g, p.ctx)) return;
     // What Escape takes back in a game, and nothing more.
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
     return;
@@ -312,6 +315,9 @@ function turnOver(time) {
   let play = directNow(layerNow());
   if (play && inUse.down("select")) { menu = !menu; pads.quiet(); direct.release(); at = rect = null; }
   if (inUse.down("start") && !typing() && !document.querySelector("dialog[open]")) { sheetOpen(SHEET) ? closeSheet() : openSheet(SHEET); pads.quiet(); play = null; }
+  // Between the two, what's held counts as let go; and the button being hammered when a game ends or asks
+  // something doesn't answer at once.
+  if (played !== !!(play && !menu)) { played = !played; pads.quiet(); if (!played) calm = time + (menu ? 0 : BREATH); }
   if (play && !menu) {
     if (hand.pressing) hand.cancel();
     layer = layerNow(); pointing = false; at = null;
@@ -336,7 +342,7 @@ export function run(steps) {
   back = steps;
   document.head.append(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./pad.css", import.meta.url).href }));
   makeSheet();
-  startRumble(() => inUse ? now.map(p => p.raw) : []);
+  startRumble(() => inUse && pref("rumble") ? now.map(p => p.raw) : []);
   onLanguage(() => { stripes.key = ""; if (sheetOpen(SHEET)) fillSheet(); });
   onPref(key => { if (key === "rumble" && sheetOpen(SHEET)) fillSheet(); });
   addEventListener("blur", () => { if (!document.hasFocus()) rest(); });

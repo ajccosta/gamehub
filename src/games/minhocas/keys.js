@@ -6,6 +6,8 @@
 //   name    what it does, in a word or two; label(s): the same for the situation, if it depends on it
 //   range   the keys run from the first to the last: only those two are drawn
 //   mouse   done with the mouse, not a key
+//   pad     the controller's side of it: a button or stick (src/pad/layouts.js) and its control in view.js,
+//           DO for a button and STICK for a stick; `show`: the ones to draw, when it takes several
 //   when    whether it's in the guide at all; off: it's there, but does nothing just now
 // The situation, s: {w: the weapon, aiming: still to fire, using: already fired once, swing: the setting,
 // firing: the shot is being held, spot: a spot has been picked}
@@ -17,19 +19,19 @@ const { msg, tr } = scope("minhocas");
 
 const firing = s => s.firing;
 export const CONTROLS = [
-  { id: "walk", keys: { ArrowLeft: "left", ArrowRight: "right" }, also: { a: "left", d: "right" }, name: msg("Walk"), off: firing },
-  { id: "aim", keys: { ArrowUp: "up", ArrowDown: "down" }, also: { w: "up", s: "down" }, name: msg("Aim"),
+  { id: "walk", keys: { ArrowLeft: "left", ArrowRight: "right" }, also: { a: "left", d: "right" }, pad: { move: "walk" }, name: msg("Walk"), off: firing },
+  { id: "aim", keys: { ArrowUp: "up", ArrowDown: "down" }, also: { w: "up", s: "down" }, pad: { aim: "point", dpad: "fine" }, name: msg("Aim"),
     label: s => s.swing ? msg("Power") : msg("Aim"), when: s => s.aiming && (s.swing ? charges(s.w) : aims(s.w)), off: s => s.swing && s.firing },
-  { id: "spot", mouse: true, name: msg("Pick a spot"), when: s => s.aiming && targets(s.w) },
-  { id: "fire", keys: { " ": "fire" }, name: msg("Fire"),
+  { id: "spot", mouse: true, pad: { aim: "spot" }, name: msg("Pick a spot"), when: s => s.aiming && targets(s.w) },
+  { id: "fire", keys: { " ": "fire" }, pad: { a: "fire", r2: "fire" }, name: msg("Fire"),
     label: s => !aims(s.w) ? msg("Fire") : s.swing ? msg("Hold to swing, let go to fire") : charges(s.w) ? msg("Hold for power, let go to fire") : msg("Fire"),
     when: s => s.aiming, off: s => targets(s.w) && !s.spot },
-  { id: "fuse", keys: Object.fromEntries(FUSES.map(n => [n, "fuse" + n])), range: true, name: msg("Fuse"), when: s => s.aiming && !!WEAPONS[s.w].fuse },
-  { id: "jump", keys: { Enter: "jump" }, name: msg("Jump"), off: firing },
-  { id: "flip", keys: { Backspace: "flip" }, name: msg("Backflip"), off: firing },
-  { id: "switch", keys: { q: "prev", e: "next" }, name: msg("Change weapon"), when: s => s.aiming && !s.using, off: firing },
-  { id: "list", keys: { r: "picker" }, name: msg("All weapons"), when: s => s.aiming && !s.using, off: firing },
-  { id: "end", keys: { x: "end" }, name: msg("End turn") },
+  { id: "fuse", keys: Object.fromEntries(FUSES.map(n => [n, "fuse" + n])), range: true, pad: { l2: "fuse" }, name: msg("Fuse"), when: s => s.aiming && !!WEAPONS[s.w].fuse },
+  { id: "jump", keys: { Enter: "jump" }, pad: { x: "jump" }, name: msg("Jump"), off: firing },
+  { id: "flip", keys: { Backspace: "flip" }, pad: { y: "flip" }, name: msg("Backflip"), off: firing },
+  { id: "switch", keys: { q: "prev", e: "next" }, pad: { l1: "prev", r1: "next" }, show: ["l1", "r1"], name: msg("Change weapon"), when: s => s.aiming && !s.using, off: firing },
+  { id: "list", keys: { r: "picker" }, pad: { b: "picker" }, name: msg("All weapons"), when: s => s.aiming && !s.using, off: firing },
+  { id: "end", keys: { x: "end" }, pad: { r3: "end" }, name: msg("End turn") },
 ];
 // During an instant replay (broadcast.js).
 export const SKIP = { keys: { " ": "skip", Enter: "skip", Escape: "skip" }, name: msg("Skip replay") };

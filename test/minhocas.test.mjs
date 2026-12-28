@@ -704,6 +704,7 @@ test("every key does something, has a name and is in the guide or the how-to-pla
   for (const [k, what] of all) { assert.equal(KEYS[k], what); assert.equal(typeof DO[what], "function", `${k}: ${what}`); }
   for (const what of Object.keys(DO)) assert.ok(Object.values(KEYS).includes(what), `${what} has a key`);
   for (const c of [...CONTROLS, SKIP]) assert.ok(c.name.k, c.id);
+  for (const c of CONTROLS) assert.ok(c.pad, `${c.id} is on the controller too`);
   // Each entry turns up beside some weapon.
   const seen = new Set(WEAPON_KEYS.flatMap(w => guide(at(w)).map(l => l.id)));
   assert.deepEqual(CONTROLS.map(c => c.id).filter(id => !seen.has(id)), []);

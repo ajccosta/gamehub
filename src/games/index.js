@@ -65,6 +65,7 @@
 //       turns: true when the controller plays whoever's turn it is on this device (hot seat); otherwise each
 //         controller has one of the device's seats, in order. "any": also when it's nobody's turn here
 //       seats(game, ctx) -> the seats controllers can have, when not all of this device's
+//       back?(game, ctx): what the back button closes in a game of choices, true if there was something
 //       pick: a selector (or (game, ctx) -> one) for what the highlight goes between, when the hand doesn't say it
 //       rumble: {sound: [strong, weak, ms]}: the game's sounds that shake the controller (0..1)
 //       sounds: the table those are in, when the game has no `sounds` of its own here

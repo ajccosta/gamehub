@@ -16,12 +16,13 @@ import { swingAt, guess, reachOf } from "./swing.js";
 import { cool } from "./cool.js";
 import { homeRun, trail, flier, NEAR } from "./homerun.js";
 import { play, turnOf, freshTurn, active, ammoOf, legsLeft, shotOf, MAX_LEGS, SUDDEN } from "./rules.js";
-import { KEYS, keyOf, guideHtml } from "./keys.js";
+import { CONTROLS, SKIP, KEYS, keyOf, guideHtml } from "./keys.js";
 import { worm, item, itemSvg, buttonSvg } from "./art.js";
 import { paint } from "./paint.js";
 import { look } from "./look.js";
 import { group, put } from "../board.js";
 import { ready } from "../../sound.js";
+import { shake } from "../../pad/rumble.js";
 import { el } from "../../utils.js";
 import { scope, language } from "../../i18n.js";
 
@@ -208,7 +209,7 @@ function between(a, b, k) {
 const text = (x, y, s, fill, size) => `<text x="${x}" y="${y}" style="font-size:${size}px" fill="${fill}" class="mn-num">${s}</text>`;
 const FX = {
   boom: {
-    ms: 420, start: e => { dig(e.x, e.y, e.r); if (!anim || !anim.calm) cam.shake(e.r / 9); },
+    ms: 420, start: e => { dig(e.x, e.y, e.r); if (!anim || !anim.calm) cam.shake(e.r / 9); if (!ctx.quiet) shake(Math.min(1, e.r / 60), .5, 120 + e.r * 3); },
     draw: (e, k) => `<circle cx="${e.x}" cy="${e.y}" r="${e.r * (.5 + .6 * k)}" fill="#f2b632" opacity="${1 - k}"/><circle cx="${e.x}" cy="${e.y}" r="${e.r * (.3 + .4 * k)}" fill="#fff3cf" opacity="${1 - k}"/>`,
   },
   hurt: { ms: 1300, draw: (e, k) => text(e.x, e.y - 34 - 22 * k, "−" + e.n, G.players[e.team].color, 15) },
@@ -309,7 +310,7 @@ const end = () => { if (ctl && !ctl.sent) send({ t: "end" }); };
 function press() {
   if (!myTurn() || !legal() || ctl.power) return;
   const { p, spot } = ctl;
-  if (targets(p.w) && !spot) return say(tx("Tap a spot on the map first"));
+  if (targets(p.w) && !spot) return say(tx("Pick a spot on the map first"));
   if (G.swing && aims(p.w)) startSwing(); else if (charges(p.w)) ctl.power = 1; else fire();
 }
 function startSwing() {
@@ -360,10 +361,14 @@ function grabAim(x, y) {
     if (!ctl || !legal() || G.swing && ctl.power) return;
     const vx = x - ctl.me.x, vy = ctl.me.y - 9 - y;
     if (Math.hypot(vx, vy) < 12) return;
-    if (vx * ctl.me.f < 0) step(TURN);
-    if (G.swing) setPower((Math.hypot(vx, vy) - NEAREST) / PER_POWER);
-    else ctl.p.up = Math.atan2(vy, Math.abs(vx)) / 2 / Math.PI * DIRS;
+    if (G.swing) { if (vx * ctl.me.f < 0) step(TURN); setPower((Math.hypot(vx, vy) - NEAREST) / PER_POWER); }
+    else sightTo(vx, vy);
   };
+}
+// The sight toward (vx, vy), up being positive, and the worm turned that way.
+function sightTo(vx, vy) {
+  if (vx * ctl.me.f < 0) step(TURN);
+  ctl.p.up = Math.atan2(vy, Math.abs(vx)) / 2 / Math.PI * DIRS;
 }
 
 function tap(x, y) {
@@ -462,7 +467,7 @@ const passing = () => !ctl ? "" : `${!!ctl.power}/${!!ctl.spot}`;
 const MAC = typeof navigator !== "undefined" && /^Mac/.test(navigator.platform);
 function drawTray() {
   drawn = passing();
-  const keys = () => `<div class="mn-keys mn-guide">${guideHtml(situation(), MAC)}</div>`;
+  const keys = () => `<div class="mn-keys mn-guide pad-swap">${guideHtml(situation(), MAC)}</div>`;
   const on = myTurn() && ctl, html = !on ? "" : G.phase === "aim"
     ? `<button type="button" data-do="picker" class="mn-w on" title="${tx("Choose a weapon")}">${itemSvg(ctl.p.w, "mn-ico")}<span>${G.using ? tx("{weapon} ({n} more)", { weapon: tr(WEAPONS[ctl.p.w].name), n: G.left }) : tr(WEAPONS[ctl.p.w].name)}</span></button>${keys()}<span class="mn-sets">`
       + (WEAPONS[ctl.p.w].fuse ? `<span class="mn-fuse">${FUSES.map(f => `<button type="button" data-do="fuse${f}" class="${f === ctl.p.f ? "on" : ""}" title="${tx("{n} second fuse", { n: f })}">${f}</button>`).join("")}<small>s</small></span>` : "")
@@ -589,6 +594,7 @@ function draw(shown, now, dt, rate) {
     cam.move([x, Math.min(y, g.water) - 20], reduced() ? Infinity : dt, NEAR);
   } else {
     if (mine && ctl.power && ctl.box) cam.move(ctl.box[0], reduced() ? Infinity : dt, ctl.box[1]);
+    else if (mine && ctl.eye && ctl.spot && !anim) cam.move([ctl.eye.x, ctl.eye.y], dt);
     else cam.move(at && [at.x, at.y - 20], dt);
     if (L.trail.firstChild) L.trail.innerHTML = "";
   }
@@ -638,3 +644,47 @@ function drawHud(now) {
   const t = words && now - words.at < 1500 ? words.t : "";
   if (msgEl.textContent !== t) msgEl.textContent = t;
 }
+
+// ---- Controller (src/pad) -------------------------------------------------------------------------
+
+const SPOT = 420;    // map units a second, the spot picked with a stick held right out
+// What a stick does while it's my turn: (value, seconds).
+const STICK = {
+  walk(v) { hold.left = v.x < -.4; hold.right = v.x > .4; },
+  fine(v, dt) { if (Math.abs(v.y) > .4) aimBy(-Math.sign(v.y) * dt * 500); },
+  point(v, dt) {
+    if (!legal() || !aims(ctl.p.w)) return;
+    if (G.swing) aimBy(-v.y * dt * 1000);
+    else if (Math.hypot(v.x, v.y) > .6) sightTo(v.x, -v.y);
+  },
+  spot(v, dt) {
+    if (!legal() || !targets(ctl.p.w) || !v.x && !v.y) return;
+    const { x, y } = ctl.spot && ctl.eye || ctl.spot || { x: ctl.me.x, y: ctl.me.y - BODY };
+    ctl.eye = { x: Math.max(0, Math.min(W - 1, x + v.x * SPOT * dt)), y: Math.max(0, Math.min(H - 1, y + v.y * SPOT * dt)) };
+    cam.follow();
+    tap(ctl.eye.x, ctl.eye.y);
+  },
+};
+// What a button does that no key has for its own.
+const BUTTON = { ...DO, fuse: on => { if (on && ctl) DO["fuse" + FUSES[(FUSES.indexOf(ctl.p.f) + 1) % FUSES.length]](true); } };
+// One control for each thing an entry of keys.js does. What it's called follows the situation, as in the key
+// guide, and it goes unmentioned when it would do nothing.
+const padControl = c => [...new Set(Object.values(c.pad))].map((does, i) => ({
+  on: STICK[does] ? Object.keys(c.pad).find(on => c.pad[on] === does) : Object.keys(c.pad).filter(on => c.pad[on] === does), show: c.show, more: i > 0,
+  name: () => {
+    if (anim && anim.tv) return c.id === "fire" ? SKIP.name : null;
+    if (!myTurn() || !ctl || ctl.sent) return null;
+    const s = situation();
+    return c.when && !c.when(s) || c.off && c.off(s) ? null : c.label ? c.label(s) : c.name;
+  },
+  do: STICK[does] ? (_, v, { dt }) => { if (ctl && myTurn()) STICK[does](v, dt); else if (does === "walk") hold.left = hold.right = false; }
+    : (_, on, { gone }) => { if (anim && anim.tv) { if (on && does === "fire") endReel(true); } else if (gone) letGo(); else if (!on || myTurn()) BUTTON[does](on); },
+}));
+view.pad = {
+  turns: "any",
+  // The weapons are chosen like anything else on the screen.
+  when: () => sheet.hidden,
+  pick: () => sheet.hidden ? null : ".mn-sheet button",
+  back: () => !sheet.hidden && (closeSheet(), true),
+  controls: CONTROLS.filter(c => c.pad).flatMap(padControl),
+};

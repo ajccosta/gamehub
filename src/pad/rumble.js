@@ -2,10 +2,9 @@
 //   sound id -> [strong 0..1, weak 0..1, ms]
 // and every sound the page makes passes by here (sound.js), also when it's muted.
 import { onPlay } from "../sound.js";
-import { pref } from "../prefs.js";
 
 let felt = new Map(), pads = () => [];
-// `active()` gives the controllers in use, as the browser does.
+// `active()` gives the controllers to shake, as the browser does; none when shaking is off.
 export function startRumble(active) { pads = active; onPlay(make => { const how = felt.get(make); if (how) shake(...how); }); }
 export function feel(game) {
   felt = new Map();
@@ -15,7 +14,6 @@ export function feel(game) {
   for (const id in pad.rumble) if (all[id]) felt.set(all[id].make || all[id], pad.rumble[id]);
 }
 export function shake(strong, weak, ms) {
-  if (!pref("rumble")) return;
   for (const raw of pads()) {
     const v = raw.vibrationActuator, h = raw.hapticActuators && raw.hapticActuators[0];
     try {

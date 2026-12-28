@@ -86,7 +86,7 @@ export default {
   "The sea is rising": "O mar está a subir",
   "Wind": "Vento",
   "Wind {n}": "Vento {n}",
-  "Tap a spot on the map first": "Primeiro toca num sítio do mapa",
+  "Pick a spot on the map first": "Primeiro escolhe um sítio do mapa",
   "It doesn't fit there": "Não cabe aí",
   "Follow the action": "Seguir a ação",
 
