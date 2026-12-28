@@ -14,7 +14,9 @@ const KEPT = "gh-phones";                 // sessionStorage: this tab's code, so
 const GRACE = 40e3;                       // ms a phone that dropped out keeps its place, with nothing held
 const HELLO = 5000, KNOCKS = 12;          // ms to say hello in, and links that haven't yet
 
-const phones = new Map();                 // who -> {who, number, phone, link, lost}
+const phones = new Map();                 // who -> {who, number, phone, link, lost, owner: for a player of the room, their device}
+const scanned = () => [...phones.values()].filter(p => !p.owner);
+const ROOM = 100;                         // the numbers of the room's players come after this one
 const barred = new Set();                 // sent away by the screen's owner: only the code it shows now lets them back
 let place = "", key = "", open = null, opening = null, knocks = 0, face = null, box = null;
 let came = () => {};
@@ -37,10 +39,11 @@ export function showFace(now) {
 // --- as their players' own screens (hands.js) ---------------------------------------------------------------------
 
 let dealt = false;                        // some phone shows its player's side of a game
-const seatFor = (p, now) => now ? seatOf(p.number, now.seats, now.mine) : -1;
+const seatFor = (p, now) => !now ? -1 : p.owner ? now.mine.find(i => now.seats[i].ctrl === p.owner) ?? -1 : seatOf(p.number, now.seats, now.mine);
 // Each phone gets its player's side of the game, when it changes.
 function showHands() {
   const now = onScreen() && onScreen().now();
+  if (box && box.listed !== listed()) draw();
   dealt = !!now;
   for (const p of phones.values()) {
     const seat = seatFor(p, now), has = seat >= 0;
@@ -62,7 +65,7 @@ function deed(p, m) {
   if (act !== undefined) onScreen().act(seat, act);
   else if (live !== undefined) onScreen().live(seat, live);
 }
-setPhones({ numbers: () => [...phones.values()].map(p => p.number), show: showHands, live: showLive });
+setPhones({ numbers: () => scanned().map(p => p.number), show: showHands, live: showLive });
 
 // --- letting them in ----------------------------------------------------------------------------------------------
 
@@ -77,7 +80,7 @@ function start() {
     // Its own place again after a reload, once the server has noticed the old page went; a copy of the tab gets another.
     for (let tries = 0; ; tries++) {
       if (!place || tries > 5) { place = newCode(PLACE); key = newCode(KEY); }
-      try { open = await openPlace(place, knock, () => { open = null; if (phones.size || box) again(); }); break; }
+      try { open = await openPlace(place, knock, () => { open = null; if (scanned().length || box) again(); }); break; }
       catch (e) {
         if (e.why !== "taken" || tries > 8) throw e;
         await new Promise(done => setTimeout(done, 1000));
@@ -86,21 +89,23 @@ function start() {
     keep();
   })().finally(() => { opening = null; });
 }
-const again = () => setTimeout(() => start().then(draw, () => { if (phones.size || box) again(); }), 3000);
+const again = () => setTimeout(() => start().then(draw, () => { if (scanned().length || box) again(); }), 3000);
 function stop() {
   if (open) open.close();
   open = null; place = key = "";
   keep();
 }
 
-function knock(link) {
-  if (++knocks > KNOCKS) { knocks--; link.close(); return; }
+// A link has been made: with a phone that has the code, or, with an `owner`, with a player of the room whom the host
+// made a controller (controllers.js), who needs none.
+export function knock(link) {
+  if (++knocks > KNOCKS && !link.owner) { knocks--; link.close(); return; }
   let p = null, waiting = true;
   const heard = () => { if (waiting) { waiting = false; knocks--; clearTimeout(late); } };
   const refuse = why => { heard(); link.send({ bye: why }); setTimeout(() => link.close(), 500); };
   const late = setTimeout(() => { heard(); link.close(); }, HELLO);
   const allow = meter(performance.now());
-  link.on("close", () => { heard(); if (p && p.link === link) drop(p); });
+  link.on("close", () => { heard(); if (p && p.link === link) (link.gone ? leave : drop)(p); });
   link.on("data", m => {
     const now = performance.now();
     if (!allow(now)) return;
@@ -112,12 +117,13 @@ function knock(link) {
     if (!waiting) return;
     const hello = readHello(m);
     if (!hello) return;
-    if (hello.key !== key) return refuse(barred.has(hello.who) ? "off" : "code");
-    p = phones.get(hello.who);
-    if (!p && phones.size >= MOST) return refuse("full");
+    if (!link.owner && hello.key !== key) return refuse(barred.has(hello.who) ? "off" : "code");
+    const who = link.owner ? "@" + link.owner : hello.who;
+    p = phones.get(who);
+    if (!p && !link.owner && scanned().length >= MOST) return refuse("full");
     heard();
-    p = p ? back(p, link) : join(hello.who, link);
-    link.send({ you: p.number, key });
+    p = p ? back(p, link) : join(who, link);
+    link.send(link.owner ? { you: p.number, key: "", name: onScreen().nameOf(link.owner) } : { you: p.number, key });
     if (document.hidden) link.send({ away: true });
     if (face) link.send({ face: face.now });
     p.hand = "null";
@@ -127,10 +133,12 @@ function knock(link) {
   });
 }
 function join(who, link) {
-  let number = 1;
+  const { owner } = link;
+  let number = owner ? ROOM + 1 : 1;
   while ([...phones.values()].some(p => p.number === number)) number++;
-  const p = { who, number, link, lost: 0 };
+  const p = { who, number, link, lost: 0, owner };
   p.phone = makePhone(number, shake => { if (p.link) p.link.quick({ shake }); });
+  if (owner) p.phone.raw.owner = owner;
   phones.set(who, p);
   came();
   return p;
@@ -151,8 +159,9 @@ function drop(p) {
 }
 function leave(p) {
   clearTimeout(p.lost);
+  p.link = null;
   if (phones.get(p.who) === p) phones.delete(p.who);
-  if (!phones.size && !box) stop();
+  if (!scanned().length && !box) stop();
   phonesChanged();
   draw();
 }
@@ -165,7 +174,7 @@ function sendAway(p) {
   p.link = null;
   if (link) { link.send({ bye: "off" }); setTimeout(() => link.close(), 500); }
   leave(p);
-  for (const o of phones.values()) if (o.link) o.link.send({ you: o.number, key });
+  for (const o of scanned()) if (o.link) o.link.send({ you: o.number, key });
 }
 
 document.addEventListener("visibilitychange", () => { for (const p of phones.values()) if (p.link) p.link.send({ away: document.hidden }); });
@@ -180,7 +189,7 @@ export function pageFor(code, here = location.href) {
 }
 export function openPhones() {
   if (box) return;
-  const b = openBox(t("Use a phone as a controller"), () => { box = null; if (!phones.size) stop(); });
+  const b = openBox(t("Use a phone as a controller"), () => { box = null; if (!scanned().length) stop(); });
   const view = el("div", "phones");
   b.box.classList.add("phones-box");
   b.box.insertBefore(view, b.note);
@@ -188,18 +197,28 @@ export function openPhones() {
   draw();
   if (!open) start().then(draw, () => { if (box) { box.failed = true; draw(); } });
 }
+// The players of the room who are controllers of this screen, or can be.
+const players = () => onScreen() && onScreen().players ? onScreen().players() : [];
+const listed = () => JSON.stringify(players());
 function draw() {
   if (!box) return;
   box.box.querySelector("h2").textContent = t("Use a phone as a controller");
   const now = onScreen() && onScreen().now();
-  const rows = [...phones.values()].map(p => {
+  box.listed = listed();
+  const row = (name, note, does, f) => {
+    const li = el("li"), b = el("button", "ghost small", does);
+    b.type = "button";
+    b.addEventListener("click", f);
+    li.append(el("b", null, name), el("span", "note", note), b);
+    return li;
+  };
+  const rows = [...scanned().map(p => {
     const seat = seatFor(p, now);
-    const row = el("li"), off = el("button", "ghost small", t("Disconnect"));
-    off.type = "button";
-    off.addEventListener("click", () => sendAway(p));
-    row.append(el("b", null, t("Phone {n}", { n: p.number })), el("span", "note", !p.link ? t("Reconnecting…") : seat >= 0 ? now.seats[seat].name : ""), off);
-    return row;
-  });
+    return row(t("Phone {n}", { n: p.number }), !p.link ? t("Reconnecting…") : seat >= 0 ? now.seats[seat].name : "", t("Disconnect"), () => sendAway(p));
+  }), ...players().map(({ owner, name, pad, turn }) => {
+    const p = phones.get("@" + owner);
+    return row(name, !pad ? "" : p && p.link ? t("controller") : t("Reconnecting…"), pad ? t("Own screen") : t("Controller only"), () => turn(!pad));
+  })];
   const parts = [];
   if (open) parts.push(qrPicture(pageFor(codeText(place, key))), el("div", "big-code phones-code", codeText(place, key)));
   if (rows.length) { const list = el("ul", "phones-list"); list.append(...rows); parts.push(list); }
@@ -210,10 +229,10 @@ function draw() {
     parts.push(retry);
   }
   box.view.replaceChildren(...parts);
-  box.say(open ? phones.size >= MOST ? msg("No more phones fit on this screen.") : msg("Scan this with the phone's camera. The phone then plays on this screen like a game controller, and more phones can join with the same code.")
+  box.say(open ? scanned().length >= MOST ? msg("No more phones fit on this screen.") : msg("Scan this with the phone's camera. The phone then plays on this screen like a game controller, and more phones can join with the same code.")
     : box.failed ? msg("Couldn't reach the matchmaking server. Check the internet connection and try again.") : msg("Getting a code…"));
 }
 onLanguage(draw);
 
 // After a reload the phones that were here come back by themselves.
-export const resume = () => { if (expected()) start().then(() => setTimeout(() => { if (!phones.size && !box) stop(); }, GRACE), stop); };
+export const resume = () => { if (expected()) start().then(() => setTimeout(() => { if (!scanned().length && !box) stop(); }, GRACE), stop); };

@@ -1,17 +1,21 @@
 // The phone's page (controller.html): touches in, what's held out, and the controls the screen's game uses drawn as
 // large keys. It knows nothing of the games: the screen says what to show (wire.js, readFace).
 import { $, el } from "../utils.js";
-import { t, msg, tr, language, setLanguage, onLanguage } from "../i18n.js";
+import { t, msg, tr, who as called, language, setLanguage, onLanguage } from "../i18n.js";
 import { BUTTONS, glyph } from "./layouts.js";
 import { PARTS, keysOf, leanAt, waysAt } from "./keys.js";
 import { codeText, hello, makeHands, newWho, readDeed, readFace, readHand, readHello, readPhoneCode, readShake } from "./wire.js";
 import { seek } from "./link.js";
 
+// Opened by the hub over its own page, for a player of a room whom the host made a controller (src/controllers.js): what
+// it says then goes through that page and over the room's link, and there's no code.
+const inRoom = location.hash === "#room" && parent !== window;
+
 const GAP = 12;                          // ms between messages at least
 const AFTER = 300, OFTEN = 40, HELD = 100;   // after a change it's said again for a while, and for as long as something is held
 
 const hands = makeHands();
-let link = null, line = null, code = null, face = { title: "", kind: "menu", note: "", controls: [] }, state = msg("Connecting…"), number = 0, away = false;
+let link = null, line = null, code = null, face = { title: "", kind: "menu", note: "", controls: [] }, state = msg("Connecting…"), number = 0, name = "", away = false;
 
 // This page, for the screen to know it again after a reload or a lost link.
 const who = (() => {
@@ -113,7 +117,7 @@ function draw() {
   $("pad").classList.toggle("both", !!(shown.left && shown.cross));
   $("title").textContent = face.title;
   $("note").textContent = face.note;
-  $("state").textContent = state ? tr(state) : away ? t("The screen shows something else now.") : t("Phone {n}", { n: number });
+  $("state").textContent = state ? tr(state) : away ? t("The screen shows something else now.") : called(name) || t("Phone {n}", { n: number });
   $("state").classList.toggle("bad", !!state || away);
   $("pad").classList.toggle("apart", !!state);
   $("swap").hidden = !hand;
@@ -156,13 +160,29 @@ const BYE = {
   off: msg("The screen disconnected this phone."), code: msg("That code is no longer good. Look for the new one on the screen."),
   full: msg("No more phones fit on this screen."),
 };
+// The room's link in the place of one of its own (link.js, seek).
+function roomLine({ waiting, joined }) {
+  let hear = null;
+  const say = m => parent.postMessage(m, location.origin);
+  const l = { on(what, f) { if (what === "data") hear = f; }, send: pad => say({ pad }), quick: pad => say({ pad, quick: true }), close() {} };
+  addEventListener("message", e => {
+    if (e.source !== parent || e.origin !== location.origin || !e.data) return;
+    if (e.data.up === true) joined(l);
+    else if (e.data.up === false) waiting("nobody");
+    else if (e.data.pad && typeof e.data.pad === "object" && hear) hear(e.data.pad);
+  });
+  const ready = () => say({ ready: true });
+  ready();
+  setInterval(() => { if (!number) ready(); }, 3000);   // until the screen has answered
+  return { hurry() {}, close() {} };
+}
 function connect(to) {
   code = to;
-  history.replaceState(null, "", "#" + codeText(to.place, to.key).replace("-", ""));
+  if (!inRoom) history.replaceState(null, "", "#" + codeText(to.place, to.key).replace("-", ""));
   $("enter").hidden = true; $("pad").hidden = false;
   state = WAITING[""];
   draw();
-  line = seek(to.place, {
+  line = (inRoom ? roomLine : how => seek(to.place, how))({
     waiting(why) { link = null; number = 0; state = WAITING[why] || WAITING[""]; letGoAll(); draw(); },
     joined(l) {
       link = l;
@@ -173,7 +193,8 @@ function connect(to) {
 }
 function heard(m) {
   if (Number.isInteger(m.you) && typeof m.key === "string") {
-    const next = readPhoneCode(code.place + m.key);
+    if (typeof m.name === "string") name = m.name.slice(0, 16);
+    const next = !inRoom && readPhoneCode(code.place + m.key);
     if (next && next.key !== code.key) { code = next; history.replaceState(null, "", "#" + code.place + code.key); }
     if (!number) buttons = 0;
     number = m.you; state = null; away = false;
@@ -192,6 +213,7 @@ function heard(m) {
 }
 function ask(why = null) {
   letGoAll();
+  if (inRoom) return;   // the hub takes this page away
   if (line) line.close();
   line = link = null; number = 0;
   deal(null);
@@ -207,11 +229,12 @@ $("enter").addEventListener("submit", e => {
   $("code").blur();
   connect(to);
 });
-$("leave").addEventListener("click", () => { letGoAll(); if (link) link.send({ bye: 1 }); const l = line; line = null; setTimeout(() => l && l.close(), 200); ask(); });
+$("leave").addEventListener("click", () => { letGoAll(); if (inRoom) parent.postMessage({ pad: { bye: 1 } }, location.origin); else if (link) link.send({ bye: 1 }); const l = line; line = null; setTimeout(() => l && l.close(), 200); ask(); });
+if (inRoom) $("leave").textContent = t("Own screen");
 $("full").hidden = !document.fullscreenEnabled;
 $("full").addEventListener("click", () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); });
 // Another code opened in this same tab.
-addEventListener("hashchange", () => { const to = readPhoneCode(location.hash); if (to && (!code || to.key !== code.key || to.place !== code.place)) { ask(); connect(to); } });
+addEventListener("hashchange", () => { const to = !inRoom && readPhoneCode(location.hash); if (to && (!code || to.key !== code.key || to.place !== code.place)) { ask(); connect(to); } });
 
 // --- the phone itself ---------------------------------------------------------------------------------------------
 
@@ -232,5 +255,5 @@ $("pad").addEventListener("touchstart", e => { if (!e.target.closest("button")) 
 onLanguage(draw);
 await setLanguage("auto");
 const given = readPhoneCode(location.hash);
-if (given) connect(given); else ask(location.hash.length > 1 ? msg("That isn't a whole code: it has 11 letters and numbers.") : null);
+if (inRoom) connect({ place: "", key: "" }); else if (given) connect(given); else ask(location.hash.length > 1 ? msg("That isn't a whole code: it has 11 letters and numbers.") : null);
 stayOn();

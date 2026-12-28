@@ -24,6 +24,7 @@ import { tidyMessage } from "./tidy.js";
 import { loadGame, loaded } from "./games/load.js";
 import { needGame, dropWait } from "./loading.js";
 import { inTurn } from "./held.js";
+import { padHeard, padLink } from "./controllers.js";
 
 const JOIN_KEY = "gh-join";
 const OPEN_TIMEOUT = 20000;  // phones on mobile data can take a while to find a route
@@ -90,7 +91,8 @@ function talk(conn) {
     if (conn !== state.hostConn) return;
     state.lastHeard = Date.now();
     deaf(state.room && state.room.game);  // what happened while away isn't news
-    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true });
+    conn.send({ t: "hello", name: myName(), token: TOKEN, pid: myPid(), fast: true, shared: true, pads: true });
+    padLink(true);
     state.clock.relink();
     giveAgain();
     for (const ms of PING_BURST) setTimeout(() => { if (conn === state.hostConn && conn.open) ping(conn); }, ms);
@@ -124,9 +126,10 @@ function talk(conn) {
       pong(msg);
       if (msg.fast) openFast(conn, m => {
         if (conn !== state.hostConn) return;
-        if (m && m.t === "live") inRoom(m); else if (heard(m) && m.t === "pong") pong(m);
+        if (m && m.t === "live") inRoom(m); else if (!heard(m)) return; else if (m.t === "pong") pong(m); else if (m.t === "pad") padHeard(m.m);
       });
     }
+    else if (msg.t === "pad") padHeard(msg.m);
     else if (msg.t === "file") fileAnswered(msg);
     else if (msg.t === "handover" && msg.room) {
       // We're the new host: say so, then take the room once that's on its way.
@@ -155,6 +158,7 @@ export const NO_SERVER = say("Couldn't reach the matchmaking server. Check your 
 // Lost the host: retry with backoff. Before we've ever been in the room, "no such room" is final
 // after a few tries (the code is wrong, or the host left while we were away).
 function linkLost(why) {
+  padLink(false);
   if (state.role !== "client" || linkedNearby()) return;
   if (why === "no-room" && !state.room && state.retries >= FIRST_JOIN_TRIES - 1) {
     fail(say("No room found with code {code}. Check the code, or ask the host if their room is still open.", { code: state.joinCode }));

@@ -11,17 +11,18 @@ import { state } from "./state.js";
 import { dealTeams } from "./teams.js";
 import { LiveInbox } from "./live.js";
 import { $, el, store, TOKEN } from "./utils.js";
-import { pickGame, setSetting, kick, knockOut, canHost, handOver, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam, setAILevel, orderSeats } from "./host.js";
+import { pickGame, setSetting, kick, knockOut, canBePad, canHost, handOver, padNow, setPad, hostLeave, sharesDevice, changeTeam, teamsIn, lacksTeam, setAILevel, orderSeats } from "./host.js";
 import { roleOf, rolesAt, thatPlay } from "./roles.js";
 import { canWatch, isWatched, ownComputers, fewestSeats, people, SPEEDS, speedOf, hasSpeed } from "./watch.js";
 import { levelsOf, levelOf, defaultLevel, brainsOf } from "./ai/levels.js";
 import { openReview, reviewing } from "./review.js";
 import { sendAction, sendLive, sendLobby, joinGame, sendName, sendRole } from "./client.js";
 import { giveFile } from "./giving.js";
-import { fitHere, playersHere, seatsShown, setScreen, showHands, tellHands } from "./hands.js";
+import { elsewhere, fitHere, playersHere, seatsShown, setScreen, showHands, tellHands } from "./hands.js";
 import { canEndGame, endButton } from "./stop.js";
 import { seenBy, hushed } from "./seen.js";
 import { fetchRooms, roomsPublic } from "./lobbies.js";
+import { isPad, onAside, padSelf } from "./controllers.js";
 import { facingOn, setFacingOn, passAndPlay, facingDeg, renameSpot, showsTable } from "./facing.js";
 import { renderSeating } from "./seating.js";
 import { sheetOpen, closeSheet } from "./sheets.js";
@@ -46,7 +47,7 @@ const say = (id, line) => { said[id] = line; $(id).textContent = tr(line); };
 export function homeError(line) { say("home-error", line); $("home-error").hidden = !line; }
 export function show(screen) {
   for (const id of ["home", "lobby", "game"]) $(id).hidden = id !== screen;
-  if (screen !== "home") stopPreview(); else watchRooms();
+  if (screen !== "home") stopPreview(); else { padSelf(); watchRooms(); }
   const noChat = screen === "home" || allHere();
   $("chat-btn").hidden = noChat;
   if (noChat && sheetOpen("chat")) closeSheet();
@@ -102,6 +103,8 @@ export const hostNow = () => state.role === "client" ? state.clock.now(Date.now(
 export function render() {
   const room = state.room;
   if (!room) return;
+  // A controller of the host's screen: that's all this device shows, and nothing plays behind it.
+  if (padSelf()) { $("result").hidden = true; show("lobby"); return; }
   showHands();
   $("hdr-code").textContent = state.role === "host" && !state.peer ? "" : room.code;
   renderChat();
@@ -244,15 +247,16 @@ function renderLobby() {
   $("watch-own").hidden = !own;
   const nTeams = teamsIn(room), teams = nTeams ? dealTeams(room.seats, nTeams) : [];
   // Redrawing the seats mustn't lose a name someone is halfway through typing.
+  const seatsHere = mine.filter(i => !elsewhere(room.seats[i]));
   const typing = document.activeElement && document.activeElement.dataset.rename;
   const typed = typing && { value: document.activeElement.value, at: document.activeElement.selectionStart };
   // Whoever is only watching is listed after the computers, when there's more than the host.
   const watchers = watched && room.parked.length > 1 ? room.parked : [];
   $("seats").replaceChildren(...[...room.seats, ...watchers].map((s, i) => {
     const li = el("li", "seat");
-    const host_ = s.ctrl === "host";
-    const tag = s.ai ? computerTag(game, s.ai) : watchers.includes(s) && s.online ? t("watching") : !s.online ? t("offline") : !mine.includes(i) ? (host_ ? t("host") : "") : s.ctrl.startsWith("local-") ? t("this device") : host_ ? t("you · host") : t("you");
-    li.append(swatch(s.color), mine.includes(i) ? nameInput(s) : el("span", "seat-name", who(s.name)), s.ai && host && watched ? levelPick(game, s.ai.level, level => setAILevel(i, level)) : el("span", "tag" + (s.online ? "" : " off"), tag));
+    const host_ = s.ctrl === "host", isMine = seatsHere.includes(i);
+    const tag = s.ai ? computerTag(game, s.ai) : watchers.includes(s) && s.online ? t("watching") : !s.online ? t("offline") : isPad(room, s) ? t("controller") : !isMine ? (host_ ? t("host") : "") : s.ctrl.startsWith("local-") ? t("this device") : host_ ? t("you · host") : t("you");
+    li.append(swatch(s.color), isMine ? nameInput(s) : el("span", "seat-name", who(s.name)), s.ai && host && watched ? levelPick(game, s.ai.level, level => setAILevel(i, level)) : el("span", "tag" + (s.online ? "" : " off"), tag));
     if (nTeams && i < room.seats.length) {
       const team = el(host ? "button" : "span", host ? "ghost small" : "tag", t("Team {n}", { n: teams[i] + 1 }));
       if (host) { team.title = t("Change team"); team.addEventListener("click", () => changeTeam(i)); }
@@ -261,6 +265,12 @@ function renderLobby() {
     if (i < room.seats.length && rolesAt(game, i).length > 1) li.append(rolePick(game, room.seats, i, host || mine.includes(i)));
     const voice = voiceBadge(s);
     if (voice) li.append(voice);
+    if (host && (s.pad ? padNow(room, s) : canBePad(s))) {
+      const p = el("button", "ghost small", s.pad ? t("Own screen") : t("Controller only"));
+      p.title = s.pad ? t("Their device shows the game again") : t("Their device becomes a controller of this screen");
+      p.addEventListener("click", () => setPad(i, !s.pad));
+      li.append(p);
+    }
     if (host && canHost(s)) {
       const h = el("button", "ghost small", t("Make host"));
       h.disabled = !!state.handover;
@@ -276,11 +286,11 @@ function renderLobby() {
   }));
   const again = typing && [...$("seats").querySelectorAll("[data-rename]")].find(e => e.dataset.rename === typing);
   if (again) { again.value = typed.value; again.focus(); again.setSelectionRange(typed.at, typed.at); }
-  $("facing-row").hidden = !passAndPlay(mine);
+  $("facing-row").hidden = !passAndPlay(seatsHere);
   $("facing-on").checked = facingOn();
-  const seating = passAndPlay(mine) && showsTable();
+  const seating = passAndPlay(seatsHere) && showsTable();
   $("seating").hidden = !seating;
-  if (seating) renderSeating($("seating"), mine.map(i => room.seats[i]), render, host && !room.match ? order => orderSeats(order.map(k => room.seats[mine[k]].ctrl)) : null);
+  if (seating) renderSeating($("seating"), seatsHere.map(i => room.seats[i]), render, host && !room.match ? order => orderSeats(order.map(k => room.seats[seatsHere[k]].ctrl)) : null);
   const last = room.last && gameById(room.last.gameId);
   $("review-last").hidden = !(last && last.ai);
   $("watch-last").hidden = !hasRecording();
@@ -445,6 +455,7 @@ export function forgetView() { mounted = null; }
 const seenGame = (room = state.room, mine = shownSeats(room)) => state.role === "host" ? seenBy(gameById(room.gameId), room.game, mine) : room.game;
 // The seats it's drawn for: not those whose player has it on a phone (hands.js).
 const shownSeats = room => { const game = gameById(room.gameId); return seatsShown(game, room.seats, state.mine, game.hands ? game.turnOf(room.game) : -1); };
+onAside(() => render());
 // What the phones here draw.
 setScreen({
   now() {
@@ -454,6 +465,11 @@ setScreen({
   redraw: () => render(),
   act(seat, action) { if (state.mine.includes(seat)) sendAction(seat, action); },
   live(seat, data) { if (state.mine.includes(seat)) liveOut(seat, data, true); },
+  nameOf: owner => (state.room && state.room.seats.find(s => s.ctrl === owner) || { name: "" }).name,
+  players() {
+    const room = state.room;
+    return state.role !== "host" || !room ? [] : room.seats.flatMap((s, i) => (s.pad ? padNow(room, s) : canBePad(s)) ? [{ owner: s.ctrl, name: s.name, pad: !!s.pad, turn: on => setPad(i, on) }] : []);
+  },
 });
 // Live data from this device. The host's comes back to it through liveIn, a guest's doesn't: `ownView` when the view
 // here hasn't got it yet.
@@ -498,22 +514,24 @@ function renderGame() {
   st.append(game.status(g, ctx) + (offline ? t(" (offline)") : ""));
   // The review screen has the game's view meanwhile (views keep one board each): resume after it.
   if (reviewing()) { mounted = null; deaf(); renderResult(game, g, res); return; }
-  if (!mounted || mounted.id !== game.id) {
+  // Its players change when one becomes a controller of this screen, or stops being one.
+  const pads = all.filter(i => elsewhere(room.seats[i])).join();
+  if (!mounted || mounted.id !== game.id || mounted.pads !== pads) {
     const stage = $("turner");
     stage.replaceChildren();
     stage.dataset.game = game.id;
     game.view.mount(stage, ctx);
-    mounted = { id: game.id };
+    mounted = { id: game.id, pads };
   }
   playing = { game, g, ctx, over: !!res };
   // Pass-and-play: turn the screen toward whoever's playing, and turn a still board back.
-  const deg = facingDeg(room.seats, mine, res ? -1 : turn), back = game.stillBoard ? -deg : 0;
+  const facing = mine.filter(i => !elsewhere(room.seats[i])), deg = facingDeg(room.seats, facing, res ? -1 : turn), back = game.stillBoard ? -deg : 0;
   $("game").style.setProperty("--face", deg + "deg");
   $("game").classList.toggle("sideways", Math.abs(deg) === 90);
   $("stage").style.setProperty("--face", back + "deg");
   $("stage").classList.toggle("sideways", Math.abs(back) === 90);
   const ft = $("facing-toggle");
-  ft.hidden = !passAndPlay(mine);
+  ft.hidden = !passAndPlay(facing);
   ft.setAttribute("aria-pressed", facingOn());
   ft.textContent = facingOn() ? t("Face player: on") : t("Face player: off");
   game.view.render(g, ctx);

@@ -11,13 +11,16 @@
 //   gone   in the last argument when it ends without being let go (the controller dropped out, the tab was left)
 //   again  a button's `do(seat, true)` repeats while it's held
 import { STICKS } from "./layouts.js";
+import { elsewhere } from "../hands.js";
 
 const list = on => Array.isArray(on) ? on : [on];
 export const isStick = on => typeof on === "string" && on in STICKS;
 
 // The seat a controller plays: with `turns`, whoever's turn it is; otherwise one seat of this device each.
-export function seatFor(spec, n, game, state, ctx) {
-  const seats = spec.seats ? spec.seats(state, ctx) : ctx.mine;
+// `owner`: the device of a player of the room who is a controller here (controllers.js), which plays for them alone.
+export function seatFor(spec, n, game, state, ctx, owner) {
+  const theirs = i => { const s = ctx.seats && ctx.seats[i]; return owner ? !!s && s.ctrl === owner : !s || !elsewhere(s); };
+  const seats = (spec.seats ? spec.seats(state, ctx) : ctx.mine).filter(theirs);
   if (!seats.length) return -1;
   if (spec.turns) { const turn = game.turnOf(state); return seats.includes(turn) ? turn : spec.turns === "any" ? seats[0] : -1; }
   return n < seats.length ? seats[n] : seats[0];
@@ -33,8 +36,9 @@ export function makeDirect() {
     step(pads, spec, game, state, ctx, dt) {
       const plays = new Set(pads.map(p => p.index + "/"));
       release(key => !plays.has(key.slice(0, key.indexOf("/") + 1)));
-      pads.forEach((pad, n) => {
-        const seat = seatFor(spec, n, game, state, ctx);
+      let n = 0;
+      pads.forEach(pad => {
+        const owner = pad.raw && pad.raw.owner, seat = seatFor(spec, owner ? 0 : n++, game, state, ctx, owner);
         spec.controls.forEach((c, i) => {
           if (!c.do) return;
           const key = pad.index + "/" + i, held = live.get(key);
