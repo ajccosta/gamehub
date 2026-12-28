@@ -3,7 +3,11 @@
 import { $, el } from "../utils.js";
 import { t, msg, tr, who as called, language, setLanguage, onLanguage } from "../i18n.js";
 import { BUTTONS, glyph } from "./layouts.js";
-import { PARTS, keysOf, leanAt, waysAt } from "./keys.js";
+import { PARTS, keysOf, steers } from "./keys.js";
+import { OWN_FINGERS, WAYS, WHEEL, makeCross, makeStick, makeWheel } from "./parts.js";
+import { slideKeys } from "./press.js";
+import { likeStick, likesStick, runSteer } from "./steer.js";
+import { allowBuzz, shakeFor } from "./buzz.js";
 import { codeText, hello, makeHands, newWho, readDeed, readFace, readHand, readHello, readPhoneCode, readShake } from "./wire.js";
 import { seek } from "./link.js";
 
@@ -50,61 +54,52 @@ setInterval(() => {
 
 // --- the keys -----------------------------------------------------------------------------------------------------
 
-const keys = {};                         // part -> {box, words, letGo}
-const WAYS = ["up", "down", "left", "right"], STICK = { left: 0, right: 1 };
-const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };
+const keys = {};                         // part -> {box, words, letGo, caps: {key: its box}}
+const STICK = { left: 0, right: 1 };
+const wheel = runSteer(x => { hands.lean(0, x, 0); touched(); });
 
-// One finger on a part: `at(x, y)` with where it is, -1..1 from the middle, and `off()` when it goes.
-function finger(box, at, off) {
-  let id = null;
-  const where = e => { const r = box.getBoundingClientRect(); at((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); touched(); };
-  const end = () => { if (id === null) return; id = null; box.classList.remove("held"); off(); touched(); };
-  box.addEventListener("pointerdown", e => {
-    if (id !== null || e.button) return;
-    e.preventDefault();
-    id = e.pointerId;
-    try { box.setPointerCapture(id); } catch {}
-    box.classList.add("held");
-    buzz(8);
-    where(e);
-  });
-  box.addEventListener("pointermove", e => { if (e.pointerId === id) where(e); });
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) box.addEventListener(type, e => { if (e.pointerId === id) end(); });
-  return end;
-}
 function makeKey(part) {
-  const box = el("div", `key ${part in STICK ? "stick" : part === "cross" ? "cross" : "button"} k-${part}`), words = el("span", "words");
+  const words = el("span", "words");
+  let box, letGo, caps;
+  if (part in STICK) ({ box, letGo } = makeStick((x, y) => { hands.lean(STICK[part], x, y); touched(); }));
+  else if (part === "cross") ({ box, letGo } = makeCross(ways => { for (const w of WAYS) ways.includes(w) ? hands.press(w) : hands.release(w); touched(); }, () => face.kind === "play"));
+  else {
+    if (part === "steer") ({ box, keys: caps } = makeWheel());
+    else { box = el("div", "button cap"); box.innerHTML = glyph(part, "other"); caps = { [part]: box }; }
+    letGo = () => { for (const name in caps) slide.letGo(name); };
+  }
+  box.classList.add("key", "k-" + part);
   box.hidden = true;
   box.setAttribute("role", "button");
-  let letGo;
-  if (part in STICK) {
-    const knob = el("i", "knob");
-    box.append(knob, words);
-    const lean = (x, y) => { hands.lean(STICK[part], x, y); knob.style.transform = `translate(${x * 55}%, ${y * 55}%)`; };
-    letGo = finger(box, (x, y) => { const v = leanAt(x, y); lean(v.x, v.y); }, () => lean(0, 0));
-  } else if (part === "cross") {
-    box.innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true"><path class="body" d="M21 3h18v18h18v18H39v18H21V39H3V21h18z"/>${WAYS.map((w, i) =>
-      `<path class="w-${w}" transform="rotate(${[0, 180, 270, 90][i]} 30 30)" d="M30 8l6 8H24z"/>`).join("")}</svg>`;
-    box.append(words);
-    const hold = ways => { for (const w of WAYS) { ways.includes(w) ? hands.press(w) : hands.release(w); box.classList.toggle("on-" + w, ways.includes(w)); } };
-    letGo = finger(box, (x, y) => hold(waysAt(x, y, face.kind === "play")), () => hold([]));
-  } else {
-    box.innerHTML = glyph(part, "other");
-    box.append(words);
-    letGo = finger(box, () => hands.press(part), () => hands.release(part));
-  }
-  return { box, words, letGo };
+  box.append(words);
+  return { box, words, letGo, caps };
 }
-const GROUPS = { shouldersL: ["l2", "l1"], shouldersR: ["r1", "r2"], left: ["left", "cross"], middle: ["select", "l3", "right", "r3", "start"], right: ["y", "x", "b", "a"] };
+const press = (name, on) => {
+  if (name in WHEEL) { keys.steer.caps[name].classList.toggle("held", on); return on ? wheel.press(WHEEL[name]) : wheel.release(WHEEL[name]); }
+  keys[name].box.classList.toggle("held", on);
+  on ? hands.press(name) : hands.release(name);
+  touched();
+};
+const slide = slideKeys($("pad"), {
+  spots: () => PARTS.flatMap(p => keys[p].caps && !keys[p].box.hidden ? Object.entries(keys[p].caps).map(([name, box]) => { const { left, top, right, bottom } = box.getBoundingClientRect(); return { name, left, top, right, bottom }; }) : []),
+  press: name => press(name, true), release: name => press(name, false),
+  skip: `button, ${OWN_FINGERS}`,
+});
+const GROUPS = { shouldersL: ["l2", "l1"], shouldersR: ["r1", "r2"], left: ["cross", "steer", "left"], middle: ["select", "l3", "right", "r3", "start"], right: ["y", "x", "b", "a"] };
 for (const g in GROUPS) {
   const box = el("div", "group g-" + g);
   for (const part of GROUPS[g]) box.append((keys[part] = makeKey(part)).box);
   $("pad").append(box);
 }
 const longest = text => Math.max(4, ...text.split(/\s+/).map(w => w.length));
+// Steering with the two keys or with the stick, as this phone's owner likes it.
+const how = el("button");
+how.type = "button"; how.id = "how";
+how.addEventListener("click", () => { likeStick(!likesStick()); letGoAll(); draw(); });
+$("menu").prepend(how);
 // In place, never made again: a finger may be on one of them.
 function draw() {
-  const shown = keysOf(face);
+  const shown = keysOf(face, likesStick());
   for (const part of PARTS) {
     const { box, words, letGo } = keys[part], k = shown[part];
     if (!k && !box.hidden) letGo();
@@ -114,7 +109,9 @@ function draw() {
     box.classList.toggle("off", k.off);
     box.setAttribute("aria-label", k.text || t((BUTTONS[part] || { label: msg("the left stick") }).label.k));
   }
-  $("pad").classList.toggle("both", !!(shown.left && shown.cross));
+  $("pad").classList.toggle("both", !!((shown.left || shown.steer) && shown.cross));
+  how.hidden = !steers(face);
+  how.textContent = likesStick() ? t("Arrows") : t("Stick");
   $("title").textContent = face.title;
   $("note").textContent = face.note;
   $("state").textContent = state ? tr(state) : away ? t("The screen shows something else now.") : called(name) || t("Phone {n}", { n: number });
@@ -125,7 +122,7 @@ function draw() {
   $("hand").hidden = !(hand && cards);
   $("pad").classList.toggle("cards", !!(hand && cards));
 }
-function letGoAll() { for (const part of PARTS) keys[part].letGo(); hands.letGo(); touched(); }
+function letGoAll() { for (const part of PARTS) keys[part].letGo(); wheel.letGo(); hands.letGo(); touched(); }
 
 // --- the player's own side of a game ------------------------------------------------------------------------------
 
@@ -202,12 +199,12 @@ function heard(m) {
   } else if (m.face) {
     const f = readFace(m.face);
     if (!f) return;
-    face = f;
+    face = f; allowBuzz(f.buzz);
     if (f.lang && f.lang !== language()) setLanguage(f.lang).then(draw, () => {});
     draw();
   } else if ("hand" in m) deal(readHand(m.hand));
   else if ("live" in m) { const live = readDeed(m.live, 2000); if (Number.isInteger(m.seat) && live !== undefined) pass({ live, seat: m.seat }); }
-  else if (m.shake) { const ms = readShake(m.shake); if (ms) buzz(ms); }
+  else if (m.shake) { const ms = readShake(m.shake); if (ms) shakeFor(ms); }
   else if ("away" in m) { away = !!m.away; draw(); }
   else if (Object.hasOwn(BYE, m.bye)) ask(BYE[m.bye]);
 }
@@ -250,7 +247,7 @@ addEventListener("pagehide", letGoAll);
 addEventListener("blur", letGoAll);
 addEventListener("online", () => line && line.hurry());
 for (const type of ["contextmenu", "gesturestart", "dblclick"]) addEventListener(type, e => { if (!$("pad").hidden) e.preventDefault(); });
-$("pad").addEventListener("touchstart", e => { if (!e.target.closest("button")) e.preventDefault(); }, { passive: false });
+$("pad").addEventListener("touchstart", e => { if (e.cancelable && !e.target.closest("button")) e.preventDefault(); }, { passive: false });
 
 onLanguage(draw);
 await setLanguage("auto");

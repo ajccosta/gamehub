@@ -1,0 +1,21 @@
+/* Keys that look and move like real ones, for a controller on a touch screen (phone.css, and Kart's own page): flat
+   faces on a darker edge, which sink onto it while held. Sized by --key and --stick. */
+:root { --deep: 5px; --edge: #0a0e16; --rim: #3b4966; --face: #2a3449; --lit: #ffd23e; --lit-edge: #9c7a10; --lit-ink: #221b00; }
+.cap { background: var(--face); color: var(--ink); border: 2px solid var(--rim); box-shadow: 0 var(--deep) 0 var(--edge), 0 var(--deep) 0 1.5px var(--rim); transition: transform .05s, box-shadow .05s; touch-action: none; }
+.cap.held { background: var(--lit); color: var(--lit-ink); border-color: var(--lit); transform: translateY(calc(var(--deep) - 1px)); box-shadow: 0 1px 0 var(--lit-edge), 0 1px 0 1.5px var(--lit-edge); }
+
+.wheel { display: flex; gap: 10px; flex: none; }
+.wheel .cap { width: calc(var(--key) * 1.12); height: calc(var(--key) * 1.9); display: grid; place-items: center; border-radius: 18px; }
+.wheel .steerL { border-radius: 34px 14px 14px 34px; } .wheel .steerR { border-radius: 14px 34px 34px 14px; }
+.wheel svg { width: 52%; fill: currentColor; pointer-events: none; }
+
+.stick { position: relative; display: grid; place-items: center; width: var(--stick); height: var(--stick); flex: none; border-radius: 50%; background: var(--edge); border: 2px solid var(--rim); touch-action: none; }
+.knob { width: 46%; height: 46%; border-radius: 50%; background: var(--soft); box-shadow: 0 var(--deep) 0 #55637c; pointer-events: none; }
+.stick.held .knob { background: var(--lit); box-shadow: 0 2px 0 var(--lit-edge); }
+
+.cross { width: var(--stick); height: var(--stick); flex: none; touch-action: none; }
+.cross > svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.cross path { fill: var(--soft); } .cross .body { fill: var(--face); stroke: var(--rim); stroke-width: 1.5; stroke-linejoin: round; }
+.cross .edge { fill: var(--edge); stroke: var(--rim); stroke-width: 1.5; stroke-linejoin: round; }
+.cross g { transition: transform .05s; } .cross.held g { transform: translateY(2.5px); }
+.on-up .w-up, .on-down .w-down, .on-left .w-left, .on-right .w-right { fill: var(--lit) !important; }

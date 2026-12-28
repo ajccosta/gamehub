@@ -88,7 +88,7 @@ view.pad = {
   own: () => frame,
   when: () => !!frame,
   controls: [
-    { on: "lstick", name: say("Steer") },
+    { on: "lstick", steer: true, name: say("Steer") },
     { on: ["r2", "a"], name: say("Accelerate") },
     { on: ["l2", "x"], name: say("Brake and reverse") },
     { on: "y", name: say("Back on the road") },

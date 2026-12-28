@@ -12,6 +12,8 @@ const { makeDirect } = await import("../src/pad/direct.js");
 const { faceOf } = await import("../src/pad/pad.js");
 const { makeLender } = await import("../src/pad/lend.js");
 const { keysOf, waysAt, leanAt } = await import("../src/pad/keys.js");
+const { START, LOCK, BACK, makeSteer } = await import("../src/pad/steer.js");
+const { keyAt } = await import("../src/pad/press.js");
 const W = await import("../src/pad/wire.js");
 after(() => setTimeout(() => process.exit(), 100).unref());
 
@@ -23,7 +25,8 @@ function pair(number = 1) {
 }
 // Everything the phone draws for a part, touched: the names direct.js and nav.js know.
 const touch = (hands, part) => {
-  if (part === "left" || part === "right") hands.lean(part === "left" ? 0 : 1, 1, 0);
+  if (part === "steer") { const wheel = makeSteer(); wheel.press(1); hands.lean(0, wheel.step(0), 0); }
+  else if (part === "left" || part === "right") hands.lean(part === "left" ? 0 : 1, 1, 0);
   else for (const b of part === "cross" ? waysAt(1, 0, true) : [part]) hands.press(b);
 };
 
@@ -87,6 +90,40 @@ test("the D-pad and the sticks", () => {
   assert.ok(Math.hypot(leanAt(3, 4).x, leanAt(3, 4).y) <= 1.0001);
 });
 
+test("steering with two keys: a tap is little, holding goes to the lock, the newer key wins", () => {
+  const w = makeSteer(), over = ms => { let x, was = Math.abs(w.step(0)); for (let t = 0; t < ms; t += 10) { x = w.step(10); assert.ok(Math.abs(Math.abs(x) - was) < .12, "smoothly"); was = Math.abs(x); } return x; };
+  w.press(1);
+  assert.equal(w.step(0), START);
+  assert.ok(over(80) < .45, "a tap");
+  assert.ok(over(LOCK) === 1 && w.still);
+  w.press(-1); assert.equal(w.step(0), -START);
+  w.release(-1); assert.equal(w.step(0), START, "the other is still held");
+  w.release(1); assert.ok(!w.still && w.step(20) > 0);
+  assert.equal(w.step(BACK), 0); assert.ok(w.still);
+  // The smallest tap still counts after a stick's dead middle.
+  const { hands, phone, say } = pair(); touch(hands, "steer"); say(0);
+  assert.ok(makePads().read([phone.look(1)], 1)[0].stick("move").x > 0);
+});
+
+test("a thumb slides from one key to the next, and a near miss counts", () => {
+  const spots = [{ name: "a", left: 0, top: 0, right: 60, bottom: 60 }, { name: "b", left: 70, top: 0, right: 130, bottom: 60 }];
+  assert.equal(keyAt(spots, 30, 30), "a"); assert.equal(keyAt(spots, 100, 30, "a"), "b");
+  assert.equal(keyAt(spots, 65, 30, "a"), "a"); assert.equal(keyAt(spots, 65, 30, "b"), "b", "halfway keeps what it had");
+  assert.equal(keyAt(spots, 30, 70), "a"); assert.equal(keyAt(spots, 30, 80), null); assert.equal(keyAt(spots, 30, 80, "a"), "a"); assert.equal(keyAt(spots, 30, 95, "a"), null);
+  assert.equal(keyAt([], 0, 0), null);
+});
+
+test("two keys to steer with where a game steers, or the stick for whoever likes it; elsewhere the stick", () => {
+  const face = (steer, kind = "play") => W.readFace({ title: "", kind, note: "", controls: [{ on: ["move"], text: "x", steer }] });
+  assert.deepEqual(Object.keys(keysOf(face(true))), ["steer"]);
+  assert.deepEqual(Object.keys(keysOf(face(true), true)), ["left"]);
+  assert.deepEqual(Object.keys(keysOf(face("yes"))), ["left"]);
+  assert.deepEqual(Object.keys(keysOf(face(true, "menu"))), ["cross"]);
+  assert.equal(face(true).buzz, true);
+  const named = ["Steer"], steers = c => named.includes(typeof c.name === "function" ? (c.name({}, {}) || {}).k : (c.name || {}).k);
+  for (const g of ALL) for (const c of Array.isArray((g.view.pad || {}).controls) ? g.view.pad.controls : []) if (steers(c)) assert.ok(c.steer, `${g.id} steers`);
+});
+
 test("a page that reads controllers itself finds phones in the free places, each keeping its own", () => {
   const lend = makeLender(), a = W.makePhone(1).raw, b = W.makePhone(2).raw, real = i => ({ id: "real", index: i });
   let list = lend([null, real(1), null, null], [a, b]);
@@ -136,7 +173,7 @@ for (const g of ALL) test(`${g.id}: a phone can play it`, async () => {
     const keys = keysOf(face);
     if (!direct) { for (const part of ["cross", "a", "b"]) assert.ok(keys[part], part); continue; }
     // Touch each part that's drawn, alone, and see which controls hear it.
-    if (spec.own) { for (const part of ["left", "a", "start"]) assert.ok(keys[part], part); continue; }
+    if (spec.own) { for (const part of [...spec.controls.some(c => c.steer) ? ["steer", "cross"] : ["left"], "a", "start"]) assert.ok(keys[part], part); continue; }
     seen.length = 0;
     for (const part in keys) {
       if (part === "select" || part === "start") continue;

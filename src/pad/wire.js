@@ -57,9 +57,9 @@ export function readFace(m) {
   if (!m || typeof m !== "object" || !["play", "menu", "write"].includes(m.kind) || !Array.isArray(m.controls)) return null;
   const controls = m.controls.slice(0, 40).flatMap(c => {
     const on = c && Array.isArray(c.on) ? c.on.filter(n => typeof n === "string" && (Object.hasOwn(BUTTONS, n) || Object.hasOwn(STICKS, n))) : [];
-    return on.length ? [{ on, text: words(c.text, 80), off: !!c.off }] : [];
+    return on.length ? [{ on, text: words(c.text, 80), off: !!c.off, ...(c.steer === true && { steer: true }) }] : [];
   });
-  return { title: words(m.title, 80), lang: words(m.lang, 12), kind: m.kind, note: words(m.note, 400), controls };
+  return { title: words(m.title, 80), lang: words(m.lang, 12), kind: m.kind, note: words(m.note, 400), buzz: m.buzz !== false, controls };
 }
 // A player's side of a game: {game: its id, seat, seats, g: the state as that seat may see it, clock, lang}.
 export function readHand(m) {

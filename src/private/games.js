@@ -44,7 +44,7 @@ export const PRIVATE = [
     minPlayers: 1, maxPlayers: 5,   // four karts, and a screen for players with only a controller
     controller: new URL("./kart/controller.html", import.meta.url).href,
     pad: [   // as in kart/pads.js
-      { on: "move", name: msg("Steer") }, { on: "a", name: msg("Go##kart") }, { on: ["b", "x"], name: msg("Brake##kart") },
+      { on: "move", steer: true, name: msg("Steer") }, { on: "a", name: msg("Go##kart") }, { on: ["b", "x"], name: msg("Brake##kart") },
       { on: ["l1", "l2"], name: msg("Item##kart") }, { on: ["r1", "r2"], name: msg("Hop and drift##kart"), show: "r1" },
       { on: "y", name: msg("Change view##kart"), more: true }, { on: "start", name: msg("Pause##kart") },
     ],
