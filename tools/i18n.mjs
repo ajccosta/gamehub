@@ -162,6 +162,7 @@ export const NOT_TEXT = [
   ["ai/levels.js", /^[A-Z]\w+$/],                  // the computer players' names
   ["early.js", "Enter"],                           // a key
   ["main.js", "(pointer: fine)"],
+  ["pad/pad.js", "Escape"],                        // a key
   ["feedback.js", "(pointer: fine)"],
   ["facing.js", "(pointer: coarse)"],
   ["private/package.js", "Bearer "],               // a request header

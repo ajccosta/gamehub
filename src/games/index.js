@@ -54,6 +54,22 @@
 //     files: { takes(seat, about, size), took(seat, about, blob), coming?(seat, about, part) } on the view takes
 //     them there: without it, or when takes() says no, nothing is accepted. took() gives false (or a promise of
 //     it) for a file that isn't what it should be. Everything about it is another device's word.
+//     pad: how a game controller plays it (src/pad/), needed only by games that aren't played by choosing things
+//     on the board: a highlight goes between everything that shows the pointing hand by itself. Then
+//       controls: [{on, name, do(seat, value, {dt, game, ctx, pad}), …}], a line for each button or stick: src/pad/
+//         direct.js says what they take. The hints under the board and the overview are drawn from this table, so
+//         it's the only place that says which button does what. `do` calls what the keys and the touch buttons call.
+//         `name` is msg("Jump"), or (game, ctx) -> msg or null when it does nothing now. `more: true` keeps a line
+//         out of the hints, `all` names it in the overview when `name` changes, `show` other pictures than `on`.
+//       when(game, ctx) -> whether the buttons play just now; otherwise it's the highlight (a menu before a round)
+//       turns: true when the controller plays whoever's turn it is on this device (hot seat); otherwise each
+//         controller has one of the device's seats, in order. "any": also when it's nobody's turn here
+//       seats(game, ctx) -> the seats controllers can have, when not all of this device's
+//       pick: a selector (or (game, ctx) -> one) for what the highlight goes between, when the hand doesn't say it
+//       rumble: {sound: [strong, weak, ms]}: the game's sounds that shake the controller (0..1)
+//       note: msg with what else there is to know, for the overview
+//       none: why it can't be played with a controller, in words (test/pad-games.test.mjs)
+//     What the board says about keys or touch gets the class `pad-swap`: hidden while a controller plays.
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
 //     rules, a setting's label, hint and group, ai level and net names. What functions return (options,

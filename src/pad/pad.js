@@ -1,0 +1,357 @@
+// Playing the hub with a game controller. Every frame it looks at the controllers and does one of two things:
+//   choosing   a highlight goes between what can be chosen right now (nav.js), and the right stick is a mouse
+//              (pointer.js): the menus, the lobby, sheets, and every game of choices
+//   direct     the game takes the buttons itself, as its view's `pad` says (direct.js, games/index.js)
+// The small button on the left (Share, View) goes between the two in a game played directly, and the one on the
+// right (Options, Menu) opens the overview. The hints under the board come from the same tables.
+//
+// To the rest of the hub, and to the other devices, a controller is nothing new: it presses what's on the page or
+// calls what the game's keys call.
+import { $, el } from "../utils.js";
+import { t, msg, gameText, onLanguage } from "../i18n.js";
+import { notice, onStage } from "../ui.js";
+import { state } from "../state.js";
+import { openSheet, closeSheet, sheetOpen, onSheet } from "../sheets.js";
+import { stepBack } from "../app.js";
+import { gameById } from "../games/index.js";
+import { prefControl, onPref } from "../prefs.js";
+import { glyph, BUTTONS, STICKS } from "./layouts.js";
+import { makePads } from "./pads.js";
+import { makeDirect } from "./direct.js";
+import { hand } from "./pointer.js";
+import { choices, toward, nearest, rectOf, pointOn, scrollerOf } from "./nav.js";
+import { listFor, slide, writeIn, typing, typeKey, TYPED } from "./boxes.js";
+import { assign, assigning, mapOf, forget } from "./assign.js";
+import { startRumble, feel, shake } from "./rumble.js";
+
+const pads = makePads(mapOf), direct = makeDirect();
+let back = [], now = [], inUse = null, last = 0, frame = 0;
+let menu = false;       // in a game played directly: choosing with the highlight for now
+let game = null;        // whose sounds are felt, and whom `menu` was for
+
+const shown = id => { const e = $(id); return !!e && !e.hidden; };
+const raws = () => { try { return navigator.getGamepads(); } catch { return []; } };
+const awake = () => !document.hidden && document.hasFocus();
+
+// --- what's on screen ---------------------------------------------------------------------------------------------
+
+// The top one of what covers the rest, or the page itself.
+function layerNow() {
+  const boxes = document.querySelectorAll("dialog[open]");
+  if (boxes.length) return boxes[boxes.length - 1];
+  if (sheetOpen()) return [...document.querySelectorAll(".sheet")].find(s => !s.hidden);
+  for (const id of ["result", "player-view", "review"]) if (shown(id)) return $(id);
+  return document.body.classList.contains("stage-only") ? $("stage") : document.body;
+}
+const bare = layer => layer === document.body || layer === $("stage");
+// The game that takes the buttons itself now -> {game, g, ctx, spec}, or null.
+function directNow(layer) {
+  const p = shown("game") && bare(layer) && onStage(), spec = p && p.game.view.pad;
+  if (!spec || !spec.controls || p.over || !p.ctx.mine.length) return null;
+  return !spec.when || spec.when(p.g, p.ctx) ? { ...p, spec } : null;
+}
+
+// --- the highlight ------------------------------------------------------------------------------------------------
+
+const cover = el("div", "pad-cover"), ring = el("div", "pad-ring"), arrow = el("div", "pad-arrow");
+cover.append(ring, arrow);
+arrow.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.4 21z" fill="#fff" stroke="#1d2233" stroke-width="2" stroke-linejoin="round"/></svg>`;
+let at = null, rect = null, layer = null, looked = 0, pointing = false;
+const left = new WeakMap();   // where the highlight was on each layer
+// Where it starts: what there is to do on each screen, the first of these found.
+const FIRST = ["[data-first]", "#rematch", "#start", ".game-card.on", ".primary", "[aria-pressed=true]", ".on"];
+
+const look = () => {
+  const p = onStage(), pick = shown("game") && bare(layer) && p && p.game.view.pad && p.game.view.pad.pick;
+  return choices(layer, { pick: typeof pick === "function" ? pick(p.g, p.ctx) : pick || null, stage: $("turner"), skip: ".pad-cover, .pad-strip, [inert]" });
+};
+const away = r => !r || r.bottom > innerHeight - 56 || r.top < 8;
+const toView = e => e.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+const board = () => look().filter(it => $("turner").contains(it.e));
+let ready = true;       // the board had something to choose when last looked at
+function choose(it) {
+  if (!it) return false;
+  at = it.e; pointing = false;
+  if (!it.at || away(rectOf(at))) toView(at);
+  rect = rectOf(at);
+  const p = pointOn(at, rect);
+  if (p) hand.move(p.x, p.y, topAt(p, at));
+  left.set(layer, at);
+  return true;
+}
+const topAt = (p, e) => { const x = document.elementFromPoint(p.x, p.y); return x && e.contains(x) ? x : e; };
+// The first choice on a layer: where it was, or what matters most there, or what's nearest the middle of the board.
+// In a game only the board counts, unless it's `asked` for: nothing there means waiting, not the Leave button.
+function begin(asked = false) {
+  const playing = shown("game") && bare(layer), every = look(), here = playing ? every.filter(it => $("turner").contains(it.e)) : every;
+  const all = here.length || !asked ? here : every;
+  if (!all.length) { at = null; return false; }
+  const was = all.find(it => it.e === left.get(layer));
+  if (was) return choose(was);
+  if (rect) return choose(nearest(all, rect.left + rect.width / 2, rect.top + rect.height / 2));
+  if (playing) { const r = $("turner").getBoundingClientRect(); return choose(nearest(all, r.left + r.width / 2, r.top + r.height / 2)); }
+  for (const sel of FIRST) { const it = all.find(it => it.e.matches(sel)); if (it) return choose(it); }
+  return choose(all.find(it => !it.e.matches(".sheet-close") && !it.e.closest("header")) || all[0]);
+}
+function go(dx, dy) {
+  if (pointing) { rect = { left: hand.x, right: hand.x, top: hand.y, bottom: hand.y, width: 0, height: 0 }; at = null; }
+  if (at && at.type === "range" && dx) { slide(at, dx); return; }
+  if (at && at.isConnected) rect = rectOf(at) || rect;
+  if (!rect) return begin(true);
+  const all = look().filter(it => it.e !== at);
+  // Scrolled away from it: on from what's on screen now.
+  if (rect.bottom < 0 || rect.top > innerHeight) { choose(nearest(all.filter(it => it.at), rect.left + rect.width / 2, rect.top < 0 ? 0 : innerHeight)); return; }
+  if (!choose(toward(rect, all, dx, dy)) && !(at && at.isConnected) && !choose(nearest(all, rect.left, rect.top))) return;
+}
+// The next or the one before, as they come on the page.
+function step(way) {
+  const all = look().sort((a, b) => a.e.compareDocumentPosition(b.e) & 4 ? -1 : 1), i = all.findIndex(it => it.e === at);
+  if (all.length) choose(all[(i + way + all.length) % all.length]);
+}
+function press() {
+  if (!pointing && !(at && at.isConnected)) { begin(true); return; }
+  if (pointing) return hand.press();
+  if (!pointOn(at)) toView(at);
+  if (at.localName === "select") return listFor(at);
+  if (writes(at)) return writeIn(at);
+  const p = pointOn(at);
+  if (p) hand.move(p.x, p.y, topAt(p, at));
+  hand.press(p ? topAt(p, at) : at);
+}
+function release() {
+  if (!hand.pressing) return;
+  // A field the pointer clicked is written in too.
+  const on = document.elementFromPoint(hand.x, hand.y);
+  hand.release();
+  follow = performance.now() + 600;
+  const field = pointing && on && on.closest("input, textarea, select");
+  if (field && writes(field)) writeIn(field); else if (field && field.localName === "select") listFor(field);
+  looked = 0;
+}
+let follow = 0;         // until when the highlight brings what it's on back into view: what was pressed may move it
+const writes = e => e.isContentEditable || e.localName === "textarea" || e.localName === "input" && /^(text|search|email|url|tel|password|number)$/.test(e.type);
+
+// The highlight's place on screen, each frame: things move, scroll and go.
+function draw(on) {
+  const host = layer && layer.localName === "dialog" ? layer : document.fullscreenElement || document.body;
+  if (cover.parentNode !== host) host.append(cover);
+  cover.hidden = !on;
+  if (!on) return;
+  const o = cover.getBoundingClientRect();
+  ring.hidden = pointing || !at || !at.isConnected;
+  if (!ring.hidden) {
+    const r = rectOf(at);
+    if (r) {
+      if (performance.now() < follow && (r.bottom > innerHeight || r.top < 0)) toView(at);
+      rect = r;
+      ring.style.transform = `translate(${r.left - o.left - 4}px, ${r.top - o.top - 4}px)`;
+      ring.style.width = r.width + 8 + "px"; ring.style.height = r.height + 8 + "px";
+    } else ring.hidden = true;
+  }
+  arrow.hidden = !pointing;
+  if (pointing) arrow.style.transform = `translate(${hand.x - o.left - 4}px, ${hand.y - o.top - 2}px)`;
+}
+
+function choosing(pad, dt, time) {
+  const was = layer;
+  layer = layerNow();
+  if (was !== layer) { if (hand.pressing) hand.cancel(); at = null; if (bare(layer) && was && bare(was)) rect = null; else { rect = null; pointing = false; } looked = 0; }
+  // Left on the buttons around the board while others played: back to the board when it has something to choose.
+  if (at && !pointing && !hand.pressing && shown("game") && bare(layer) && !$("turner").contains(at)) {
+    if (time - looked > 250) { looked = time; const some = board().length > 0; if (some && !ready) { at = rect = null; begin(); } ready = some; }
+  } else ready = true;
+  // Something has to be highlighted: the page may have been redrawn, or has something to choose only now.
+  if (!pointing && !hand.pressing && !(at && at.isConnected && rectOf(at)) && time - looked > 180) { looked = time; at = null; begin(); }
+  if (typing()) for (const b in TYPED) if (pad.again(b)) typeKey(TYPED[b]);
+  const aim = pad.stick("aim"), wide = Math.max(innerWidth, innerHeight);
+  if (aim.x || aim.y) {
+    if (!pointing && !hand.pressing && rect) hand.move(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    pointing = true;
+    const fast = Math.hypot(aim.x, aim.y) * wide * .85 * dt;
+    hand.move(Math.max(1, Math.min(innerWidth - 2, hand.x + aim.x * fast)), Math.max(1, Math.min(innerHeight - 2, hand.y + aim.y * fast)));
+    const box = !hand.pressing && scrollerOf(document.elementFromPoint(hand.x, hand.y));
+    if (box && (hand.y < 12 && aim.y < 0 || hand.y > innerHeight - 14 && aim.y > 0)) box.scrollTop += aim.y * 900 * dt;
+  }
+  if (!hand.pressing) {
+    if (pad.again("left")) go(-1, 0); else if (pad.again("right")) go(1, 0);
+    if (pad.again("up")) go(0, -1); else if (pad.again("down")) go(0, 1);
+    if (!typing()) { if (pad.again("l1")) step(-1); else if (pad.again("r1")) step(1); }
+  }
+  const turn = pad.amount("r2") - pad.amount("l2");
+  if (Math.abs(turn) > .1) {
+    const from = pointing ? document.elementFromPoint(hand.x, hand.y) : at, box = scrollerOf(from && from.isConnected ? from : layer.querySelector(".sheet-in, .panel") || layer);
+    if (box) box.scrollTop += turn * 1100 * dt;
+    else if (time - wheeled > 60) { wheeled = time; if (!pointing) middle(); hand.wheel(turn * 60); }
+  }
+  if (pad.down("a")) press();
+  if (pad.up("a")) release();
+  if (pad.down("b")) goBack();
+}
+let wheeled = 0;
+const middle = () => { const r = $("turner").getBoundingClientRect(); hand.move(r.left + r.width / 2, r.top + r.height / 2); };
+function goBack() {
+  if (hand.pressing) return hand.cancel();
+  if (shown("game") && bare(layer)) {
+    if (menu) { menu = false; pads.quiet(); return; }
+    // What Escape takes back in a game, and nothing more.
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    return;
+  }
+  stepBack(back);
+}
+
+// --- hints and the overview ---------------------------------------------------------------------------------------
+
+const MOVES = [
+  { on: "move", name: msg("Move") }, { on: "a", name: msg("Choose") }, { on: "b", name: msg("Back") },
+  { on: "aim", name: msg("Pointer") }, { on: ["l1", "r1"], name: msg("Previous or next"), more: true },
+  { on: ["l2", "r2"], name: msg("Scroll or zoom"), more: true },
+];
+const TYPING = [{ on: "a", name: msg("Write") }, { on: "x", name: msg("Delete") }, { on: "y", name: msg("Space") }, { on: "l1", name: msg("Capitals") }, { on: "r1", name: msg("More letters") }, { on: "start", name: msg("Done") }, { on: "b", name: msg("Cancel") }];
+const glyphs = (c, kind) => { const on = c.show || c.on; return (Array.isArray(on) ? on : [on]).map(n => glyph(n, kind)).join(""); };
+// A control in words: its pictures and what it does, or null when there's nothing to do with it now.
+function line(c, say, kind, p) {
+  const name = typeof c.name === "function" ? p ? c.name(p.g, p.ctx) : null : c.name;
+  if (!name) return null;
+  const row = el("span", "pad-hint");
+  row.innerHTML = glyphs(c, kind);
+  row.append(el("b", null, say(name)));
+  return row;
+}
+const strip = el("div", "pad-strip"), stripes = { key: "" };
+strip.setAttribute("aria-hidden", "true");
+function hints(p) {
+  const kind = inUse ? inUse.kind : "other", tr = p ? gameText(p.game).tr : null, hub = x => t(x.k);
+  const rows = typing() ? TYPING.map(c => line(c, hub, kind))
+    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kind, p)) : MOVES.filter(c => !c.more).map(c => line(c, hub, kind));
+  const spec = !p && menu;
+  if (!typing()) {
+    if (p || spec) rows.push(line({ on: "select", name: p ? msg("Other buttons") : msg("Back to playing") }, hub, kind));
+    rows.push(line({ on: "start", name: msg("Controls") }, hub, kind));
+  }
+  const key = rows.map(r => r ? r.outerHTML : "").join("");
+  const host = layer && layer.localName === "dialog" ? layer : shown("game") && bare(layer) && !document.body.classList.contains("stage-only") ? $("stage") : document.fullscreenElement || document.body;
+  const loose = host !== $("stage") || document.body.classList.contains("stage-only");
+  strip.classList.toggle("loose", loose);
+  if (loose ? strip.parentNode !== host : strip.previousElementSibling !== host) loose ? host.append(strip) : host.after(strip);
+  if (key !== stripes.key) { stripes.key = key; strip.replaceChildren(...rows.filter(Boolean)); }
+}
+
+const SHEET = "pad-sheet";
+function makeSheet() {
+  const s = el("section", "sheet"), box = el("div", "sheet-in");
+  s.id = SHEET; s.hidden = true;
+  s.setAttribute("role", "dialog");
+  s.append(box);
+  document.body.append(s);
+  onSheet(SHEET, { open: fillSheet });
+}
+function fillSheet() {
+  const s = $(SHEET), box = s.firstChild, kind = inUse ? inUse.kind : "other", p = shown("game") ? onStage() : null;
+  const g = p ? p.game : shown("lobby") && state.room ? gameById(state.room.gameId) : null, spec = g && g.view && g.view.pad;
+  s.setAttribute("aria-label", t("Controller"));
+  const head = el("div", "sheet-head"), close = el("button", "ghost small icon sheet-close", "✕");
+  close.type = "button"; close.title = close.ariaLabel = t("Close");
+  head.append(el("h2", null, t("Controller")), close);
+  box.replaceChildren(head);
+  const table = (title, rows) => { const list = el("div", "pad-table"); list.append(...rows.filter(Boolean)); box.append(el("h3", null, title), list); };
+  if (spec && spec.controls) table(gameText(g).t(g.name), spec.controls.map(c => line(c.all ? { ...c, name: c.all } : c, gameText(g).tr, kind, p)));
+  if (spec && spec.note) box.append(el("p", "note", gameText(g).tr(spec.note)));
+  table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), MOVES.map(c => line(c, x => t(x.k), kind)));
+  if (spec && spec.controls) box.append(el("p", "note", t("The small button on the left goes between playing and the buttons on the screen.")));
+  const buttons = el("div", "row"), b = (text, on) => { const x = el("button", "ghost", text); x.type = "button"; x.addEventListener("click", on); buttons.append(x); };
+  if (inUse) {
+    b(t("Assign the buttons"), () => ask(inUse));
+    if (mapOf(inUse.id)) b(t("Forget my assignment"), () => { forget(inUse.id); fillSheet(); });
+  }
+  if (p) b(t("Leave the game"), () => { closeSheet(); menu = true; layer = layerNow(); at = null; const leave = look().find(it => it.e === $("leave-game")); if (leave) choose(leave); });
+  const felt = el("div", "pref");
+  felt.append(el("b", null, t("Controller vibration")), prefControl("rumble"));
+  box.append(felt, buttons);
+}
+function ask(pad) {
+  closeSheet();
+  direct.release(); hand.cancel();
+  assign(pad.raw, i => raws()[i], () => { askAgain = performance.now() + 15e3; pads.quiet(); });
+}
+let askAgain = 0;
+
+// --- the loop -----------------------------------------------------------------------------------------------------
+
+function use(pad) {
+  if (inUse === pad) return;
+  inUse = pad;
+  document.body.classList.toggle("pad-on", !!pad);
+  if (pad) document.body.dataset.pad = pad.kind;
+  stripes.key = "";
+  if (!pad) { direct.release(); hand.cancel(); hand.away(); strip.remove(); cover.remove(); }
+}
+function turnOver(time) {
+  frame = requestAnimationFrame(turnOver);
+  const dt = Math.min(.05, (time - last) / 1000 || .016);
+  last = time;
+  const had = now.length, wake = awake();
+  now = pads.read(raws(), time, wake);
+  if (now.length !== had) changed(had);
+  if (!now.length) { cancelAnimationFrame(frame); frame = 0; return; }
+  if (assigning()) return;
+  if (!wake) { rest(); return; }
+  // One the browser doesn't know says nothing until its buttons are assigned: offered when any is pressed.
+  const stranger = time > askAgain && now.find(p => !p.known && p.raw.buttons.some(b => b.pressed));
+  if (stranger) { use(stranger); ask(stranger); return; }
+  const busy = now.filter(p => p.any);
+  // The first press only brings the highlight, unless the game takes the buttons itself.
+  if (busy.length && !busy.includes(inUse)) {
+    const fresh = !inUse;
+    use(busy[0]);
+    if (fresh && !directNow(layerNow())) pads.quiet();
+  }
+  const p = onStage(), g = shown("game") && p ? p.game : null;
+  if (g !== game) { game = g; menu = false; feel(g); }
+  if (!inUse) return;
+  let play = directNow(layerNow());
+  if (play && inUse.down("select")) { menu = !menu; pads.quiet(); direct.release(); at = rect = null; }
+  if (inUse.down("start") && !typing() && !document.querySelector("dialog[open]")) { sheetOpen(SHEET) ? closeSheet() : openSheet(SHEET); pads.quiet(); play = null; }
+  if (play && !menu) {
+    if (hand.pressing) hand.cancel();
+    layer = layerNow(); pointing = false; at = null;
+    direct.step(now, play.spec, play.game, play.g, play.ctx, dt);
+    draw(false); hints(play);
+  } else {
+    direct.release();
+    choosing(inUse, dt, time);
+    layer = layerNow();
+    draw(true); hints(null);
+  }
+}
+// Nothing stays held when the page isn't looked at.
+function rest() { direct.release(); hand.cancel(); pads.quiet(); }
+function changed(had) {
+  notice(now.length > had ? t("Controller connected") : t("Controller disconnected"));
+  if (now.length > had) shake(.3, .5, 120);
+  if (inUse && !now.includes(inUse)) { rest(); use(null); }
+}
+
+export function run(steps) {
+  back = steps;
+  document.head.append(Object.assign(el("link"), { rel: "stylesheet", href: new URL("./pad.css", import.meta.url).href }));
+  makeSheet();
+  startRumble(() => inUse ? now.map(p => p.raw) : []);
+  onLanguage(() => { stripes.key = ""; if (sheetOpen(SHEET)) fillSheet(); });
+  onPref(key => { if (key === "rumble" && sheetOpen(SHEET)) fillSheet(); });
+  addEventListener("blur", () => { if (!document.hasFocus()) rest(); });
+  document.addEventListener("visibilitychange", rest);
+  // Back to the mouse, the keyboard or a finger: the highlight and the hints go until the controller is touched.
+  let mouse = 0;
+  const other = e => {
+    if (!inUse || !e.isTrusted) return;
+    if (e.type === "pointermove" && (e.pointerType !== "mouse" || (mouse += Math.hypot(e.movementX, e.movementY)) < 40)) return;
+    mouse = 0;
+    use(null);
+  };
+  for (const type of ["pointerdown", "pointermove", "keydown"]) addEventListener(type, other, true);
+  const start = () => { if (!frame) frame = requestAnimationFrame(turnOver); };
+  addEventListener("gamepadconnected", start);
+  start();
+}
+export { BUTTONS, STICKS };

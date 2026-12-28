@@ -31,6 +31,8 @@ export const PREFS = [
     choices: [[true, "On"], [false, "Off"]], get: facingOn, set: on => toggleFacing(on) },
   { key: "sound", label: "Game sounds", hint: "How loud the games are on this device, those that have sounds. At 0% they're silent.",
     range: { ...VOLUME, max: 1 }, def: .7, apply: setSoundVolume },
+  { key: "rumble", label: "Controller vibration", hint: "A game controller shakes on hits, where the browser can.",
+    choices: [[true, "On"], [false, "Off"]], def: true },
   { key: "talk", label: "Voice calls", hint: "In online rooms, the phone button starts a voice call and the others pick up or decline. Hold to talk: in a call, your mic is on only while you hold its button, or the V key.",
     choices: [["toggle", "On or off"], ["hold", "Hold to talk"]], def: "toggle", apply: () => syncVoice() },
   { key: "hear", label: "Call volume", hint: "How loud the others are in a voice call on this device. Each person can be set apart in the call.",

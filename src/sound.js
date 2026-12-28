@@ -49,7 +49,10 @@ function voice(source, node, t0, { at = 0, len, gain = .3, attack = .005, hold =
   source.start(t); source.stop(t + len + .02);
 }
 
+let felt = null;
+export const onPlay = f => { felt = f; };   // told of every sound, silent ones too (a controller shakes: src/pad/rumble.js)
 export function play(sound, ...args) {
+  if (felt) felt(sound);
   if (!ac || ac.state !== "running" || !volume) return false;
   const t0 = ac.currentTime + .01;
   sound({

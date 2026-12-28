@@ -33,6 +33,7 @@ import { scan, showCode } from "./qr/box.js";
 import { hostNearby, joinNearby } from "./nearby/box.js";
 import { ready, watch } from "./private/device.js";
 import { PRIVATE } from "./private/games.js";
+import { startPads } from "./pad/start.js";
 import { keepOffline } from "./offline.js";
 import { t, msg } from "./i18n.js";
 
@@ -199,24 +200,28 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("online", () => { if (state.role) { if (peerNeedsHealing()) healPeer(state.role === "host" ? reopenHost : rebuildClientPeer); clientWake(); } });
 
-// The Android app (app.js): what its back button undoes, nearest first, and the links it's opened with.
+// What going back undoes, nearest first: the Android app's back button (app.js) and a controller's. Then the links
+// the app is opened with.
 const shown = id => () => !$(id).hidden, tap = id => () => $(id).click();
 const leaving = id => () => { $(id).scrollIntoView({ block: "nearest" }); askLeave($(id), t("Leave? Go back again")); };
+const back = [
+  [() => !!document.querySelector("dialog[open]"), () => document.querySelector("dialog[open]").close()],
+  [() => sheetOpen(), closeSheet],
+  [isFullscreen, () => toggleFullscreen()],
+  [shown("player-view"), tap("player-close")],
+  [shown("review"), tap("rv-close")],
+  [shown("result"), tap("close-result")],
+  [shown("game"), leaving("leave-game")],
+  [shown("lobby"), leaving("leave-lobby")],
+];
 startApp({
-  back: [
-    [() => !!document.querySelector("dialog[open]"), () => document.querySelector("dialog[open]").close()],
-    [() => sheetOpen(), closeSheet],
-    [isFullscreen, () => toggleFullscreen()],
-    [shown("player-view"), tap("player-close")],
-    [shown("review"), tap("rv-close")],
-    [shown("result"), tap("close-result")],
-    [shown("game"), leaving("leave-game")],
-    [shown("lobby"), leaving("leave-lobby")],
-  ],
+  back,
   signIn(got) { answerSignIn(got); finishAccount(); },
   open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);
+// Game controllers. In a game their back button only takes back a choice: leaving is on the Leave button.
+startPads(back.filter(([open]) => open !== isFullscreen).slice(0, -2).concat(back.slice(-1)));
 // An early tap on the home page doesn't count when this tab goes back to the room it was in.
 if (window.earlyTaps) earlyTaps.replay(on => !resumed || !$("home").contains(on));
 // Once the page has settled: the other games' code, while nobody is playing or waiting for one, and then a copy of

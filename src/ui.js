@@ -404,6 +404,8 @@ export function toggleFacing(on = !facingOn()) { setFacingOn(on); render(); }
 // "You" only makes sense when this device drives a single seat; with several it's pass-and-play.
 export function isYou(i) { return state.mine.length === 1 && state.mine[0] === i; }
 
+let playing = null; // {game, g, ctx} as last drawn, for the controllers (src/pad)
+export const onStage = () => mounted && !reviewing() ? playing : null;
 let mounted = null; // {id} of the game view currently in #stage
 // Another copy of a view was mounted elsewhere (the home screen's preview): mount it afresh next time.
 export function forgetView() { mounted = null; }
@@ -449,6 +451,7 @@ function renderGame() {
     game.view.mount(stage, ctx);
     mounted = { id: game.id };
   }
+  playing = { game, g, ctx, over: !!res };
   // Pass-and-play: turn the screen toward whoever's playing, and turn a still board back.
   const deg = facingDeg(room.seats, mine, res ? -1 : turn), back = game.stillBoard ? -deg : 0;
   $("game").style.setProperty("--face", deg + "deg");

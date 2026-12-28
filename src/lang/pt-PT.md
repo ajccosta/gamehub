@@ -47,6 +47,7 @@ Don't guess a player's gender: "{name} ganhou", "É a vez de {name}", never "o {
 | player, computer player, spectator | jogador, computador, espectador |
 | level: easy, normal, hard, strongest | nível: fácil, normal, difícil, o mais forte |
 | settings, language, screen, full screen, phone | definições, idioma, ecrã, ecrã inteiro, telemóvel |
+| controller, stick, D-pad, trigger, press a button | comando, manípulo, setas, gatilho, carregar num botão |
 | save, share, send, tap, drag, hold | guardar, partilhar, enviar, tocar, arrastar, manter premido |
 | rating, leaderboard, standings | rating, classificação, classificação |
 | tournament, knockout, round robin, Swiss | torneio, eliminatórias, todos contra todos, suíço |

@@ -1,0 +1,42 @@
+/* Game controllers (pad.js): the highlight, the pointer, the hints, the overview and the boxes to pick and write in. */
+.pad-cover { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: visible; }
+.pad-ring { position: absolute; left: 0; top: 0; border-radius: 12px; border: 3px solid #ffb000; box-shadow: 0 0 0 2px #1d2233, inset 0 0 0 2px #1d2233; transition: transform .09s ease-out, width .09s, height .09s; }
+.pad-arrow { position: absolute; left: 0; top: 0; width: 28px; height: 28px; filter: drop-shadow(0 1px 2px #0006); }
+.pad-arrow svg { display: block; }
+
+.pad-glyph { height: 1.55em; width: calc(1.55em * var(--w, 1)); flex: none; vertical-align: middle; }
+.pad-hint { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pad-hint b { font-weight: 700; }
+.pad-strip { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 14px; padding: 4px 6px; font: 600 13px/1.3 var(--body); color: var(--ink); pointer-events: none; }
+.pad-strip.loose { position: fixed; z-index: 80; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 16px);
+  background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: 5px 12px; }
+/* Clear of the hints and the bar at the top when scrolled to. */
+.pad-on :is(button, select, input, textarea, a, summary, label) { scroll-margin: 64px 10px; }
+/* What a game says about its keys and touches gives way to the hints. */
+.pad-on .pad-swap { display: none !important; }
+:root[data-theme="dark"] .pad-glyph { filter: drop-shadow(0 0 .7px #fff) drop-shadow(0 0 .7px #fff); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pad-glyph { filter: drop-shadow(0 0 .7px #fff) drop-shadow(0 0 .7px #fff); } }
+
+.pad-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 14px; font-size: 15px; }
+.pad-table .pad-hint { white-space: normal; align-items: start; }
+#pad-sheet h3 { margin: 4px 0 0; font: 700 15px var(--display); }
+#pad-sheet .row { flex-wrap: wrap; }
+
+.pad-box { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); color: var(--ink); padding: 14px 16px 16px; max-width: min(640px, calc(100vw - 20px)); max-height: calc(100dvh - 60px); overflow-y: auto; margin-top: max(12px, 6dvh); }
+.pad-box::backdrop { background: #0f1424a6; }
+.pad-box h2 { margin: 0 0 8px; font: 700 18px var(--display); }
+.pad-box h3 { margin: 10px 0 4px; font: 700 14px var(--display); color: var(--muted); }
+.pad-options { display: grid; gap: 6px; min-width: min(300px, 80vw); }
+.pad-options .on { border-color: var(--accent); color: var(--accent); }
+.pad-keys { width: 640px; }
+.pad-text { display: block; min-height: 2.1em; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; background: var(--cell); font-size: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pad-rows { display: grid; gap: 6px; }
+.pad-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.pad-row button { padding: 9px 0; min-width: 0; font-size: 16px; text-transform: none; }
+.pad-row.wide button { font-size: 14px; }
+.pad-assign { text-align: center; width: 380px; }
+.pad-ask { font-size: 56px; margin: 12px 0 4px; }
+.pad-words { font-weight: 700; margin: 0 0 12px; }
+.pad-wait { height: 6px; border-radius: 3px; background: var(--cell); overflow: hidden; margin-bottom: 14px; }
+.pad-wait i { display: block; height: 100%; background: var(--accent); }
+.pad-assign .row { justify-content: center; }
