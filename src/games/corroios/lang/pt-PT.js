@@ -32,6 +32,7 @@ export default {
   "You win the round!": "Ganhaste a ronda!",
   "{name} wins the round": "{name} ganha a ronda",
   "Look: {name}": "Visual: {name}",
+  "Music: {name}": "Música: {name}",
   "Futuristic": "Futurista",
   "Classic": "Clássico",
   "Space": "Espaço",

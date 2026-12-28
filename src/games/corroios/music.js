@@ -7,6 +7,7 @@ const file = name => new URL(name, import.meta.url).href;
 
 export const MUSIC = {
   file: file("music.m4a"),
+  artist: "lonz",
   bpm: 120, phrase: 4, first: "intro",
   parts: {
     intro: { bars: 8, gain: .488, every: 4, by: "build" },

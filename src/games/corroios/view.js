@@ -12,6 +12,7 @@ import { Fade } from "../../smooth.js";
 import { Timeline } from "../../shared.js";
 import { frames } from "../noisy.js";
 import { SOUNDS, heard } from "./sounds.js";
+import { MUSIC } from "./music.js";
 
 const { t, msg } = scope("corroios");
 
@@ -55,13 +56,13 @@ export const view = {
     msgEl = el("div", "cr-msg");
     keys = el("div", "cr-keys ui-scale pad-swap");
     wrap.append(svg, msgEl);
-    // Previews, reviews and recordings show the look picked here, without the button.
+    // Previews, reviews and recordings show the look picked here, without the button and who made the music.
     lookBtn = c.quiet ? null : el("button", "ghost small cr-look");
     if (lookBtn) {
       lookBtn.type = "button";
       lookBtn.addEventListener("pointerdown", e => e.stopPropagation());    // not a flip
       lookBtn.addEventListener("click", nextLook);
-      wrap.append(lookBtn);
+      wrap.append(lookBtn, el("div", "cr-credit", t("Music: {name}", { name: MUSIC.artist })));
     }
     root.append(bar, wrap, keys);
     men = droneEl = null;

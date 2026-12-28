@@ -1,6 +1,7 @@
 // Plays a game's music: a song cut into parts that follow the game, changing on the beat. The game has one
 // table (its module's `music`, kept in its music.js) and this does the rest:
 //   file     the address of the one sound file with all the parts, packed by tools/music.mjs
+//   artist   who made it, for the game to say on its screen
 //   bpm, beats   the song's speed, and the beats in a bar (4)
 //   phrase   the bars after which its chords come round again: a part takes over from another at the same place
 //   first    the part it begins with
@@ -14,7 +15,7 @@
 import { ready, channel } from "./sound.js";
 import { MARK, RING, layout, after, endOf } from "./music-score.js";
 
-const LEVEL = .06;      // under the games' sounds: a main part is on average as loud as a small one of them (a step, a landing)
+const LEVEL = .16;      // easy to hear with the games' sounds still on top: a main part peaks about as high as an ordinary one of them
 const AHEAD = .6;       // seconds a change is set up in advance, so a busy moment can't make it late
 const SOON = .06, EVERY = 120, FADE = .5, EDGE = .002;
 
