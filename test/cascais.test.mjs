@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "./steady.mjs";
 import {
   newGame, act, removePlayer, scores, scoreCard, corridors, spots, homes, threeOf, cardFor, edgeHab,
   TILES, DECK_SIZE, CARDS, ANIMAL, HAB, PER_ANIMAL, key,

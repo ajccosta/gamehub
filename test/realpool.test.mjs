@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "./steady.mjs";
 import { GAMES } from "../src/games/index.js";
 const { loadAll } = await import("../src/games/load.js");
 await loadAll();

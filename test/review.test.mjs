@@ -2,11 +2,12 @@
 // moves, pool's freely aimed shots included.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { reviewMove, topMoves, classify } from "../src/ai/review.js";
 import { act, newGame, tick, VARIANTS } from "../src/games/pool/rules.js";
 import { ai, shots } from "../src/games/pool/ai.js";
 
-const MS = 60;
+const BUDGET = budget(250);
 const start = (variant, n = 2) => newGame(Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#" + i })), { variant }, 12345);
 // A frame's first shots, none of them on the computer's list: each aimed a little off one that is.
 function played(variant, count) {
@@ -24,7 +25,7 @@ function played(variant, count) {
 for (const variant of Object.keys(VARIANTS)) test(`${variant}: every shot played is rated and named`, () => {
   const h = played(variant, 3);
   h.steps.forEach((s, k) => {
-    const e = reviewMove(ai, h, k, { ms: MS });
+    const e = reviewMove(ai, h, k, BUDGET);
     if (k === 0 && variant !== "snooker") return assert.equal(e, null, "the break is luck");
     assert.ok(e, `shot ${k} has a rating`);
     assert.equal(e.seat, s.seat);
@@ -36,7 +37,7 @@ for (const variant of Object.keys(VARIANTS)) test(`${variant}: every shot played
 
 test("the computer's picks are shots that play, with names", () => {
   for (const variant of Object.keys(VARIANTS)) {
-    const g = played(variant, 1).steps[0].state, pos = ai.encode(g), top = topMoves(ai, pos, { ms: MS, n: 3 });
+    const g = played(variant, 1).steps[0].state, pos = ai.encode(g), top = topMoves(ai, pos, { ...BUDGET, n: 3 });
     assert.ok(top.length > 0);
     for (const { move } of top) {
       const a = ai.action(move, pos), fresh = ai.encode(g);
@@ -60,8 +61,8 @@ test("a shot is named by the ball and where it goes", () => {
 test("giving up and the clock running out have no rating", () => {
   const g = start("eight"), late = tick(g, g.until + 5000);
   const h = { start: g, steps: [{ seat: -1, action: null, state: late }, { seat: 0, action: { t: "concede" }, state: act(late, 0, { t: "concede" }, 0) }] };
-  assert.equal(reviewMove(ai, h, 0, { ms: MS }), null);
-  assert.equal(reviewMove(ai, h, 1, { ms: MS }), null);
+  assert.equal(reviewMove(ai, h, 0, BUDGET), null);
+  assert.equal(reviewMove(ai, h, 1, BUDGET), null);
 });
 
 test("a player whose ball is in the open isn't told to hit one behind another", () => {
@@ -80,7 +81,7 @@ test("a team game's shots are rated and named too, pockets called and all", () =
   }
   h.steps.forEach((s, k) => {
     if (!k) return;
-    const e = reviewMove(ai, h, k, { ms: MS });
+    const e = reviewMove(ai, h, k, BUDGET);
     assert.equal(e.seat, s.seat);
     assert.match(e.playedName, /\d%/); assert.match(e.bestName, /\d%/);
   });

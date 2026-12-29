@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, takes, placeScore, bonuses, colAt, N, FIRST, TO_FLOOR } from "../src/games/azulem/rules.js";
 import { ai } from "../src/games/azulem/ai.js";
 import { search } from "../src/ai/search.js";
@@ -109,7 +110,7 @@ test("the computer fills a line exactly rather than spill onto the floor", () =>
   // The last three tiles of the round: on line 3 they all go up, on lines 1 and 2 some fall.
   const g = market(newGame(players(2), {}, 1), [[0, 3, 0, 0, 0], ...Array(4).fill(zeros())], zeros(), false);
   for (const b of g.boards) b.score = 10;   // so the floor's points aren't lost below 0 anyway
-  const pos = ai.encode(g), r = search(ai, pos, { ms: 300, maxDepth: 2 }), a = ai.action(r.move, pos);
+  const pos = ai.encode(g), r = search(ai, pos, { ...budget(Infinity), maxDepth: 2 }), a = ai.action(r.move, pos);
   assert.deepEqual([a.from, a.c, a.line], [0, 1, 2]);
   assert.equal(ai.moveOf(a, pos), r.move);
   assert.ok(act(g, 0, a, 0));

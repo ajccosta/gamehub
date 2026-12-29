@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, removePlayer, points, fullDeck, turnOf, KINDS, COPIES } from "../src/games/setubal/rules.js";
 import { ai } from "../src/games/setubal/ai.js";
 import { search } from "../src/ai/search.js";
@@ -132,9 +133,9 @@ test("a player who leaves is out; the last one left wins", () => {
 
 test("the computer stays on a certain bust and hits when it can't lose", () => {
   let p = ai.encode(table([row([7, 8, 9, 10, 11, 12]), row([3])], [12, 12, 11, 10]));
-  assert.deepEqual(ai.action(search(ai, p, { ms: 200 }).move, p), { type: "stay" });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "stay" });
   p = ai.encode(table([row([0]), row([3])], [5, 6, 7, 8, 9, 10, 11, 12]));
-  assert.deepEqual(ai.action(search(ai, p, { ms: 200 }).move, p), { type: "hit" });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "hit" });
 });
 
 test("the computer's moves round-trip through actions and are always legal", () => {
@@ -143,7 +144,7 @@ test("the computer's moves round-trip through actions and are always legal", () 
     const p = ai.encode(g), moves = ai.moves(p);
     assert.ok(moves.length > 0);
     for (const m of moves) assert.equal(ai.moveOf(ai.action(m, p), p), m);
-    const m = search(ai, p, { ms: 20 }).move;
+    const m = search(ai, p, budget(1000)).move;
     assert.ok(moves.includes(m));
     g = act(g, turnOf(g), ai.action(m, p), steps * 31) || assert.fail("computer move refused");
   }

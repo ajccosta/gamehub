@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, canPlace, tableOf, snookerValue, clock, tick, tray, showMs, removePlayer, mustCall, sideOf } from "../src/games/pool/rules.js";
 import { ai, shots } from "../src/games/pool/ai.js";
 import { dealTeams, emptyTeam } from "../src/teams.js";
@@ -140,7 +141,7 @@ test("conceding or leaving hands the frame over; bad actions are refused", () =>
 
 test("the computer pots the easy ball rather than play safe", () => {
   const t = tableOf(at("nine", [])), g = at("nine", [[0, t.L - 80, t.W - 80], [1, t.L - 30, t.W - 30], [9, 60, 30], [5, 120, 90]]);
-  const pos = ai.encode(g), r = search(ai, pos, { ms: 300 }), a = ai.action(r.move, pos);
+  const pos = ai.encode(g), r = search(ai, pos, budget(1000)), a = ai.action(r.move, pos);
   const s = act(g, 0, a, 0);
   assert.ok(!s.balls.some(b => b.id === 1), "the 1 went in");
   assert.equal(s.turn, 0);
@@ -333,7 +334,7 @@ test("the search takes a team-mate's move for the team's best, not its worst", (
   const doors = [[.1, .9], [.4, .5]];
   const game = { moves: p => [0, 1], play: (p, m) => [...p, m], turn: p => p.length === 2 ? -1 : p.length * 2, hash: p => [p.length * 4 + (p[0] || 0) * 2 + (p[1] || 0), 1],
     result: (p, me) => p.length < 2 ? null : (doors[p[0]][p[1]] * 2 - 1) * (me % 2 ? -1 : 1), evaluate: () => 0, eval: () => 0 };
-  const pick = ai => search(ai, [], { ms: 50, depth: 4, rand: () => .5 }).move;
+  const pick = ai => search(ai, [], { ...budget(Infinity), maxDepth: 4 }).move;
   assert.equal(pick(game), 1);
   assert.equal(pick({ ...game, side: (p, i) => i % 2 }), 0);
 });

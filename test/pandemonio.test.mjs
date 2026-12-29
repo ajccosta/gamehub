@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, legal, cubesAt, cubesIn, ROLES, CUBES, N, EPIDEMIC, LEVELS, HAND, MAX_OUTBREAKS } from "../src/games/pandemonio/rules.js";
 import { CITIES, NB, START } from "../src/games/pandemonio/map.js";
 import { ai } from "../src/games/pandemonio/ai.js";
@@ -215,7 +216,7 @@ test("the computer: every legal action packs to a move and back, and the search 
   g.hands[0].push(START);
   for (const a of legal(g)) assert.deepEqual(ai.action(ai.moveOf(a, g)), a);
   assert.ok(ai.coop);
-  const r = search(ai, ai.encode(g), { ms: 80 });
+  const r = search(ai, ai.encode(g), budget(1000));
   assert.ok(legal(g).some(a => JSON.stringify(a) === JSON.stringify(ai.action(r.move))));
   const pos = ai.play(ai.encode(g), ai.moves(ai.encode(g)).find(m => ai.action(m).t === "pass"));
   assert.equal(pos.phase, "draw");

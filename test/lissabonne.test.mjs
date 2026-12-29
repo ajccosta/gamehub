@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "./steady.mjs";
 import { newGame, act, fits, spots, areas, claimable, removePlayer, TILES, FOLLOWERS, key } from "../src/games/lissabonne/rules.js";
 import lissabonne from "../src/games/lissabonne/index.js";
 import { readSettings } from "../src/settings.js";

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, removePlayer, boardOf, choices, landing, sendBack, deltaOf, expectedTurns, cellOf, SIZES, DENSITY } from "../src/games/snakes/rules.js";
 import { ai } from "../src/games/snakes/ai.js";
 import { search } from "../src/ai/search.js";
@@ -174,13 +175,13 @@ test("the search copy plays exactly like the rules", () => {
 test("the computer climbs the ladder, duels the leader and picks its dice", () => {
   // Rolled a 4: the counter on 10 reaches a ladder's foot.
   let g = at({ dice: [4], tokens: [[10, 50], [20, 20]], jumps: [[14, 77]] });
-  let p = ai.encode(g), r = search(ai, p, { ms: 300 });
+  let p = ai.encode(g), r = search(ai, p, budget(20000));
   assert.deepEqual(ai.action(r.move, p), { type: "move", token: 0 });
   assert.equal(ai.describe(r.move, p), "counter 1 +4 to 77");
   // Far from the end, two dice go further; three short of an exact finish, one die is the better bet.
   p = ai.encode(at({ tokens: [[0], [0]] }));
-  assert.deepEqual(ai.action(search(ai, p, { ms: 300 }).move, p), { type: "roll", count: 2 });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "roll", count: 2 });
   p = ai.encode(at({ tokens: [[97], [60]] }));
-  assert.deepEqual(ai.action(search(ai, p, { ms: 300 }).move, p), { type: "roll", count: 1 });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "roll", count: 1 });
   assert.equal(ai.describe(65, p), "roll one die");
 });

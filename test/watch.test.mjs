@@ -3,6 +3,7 @@
 import "./page-stub.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { at, budget } from "./steady.mjs";
 const { GAMES, gameById } = await import("../src/games/index.js");
 const { loadAll } = await import("../src/games/load.js");
 await loadAll();
@@ -13,6 +14,7 @@ const { levelsOf, searchLevel } = await import("../src/ai/levels.js");
 const { engineFor } = await import("../src/ai/engine.js");
 
 const watch = id => { if (state.room) H.closeRoom(); H.createGame(id); H.setWatching(true); return state.room; };
+const START = 1.7e12;
 const LIMIT = 6 * 3600e3;   // of the game's own time
 const SHORT = { soccer: { target: 3 } };   // settings for a game that takes half an hour
 after(() => setTimeout(() => process.exit(), 100).unref());   // the room's timers would keep the test alive
@@ -30,7 +32,7 @@ async function playOut(game, g, seats, startedAt) {
     else if (turn >= 0 && hasSpeed(game)) {
       assert.ok(seats[turn].ai, "it's a computer's turn");
       const pos = ai.decide ? null : ai.encode(g);
-      const action = ai.decide ? ai.decide(g, turn, seats[turn].ai.level) : ai.action(engine.search(pos, { ...searchLevel(ai, "easy"), ms: 5 }).move, pos);
+      const action = ai.decide ? ai.decide(g, turn, seats[turn].ai.level) : ai.action(engine.search(pos, { ...searchLevel(ai, "easy"), ...budget(300) }).move, pos);
       next = game.act(g, turn, action, now);
       assert.ok(next, `move ${moves} of seat ${turn} is legal: ${JSON.stringify(action)}`);
       moves++;
@@ -56,7 +58,7 @@ for (const game of GAMES.filter(canWatch)) test(`${game.name}: computers play a 
   assert.ok(room.seats.every(s => s.ai), "no human seat");
   Object.entries(SHORT[game.id] || {}).forEach(([k, v]) => H.setSetting(k, v));
   room.seats.forEach((s, i) => { H.setAILevel(i, levelsOf(game.ai)[0].id); assert.equal(s.ai.level, levelsOf(game.ai)[0].id); });
-  H.startGame();
+  at(START, H.startGame);
   assert.equal(room.phase, "game");
   assert.deepEqual(state.mine, [], "the watcher plays nobody");
   const { g } = await playOut(game, room.game, room.seats, room.startedAt);

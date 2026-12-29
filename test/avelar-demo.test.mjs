@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { cpu } from "./steady.mjs";
 import { newGame, act } from "../src/games/avelar/rules.js";
 import { demo } from "../src/games/avelar/demo.js";
 import { ai } from "../src/games/avelar/ai.js";
@@ -59,8 +60,8 @@ test("every level plays legal moves, and the review rates them", () => {
   let g = newGame(players(5), { percival: 1, morgana: 1 }, 3), k = 0;
   const history = { start: g, steps: [] }, levels = ["easy", "normal", "hard", "max"];
   while (!g.done) {
-    const seat = demo(g).seat, t0 = Date.now(), action = ai.decide(g, seat, levels[k++ % 4]);
-    assert.ok(Date.now() - t0 < 3000, "a move took too long");
+    const seat = demo(g).seat, t0 = cpu(), action = ai.decide(g, seat, levels[k++ % 4]);
+    assert.ok(cpu() - t0 < 3000, "a move took too long");
     const next = act(g, seat, action);
     assert.ok(next, `${JSON.stringify(action)} in ${g.phase} was refused`);
     history.steps.push({ seat, action, state: next });

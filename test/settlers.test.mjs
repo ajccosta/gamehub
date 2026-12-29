@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "./steady.mjs";
 import {
   newGame, act, removePlayer, turnOf, canSettle, canRoad, roadLength, rate, publicVP, totalVP, handSize, victims,
   HEXES, VERTS, EDGES, COAST, RES, DEV, LAYOUT,

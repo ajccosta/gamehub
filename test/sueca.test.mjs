@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, legal, removePlayer, pointsOf, handPoints, MIN_POINTS, gamesFor, winning, nameOf, RANKS, SEATS, TOTAL } from "../src/games/sueca/rules.js";
 import { ai, choose } from "../src/games/sueca/ai.js";
 import { search } from "../src/ai/search.js";
@@ -140,7 +141,7 @@ test("computer: the search hook agrees with choose, and plays the same card ever
   for (let i = 0; i < 40 && !g.done; i++) {
     const pos = ai.encode(g), moves = ai.moves(pos);
     assert.deepEqual([...moves].sort(), [...legal(g)].sort());
-    const r = search(ai, pos, { ms: 50 });
+    const r = search(ai, pos, budget(1000));
     assert.equal(r.move, choose(g));
     assert.equal(ai.moveOf(ai.action(r.move, pos), pos), r.move);
     assert.equal(choose(g), choose(JSON.parse(JSON.stringify(g))));
