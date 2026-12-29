@@ -3,6 +3,7 @@
 // ?room=host (the first seat; with &plays=0 when it only shows the game to controllers), guest, or solo when
 // there's no one else, and talks by postMessage:
 //   page -> hub  {hub: "send", data}   passed on to the other player's page
+//                {hub: "again", opened}  its files aren't whole here any more (private/sw.js): it's got anew and opened
 //                {hub: "as", controller}  this device goes on as only a controller (true), or with the game
 //   hub -> page  {hub: "data", data}   what the other page sent
 //                {hub: "left"}         the other player left the game for good
@@ -36,6 +37,13 @@ export function roomView(game) {
       root.replaceChildren();
       ctx.role(e.data.controller ? PAD : PLAY);
       asController(game, !!e.data.controller);
+      return draw();
+    }
+    // While it's still being opened, open() sees for itself that this isn't the game. But a page that lacks files may
+    // never count as loaded (Firefox), so one that was there before (`opened`) is taken at its word.
+    if (e.data.hub === "again" && (e.data.opened || !frame.classList.contains("loading"))) {
+      frame = null; tried = null;
+      root.replaceChildren();
       return draw();
     }
     if (e.data.hub !== "send") return;

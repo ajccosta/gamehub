@@ -3,13 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { fakeCaches } from "./fake-caches.mjs";
 import { checksum, keyFor, lock, newPassword } from "../src/private/crypt.js";
 
 const BODY = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0", TOKEN = `github_pat_11ABCDEFG0123456789abc_${BODY}${checksum(BODY)}`;
 const PASSWORD = newPassword();
 
 // ---- the browser ----
-const store = new Map(), files = new Map();
+const store = new Map(), caches = fakeCaches(), files = caches.all;
 const later = value => { const r = { result: value }; queueMicrotask(() => r.onsuccess()); return r; };
 const objects = {
   get: k => later(store.get(k)),
@@ -43,7 +44,7 @@ Object.assign(globalThis, {
   window: globalThis, location: { hostname: "localhost" },
   indexedDB: { open: () => later({ transaction: () => ({ objectStore: () => objects }) }) },
   IDBKeyRange: { bound: from => [from] },
-  caches: { has: async id => files.has(id), delete: async id => files.delete(id), open: async id => { files.set(id, new Map()); return { put: async (u, r) => files.get(id).set(String(u), r) }; } },
+  caches,
   PublicKeyCredential: {
     isUserVerifyingPlatformAuthenticatorAvailable: async () => keys.has,
     getClientCapabilities: async () => ({}),

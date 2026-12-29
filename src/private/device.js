@@ -5,9 +5,8 @@ import { idbDrop, idbGet, idbSet } from "../idb.js";
 import { msg } from "../i18n.js";
 import { keyFor, tokenFrom } from "./crypt.js";
 import { drop, NoSecret, passkeys, unwrap, wrap } from "./keep.js";
-import { install, installed, uninstall } from "./package.js";
+import { BASE, install, installed, known as wasHere, uninstall } from "./package.js";
 
-const BASE = new URL("../../private/", import.meta.url).href;   // the games are served under it (private/sw.js)
 export const works = () => "serviceWorker" in navigator && "caches" in window && "DecompressionStream" in window && !!crypto.subtle;
 const keptName = lock => "private-kept-" + lock.id;
 const oldName = lock => "private-key-" + lock.id;   // until December 2026: a key made from the password, not encrypted
@@ -17,6 +16,7 @@ const GETTING = msg("Getting the game…"), PASSKEY = msg("Waiting for your pass
 const PROBLEMS = {
   busy: msg("Too many tries. Wait a few minutes, then try again."),
   offline: msg("The game couldn't be downloaded. Check your connection and try again."),
+  space: msg("There's no room for the game in this browser. Free some space on this device, then try again."),
   start: msg("The game didn't start. Reload the page to try again."),
   passkey: msg("The passkey wasn't used. Try again, or type the password if it's gone."),
   noPasskey: msg("No passkey was made. The game stays ready on this device without one."),
@@ -60,12 +60,12 @@ function set(d, change) {
 
 async function known({ lock }) {
   if (!works()) return null;
-  const [kept, old, have, offer] = await Promise.all([idbGet(keptName(lock), null), idbGet(oldName(lock), null), installed(lock.id), passkeys()]);
+  const [kept, old, have, offer] = await Promise.all([idbGet(keptName(lock), null), idbGet(oldName(lock), null), wasHere(lock.id), passkeys()]);
   can = offer;
   return (kept || old) && have ? { kept: kept ?? { old }, have } : null;
 }
 async function get({ lock }, token) {
-  try { return await install(lock, token, BASE); }
+  try { return await install(lock, token); }
   catch (e) { console.error(e); return { problem: "offline" }; }
 }
 
@@ -132,18 +132,23 @@ export async function start(game) {
   // Kept the old way: encrypted from now on.
   if (kept.old && got.start) try { kept = await keep(game, token, "device", !!kept.asked); } catch (e) { console.error(e); }
   try { await serving(); } catch (e) { console.error(e); set(d, { busy: null, said: PROBLEMS.offline }); return null; }
-  const now = got.start ? got : have;
+  const now = got.start ? got : await installed(game.lock.id);
+  if (!now) { set(d, { busy: null, said: PROBLEMS[got.problem] }); return null; }
   set(d, { busy: null, mine: { kept, have: now } });
   return `${BASE}${game.lock.id}/${now.start}`;
 }
 // Its page didn't load all the same: says so.
 export const didntStart = game => set(device(game), { said: PROBLEMS.start });
-// Registers the worker that serves the games and waits until it does.
+// Registers the worker that serves the games and waits until it does. The number goes up when what it reads changes
+// (versions.js): an address of its own makes the browser put it in the place of the one before at once.
 async function serving() {
-  const reg = await navigator.serviceWorker.register(BASE + "sw.js");
-  const worker = reg.active ? null : reg.waiting || reg.installing;
+  const sw = navigator.serviceWorker;
+  let reg;
+  try { reg = await sw.register(BASE + "sw.js?2", { updateViaCache: "none" }); }
+  catch (e) { reg = await sw.getRegistration?.(BASE); if (!reg?.active) throw e; }   // offline: the one that's here
+  const worker = reg.installing || reg.waiting;
   if (worker) await new Promise((done, failed) => {
-    const look = () => worker.state === "activated" ? done() : worker.state === "redundant" && failed(new Error("service worker"));
+    const look = () => worker.state === "activated" ? done() : worker.state === "redundant" && (reg.active ? done() : failed(new Error("service worker")));
     worker.addEventListener("statechange", look); look();
   });
 }

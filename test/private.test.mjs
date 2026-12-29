@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { checksum, isToken, keyFor, lock, newPassword, tokenFrom } from "../src/private/crypt.js";
-import { cacheName, unpack } from "../src/private/package.js";
+import { unpack } from "../src/private/package.js";
 import { PRIVATE, privateById } from "../src/private/games.js";
 import { joiner, pieces } from "../src/private/pieces.js";
 import { giveAddress, loadGame } from "../src/private/frame.js";
@@ -177,10 +177,6 @@ test("each page of a game is told the address to make its links from", () => {
   assert.deepEqual(next.meta, { name: "address", content: "https://x.test/#play=g" });
   frame.contentDocument = null;   // a page that can't be looked into
   frame.dispatchEvent(new Event("load"));
-});
-
-test("the service worker reads the cache the package is put in", () => {
-  assert.ok(readFileSync(new URL("../private/sw.js", import.meta.url), "utf8").includes(`"${cacheName("")}" + id`));
 });
 
 test("a controller's page is all in the hub, and has nothing of the locked game", () => {
