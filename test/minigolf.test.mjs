@@ -97,3 +97,44 @@ test("a player who leaves is passed over; the lowest total wins", () => {
   assert.deepEqual(r.winners, [1]);
   assert.equal(r.lines.length, 2);
 });
+
+test("the lead goes round: each hole is started by the next player", () => {
+  let g = start(3);
+  const leads = [];
+  for (let k = 0; k < 4; k++) {
+    leads.push(game.turnOf(g));
+    // One stroke from the cap, three nudges finish the hole.
+    g.balls.forEach(b => { b.n = CAP - 1; });
+    for (let i = 0; i < 3; i++) g = game.act(g, g.turn, { t: "putt", vx: .004, vy: 0 }, 1000);
+    assert.equal(g.hole, k + 1);
+  }
+  assert.deepEqual(leads, [0, 1, 2, 0]);
+});
+
+test("water on the last strokes: the extra one doesn't take a card past the cap", () => {
+  const h = HOLES.findIndex(o => o.water), [wx, wy, ww, wh] = HOLES[h].water[0], [x, y] = HOLES[h].tee;
+  for (const [n, after, type] of [[CAP - 3, CAP - 1, "wet"], [CAP - 2, CAP, "cap"], [CAP - 1, CAP, "cap"]]) {
+    const g = start(2);
+    g.holes[0] = h; g.balls[0] = { x, y, n, done: false, in: false };
+    const s = game.act(g, 0, at(g, wx + ww / 2, wy + wh / 2, .12), 1);
+    assert.deepEqual([s.balls[0].n, s.balls[0].done, s.last.type], [after, after === CAP, type], `after ${n} strokes`);
+  }
+});
+
+test("leaving as the last one still putting: the others go on to the next hole", () => {
+  const g = start(2);
+  Object.assign(g.balls[0], { done: true, in: true, n: 2 }); g.turn = 1;
+  const s = game.removePlayer(g, 1, 5);
+  assert.equal(s.hole, 1);
+  assert.deepEqual(s.cards[0], [2]);
+  assert.equal(game.turnOf(s), 0);
+  assert.equal(s.done, false);
+});
+
+test("a computer with the lowest total wins, and no player does; level with one, the player does", () => {
+  const g = { ...start(1, { cpus: 1 }), done: true };
+  const r = game.result({ ...g, cards: [[4, 5], [3, 3]] });
+  assert.deepEqual(r.winners, []); assert.equal(r.title, "Computer wins");
+  const level = game.result({ ...g, cards: [[3, 3], [2, 4]] });
+  assert.deepEqual(level.winners, [0]); assert.ok(!level.title);
+});

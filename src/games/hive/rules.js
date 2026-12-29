@@ -236,7 +236,7 @@ const ACTIONS = {
 };
 
 export function act(g, seat, a) {
-  if (!a || g.done || seat !== g.turn || !ACTIONS[a.type]) return null;
+  if (!a || g.done || seat !== g.turn || !Object.hasOwn(ACTIONS, a.type)) return null;
   const next = clone(g);
   if (!ACTIONS[a.type](next, seat, a)) return null;
   endTurn(next, seat);

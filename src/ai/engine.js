@@ -1,7 +1,7 @@
 // A search engine: what the worker and the review call to search, whichever implementation runs it.
 //   newTable(mb) -> table (free() it when done)   loadNet(json) -> net
-//   search(pos, {ms, maxDepth, temperature, rand, reduce, table, net}) -> {move, value, depth, nodes}
-//   valueAt(pos, me, depth, {ms, table, net}) -> value
+//   search(pos, {ms, nodes, maxDepth, temperature, rand, reduce, table, net}) -> {move, value, depth, nodes}
+//   valueAt(pos, me, depth, {ms, nodes, table, net}) -> value   (compiled engines ignore `nodes` here)
 //   searchAt?(pos, me, depth, {alpha, beta, ply, soft, ms, reduce, table, net}) -> {value, move, nodes} or null
 //     (out of time): one subtree, so several workers can search a position together (parallel.js).
 //     Compiled engines have it; the JavaScript one searches in one worker.

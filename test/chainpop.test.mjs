@@ -416,3 +416,19 @@ test("the line above the board gives the size it has now", () => {
   assert.match(describeSettings(SETTINGS, readSettings({}), 4), /^7×7/);
   assert.match(describeSettings(SETTINGS, readSettings({}), 4, s), /^6×6/);
 });
+
+test("a shrinking ring that takes everybody's last blob leaves no winner", () => {
+  const g = setup(2, { size: 6, shrink: 1 }, { 0: [0, 1], 35: [1, 1] });
+  g.moves = g.shrinkAt - 1;
+  const s = play(g, 0).state;
+  assert.deepEqual(counts(s), [0, 0]);
+  assert.equal(s.winner, -2);
+  assert.deepEqual(chainpop.result(s).winners, []);
+});
+
+test("wraparound: a bomb in the corner reaches over the edges too", () => {
+  const after = wrap => play(modded(2, { bombs: 1, ...(wrap && { wrap: 1 }) }, { 1: [0, 3], 24: [1, 2], 12: [1, 1] }, { 0: "bomb" }), 1).state.cells;
+  assert.deepEqual([after(true)[24].o, after(true)[24].n], [0, 3], "taken, with a dot more");
+  assert.deepEqual([after(false)[24].o, after(false)[24].n], [1, 2]);
+  assert.equal(after(true)[12].o, 1, "out of its reach");
+});

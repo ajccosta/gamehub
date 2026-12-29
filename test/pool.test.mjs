@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, canPlace, tableOf, snookerValue, clock, tick, tray, showMs, removePlayer, mustCall, sideOf } from "../src/games/pool/rules.js";
 import { ai, shots } from "../src/games/pool/ai.js";
 import { dealTeams, emptyTeam } from "../src/teams.js";
@@ -140,7 +141,7 @@ test("conceding or leaving hands the frame over; bad actions are refused", () =>
 
 test("the computer pots the easy ball rather than play safe", () => {
   const t = tableOf(at("nine", [])), g = at("nine", [[0, t.L - 80, t.W - 80], [1, t.L - 30, t.W - 30], [9, 60, 30], [5, 120, 90]]);
-  const pos = ai.encode(g), r = search(ai, pos, { ms: 300 }), a = ai.action(r.move, pos);
+  const pos = ai.encode(g), r = search(ai, pos, budget(1000)), a = ai.action(r.move, pos);
   const s = act(g, 0, a, 0);
   assert.ok(!s.balls.some(b => b.id === 1), "the 1 went in");
   assert.equal(s.turn, 0);
@@ -333,7 +334,7 @@ test("the search takes a team-mate's move for the team's best, not its worst", (
   const doors = [[.1, .9], [.4, .5]];
   const game = { moves: p => [0, 1], play: (p, m) => [...p, m], turn: p => p.length === 2 ? -1 : p.length * 2, hash: p => [p.length * 4 + (p[0] || 0) * 2 + (p[1] || 0), 1],
     result: (p, me) => p.length < 2 ? null : (doors[p[0]][p[1]] * 2 - 1) * (me % 2 ? -1 : 1), evaluate: () => 0, eval: () => 0 };
-  const pick = ai => search(ai, [], { ms: 50, depth: 4, rand: () => .5 }).move;
+  const pick = ai => search(ai, [], { ...budget(Infinity), maxDepth: 4 }).move;
   assert.equal(pick(game), 1);
   assert.equal(pick({ ...game, side: (p, i) => i % 2 }), 0);
 });
@@ -374,4 +375,56 @@ test("the options are in the lobby, off by default, and only 8-ball calls pocket
   assert.equal(newGame(players(2), { variant: "eight", aim: "off" }, 1).aim, "off");
   assert.ok(!("call" in newGame(players(2), { variant: "nine", call: "all" }, 1)));
   assert.ok(pool.settings.find(s => s.key === "call").hidden({ variant: "nine" }));
+});
+
+test("snooker: a foul on the last black that levels the score puts it back on its spot", () => {
+  const t = tableOf(at("snooker", [])), spot = [t.L - 32.4, t.W / 2];
+  // Only the black left, 7 behind for the other side: a miss gives away 7.
+  const g = at("snooker", [[0, 60, 20], [21, 200, 60]], { on: 21, scores: [20, 13] }), s = act(g, 0, shot(-1, 0, .1), 0);
+  assert.deepEqual(s.scores, [20, 20]);
+  assert.ok(!s.done);
+  const black = s.balls.find(b => b.id === 21);
+  assert.ok(Math.hypot(black.x - spot[0], black.y - spot[1]) < 1e-9, "on its spot");
+  assert.equal(s.turn, 1);
+  assert.equal(s.inHand, "D");
+});
+
+test("snooker: the last black ends the frame, unless potting it levels the score", () => {
+  const t = tableOf(at("snooker", [])), black = [[0, t.L - 80, t.W - 80], [21, t.L - 30, t.W - 30]];
+  const s = act(at("snooker", black, { on: 21, scores: [0, 7] }), 0, shot(1, 1), 0);
+  assert.deepEqual(s.scores, [7, 7]);
+  assert.ok(!s.done);
+  assert.deepEqual(ids(s), [21], "the black back up, the white in hand");
+  assert.equal(s.inHand, "D");
+  const won = act(at("snooker", black, { on: 21, scores: [1, 0] }), 0, shot(1, 1), 0);
+  assert.ok(won.done); assert.equal(won.winner, 0);
+  const foul = act(at("snooker", [[0, 60, 20], [21, 200, 60]], { on: 21, scores: [20, 0] }), 0, shot(-1, 0, .1), 0);
+  assert.deepEqual(foul.scores, [20, 7]);
+  assert.ok(foul.done); assert.equal(foul.winner, 0, "seven for the foul isn't enough");
+});
+
+test("snooker: with the reds gone, the colour after the last one comes back, then they go in order for good", () => {
+  const t = tableOf(at("snooker", [])), pot = id => [[0, t.L - 80, t.W - 80], [id, t.L - 30, t.W - 30]];
+  const rest = [[16, 40, 30], [17, 40, 60], [18, 40, 90], [19, 100, 30], [20, 100, 90], [21, 60, 110]], but = id => rest.filter(b => b[0] !== id);
+  const free = act(at("snooker", [...pot(21), ...but(21)], { on: "colour" }), 0, shot(1, 1), 0);
+  assert.ok(ids(free).includes(21), "back on its spot");
+  assert.deepEqual([free.scores[0], free.on, free.turn], [7, 16, 0]);
+  const yellow = act(at("snooker", [...pot(16), ...but(16)], { on: 16 }), 0, shot(1, 1), 0);
+  assert.deepEqual(ids(yellow), [0, 17, 18, 19, 20, 21]);
+  assert.deepEqual([yellow.scores[0], yellow.on, yellow.turn], [2, 17, 0]);
+});
+
+test("a shot that sends no ball to a cushion is a foul, though it hits the right one", () => {
+  const g = at("nine", [[0, 100, 60], [1, 108, 60], [9, 60, 30]]);
+  const s = act(g, 0, shot(1, 0, .15), 0);
+  assert.notEqual(s.balls.find(b => b.id === 1).x, 108, "it was hit");
+  assert.match(tr(s.last.text), /cushion/);
+  assert.deepEqual([s.turn, s.inHand], [1, "table"]);
+});
+
+test("9-ball: the 9 knocked in by the lowest ball wins", () => {
+  const t = tableOf(at("nine", [])), g = at("nine", [[0, t.L - 80, t.W - 80], [1, t.L - 55, t.W - 55], [9, t.L - 30, t.W - 30], [2, 40, 40]]);
+  const s = act(g, 0, shot(1, 1), 0);
+  assert.ok(!s.balls.some(b => b.id === 9));
+  assert.ok(s.done); assert.equal(s.winner, 0);
 });

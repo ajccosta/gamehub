@@ -230,6 +230,7 @@ export function tick(g, now) {
 
 // A player who leaves hands their place to the computer.
 export function removePlayer(g, seat, now) {
+  if (g.done) return g;   // the result stands
   const s = advance(g, Math.max(g.t, snap(now))), i = discOf(s, seat);
   if (s.players[seat]) s.players[seat].out = true;
   if (i >= 0) s.discs[i].seat = -1;

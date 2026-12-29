@@ -178,3 +178,37 @@ test("the line that sums up the settings says what's out of the ordinary", () =>
   assert.equal(line({ variant: "301", finish: "any", legs: "3", feel: "hard", hint: "off" }), "301 · finish on anything · first to 3 legs · By eye · no checkout hints");
   assert.equal(line({ variant: "cricket" }), "Cricket");
 });
+
+test("cricket: the bull's ring is one mark and its middle two, worth 25 each once closed", () => {
+  let g = hit(start({ variant: "cricket" }), "Bull", "Bull");
+  const bull = CRICKET.indexOf(25);
+  assert.deepEqual([g.sheets[0].marks[bull], g.sheets[0].points], [3, 25]);
+  g = hit(g, "25");
+  assert.deepEqual([g.sheets[0].marks[bull], g.sheets[0].points], [3, 50]);
+});
+
+test("cricket: a number only somebody who left had open scores no more", () => {
+  const twenty = left => {
+    let g = start({ variant: "cricket" }, 3);
+    g.sheets[0].marks[0] = g.sheets[1].marks[0] = 3;
+    if (left) g = removePlayer(g, 2);
+    return hit(g, "T20").sheets[0].points;
+  };
+  assert.deepEqual([twenty(false), twenty(true)], [60, 0]);
+});
+
+test("with any finish, going below zero is still bust", () => {
+  const g = start({ variant: "301", finish: "any" });
+  g.sheets[0].left = g.before.left = 10;
+  const s = hit(g, "20");
+  assert.deepEqual([s.last.end, s.sheets[0].left, s.turn], ["bust", 10, 1]);
+});
+
+test("somebody leaving out of turn keeps the thrower's visit, and the next leg starts past them", () => {
+  let g = hit(start({ variant: "301", legs: 2 }, 3), "20", "20");
+  g = removePlayer(g, 1);
+  assert.deepEqual([g.turn, g.visit.length, g.sheets[0].left], [0, 2, 261]);
+  g.sheets[0].left = 40;
+  g = hit(g, "D20");
+  assert.deepEqual([g.won[0], g.done, g.turn], [1, false, 2]);
+});

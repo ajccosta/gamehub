@@ -212,3 +212,55 @@ test("the computer lays the route its ticket needs once it holds the cards", () 
     assert.deepEqual(a, { t: "claim", r, color: ROUTES[r].color });
   } finally { TICKETS.pop(); }
 });
+
+test("the last round: somebody leaving before their last turn doesn't give another player two", () => {
+  const last = () => { const g = started(3); return Object.assign(g, { turn: 1, final: 0, lastTurns: 3 }); };
+  const turns = g => { const seen = []; while (!g.done) { seen.push(g.turn); g.drew = 1; g = act(g, g.turn, { t: "draw", i: -1 }); } return seen; };
+  assert.deepEqual(turns(last()), [1, 2, 0]);
+  assert.deepEqual(turns(removePlayer(last(), 2)), [1, 0]);
+  assert.deepEqual(turns(removePlayer(Object.assign(last(), { turn: 2, lastTurns: 2 }), 1)), [2, 0], "theirs was already played");
+});
+
+test("double routes: with four players, whoever has one half can't have the other however many cards they hold", () => {
+  const r = ROUTES.findIndex(R => R.twin >= 0), t = ROUTES[r].twin;
+  let g = started(4);
+  g.players[0].hand = { ...empty(), loco: 12 };
+  g = act(g, 0, { t: "claim", r, color: "loco" });
+  g.turn = 0;
+  assert.ok(g.players[0].hand.loco >= ROUTES[t].len);
+  assert.deepEqual(payOptions(g, 0, t), []);
+  assert.equal(act(g, 0, { t: "claim", r: t, color: "loco" }), null);
+});
+
+test("the winner: level on points, the most tickets made, then the longest line, else shared", () => {
+  // Two routes of two lengths apart from each other: `end` gives seat s the routes, tickets and points of its row.
+  const len = n => ROUTES.map((R, i) => i).filter(i => ROUTES[i].len === n), [a, b] = len(2), [long] = len(3), first = TICKETS.length;
+  TICKETS.push(...[[a, 10], [b, 5], [b, 5], [b, 10]].map(([r, value]) => ({ a: ROUTES[r].a, b: ROUTES[r].b, value })));
+  const end = rows => {
+    const g = Object.assign(started(rows.length), { final: 0, lastTurns: 1, drew: 1 });
+    rows.forEach(([r, tickets, points, out = false], s) => { g.routes[r] = s; Object.assign(g.players[s], { tickets: tickets.map(k => first + k), points, out }); });
+    return act(g, 0, { t: "draw", i: -1 });
+  };
+  const totals = g => g.end.map(e => e.total);
+  try {
+    let g = end([[a, [0], 7], [b, [1, 2], 7]]);
+    assert.deepEqual([totals(g), g.winners], [[27, 27], [1]], "two tickets beat one");
+    g = end([[a, [], 17], [long, [], 7]]);
+    assert.deepEqual([totals(g), g.winners], [[17, 17], [1]], "the longer line");
+    g = end([[a, [0], 7], [b, [3], 7]]);
+    assert.deepEqual([totals(g), g.winners], [[27, 27], [0, 1]], "level on everything");
+    // Whoever left has the longest line and the most points, and neither counts.
+    g = end([[a, [], 7], [b, [], 6], [long, [], 90, true]]);
+    assert.deepEqual([g.end.map(e => e.bonus), g.winners], [[10, 10, 0], [0]]);
+  } finally { TICKETS.length = first; }
+});
+
+test("leaving while choosing tickets: they go back under the pile and the turn passes on", () => {
+  const g = started(3), offered = act(g, 0, { t: "tickets" }), offer = offered.players[0].offer;
+  const h = removePlayer(offered, 0);
+  assert.equal(h.players[0].offer, null);
+  assert.equal(h.tdeck.length, g.tdeck.length);
+  assert.deepEqual(h.tdeck.slice(-3), offer);
+  assert.equal(h.turn, 1);
+  assert.ok(act(h, 1, { t: "draw", i: -1 }));
+});

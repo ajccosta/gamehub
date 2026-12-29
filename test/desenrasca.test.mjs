@@ -143,3 +143,19 @@ test("a player leaving passes their turn on, and a team of one ends the game", (
   g = removePlayer(g, g.drawer, T0);
   assert.ok(play(g, { t: "finish" }).done);
 });
+
+test("a guesser leaving a team that can still play changes nothing else", () => {
+  const g = drawing(start(6)), s = removePlayer(g, 2, T0);
+  assert.deepEqual(s, { ...g, players: g.players.map((p, i) => i === 2 ? { ...p, out: true } : p) });
+  assert.deepEqual(play(s, { t: "got" }).scores, [1, 0]);
+});
+
+test("the last turn can still be put right before the result, and may decide it", () => {
+  let g = start(4, { rounds: 1 });
+  while (!g.over) g = play(drawing(g), { t: "pass" });
+  assert.deepEqual(winners(g), [0, 1, 2, 3]);
+  g = play(play(g, { t: "fix" }), { t: "finish" });
+  assert.deepEqual(g.scores, [0, 1]);
+  assert.deepEqual(desenrasca.result(g).winners, [1, 3]);
+  assert.equal(play(g, { t: "fix" }), null, "not after it");
+});

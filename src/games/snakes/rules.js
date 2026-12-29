@@ -243,14 +243,14 @@ const ACTIONS = {
   },
   move(g, seat, a) {
     const t = Number(a.token), B = boardOf(g);
-    if (g.dice === null || !(t >= 0 && t < g.opts.tokens) || g.tokens[seat][t] === B.N) return false;
+    if (g.dice === null || !(Number.isInteger(t) && t >= 0 && t < g.opts.tokens) || g.tokens[seat][t] === B.N) return false;
     move(g, B, seat, t);
     return true;
   },
 };
 
 export function act(g, seat, a, now = 0) {
-  if (!a || g.done || seat !== g.turn || !ACTIONS[a.type]) return null;
+  if (!a || g.done || seat !== g.turn || !Object.hasOwn(ACTIONS, a.type)) return null;
   const next = clone(g);
   if (!ACTIONS[a.type](next, seat, a, now)) return null;
   next.seq = g.seq + 1;

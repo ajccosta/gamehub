@@ -104,7 +104,7 @@ export function tick(g, now) {
 
 // A chamber for three can't be done by two: whoever is left goes on in their own set, as far along as they were.
 export function removePlayer(g, seat, now) {
-  if (!g.players[seat] || g.players[seat].out) return g;
+  if (g.done || !g.players[seat] || g.players[seat].out) return g;
   const s = advance(g, Math.max(g.t, snap(now)));
   s.players[seat].out = true;
   const left = s.players.filter(p => !p.out).length;

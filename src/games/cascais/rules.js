@@ -132,17 +132,17 @@ export function newGame(players, settings = {}, rng = defaultRng) {
     turn: rng(n), phase: "pick", culled: false, hold: null, placed: null,
     log: [], winners: [], done: false,
   };
-  refill(g);
+  refill(g, rng);
   return g;
 }
 
 // ---- The market ---------------------------------------------------------------------------------
-const drawToken = (g, rng = defaultRng) => g.bag.length ? g.bag.splice(rng(g.bag.length), 1)[0] : null;
+const drawToken = (g, rng) => g.bag.length ? g.bag.splice(rng(g.bag.length), 1)[0] : null;
 // Swap the tokens in these slots for new ones from the bag; the old ones go back after.
-function swap(g, slots) {
+function swap(g, slots, rng) {
   const old = slots.map(i => g.market.tokens[i]).filter(Boolean), short = g.bag.length < slots.length;
   if (short) g.bag.push(...old);
-  for (const i of slots) g.market.tokens[i] = drawToken(g);
+  for (const i of slots) g.market.tokens[i] = drawToken(g, rng);
   if (!short) g.bag.push(...old);
 }
 // The animal three of the four tokens are, if exactly three match.
@@ -151,20 +151,20 @@ export function threeOf(g) {
   return ANIMAL.find(w => t.filter(x => x === w).length === 3) || null;
 }
 // Four of a kind is wiped for free, as often as it takes (unless the bag can't break it up).
-function overpopulated(g) {
+function overpopulated(g, rng) {
   for (let tries = 0; tries < 20; tries++) {
     const t = g.market.tokens;
     if (!t[0] || !t.every(x => x === t[0]) || !g.bag.some(x => x !== t[0])) return;
     g.log.push(msg("Four {animal} in the market: wiped", { animal: ANIMALS[t[0]].several }));
-    swap(g, [0, 1, 2, 3]);
+    swap(g, [0, 1, 2, 3], rng);
   }
 }
-function refill(g) {
+function refill(g, rng) {
   for (let i = 0; i < 4; i++) {
     if (g.market.tiles[i] === null && g.deck.length) g.market.tiles[i] = g.deck.pop();
-    if (g.market.tokens[i] === null) g.market.tokens[i] = drawToken(g);
+    if (g.market.tokens[i] === null) g.market.tokens[i] = drawToken(g, rng);
   }
-  overpopulated(g);
+  overpopulated(g, rng);
 }
 
 // ---- Placing ------------------------------------------------------------------------------------
@@ -182,7 +182,8 @@ export const homes = (board, w) => Object.keys(board).filter(k => !board[k].w &&
 // {type: "wipe", slots: [i]} (spend a chestnut to swap any tokens), or
 // {type: "take", tile: i, token: j, q, r, rot}: take a tile and a token and place the tile. Different
 // slots cost a chestnut. Then in the "token" phase: {type: "token", at: "q,r" | null} (null: put it back).
-export function act(g, seat, a) {
+// `rng` makes the draws from the bag, as in newGame.
+export function act(g, seat, a, now, rng = defaultRng) {
   if (!a || g.done || seat !== g.turn) return null;
   const p = g.players[seat];
   if (g.phase === "pick") {
@@ -190,10 +191,10 @@ export function act(g, seat, a) {
       const w = threeOf(g);
       if (!w || g.culled) return null;
       const n = clone(g);
-      swap(n, [0, 1, 2, 3].filter(i => n.market.tokens[i] === w));
+      swap(n, [0, 1, 2, 3].filter(i => n.market.tokens[i] === w), rng);
       n.culled = true;
       n.log.push(msg("{name} swapped three {animal}", { name: p.name, animal: ANIMALS[w].several }));
-      overpopulated(n);
+      overpopulated(n, rng);
       return n;
     }
     if (a.type === "wipe") {
@@ -201,9 +202,9 @@ export function act(g, seat, a) {
       if (!p.nature || !Array.isArray(s) || !s.length || new Set(s).size !== s.length || !s.every(i => [0, 1, 2, 3].includes(i) && g.market.tokens[i])) return null;
       const n = clone(g);
       n.players[seat].nature--;
-      swap(n, s);
+      swap(n, s, rng);
       n.log.push(msg("{name} spent a chestnut to swap {n} {n|token|tokens}", { name: p.name, n: s.length }));
-      overpopulated(n);
+      overpopulated(n, rng);
       return n;
     }
     if (a.type === "take") {
@@ -234,18 +235,18 @@ export function act(g, seat, a) {
       if (TILES[me.board[a.at].t].key) { me.nature++; n.log.push(msg("{name} placed {animal} on a keystone: +1 🌰", { name: me.name, animal: ANIMALS[n.hold].one })); }
     }
     n.hold = null;
-    endTurn(n);
+    endTurn(n, rng);
     return n;
   }
   return null;
 }
 
-function endTurn(g) {
+function endTurn(g, rng) {
   g.players[g.turn].turns++;
   g.phase = "pick";
   g.culled = false;
   if (alive(g).every(s => g.players[s].turns >= g.turnsEach)) return finish(g);
-  refill(g);
+  refill(g, rng);
   g.turn = nextSeat(g, g.turn);
 }
 
@@ -410,7 +411,7 @@ export function removePlayer(g, seat) {
   if (n.turn === seat) {
     if (n.hold) { n.bag.push(n.hold); n.hold = null; }
     n.phase = "pick"; n.culled = false;
-    refill(n);
+    refill(n, defaultRng);
     if (live.every(s => n.players[s].turns >= n.turnsEach)) finish(n);
     else n.turn = nextSeat(n, seat);
   } else if (live.every(s => n.players[s].turns >= n.turnsEach)) finish(n);

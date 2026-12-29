@@ -113,11 +113,12 @@ export const suggest = (g, t0) => choose(holeOf(g), g.balls[g.turn], g.skill, g.
 
 // A player who leaves is out: their ball comes off and the turn moves on if it was theirs.
 export function removePlayer(g, seat, now) {
+  if (g.done) return g;   // the result stands
   const s = clone(g);
   if (!s.players[seat] || s.players[seat].out) return s;
   s.players[seat].out = true;
   s.balls[seat].done = true;
-  if (!s.done && s.turn === seat) {
+  if (s.turn === seat) {
     s.at = now; s.dur = 0;
     s.turn = after(s, seat);
     if (s.turn < 0) nextHole(s);
@@ -135,7 +136,7 @@ export function result(g) {
   const winners = top.filter(i => !isComputer(g, i));
   return {
     winners,
-    ...(!winners.length && { title: t("{name} wins", { name: g.players[top[0]].name }) }),
+    ...(!winners.length && top.length && { title: t("{name} wins", { name: g.players[top[0]].name }) }),
     lines: seats.slice().sort((a, b) => total(g, a) - total(g, b)).map(i => t("{name}: {n} ({vs})", { name: g.players[i].name, n: total(g, i), vs: vs(total(g, i)) })),
   };
 }

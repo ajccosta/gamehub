@@ -190,3 +190,43 @@ test("a match is heard: every hit once, also when a late move shifts its mark", 
   for (const k of ["swing", "point", "net", "wall"]) assert.ok(heard[k] > 0, k);
   assert.ok(heard.point <= COURTS.length * 13);
 });
+
+test("a cup is for one person, against ever better computers up to the best", () => {
+  const levels = level => {
+    let g = begun({ mode: 1 }, [0, 0], [two()[0], { name: "C", ai: { level } }]);
+    return [0, 1, 2].map(round => {
+      if (round) { Object.assign(g, { phase: "next", until: g.t }); g = until(g, x => x.cup.round === round); }
+      return LEVELS[g.level[1]].id;
+    });
+  };
+  assert.deepEqual(levels("easy"), ["easy", "steady", "sharp"]);
+  assert.deepEqual(levels("sharp"), ["sharp", "champion", "champion"]);
+  assert.equal(begun({ mode: 1 }).cup, null, "two people play one match");
+});
+
+test("winning the final wins the cup", () => {
+  const g = begun({ mode: 1, points: 5 }, [0, 0], [two()[0]]);
+  g.cup.round = 2;
+  Object.assign(g, { phase: "point", score: [5, 3], until: g.t });
+  const s = until(g, x => x.done || x.phase !== "point");
+  assert.ok(s.done);
+  const r = game.result(s);
+  assert.deepEqual(r.winners, [0]); assert.equal(r.title, "The cup is yours!");
+});
+
+test("whoever wins the point serves the next one", () => {
+  for (const seat of [0, 1]) {
+    const g = until(begun(), x => x.phase === "serve");
+    g.server = 1 - seat; g.phase = "rally"; g.until = g.t + 1e9;
+    Object.assign(g.b, { x: seat ? 100 : W - 100, y: 40, vx: 0, vy: -100, by: seat, hits: 2 });
+    const s = until(g, x => x.phase === "serve");
+    assert.equal(s.score[seat], 1);
+    assert.equal(s.server, seat);
+  }
+});
+
+test("a server who does nothing serves in the end anyway", () => {
+  const g = until(begun(), x => x.phase === "serve"), s = until(g, x => x.phase === "rally", 13000);
+  assert.ok(s.t >= g.until, "not before the time for it is up");
+  assert.deepEqual([s.b.by, s.b.hits], [g.server, 1]);
+});

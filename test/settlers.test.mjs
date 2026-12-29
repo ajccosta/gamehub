@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "./steady.mjs";
 import {
-  newGame, act, removePlayer, turnOf, canSettle, canRoad, roadLength, rate, publicVP, totalVP, handSize, victims,
+  newGame, act, removePlayer, turnOf, canSettle, canRoad, roadLength, rate, publicVP, totalVP, handSize, victims, count, canPlace,
   HEXES, VERTS, EDGES, COAST, RES, DEV, LAYOUT,
 } from "../src/games/settlers/rules.js";
 import settlers from "../src/games/settlers/index.js";
@@ -286,4 +287,113 @@ test("someone leaving: their turn passes on; the last one standing wins", () => 
   h = setup(h);
   assert.equal(h.towns.filter(t => t && t.s === 1).length, 0);
   assert.equal(h.towns.filter(Boolean).length, 4);
+});
+
+test("the robber: when everyone who could be robbed leaves, the turn goes on", () => {
+  let g = setup(start(4));
+  const hex = g.robber ? 0 : 1, [a, , b] = HEXES[hex].v;
+  for (const v of HEXES[hex].v) g.towns[v] = null;
+  g.towns[a] = { s: 1, city: false }; g.towns[b] = { s: 2, city: false };
+  g.players.forEach(p => { p.hand.lumber = 1; });
+  Object.assign(g, { phase: "robber", back: "main", turn: 0 });
+  g = must(g, 0, { type: "robber", hex });
+  assert.equal(g.phase, "steal");
+  g = removePlayer(g, 1);
+  assert.equal(g.phase, "steal", "one of them is still there");
+  g = removePlayer(g, 2);
+  assert.equal(g.phase, "main");
+  assert.equal(turnOf(g), 0);
+});
+
+// The island's 30 coast edges in order round it.
+function shore() {
+  const trail = [COAST[0]];
+  let at = EDGES[trail[0]].b;
+  while (trail.length < COAST.length) {
+    const e = VERTS[at].edges.find(f => !trail.includes(f) && COAST.includes(f));
+    trail.push(e);
+    at = EDGES[e].a === at ? EDGES[e].b : EDGES[e].a;
+  }
+  return trail;
+}
+// A game on seat 0's turn, the dice rolled and nothing built.
+const bare = n => Object.assign(start(n), { phase: "main", turn: 0 });
+
+test("winning is for your own turn: enough points on somebody else's wait for it", () => {
+  let g = bare(3);
+  [0, 1, 2, 3, 4].forEach(v => { g.towns[v] = { s: 1, city: true }; });
+  give(g, 0, { wool: 4 });
+  g = must(g, 0, { type: "bank", give: "wool", get: "ore" });
+  assert.equal(totalVP(g, 1), 10);
+  assert.equal(g.winner, -1);
+  g = must(g, 0, { type: "end" });
+  assert.equal(g.winner, 1);
+  assert.deepEqual(settlers.result(g).winners, [1]);
+});
+
+test("largest army and longest road: level isn't enough to take them, and a tie for a lost road leaves it with nobody", () => {
+  const army = knights => {
+    const g = Object.assign(bare(2), { army: 1 });
+    knights.forEach((k, s) => { g.players[s].knights = k; });
+    return must(g, 0, { type: "end" }).army;
+  };
+  assert.deepEqual([army([3, 3]), army([4, 3])], [1, 0]);
+  const line = shore(), road = (holder, ...lens) => {
+    const g = Object.assign(bare(3), { longest: holder });
+    lens.forEach((n, s) => line.slice(s * 10, s * 10 + n).forEach(e => { g.roads[e] = s; }));
+    return must(g, 0, { type: "end" }).longest;
+  };
+  assert.equal(road(0, 5, 5, 4), 0, "level with the holder");
+  assert.equal(road(0, 5, 6, 4), 1, "past the holder");
+  assert.equal(road(0, 4, 5, 5), -1, "the holder's was cut, two others level");
+  assert.equal(road(0, 4, 5, 4), 1, "the holder's was cut, one other left");
+});
+
+test("a bank short of a resource pays nobody, unless only one player is due it", () => {
+  const roll = seats => {
+    const g = Object.assign(bare(2), { phase: "roll" });
+    const h = HEXES.findIndex((_, i) => g.hexes[i].res && !g.hexes.some((o, j) => j !== i && o.num === g.hexes[i].num && o.res === g.hexes[i].res));
+    const { res, num } = g.hexes[h];
+    seats.forEach((s, k) => { g.towns[HEXES[h].v[k * 3]] = { s, city: true }; });
+    g.bank[res] = 3;
+    const n = must(g, 0, { type: "roll" }, rollTo(num));
+    return [...n.players.map(p => p.hand[res]), n.bank[res]];
+  };
+  assert.deepEqual(roll([0, 1]), [0, 0, 3], "four due to two players");
+  assert.deepEqual(roll([1, 1]), [0, 3, 0], "four due to one: what's left");
+  assert.deepEqual(roll([1]), [0, 2, 1], "enough for all");
+});
+
+test("pieces run out: 15 roads, 5 settlements and 4 cities each", () => {
+  const spots = { road: EDGES, settlement: VERTS, city: VERTS };
+  const build = (g, kind) => {
+    for (;;) {
+      for (const r of RES) g.players[0].hand[r] = 9;
+      const at = spots[kind].findIndex((_, i) => canPlace(g, 0, kind, i));
+      assert.ok(at >= 0, `room for another ${kind}`);
+      const n = act(g, 0, { type: "build", kind, at });
+      if (!n) return g;
+      g = n;
+      assert.ok(count(g, 0, kind) <= 15, `no limit on ${kind}`);
+    }
+  };
+  let g = Object.assign(bare(2), { target: 99 });
+  g.towns[0] = { s: 0, city: false };
+  assert.equal(count(build(g, "road"), 0, "road"), 15);
+  g = Object.assign(bare(2), { target: 99 });
+  shore().forEach(e => { g.roads[e] = 0; });
+  g = build(g, "settlement");
+  assert.equal(count(g, 0, "settlement"), 5);
+  g = build(g, "city");
+  assert.deepEqual([count(g, 0, "city"), count(g, 0, "settlement")], [4, 1]);
+});
+
+test("the only player who owes a discard leaves: the robber moves", () => {
+  let g = Object.assign(bare(3), { phase: "roll" });
+  give(g, 1, { lumber: 8 });
+  g = must(g, 0, { type: "roll" }, rollTo(7));
+  assert.equal(g.phase, "discard");
+  g = removePlayer(g, 1);
+  assert.equal(g.phase, "robber");
+  assert.equal(turnOf(g), 0);
 });

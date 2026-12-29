@@ -117,3 +117,28 @@ test("hub module: status lines and score", () => {
   assert.equal(ur.minPlayers, 2);
   assert.equal(ur.maxPlayers, 2);
 });
+
+test("the middle rosette and the last one give another roll too", () => {
+  for (const [roll, from, to] of [[2, 6, 8], [1, 13, 14]]) {
+    const g = act(at(roll, [from]), 0, { type: "move", piece: 0 });
+    assert.deepEqual([g.pieces[0][0], g.turn, g.roll, g.last.again], [to, 0, null, true]);
+  }
+  assert.equal(act(at(1, [6]), 0, { type: "move", piece: 0 }).turn, 1, "a plain square doesn't");
+});
+
+test("the last two squares are private: nobody is sent home there", () => {
+  const g = act(at(1, [12], [13]), 0, { type: "move", piece: 0 });
+  assert.deepEqual([g.pieces[0][0], g.pieces[1][0], g.last.hit], [13, 13, null]);
+});
+
+test("a piece kept off the middle rosette by an opponent has no move", () => {
+  const mine = [6, OFF, OFF, OFF, OFF, OFF, OFF];
+  assert.deepEqual(movable(at(2, mine, [8])), []);
+  assert.deepEqual(movable(at(2, mine)), [0]);
+});
+
+test("leaving after rolling: the other wins and the roll is gone", () => {
+  const g = removePlayer(at(3, [5], [7]), 0);
+  assert.deepEqual([g.done, g.winner, g.roll], [true, 1, null]);
+  assert.deepEqual(ur.result(g).winners, [1]);
+});

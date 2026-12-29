@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, removePlayer, options, HEIGHTS, COLS, claimsOf } from "../src/games/cantanhede/rules.js";
 import { ai, rollEdge } from "../src/games/cantanhede/ai.js";
 import { search } from "../src/ai/search.js";
@@ -123,7 +124,7 @@ test("a player who leaves takes their markers; the last one left wins", () => {
 
 test("the computer claims a column when the pick tops it", () => {
   const g = at({ dice: [1, 1, 3, 4], runners: { 2: 2 }, pos: { 1: { 6: 10, 7: 12, 8: 10 } } });
-  const p = ai.encode(g), r = search(ai, p, { ms: 300 });
+  const p = ai.encode(g), r = search(ai, p, budget(20000));
   assert.deepEqual(ai.action(r.move, p).type, "pick");
   assert.ok(p.opts[ai.action(r.move, p).i].includes(2), "takes the 2 to the top");
 });
@@ -132,11 +133,11 @@ test("the computer stops with a big climb at stake and rolls on with little", ()
   const big = at({ runners: { 4: 6, 10: 6, 11: 4 }, pos: { 1: { 6: 5 } } });
   let p = ai.encode(big);
   assert.ok(rollEdge(p) < 0);
-  assert.deepEqual(ai.action(search(ai, p, { ms: 300 }).move, p), { type: "stop" });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "stop" });
   const small = at({ runners: { 7: 1 } });
   p = ai.encode(small);
   assert.ok(rollEdge(p) > 0);
-  assert.deepEqual(ai.action(search(ai, p, { ms: 300 }).move, p), { type: "roll" });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "roll" });
 });
 
 test("the rules text, settings and heights are sound", () => {
@@ -144,4 +145,26 @@ test("the rules text, settings and heights are sound", () => {
   for (const c of COLS) assert.equal(HEIGHTS[c], HEIGHTS[14 - c]);
   assert.ok(cantanhede.rules.length >= 3);
   assert.equal(cantanhede.newGame(players(4), {}, 1).target, 3);
+});
+
+test("one stop can claim two columns, and win with them", () => {
+  const g = act(at({ target: 2, runners: { 2: 3, 12: 3 } }), 0, { type: "stop" });
+  assert.deepEqual(g.last.won, [2, 12]);
+  assert.equal(claimsOf(g, 0), 2);
+  assert.ok(g.done);
+  assert.deepEqual(cantanhede.result(g).winners, [0]);
+});
+
+test("a column claimed by someone who left stays claimed", () => {
+  const g = removePlayer(at({ n: 3, claimed: { 7: 1 } }), 1, 0);
+  assert.equal(g.claimed[7], 1);
+  assert.deepEqual(options(g, [3, 4, 3, 4]), [[6, 8]]);
+});
+
+test("leaving out of turn: whoever is climbing goes on with the same roll", () => {
+  const g = removePlayer(at({ n: 3, dice: [1, 2, 3, 4], runners: { 8: 2 } }), 2, 0);
+  assert.equal(g.turn, 0);
+  assert.deepEqual(g.dice, [1, 2, 3, 4]);
+  assert.deepEqual(g.runners, { 8: 2 });
+  assert.ok(act(g, 0, { type: "pick", i: 0 }, 0));
 });

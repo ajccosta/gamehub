@@ -351,3 +351,42 @@ test("the rules' settings: power-ups can be off, and come faster", () => {
   assert.equal(count(0), 0);
   assert.ok(count(RATES.length - 1) > count(1));
 });
+
+test("championship alone, after leaving: the computer plays on against the same line of opponents", () => {
+  const cup = MODES.findIndex(m => m.id === "cup");
+  let g = live(removePlayer(start({ mode: cup }, 1), 0, NOW));
+  const mine = g.who[0];
+  finish(g, [1, 0]);
+  assert.equal(g.round, 1);
+  assert.equal(HEADS[g.who[1]].id, CUP[1].head);
+  assert.equal(g.who[0], mine, "the head they chose stays theirs");
+});
+
+// Level when time runs out, and nobody scoring for as long as the match may go on after that.
+const drawn = g => { Object.assign(g, { golden: true, extra: 119990, played: 200000 }); run(g, 3000); };
+
+test("championship for two: level after the five matches is a draw", () => {
+  const cup = MODES.findIndex(m => m.id === "cup"), g = live(start({ mode: cup }));
+  Object.assign(g, { round: SERIES - 1, wins: [1, 1] });
+  drawn(g);
+  assert.ok(g.done);
+  assert.deepEqual(g.winners, [0, 1]);
+});
+
+test("championship alone: a draw isn't beating the opponent, so it ends there", () => {
+  const cup = MODES.findIndex(m => m.id === "cup"), g = live(start({ mode: cup }, 1));
+  drawn(g);
+  assert.ok(g.done);
+  assert.deepEqual(game.result(g).winners, []);
+});
+
+test("a power-up replaces the one changing the same thing, and adds to any other", () => {
+  const g = live(start()), was = structuredClone(g), mul = id => POWERS.find(p => p.id === id).mul;
+  take(g, 0, "fast"); take(g, 0, "slow");
+  assert.equal(g.eff.length, 1);
+  assert.ok(Math.abs(stat(g, 0, "run") - stat(was, 0, "run") * mul("slow").run) < 1e-9, "slower, not both at once");
+  take(g, 0, "high"); take(g, 1, "fast");
+  assert.equal(g.eff.length, 3);
+  assert.ok(Math.abs(stat(g, 0, "jump") - stat(was, 0, "jump") * mul("high").jump) < 1e-9);
+  assert.ok(Math.abs(stat(g, 0, "run") - stat(was, 0, "run") * mul("slow").run) < 1e-9);
+});

@@ -257,3 +257,52 @@ test("the levels are in order of strength", () => {
   assert.ok(easy.medium > (easy.easy || 0) * 2, JSON.stringify(easy));
   assert.ok(hard.hard > hard.medium, JSON.stringify(hard));
 });
+
+test("the round is won once the others are out: a blast after that takes nothing back", () => {
+  const g = arena([[4, 4], [12, 10]]);
+  g.bombs.push(bombIn(4, 4, 0, 1, g.t + 100), bombIn(12, 10, 1, 1, g.t + 600));
+  run(g, 700);
+  assert.ok(!g.p[0].alive);
+  assert.ok(g.flames.some(f => f.c === cell(12, 10)));
+  assert.ok(g.p[1].alive, "no longer burned");
+  assert.equal(g.won, 1);
+  run(g, OVER_MS);
+  assert.ok(g.done);
+  assert.deepEqual(game.result(g).winners, [1]);
+});
+
+test("a block that falls takes the power-up, the hidden one and the bomb under it", () => {
+  const g = arena([[4, 4], [6, 6]], { secs: 60 }), [a, b, c] = SPIRAL;
+  stepTo(g, fallAt(g, 0) - DT);
+  g.items = [{ c: a, k: "bomb" }, { c: cell(6, 2), k: "bomb" }];
+  g.cells[b] = SOFT; g.hidden = { [b]: "kick" };
+  g.bombs.push(bombIn(c % GW, Math.floor(c / GW), 0, 1, g.t + 60000));
+  stepTo(g, fallAt(g, 2) + 2 * DT);
+  assert.deepEqual([a, b, c].map(i => g.cells[i]), [STONE, STONE, STONE]);
+  assert.deepEqual(g.items, [{ c: cell(6, 2), k: "bomb" }]);
+  assert.deepEqual(g.hidden, {});
+  assert.equal(g.bombs.length, 0);
+  assert.equal(g.flames.length, 0, "without going off");
+});
+
+test("no bomb before the round starts", () => {
+  const laid = at => {
+    let g = game.newGame(players(2), { rounds: 1 }, 0);
+    g = game.act(g, 0, input(at, 1, -1, true), at);
+    return stepTo(g, START_MS + 200).bombs.length;
+  };
+  assert.equal(laid(START_MS - 50), 0);
+  assert.equal(laid(START_MS + 50), 1);
+});
+
+test("no bomb once the round is won", () => {
+  const laid = rival => {
+    let g = arena([[4, 4], [12, 10]]);
+    g.p[0].alive = rival;
+    run(g, 100);
+    assert.equal(!!g.overAt, !rival);
+    g = game.act(g, 1, input(g.t, 1, -1, true), g.t);
+    return stepTo(g, g.t + 200).bombs.length;
+  };
+  assert.deepEqual([laid(true), laid(false)], [1, 0]);
+});

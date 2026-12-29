@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import soccer from "../src/games/soccer/index.js";
-import { W, H } from "../src/games/soccer/pitch.js";
+import { W, H, spot } from "../src/games/soccer/pitch.js";
 import { PR, BR, KICK_V, advance, discOf } from "../src/games/soccer/rules.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#" + String(i).repeat(6) }));
@@ -71,4 +71,32 @@ test("computer teams score, and the host folds the game in", () => {
   assert.ok(g.done, "someone reached 3");
   assert.equal(Math.max(...g.score), 3);
   assert.ok(soccer.result(g).lines.length === 2);
+});
+
+test("after a goal everyone lines up again; the last goal ends the game", () => {
+  const g = live(W / 2, 6, 0, -.2, 4, 2);
+  for (const d of g.discs) Object.assign(d, { x: 20, y: H / 2 + 20 * d.team + 9 * d.slot });
+  const s = advance(g, 200);
+  assert.deepEqual(s.score, [1, 0]);
+  assert.deepEqual(s.discs.map(d => [d.x, d.y]), s.discs.map(d => { const p = spot(d.team, 2, d.slot); return [p.x, p.y]; }));
+  assert.ok(!s.done);
+  const last = advance({ ...g, score: [4, 4] }, 200);
+  assert.deepEqual([last.done, last.winner, last.score], [true, 0, [5, 4]]);
+  assert.deepEqual(soccer.result(last).winners, [0, 2]);
+});
+
+test("no kick while the ball waits on the spot, nor from a player the computer has taken over", () => {
+  const g = live(50, 75, 0, 0, 2, 1), kick = { t: "kick", at: 100, x: 50, y: 75 + PR + BR + 1 };
+  assert.ok(soccer.act(g, 0, kick, 200));
+  assert.equal(soccer.act({ ...g, serveAt: 1000 }, 0, kick, 200), null, "waiting");
+  assert.equal(soccer.act(soccer.act(g, 0, { t: "robot" }, 0), 0, kick, 200), null, "the computer's");
+});
+
+test("a team whose only person left wins as the computer", () => {
+  const g = Object.assign(live(W / 2, H - 6, 0, .2, 2, 1), { score: [0, 4] });
+  const s = advance({ ...g, players: soccer.removePlayer(g, 1, 0).players, discs: soccer.removePlayer(g, 1, 0).discs }, 200);
+  assert.deepEqual([s.done, s.winner], [true, 1]);
+  assert.deepEqual(soccer.result(s).winners, []);
+  assert.equal(soccer.result(s).title, "The computer wins");
+  assert.deepEqual(soccer.result(advance(g, 200)).winners, [1], "had they stayed");
 });

@@ -367,3 +367,31 @@ test("a lost shot is said to be too hard, too soft, too low or too high, and spi
   assert.equal(says("out", 9, "toss"), undefined);
   assert.deepEqual([200, 0, -200, undefined].map(top => R.spinName({ top }).k), ["topspin", "hardly any spin", "backspin", "hardly any spin"]);
 });
+
+test("the serve changes every two points, and every point once both are one short of the target", () => {
+  const order = Array.from({ length: 11 }, (_, n) => R.server({ target: 5, score: [Math.ceil(n / 2), Math.floor(n / 2)] }));
+  assert.deepEqual(order, [0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0]);
+});
+
+// Seat 0's shot has bounced on the other side and is about to reach the floor.
+const falling = (score, players = [me, bo]) => Object.assign(fresh({ target: 5 }, players), {
+  score, by: 0, serve: false, up: 1, serveAt: NOW - 1000,
+  ball: { x: R.dirOf(0) * 2.5, y: 0, z: -.6, vx: 0, vy: 0, vz: -2, wx: 0, wy: 0, wz: 0 },
+});
+
+test("one point clear at the target plays on; two wins", () => {
+  let s = R.advance(falling([4, 4]), NOW + 500);
+  assert.deepEqual([s.score, s.done], [[5, 4], false]);
+  s = R.advance(falling([5, 4]), NOW + 500);
+  assert.deepEqual([s.score, s.done, s.winner], [[6, 4], true, 0]);
+  assert.ok(R.advance(falling([4, 3]), NOW + 500).done);
+});
+
+test("a phone that goes quiet in a rally: the point is played again from the same server", () => {
+  const g = Object.assign(falling([1, 0]), { by: 1, up: 0, rally: 3, ball: { x: 0, y: 0, z: .4, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0 } });
+  const s = R.act(g, 1, { t: "wait" }, NOW + 20);
+  assert.deepEqual([s.score, s.by, s.serve, s.ready], [[1, 0], 0, true, [true, false]]);
+  assert.ok(R.waiting(s));
+  assert.deepEqual(R.advance(s, NOW + 20000).score, [1, 0], "nobody scores meanwhile");
+  assert.ok(R.holding(R.act(s, 1, { t: "ready" }, NOW + 20000), 0), "the server has the ball again");
+});

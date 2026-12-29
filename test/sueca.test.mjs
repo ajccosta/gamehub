@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, legal, removePlayer, pointsOf, handPoints, MIN_POINTS, gamesFor, winning, nameOf, RANKS, SEATS, TOTAL } from "../src/games/sueca/rules.js";
 import { ai, choose } from "../src/games/sueca/ai.js";
 import { search } from "../src/ai/search.js";
@@ -140,10 +141,37 @@ test("computer: the search hook agrees with choose, and plays the same card ever
   for (let i = 0; i < 40 && !g.done; i++) {
     const pos = ai.encode(g), moves = ai.moves(pos);
     assert.deepEqual([...moves].sort(), [...legal(g)].sort());
-    const r = search(ai, pos, { ms: 50 });
+    const r = search(ai, pos, budget(1000));
     assert.equal(r.move, choose(g));
     assert.equal(ai.moveOf(ai.action(r.move, pos), pos), r.move);
     assert.equal(choose(g), choose(JSON.parse(JSON.stringify(g))));
     g = act(g, g.turn, ai.action(r.move, pos));
   }
+});
+
+// Seat 0 takes the hand's last trick, worth 4 points.
+const lastTrick = ({ dealer = 0, ...o }) => {
+  let g = Object.assign(setUp({ hands: ["K♥", "2♥", "3♥", "4♥"], trump: "2♣", ...o }), { dealer });
+  for (let s = 0; s < 4; s++) g = act(g, s, { type: "play", card: g.hands[s][0] });
+  return g;
+};
+
+test("the deal passes on each hand, and the player after the new dealer leads", () => {
+  for (const [dealer, next, leads] of [[0, 1, 2], [2, 3, 0], [3, 0, 1]]) {
+    const g = lastTrick({ dealer, taken: [60, 56] });
+    assert.deepEqual([g.dealer, g.turn], [next, leads]);
+  }
+});
+
+test("going past the target wins too, and a drawn hand at 3–3 plays on", () => {
+  const g = lastTrick({ taken: [90, 26], games: [3, 3] });
+  assert.deepEqual([g.done, g.winner, g.games], [true, 0, [5, 3]]);
+  const h = lastTrick({ taken: [56, 60], games: [3, 3] });
+  assert.deepEqual([h.done, h.games, h.handNo], [false, [3, 3], 2]);
+});
+
+test("a card you don't hold can't be played", () => {
+  const g = setUp({ hands: ["K♥ 3♠", "2♥ 4♠", "3♥ 5♠", "4♥ 6♠"], trump: "2♣" });
+  assert.equal(act(g, 0, { type: "play", card: C("2♥") }), null);
+  assert.ok(act(g, 0, { type: "play", card: C("3♠") }));
 });

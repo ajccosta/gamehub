@@ -34,7 +34,7 @@ export const SETTINGS = [
 // Modifiers: optional twists that combine freely. Each entry is also a lobby setting (an on/off chip
 // in the "Modifiers" group; `levels` adds choices beyond plain on), and plugs into the rules through
 // the hooks it needs:
-//   setup(g, level)        at newGame, after the board exists (place terrain)
+//   setup(g, level, rng)   at newGame, after the board exists (place terrain)
 //   land(s, k, seat, per)  a burst throws `per` dots onto cell k; return true if this mod handled it
 //   afterMove(s, wave)     once the chain reaction is over; wave(cells) adds an animation step
 //   turnStart(s)           when a player's turn begins
@@ -42,12 +42,12 @@ export const SETTINGS = [
 export const SHRINK_ROUNDS = 4;
 export const MODS = [
   { key: "walls", icon: "🪨", name: "Walls", hint: "Rocks on the board. Nothing grows there and bursts stop at them.",
-    setup: g => scatter(g, "rock", Math.max(2, Math.round(g.size * g.size / 10))) },
+    setup: (g, level, rng) => scatter(rng, g, "rock", Math.max(2, Math.round(g.size * g.size / 10))) },
   { key: "bombs", icon: "💣", name: "Bombs", hint: "A burst that hits a bomb sets it off, taking all 8 squares around it.",
     levels: [[1, msg("Shown")], [2, msg("Hidden")]],
-    setup: g => scatter(g, "bomb", Math.max(2, Math.round(g.size * g.size / 18))) },
+    setup: (g, level, rng) => scatter(rng, g, "bomb", Math.max(2, Math.round(g.size * g.size / 18))) },
   { key: "gold", icon: "👑", name: "Golden square", hint: "Own it when your turn starts and it gains a dot, up to the brink of bursting.",
-    setup: g => scatter(g, "gold", 1, i => ring(g.size, i) > 0 || g.size < 5),
+    setup: (g, level, rng) => scatter(rng, g, "gold", 1, i => ring(g.size, i) > 0 || g.size < 5),
     turnStart(s) {
       const x = s.cells.find(c => c.t === "gold");
       if (x && x.o === s.turn && x.n < s.popAt - 1) x.n++;
@@ -82,8 +82,8 @@ const modsOn = s => MODS.filter(m => s.mods && s.mods[m.key]);
 // How far a cell is from the edge: 0 is the outer ring.
 export const ring = (size, i) => { const r = Math.floor(i / size), c = i % size; return Math.min(r, c, size - 1 - r, size - 1 - c); };
 // Put `count` pieces of terrain on random plain cells (that pass `ok`).
-function scatter(g, t, count, ok = () => true) {
-  const free = shuffle(g.cells.map((_, i) => i).filter(i => !g.cells[i].t && ok(i)));
+function scatter(rng, g, t, count, ok = () => true) {
+  const free = shuffle(g.cells.map((_, i) => i).filter(i => !g.cells[i].t && ok(i)), rng);
   for (const i of free.slice(0, count)) g.cells[i].t = t;
 }
 export function readSettings(st = {}) {
@@ -98,22 +98,23 @@ export function describeSettings(st, n) {
   return SETTINGS.filter(d => !d.hidden || !d.hidden(st)).map(d => d.summary(st[d.key], n, st)).filter(Boolean).join(" · ");
 }
 
+// Where a new game's randomness comes from, unless newGame is given another source: a whole number below `max`.
 export function randomInt(max) {
   return crypto.getRandomValues(new Uint32Array(1))[0] % max;
 }
-export function shuffle(list) {
+export function shuffle(list, rng = randomInt) {
   for (let i = list.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
+    const j = rng(i + 1);
     [list[i], list[j]] = [list[j], list[i]];
   }
   return list;
 }
-export function randomStarts(size, players, ok = () => true) {
+export function randomStarts(size, players, ok = () => true, rng = randomInt) {
   const cells = Array.from({ length: size * size }, (_, i) => i).filter(ok);
   for (let tries = 0; tries < 300; tries++) {
     const chosen = [];
     const blocked = new Set();
-    for (const i of shuffle(cells.slice())) {
+    for (const i of shuffle(cells.slice(), rng)) {
       if (blocked.has(i)) continue;
       chosen.push(i);
       blocked.add(i);
@@ -128,10 +129,10 @@ export function randomStarts(size, players, ok = () => true) {
   return null;
 }
 
-export function newGame(players, settings) {
+export function newGame(players, settings, rng = randomInt) {
   const st = readSettings(settings), size = st.size || autoSize(players.length);
   const game = {
-    size, popAt: st.popAt, seq: 0, turn: randomInt(players.length), winner: -1, last: -1,
+    size, popAt: st.popAt, seq: 0, turn: rng(players.length), winner: -1, last: -1,
     cells: Array.from({ length: size * size }, () => ({ o: -1, n: 0 })),
     players: players.map(p => ({ name: p.name, color: p.color, moved: false, out: false, first: -1, firstAt: 0, turns: 0 })),
     drops: 0,
@@ -142,9 +143,9 @@ export function newGame(players, settings) {
     fit: !st.size && !st.shrink && players.length > 2,
     mods: Object.fromEntries(MODS.filter(m => st[m.key]).map(m => [m.key, st[m.key]])),
   };
-  for (const m of modsOn(game)) if (m.setup) m.setup(game, st[m.key]);
+  for (const m of modsOn(game)) if (m.setup) m.setup(game, st[m.key], rng);
   if (st.randomStart) {
-    const starts = randomStarts(size, players.length, i => !game.cells[i].t);
+    const starts = randomStarts(size, players.length, i => !game.cells[i].t, rng);
     if (starts) starts.forEach((cell, seat) => {
       game.cells[cell] = { o: seat, n: game.popAt - 1 };
       Object.assign(game.players[seat], { moved: true, first: cell, firstAt: ++game.drops });

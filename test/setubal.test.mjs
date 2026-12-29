@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { budget } from "./steady.mjs";
 import { newGame, act, removePlayer, points, fullDeck, turnOf, KINDS, COPIES } from "../src/games/setubal/rules.js";
 import { ai } from "../src/games/setubal/ai.js";
 import { search } from "../src/ai/search.js";
@@ -132,9 +133,9 @@ test("a player who leaves is out; the last one left wins", () => {
 
 test("the computer stays on a certain bust and hits when it can't lose", () => {
   let p = ai.encode(table([row([7, 8, 9, 10, 11, 12]), row([3])], [12, 12, 11, 10]));
-  assert.deepEqual(ai.action(search(ai, p, { ms: 200 }).move, p), { type: "stay" });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "stay" });
   p = ai.encode(table([row([0]), row([3])], [5, 6, 7, 8, 9, 10, 11, 12]));
-  assert.deepEqual(ai.action(search(ai, p, { ms: 200 }).move, p), { type: "hit" });
+  assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "hit" });
 });
 
 test("the computer's moves round-trip through actions and are always legal", () => {
@@ -143,8 +144,42 @@ test("the computer's moves round-trip through actions and are always legal", () 
     const p = ai.encode(g), moves = ai.moves(p);
     assert.ok(moves.length > 0);
     for (const m of moves) assert.equal(ai.moveOf(ai.action(m, p), p), m);
-    const m = search(ai, p, { ms: 20 }).move;
+    const m = search(ai, p, budget(1000)).move;
     assert.ok(moves.includes(m));
     g = act(g, turnOf(g), ai.action(m, p), steps * 31) || assert.fail("computer move refused");
   }
+});
+
+test("points: x2 doubles the numbers only, not the seven bonus nor the other modifiers", () => {
+  assert.equal(points(row([0, 1, 2, 3, 4, 5, 6], { mods: ["x2"] })), 57);
+  assert.equal(points(row([0, 1, 2, 3, 4, 5, 6], { mods: ["+10", "x2"] })), 67);
+});
+
+test("leaving with an action card to hand out: it's discarded and the next player goes", () => {
+  let g = act(table([row([3]), row([8]), row([6])], ["freeze"]), 0, { type: "hit" });
+  assert.deepEqual(g.choice, { seat: 0, card: "freeze" });
+  g = removePlayer(g, 0);
+  assert.equal(g.choice, null);
+  assert.deepEqual(g.discard, ["freeze"]);
+  assert.equal(turnOf(g), 1);
+  assert.deepEqual(g.rows.map(r => r.state), ["out", "in", "in"]);
+});
+
+test("the last one still in leaves: the others bank the round, and the leaver can't win it", () => {
+  const rows = () => [row([12]), row([7], { state: "stay" }), row([4], { state: "stay" })];
+  let g = removePlayer(table(rows(), fullDeck()), 0);
+  assert.deepEqual(g.lastRound.gains, [0, 7, 4]);
+  assert.equal(g.round, 2);
+  g = removePlayer(table(rows(), fullDeck(), { totals: [300, 195, 150] }), 0);
+  assert.ok(g.done);
+  assert.deepEqual(setubal.result(g).winners, [1]);
+});
+
+test("Flip Three stops at a bust, and the action cards that came up in it are lost", () => {
+  const g = act(table([row([3]), row([5], { held: ["freeze"] }), row([8])], [5, 5, 5],
+    { choice: { seat: 0, card: "flip3" }, todo: [{ t: "next", seat: 0 }] }), 0, { type: "give", to: 1 });
+  assert.equal(g.rows[1].state, "bust");
+  assert.equal(g.deck.length, 2, "one card drawn, not three");
+  assert.deepEqual([g.choice, g.discard], [null, ["freeze"]]);
+  assert.equal(turnOf(g), 2);
 });

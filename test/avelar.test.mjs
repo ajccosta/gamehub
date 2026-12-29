@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ROLES, deal, knowledge, sideOf } from "../src/games/avelar/roles.js";
-import { newGame, act, pending, turnOf, removePlayer, SETTINGS } from "../src/games/avelar/rules.js";
+import { newGame, act, pending, turnOf, removePlayer, winners, SETTINGS } from "../src/games/avelar/rules.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 const count = (list, side) => list.filter(k => ROLES[k].team === side).length;
@@ -110,4 +110,51 @@ test("a player who leaves is played for", () => {
   assert.equal(g.phase, "vote", "the leader's team was picked for them");
   g = [1, 2, 3, 4].reduce((h, i) => act(h, i, { t: "vote", yes: true }), g);
   assert.notEqual(g.phase, "vote");
+});
+
+// The leader's team goes, and these of its members play Fail.
+const send = (g, team, fails = []) => quest(voteAll(act(g, g.leader, { t: "team", team }), true), fails);
+
+test("as many against as for turns a team down", () => {
+  let g = rigged(["merlin", "servant", "servant", "servant", "assassin", "minion"]);
+  g = act(g, 0, { t: "team", team: [0, 1] });
+  assert.equal(voteAll(g, i => i < 4).phase, "quest");
+  g = voteAll(g, i => i < 3);
+  assert.equal(g.phase, "team");
+  assert.equal(g.rejects, 1);
+});
+
+test("the Lancelots change sides from the third quest on, and win with the side they end on", () => {
+  let g = rigged(["merlin", "lancelot", "servant", "lancelotEvil", "assassin"], { lancelot: 1 });
+  g.switches = ["switch", "stay", "stay", "stay", "stay"];
+  g = send(g, [0, 2]);
+  assert.ok(!g.swapped);
+  assert.equal(sideOf(g, 1), "good");
+  g = send(g, [0, 1, 2]);
+  assert.ok(g.swapped);
+  assert.deepEqual([sideOf(g, 1), sideOf(g, 3)], ["evil", "good"]);
+  assert.deepEqual(winners({ ...g, done: true, winner: "good" }), [0, 2, 3]);
+  assert.deepEqual(winners({ ...g, done: true, winner: "evil" }), [1, 4]);
+});
+
+test("the Lady doesn't look after the first quest, nor once the quests are decided", () => {
+  let g = rigged(["merlin", "servant", "servant", "assassin", "minion"], { lady: 1 });
+  g = send(g, [0, 1]);
+  assert.equal(g.phase, "team", "not after the first");
+  const second = send(g, [0, 1, 2]);
+  assert.equal(second.phase, "lady");
+  g = send(act(second, 4, { t: "lady", of: 0 }), [0, 1]);
+  assert.equal(g.phase, "assassin", "three successes: no more looking");
+});
+
+test("leaving: the Assassin's guess and the Lady's look are made for them", () => {
+  let g = rigged(["merlin", "servant", "servant", "assassin", "minion"], { lady: 1 });
+  g = send(send(g, [0, 1]), [0, 1, 2]);
+  const looked = removePlayer(g, 4);
+  assert.notEqual(looked.phase, "lady");
+  assert.equal(looked.quest, 2);
+  assert.notEqual(looked.lady, 4, "she passes on");
+  g = send(act(g, 4, { t: "lady", of: 0 }), [0, 1]);
+  assert.equal(g.phase, "assassin");
+  assert.ok(removePlayer(g, 3).done);
 });

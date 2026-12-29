@@ -59,9 +59,10 @@ const ACTIONS = {
     : a.why ? String(a.why).slice(0, 120) : msg("The race server didn't answer."), done: true }),
 };
 
-// Only the first seat's device speaks for the race.
+// Only one device speaks for the race: the first seat's, or the next one's once that player has left.
+export const speaker = g => g.players.findIndex(p => !p.out);
 export function act(g, seat, a, now) {
-  if (g.done || seat !== 0 || !a || !Object.hasOwn(ACTIONS, a.t)) return null;
+  if (g.done || seat < 0 || seat !== speaker(g) || !a || !Object.hasOwn(ACTIONS, a.t)) return null;
   return ACTIONS[a.t](g, a);
 }
 

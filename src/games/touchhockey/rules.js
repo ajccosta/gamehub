@@ -27,6 +27,7 @@ const SERVE_D = 60, SERVE_V = .06;      // the puck comes back 60 from the centr
 const REACH = PR + MR + 18;             // how far from the puck a hit may be: devices see slightly different pucks
 const EARLY = 500, LATE = 3000;
 const FOLD_LAG = 1000, FOLD_EVERY = 3000;
+const BEHIND = .7, STRAY = .5;           // how far behind the puck a computer lines up to strike it, and the least it may slip to on the way (of PR + MR)
 const HOME = 60;                        // how far in front of its goal a computer paddle guards
 const MISREAD_MS = 500;
 export const GOAL = 154;
@@ -194,7 +195,7 @@ function moveRobot(s, side) {
     if (s.t > s.serveAt && ownHalf && coming < .45 && !backOff) {
       if (m.shot === undefined) { m.shot = pickShot(s, side, lv); m.off = (draw(s.t, side + 2) * 2 - 1) * lv.miss; }
     } else {
-      delete m.shot;
+      delete m.shot; delete m.go;
       m.gy = gy + dir * (dir * (p.y - gy) > HOME ? HOME : MR);
       const at = coming > .06 ? crossing(s, p, m.gy, lv.foresee) : null;
       const k = Math.abs(p.y - gy) > HOME ? HOME / Math.abs(p.y - gy) : 1;
@@ -206,7 +207,10 @@ function moveRobot(s, side) {
   if (m.shot !== undefined) {
     const aim = aimFor(s, side, m.shot, m.off);
     const dx = aim.x - p.x, dy = aim.y - p.y, d = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / d, uy = dy / d;
-    if ((m.x - p.x) * ux + (m.y - p.y) * uy > -(PR + MR) * .7) {
+    // Once lined up it goes for the puck, even if it slips a little on the way: with one limit for both, a
+    // paddle beside a puck resting by a side rim changed its mind at every step and never got there.
+    m.go = -((m.x - p.x) * ux + (m.y - p.y) * uy) >= (PR + MR) * (m.go ? STRAY : BEHIND);
+    if (!m.go) {
       tx = p.x - ux * (PR + MR + 9) + (m.x < p.x ? -1 : 1) * (PR + MR) * Math.abs(uy);
       ty = p.y - uy * (PR + MR + 9);
       const k = keepIn(side, tx, ty);
@@ -215,7 +219,7 @@ function moveRobot(s, side) {
         if (e < PR + MR + .2) m.back = s.t + 300;
         const f = s.t < m.back ? -38 : 19;
         tx = (f < 0 ? m.x : p.x) + ex / e * f; ty = (f < 0 ? m.y : p.y) + ey / e * f;
-      }
+      } else if (Math.abs(k.x - m.x) + Math.abs(k.y - m.y) < .5) m.go = true; // as lined up as the rim lets it be
     } else { tx = p.x + ux * 19; ty = p.y + uy * 19; }
   } else { tx = m.gx === undefined ? W / 2 : m.gx; ty = m.gy === undefined ? gy + dir * HOME : m.gy; }
   const to = keepIn(side, tx, ty), max = lv.speed * DT;

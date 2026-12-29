@@ -145,7 +145,7 @@ export function canPlace(p, kind, id) {
     // Settlements and cities each go up in value order.
     return MAP.spots.every((o, j) => o.kind !== s.kind || o.value >= s.value || p.spots[j]);
   }
-  if (kind === "knight") return id >= 0 && id < KNIGHTS.length && !p.knights[id] && p.knights.slice(0, id).every(Boolean);
+  if (kind === "knight") return Object.hasOwn(KNIGHTS, id) && !p.knights[id] && p.knights.slice(0, id).every(Boolean);
   return false;
 }
 export function costOf(kind, id) {
@@ -218,7 +218,7 @@ const ACTIONS = {
 };
 
 export function act(g, seat, a, now = 0) {
-  if (!a || g.done || seat !== g.turn || !ACTIONS[a.type]) return null;
+  if (!a || g.done || seat !== g.turn || !Object.hasOwn(ACTIONS, a.type)) return null;
   const g1 = clone(g), next = ACTIONS[a.type](g1, a, rngFor(g1, now));
   if (next) next.seq = g.seq + 1;
   return next;

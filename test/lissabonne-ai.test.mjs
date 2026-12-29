@@ -10,6 +10,9 @@ import { searchLevel, LEVELS } from "../src/ai/levels.js";
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// A search budget that doesn't depend on the machine: positions searched instead of time, and the
+// levels' random pick drawn from the seed. Every run plays the same games.
+const budget = nodes => ({ ms: Infinity, nodes, rand });
 const rng = n => Math.floor(rand() * n);
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWX";
 // What a move changes that both copies of the rules must agree on (the rules hand every follower
@@ -42,7 +45,7 @@ test("the search copy of the rules plays like rules.js, and offers every draw th
 
 test("the computer plays whole games with legal moves at every level", () => {
   for (const level of LEVELS.slice(0, 2)) for (const n of [2, 4]) {
-    const o = { ...searchLevel(ai, level.id), ms: 20 };
+    const o = { ...searchLevel(ai, level.id), ...budget(1000) };
     let g = newGame(players(n), { length: 40 }, rng), steps = 0;
     while (!g.done) {
       assert.ok(++steps < 400, "game never ended");
@@ -59,7 +62,7 @@ test("it finishes a city that is one tile from done, and claims it first", () =>
   const g0 = newGame(players(2), { length: 72 }, () => 0);
   const g = { ...g0, turn: 0, tile: "E", board: { "0,0": { k: "D", r: 0, m: { f: 0, s: 0 } } },
     players: g0.players.map((p, i) => ({ ...p, left: i ? p.left : p.left - 1 })) };
-  const p = ai.encode(g), r = search(ai, p, { ms: 100 });
+  const p = ai.encode(g), r = search(ai, p, budget(5000));
   assert.equal(ai.describe(r.move, p), "tile E at 0,-1, turned 180°");
 });
 
@@ -69,7 +72,7 @@ test("at full strength the computer beats the demo player", () => {
     let g = newGame(players(2), { length: 40 }, rng);
     while (!g.done) {
       let next;
-      if (g.turn === k) { const p = ai.encode(g); next = act(g, g.turn, ai.action(search(ai, p, { ms: 40 }).move, p)); }
+      if (g.turn === k) { const p = ai.encode(g); next = act(g, g.turn, ai.action(search(ai, p, budget(2000)).move, p)); }
       else next = act(g, g.turn, demo(g, rand).action);
       assert.ok(next);
       g = next;
@@ -90,7 +93,7 @@ test("review rates placements and followers", () => {
   }
   const kinds = new Set();
   for (let k = 0; k < steps.length; k += 3) {
-    const e = reviewMove(ai, { start, steps }, k, { ms: 20 });
+    const e = reviewMove(ai, { start, steps }, k, budget(1000));
     assert.ok(e, `step ${k} (${steps[k].action.type}) not rated`);
     assert.ok(e.loss >= 0 && e.playedName && e.bestName);
     kinds.add(steps[k].action.type);

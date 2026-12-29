@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { cpu } from "./steady.mjs";
 import game from "../src/games/minhocas/index.js";
 import { GAMES } from "../src/games/index.js";
 const { loadAll } = await import("../src/games/load.js");
@@ -368,8 +369,8 @@ test("computer players: legal moves, quick, and easy loses to hard", () => {
     const levels = (k >> 2) % 2 ? ["hard", "easy"] : ["easy", "hard"];
     while (!g.done) {
       assert.ok(++n < 300);
-      const t = performance.now(), a = game.ai.decide(g, g.turn, levels[g.turn]);
-      slowest = Math.max(slowest, performance.now() - t);
+      const t = cpu(), a = game.ai.decide(g, g.turn, levels[g.turn]);
+      slowest = Math.max(slowest, cpu() - t);
       const next = game.act(g, g.turn, a, 1000 * n);
       assert.ok(next, JSON.stringify(a));
       g = next;
@@ -389,8 +390,8 @@ test("the strongest computer: legal moves in every set-up, the same each time, a
     const levels = k >> 2 ? ["max", "hard"] : ["hard", "max"];
     while (!g.done) {
       assert.ok(++n < 300);
-      const t = performance.now(), a = game.ai.decide(g, g.turn, levels[g.turn]);
-      slowest = Math.max(slowest, performance.now() - t);
+      const t = cpu(), a = game.ai.decide(g, g.turn, levels[g.turn]);
+      slowest = Math.max(slowest, cpu() - t);
       if (n === 1) assert.deepEqual(game.ai.decide(JSON.parse(JSON.stringify(g)), g.turn, levels[g.turn]), a);
       const next = game.act(g, g.turn, a, 1000 * n);
       assert.ok(next, JSON.stringify(a));
@@ -688,9 +689,10 @@ test("swinging aim: guesses for the gun, the bat, off the map, and nothing to hi
 });
 
 test("swinging aim: a guess is cheap enough for every frame", () => {
-  const g = arena([[100], [1300]]), t = performance.now();
+  const g = arena([[100], [1300]]), t = cpu();
   for (let i = 0; i < 100; i++) guessed(g, { w: "bazooka", a: 100 + i, p: 100 }, i);
-  assert.ok(performance.now() - t < 1000, "100 guesses in " + Math.round(performance.now() - t) + " ms");
+  const took = cpu() - t;
+  assert.ok(took < 1000, "100 guesses in " + Math.round(took) + " ms");
 });
 
 // ---- The keyboard and its guide ---------------------------------------------------------------------
@@ -745,4 +747,25 @@ test("the guide draws every key as a cap, as a Mac names them on a Mac", () => {
   assert.match(html, /Backspace/);
   assert.match(guideHtml(at("grenade"), true), /Delete/);
   assert.doesNotMatch(html, /undefined/);
+});
+
+test("shotgun: time running out before the second shot loses it", () => {
+  const one = fire(arena([[500], [560]], { replays: 0 }), "shotgun", { a: 0 });
+  assert.equal(one.left, 1);
+  assert.equal(game.tick(one, one.until + 2499), null);
+  const s = game.tick(one, one.until + 2500);
+  assert.deepEqual([s.turn, s.phase, s.using, s.left], [1, "aim", null, 0]);
+  assert.equal(hp(s, 1), 100 - WEAPONS.shotgun.dmg, "hit once");
+});
+
+test("getting away: no second weapon, only walking and ending the turn", () => {
+  const s = fire(arena([[200], [1200]], { replays: 0 }), "bazooka", { a: 128, p: 60 });
+  assert.deepEqual([s.phase, s.turn, s.done], ["retreat", 0, false]);
+  for (const [w, a] of [["bazooka", { a: 0, p: 60 }], ["shotgun", { a: 0 }], ["dynamite", {}]]) {
+    assert.equal(fire(s, w, a), null, w);
+    assert.ok(fire({ ...s, phase: "aim", using: null }, w, a), `${w} would do on a turn of its own`);
+  }
+  const x = s.worms[0][0].x, e = end(s, [LEFT, 20]);
+  assert.ok(e.worms[0][0].x < x);
+  assert.deepEqual([e.turn, e.phase], [1, "aim"]);
 });

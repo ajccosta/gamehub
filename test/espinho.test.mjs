@@ -136,3 +136,34 @@ test("over a bad connection nothing jumps about on either screen, and no control
   assert.equal(snaps.length, 2, out);
   for (const [, self, other, ball] of snaps) assert.ok(+self <= 6 && +other <= 6 && +ball <= 12, out);
 });
+
+test("whoever served can't be the first to touch the ball", () => {
+  const g = advance(input(start(), 0, 1500, { f: true }), 1700);
+  assert.equal(g.ph, "play");
+  const s = same(g);
+  s.ball = { ...s.ball, x: HOME[0], y: 215, vx: 0, vy: 150, off: 0 };
+  const t = advance(s, 2300);
+  assert.deepEqual([t.won, t.why], [1, "touches"]);
+  assert.equal(advance({ ...s, n: [0, 0] }, 2300).won, -1, "the same touch is fine later in the rally");
+});
+
+test("a button that was just hit lets nothing out again for a while", () => {
+  const ball = { x: COURT.left + 40, y: (BUTTON.top + BUTTON.bottom) / 2, vx: -300 };
+  let g = advance(flying(start(2, { traps: 1 }), ball), 1300);
+  const lock = g.lockTo;
+  assert.equal(g.traps.length, 1);
+  g = advance(flying(g, ball), g.t + 300);
+  assert.ok(g.t < lock);
+  assert.deepEqual([g.traps.length, g.lockTo], [1, lock], "hit again too soon");
+  g = flying(g, ball); g.t = lock + DT; g.traps = [];
+  g = advance(g, g.t + 300);
+  assert.equal(g.traps.length, 1, "and later it works again");
+});
+
+test("handing over to the computer happens once, and then one's own controls don't count", () => {
+  const g = start(), s = game.act(g, 0, { t: "robot" }, 1100);
+  assert.deepEqual(s.robot, [true, false]);
+  assert.equal(game.act(s, 0, { t: "robot" }, 1200), null);
+  assert.equal(input(s, 0, 1200, { d: 1 }), null);
+  assert.ok(input(s, 1, 1200, { d: 1 }));
+});

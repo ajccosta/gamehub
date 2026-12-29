@@ -133,3 +133,28 @@ test("every bug has a picture, and the card draws the queen", () => {
   for (const k of Object.keys(BUGS)) assert.ok(BUG_ART[k], k);
   assert.ok(hive.icon.includes(BUG_ART.queen));
 });
+
+test("one move that closes in both queens is a draw", () => {
+  const g = at({ "0,0": "0queen", "1,0": "1queen", "1,-1": "0hopper", "0,-1": "0hopper", "-1,0": "0hopper", "-1,1": "0hopper",
+    "2,0": "1hopper", "2,-1": "1hopper", "1,1": "1hopper", "-1,2": "0ant" });
+  assert.deepEqual([besieged(g, 0), besieged(g, 1)], [5, 5]);
+  const s = act(g, 0, { type: "move", from: "-1,2", to: "0,1" });
+  assert.deepEqual([s.done, s.winner], [true, -1]);
+  assert.deepEqual(hive.result(s).winners, []);
+});
+
+test("closing in your own queen gives the other player the win", () => {
+  const g = at({ "0,0": "0queen", "1,-1": "1ant", "0,-1": "1ant", "-1,0": "1spider", "-1,1": "1beetle", "0,1": "1hopper", "-2,0": "1queen", "2,-1": "0ant" });
+  const s = act(g, 0, { type: "move", from: "2,-1", to: "1,0" });
+  assert.deepEqual([s.done, s.winner], [true, 1]);
+  assert.deepEqual(hive.result(s).winners, [1]);
+});
+
+test("the Mosquito is a beetle while on top of the hive, and nothing next to only another Mosquito", () => {
+  let g = at({ "0,0": "0queen 0mosquito", "1,0": "1queen", "2,0": "1ant" }, 0, { mosquito: 1 });
+  assert.deepEqual(sorted(moveTargets(g, 0, "0,0")), sorted(["1,0", "1,-1", "0,-1", "-1,0", "-1,1", "0,1"]));
+  g = at({ "0,0": "0queen", "1,0": "1queen", "2,0": "1mosquito", "3,0": "0mosquito" }, 0, { mosquito: 1 });
+  assert.deepEqual(moveTargets(g, 0, "3,0"), []);
+  g.board["2,0"][0][1] = "queen";
+  assert.deepEqual(sorted(moveTargets(g, 0, "3,0")), sorted(["3,-1", "2,1"]));
+});

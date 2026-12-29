@@ -12,6 +12,9 @@ const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color
 let seed = 7;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const rng = n => Math.floor(rand() * n);
+// A search budget that doesn't depend on the machine: positions searched instead of time, and the
+// levels' random pick drawn from the seed. Every run plays the same games.
+const budget = nodes => ({ ms: Infinity, nodes, rand });
 // Every seat's farm and goods: what a plan's clicks must leave as the search expects.
 const farms = g => JSON.stringify(g.players);
 
@@ -54,7 +57,7 @@ test("a plan played straight through act() gives the farms the search expects", 
 
 test("the computer plays whole games with legal moves at every level", () => {
   for (const level of LEVELS.slice(0, 2)) for (const n of [1, 3]) {
-    const o = { ...searchLevel(ai, level.id), ms: 20 };
+    const o = { ...searchLevel(ai, level.id), ...budget(250) };
     let g = newGame(players(n), {}, rng), steps = 0;
     while (!g.done) {
       assert.ok(++steps < 600, "game never ended");
@@ -75,7 +78,7 @@ test("with a spare room and one worker left it has a child", () => {
   g.spaces.family = { acc: {}, who: -1, kid: false };
   g.players[0].farm[0].t = "room";
   const p = ai.encode(g);
-  assert.equal(ai.describe(search(ai, p, { ms: 200 }).move, p), tr(SPACES.family.name));
+  assert.equal(ai.describe(search(ai, p, budget(1000)).move, p), tr(SPACES.family.name));
 });
 
 test("at full strength the computer beats the demo player", () => {
@@ -85,7 +88,7 @@ test("at full strength the computer beats the demo player", () => {
     while (!g.done) {
       let next;
       const s = turnOf(g);
-      if (s === k) { const p = ai.encode(g); next = act(g, s, ai.action(search(ai, p, { ms: 40 }).move, p)); }
+      if (s === k) { const p = ai.encode(g); next = act(g, s, ai.action(search(ai, p, budget(250)).move, p)); }
       else for (let tries = 0; !next && tries < 20; tries++) { const d = demo(g, rand); next = act(g, d.seat, d.action); }
       assert.ok(next);
       g = next;
@@ -108,7 +111,7 @@ test("review rates the spaces taken", () => {
   for (let k = 0; k < steps.length; k += 3) {
     if (steps[k].action.type !== "take") continue;
     takes++;
-    const e = reviewMove(ai, { start, steps }, k, { ms: 20 });
+    const e = reviewMove(ai, { start, steps }, k, budget(250));
     if (!e) continue;
     rated++;
     assert.ok(e.loss >= 0 && e.playedName && e.bestName);

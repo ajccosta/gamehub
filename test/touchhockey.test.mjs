@@ -133,6 +133,27 @@ test("a computer knocks a dead puck out of the corners by its goal", () => {
   }
 });
 
+test("a computer gets to a dead puck anywhere beside its side rims", () => {
+  // It used to hover a few points short of some of these for good, so the game never ended.
+  const stuck = [];
+  for (const level of LEVELS.map(l => l.id)) for (const off of [0, 1, 2, 3, 5, 8]) for (const x of [PR + off, W - PR - off]) for (let y = PR; y < H / 2; y += 12) {
+    const g = hockey.newGame([{ name: "a", color: "" }, { name: "b", color: "", ai: { level } }], {}, 0);
+    stepTo(g, 3000);
+    g.puck = { x, y, vx: 0, vy: 0 }; g.serveAt = g.t - DT;
+    const still = () => !g.score[1] && Math.hypot(g.puck.x - x, g.puck.y - y) < 1;
+    for (let i = 0; i < 20 && still(); i++) stepTo(g, g.t + 500);
+    if (still()) stuck.push(`${level} ${x},${y}`);
+  }
+  assert.deepEqual(stuck, []);
+});
+
+test("computers finish games that used to stall beside a rim", () => {
+  for (const at of [1798506320987, 1798501876543, 1798542567901]) {
+    const g = hockey.newGame([0, 1].map(i => ({ name: "c" + i, color: "", ai: { level: "easy" } })), { target: 7 }, at);
+    assert.ok(stepTo(g, at + 20 * 60e3).done, `${at}: ${g.score}`);
+  }
+});
+
 test("the last goal ends it; a player who leaves hands their side to the computer", () => {
   const g = live(W / 2, 420, 0, 1, 1);
   g.score = [0, g.target - 1];
@@ -148,4 +169,25 @@ test("every theme draws a table, and the lobby offers them all", () => {
   for (const t of THEMES) assert.ok(table({ theme: t.id, goal: [154, 106] }).includes(t.table));
   assert.deepEqual(hockey.settings.find(s => s.key === "theme").options().map(o => o[1]), THEMES.map(t => tr(t.name)));
   assert.equal(hockey.newGame([{ name: "a" }, { name: "b" }], { target: 7, theme: 4 }, 0).theme, "doodle");
+});
+
+test("a hit while the puck waits to be served does nothing", () => {
+  const g = live(W / 2, 330), waits = { ...g, serveAt: 1000 }, hit = { t: "hit", at: 100, x: W / 2, y: 390, vx: 0, vy: -1 };
+  const after = s => advance(hockey.act(s, 0, hit, 100) || s, 200).puck;
+  assert.notDeepEqual(after(g), advance(g, 200).puck);
+  assert.deepEqual(after(waits), waits.puck);
+});
+
+test("a puck into the bottom goal scores for side 1 and drifts back towards side 0", () => {
+  const s = advance(live(W / 2, H - 60, 0, 1), 200);
+  assert.deepEqual(s.score, [0, 1]);
+  assert.equal(s.last.side, 1);
+  assert.ok(s.puck.y > H / 2 && s.puck.vy > 0, "heads to side 0, who let it in");
+});
+
+test("the computer that takes over from someone who left is easy, and its goal stays the width it was", () => {
+  const g = live(50, 50), s = hockey.removePlayer(g, 1, 500);
+  assert.deepEqual(g.goal, [GOAL, GOAL]);
+  assert.deepEqual(s.goal, [GOAL, GOAL]);
+  assert.equal(s.level[1], "easy");
 });

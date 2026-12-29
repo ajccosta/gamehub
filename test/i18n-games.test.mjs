@@ -4,20 +4,15 @@
 // One game: node --test --test-name-pattern "^sueca " test/i18n-games.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { dice, seeded } from "./steady.mjs";
 import { setLanguage, missing } from "../src/i18n.js";
 import { GAMES, PROTOTYPES } from "../src/games/index.js";
 const { loadAll } = await import("../src/games/load.js");
 await loadAll();
 import { TRANSLATED } from "../tools/i18n.mjs";
 
-const dice = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), seed | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-function play(game, seed, steps, said) {
-  // Some games shuffle with these: the same numbers each time.
-  const { random } = Math, { getRandomValues } = crypto, own = dice(seed + 77);
-  Math.random = own;
-  crypto.getRandomValues = a => a.map((_, i) => a[i] = own() * 2 ** 32);
-  try { return playOn(game, seed, steps, said); } finally { Math.random = random; crypto.getRandomValues = getRandomValues; }
-}
+// Some games shuffle with Math.random or crypto: the same numbers each time.
+const play = (game, seed, steps, said) => seeded(seed + 77, () => playOn(game, seed, steps, said));
 function playOn(game, seed, steps, said) {
   const n = Math.min(game.maxPlayers, Math.max(game.minPlayers, 2 + seed % 3)), names = ["Ana", "Player 2", "Computer 1", "Rui"];
   const players = Array.from({ length: n }, (_, i) => ({ name: names[i % 4], color: "#123456" }));

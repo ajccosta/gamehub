@@ -171,6 +171,7 @@ export function choose(g) {
 
 // A player who leaves: their team's turns go to the rest of it, or to the computer.
 export function removePlayer(g, seat, now) {
+  if (g.done) return g;   // the result stands
   const s = clone(g);
   if (s.players[seat]) s.players[seat].out = true;
   const team = s.members.findIndex(m => m.includes(seat));

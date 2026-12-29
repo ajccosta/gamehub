@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import "./steady.mjs";
 import { GAMES } from "../src/games/index.js";
 const { loadAll } = await import("../src/games/load.js");
 await loadAll();
@@ -102,4 +103,19 @@ test("the cue is level in the open, and lifted over a cushion or a ball behind t
   assert.ok(slope({ x: 150, y: 56 }, [{ id: 3, x: 142, y: 56 }]) > open, "a ball behind");
   assert.equal(slope({ x: 150, y: 56 }, [{ id: 3, x: 160, y: 56 }]), open, "a ball ahead");
   assert.equal(slope({ x: 150, y: 56 }, [{ id: 3, x: 142, y: 80 }]), open, "a ball to the side");
+});
+
+test("Real Pool's status says what to do with the cue: place the white, line it up, or pick a pocket first", () => {
+  const g = real.newGame(players(2), { variant: "eight", call: "all" }, 7), me = { mine: [g.turn], you: i => i === g.turn };
+  const says = extra => real.status({ ...g, ...extra }, me);
+  assert.match(says({ shots: 0, inHand: "table" }), /: place the white, get down behind it, then pull the cue back and let go$/);
+  assert.match(says({ shots: 0, inHand: null }), /: walk round to line it up, get down, then pull the cue back and let go$/);
+  assert.match(says({ shots: 1, inHand: null }), /: pick the pocket you're going for, get down behind the white, then pull the cue back and let go$/);
+});
+
+test("Real Pool's status on the other player's shot is Pool's own", () => {
+  const g = real.newGame(players(2), {}, 7), other = 1 - g.turn, ctx = { mine: [other], you: i => i === other };
+  assert.equal(real.status(g, ctx), pool.status(g, ctx));
+  assert.doesNotMatch(real.status(g, ctx), /cue/);
+  assert.match(real.status(g, { mine: [g.turn], you: i => i === g.turn }), /cue/);
 });

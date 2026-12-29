@@ -227,7 +227,7 @@ export function act(g, seat, a) {
   if (!a || g.winner !== -1 || seat !== g.turn) return null;
   if (a.type === "place" && g.phase === "place") {
     const { x, y, r } = a;
-    if (![x, y, r].every(Number.isInteger) || !fits(g, g.tile, x, y, r)) return null;
+    if (![x, y, r].every(Number.isInteger) || !(r >= 0 && r < 4) || !fits(g, g.tile, x, y, r)) return null;
     const n = clone(g);
     n.board[key(x, y)] = { k: n.tile, r, m: null };
     n.placed = key(x, y);

@@ -71,9 +71,9 @@ export function search(ai, pos, opts = {}) {
 }
 
 // How good `pos` is for `me`, searched `depth` moves deep: review uses it to score the move a player
-// made on the same footing as the best one. With `ms`, it settles for the deepest pass done in time.
+// made on the same footing as the best one. With `ms` or `nodes`, it settles for the deepest pass done within them.
 export function valueAt(ai, pos, me, depth, opts = {}) {
-  const ctx = makeCtx(ai, me, opts, now() + (opts.ms ?? Infinity), Infinity);
+  const ctx = makeCtx(ai, me, opts, now() + (opts.ms ?? Infinity), opts.nodes ?? Infinity);
   let v = ctx.leaf(pos);
   for (let d = 1; d <= depth; d++) {
     ctx.soft = d === 1;
