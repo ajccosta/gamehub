@@ -19,6 +19,7 @@ import { glyph, BUTTONS, STICKS } from "./layouts.js";
 import { makePads } from "./pads.js";
 import { makeDirect } from "./direct.js";
 import { hand } from "./pointer.js";
+import { makeUsing, HANDS } from "./using.js";
 import { choices, toward, nearest, rectOf, pointOn, scrollerOf } from "./nav.js";
 import { listFor, slide, writeIn, typing, typeKey, keepTyping, TYPED } from "./boxes.js";
 import { assign, assigning, mapOf, forget } from "./assign.js";
@@ -27,10 +28,11 @@ import { makeLender } from "./lend.js";
 import { onScreen } from "../hands.js";
 import { anyPhone, onPhone, openPhones, phoneRaws, showFace } from "./phones.js";
 
-const pads = makePads(mapOf), direct = makeDirect();
+const pads = makePads(mapOf), direct = makeDirect(), using = makeUsing();
 let back = [], now = [], inUse = null, last = 0, frame = 0;
 let menu = false;       // in a game played directly: choosing with the highlight for now
 let game = null;        // whose sounds are felt, and whom `menu` was for
+let kinds = ["other"];  // of the controllers in use: theirs are the pictures shown
 
 const shown = id => { const e = $(id); return !!e && !e.hidden; };
 const plugged = () => { try { return [...navigator.getGamepads()]; } catch { return []; } };
@@ -239,31 +241,32 @@ const MOVES = [
   { on: ["l2", "r2"], name: msg("Scroll or zoom"), more: true },
 ];
 const TYPING = [{ on: "a", name: msg("Write") }, { on: "x", name: msg("Delete") }, { on: "y", name: msg("Space") }, { on: "l1", name: msg("Capitals") }, { on: "r1", name: msg("More letters") }, { on: "start", name: msg("Done") }, { on: "b", name: msg("Cancel") }];
-const glyphs = (c, kind) => { const on = c.show || c.on; return (Array.isArray(on) ? on : [on]).map(n => glyph(n, kind)).join(""); };
+// A button's picture on each of `kinds`, once where they look the same.
+const glyphs = (c, kinds) => [].concat(c.show || c.on).map(n => [...new Set(kinds.map(k => glyph(n, k)))].join("")).join("");
 // A control in words: its pictures and what it does, or null when there's nothing to do with it now.
-function line(c, say, kind, p) {
+function line(c, say, kinds, p) {
   const name = typeof c.name === "function" ? p ? c.name(p.g, p.ctx) : null : c.name;
   if (!name) return null;
   const row = el("span", "pad-hint");
-  row.innerHTML = glyphs(c, kind);
+  row.innerHTML = glyphs(c, kinds);
   row.append(el("b", null, say(name)));
   return row;
 }
 // The highlight's own controls, with the words a game has for its pointer (`pad.point`, now or in general).
-const moves = (rows, kind, point) => rows.map(c => point && point[c.on]
-  ? line({ ...c, name: point[c.on] }, point.tr, kind) : line(c, x => t(x.k), kind));
+const moves = (rows, kinds, point) => rows.map(c => point && point[c.on]
+  ? line({ ...c, name: point[c.on] }, point.tr, kinds) : line(c, x => t(x.k), kinds));
 // A game's words, also when its controls come from another's folder.
 const wordsOf = g => g.view && g.view.pad && g.view.pad.tr || gameText(g).tr;
 const strip = el("div", "pad-strip"), stripes = { key: "" };
 strip.setAttribute("aria-hidden", "true");
 function hints(p) {
-  const kind = inUse ? inUse.kind : "other", tr = p ? wordsOf(p.game) : null, hub = x => t(x.k);
-  const rows = typing() ? TYPING.map(c => line(c, hub, kind))
-    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kind, p)) : moves(MOVES.filter(c => !c.more), kind, pointerWords());
+  const tr = p ? wordsOf(p.game) : null, hub = x => t(x.k);
+  const rows = typing() ? TYPING.map(c => line(c, hub, kinds))
+    : p ? p.spec.controls.filter(c => !c.more).map(c => line(c, tr, kinds, p)) : moves(MOVES.filter(c => !c.more), kinds, pointerWords());
   const spec = !p && menu;
   if (!typing()) {
-    if (p || spec) rows.push(line({ on: "select", name: p ? msg("Other buttons") : msg("Back to playing") }, hub, kind));
-    if (!(p && p.spec.own)) rows.push(line({ on: "start", name: msg("Controls") }, hub, kind));
+    if (p || spec) rows.push(line({ on: "select", name: p ? msg("Other buttons") : msg("Back to playing") }, hub, kinds));
+    if (!(p && p.spec.own)) rows.push(line({ on: "start", name: msg("Controls") }, hub, kinds));
   }
   const key = rows.map(r => r ? r.outerHTML : "").join("");
   const host = layer && layer.localName === "dialog" ? layer : shown("game") && bare(layer) && !document.body.classList.contains("stage-only") ? $("stage") : document.fullscreenElement || document.body;
@@ -326,7 +329,7 @@ function makeSheet() {
   onSheet(SHEET, { open: fillSheet });
 }
 function fillSheet() {
-  const s = $(SHEET), box = s.firstChild, kind = inUse ? inUse.kind : "other", p = shown("game") ? onStage() : null;
+  const s = $(SHEET), box = s.firstChild, p = shown("game") ? onStage() : null;
   const g = p ? p.game : shown("lobby") && state.room ? gameById(state.room.gameId) : null, spec = g && g.view && g.view.pad;
   s.setAttribute("aria-label", t("Controller"));
   const head = el("div", "sheet-head"), close = el("button", "ghost small icon sheet-close", "✕");
@@ -334,10 +337,10 @@ function fillSheet() {
   head.append(el("h2", null, t("Controller")), close);
   box.replaceChildren(head);
   const table = (title, rows) => { const list = el("div", "pad-table"); list.append(...rows.filter(Boolean)); box.append(el("h3", null, title), list); };
-  if (spec && spec.controls) table(gameText(g).t(g.name), spec.controls.map(c => line(c.all ? { ...c, name: c.all } : c, wordsOf(g), kind, p)));
+  if (spec && spec.controls) table(gameText(g).t(g.name), spec.controls.map(c => line(c.all ? { ...c, name: c.all } : c, wordsOf(g), kinds, p)));
   if (spec && spec.none) box.append(el("p", "note", wordsOf(g)(spec.none)));
   if (spec && spec.note) box.append(el("p", "note", wordsOf(g)(spec.note)));
-  table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), moves(MOVES, kind, spec && spec.point));
+  table(spec && spec.controls ? t("Menus and other buttons") : g ? gameText(g).t(g.name) : t("Menus"), moves(MOVES, kinds, spec && spec.point));
   if (spec && spec.controls) box.append(el("p", "note", t("The small button on the left goes between playing and the buttons on the screen.")));
   const buttons = el("div", "row"), b = (text, on) => { const x = el("button", "ghost", text); x.type = "button"; x.addEventListener("click", on); buttons.append(x); };
   b(t("Use a phone as a controller"), () => { closeSheet(); openPhones(); });
@@ -356,44 +359,66 @@ function ask(pad) {
   assign(pad.raw, i => raws().find(r => r && r.index === i), () => { askAgain = performance.now() + 15e3; pads.quiet(); });
 }
 let askAgain = 0;
+const keysDown = new Set();   // held on the keyboard
 
 // --- the loop -----------------------------------------------------------------------------------------------------
 
+// `inUse` is the controller that moves the highlight, or none. In the menus the instructions are for whatever was
+// touched last; in a game `using` (using.js) says whose to show, as several may be in use at once.
 function use(pad) {
   if (inUse === pad) return;
   inUse = pad;
-  document.body.classList.toggle("pad-on", !!pad);
-  if (pad) document.body.dataset.pad = pad.kind;
-  stripes.key = "";
-  if (!pad) { direct.release(); hand.cancel(); hand.away(); strip.remove(); cover.remove(); }
+  if (!game) alone();
+  if (!pad) { mark(false); direct.release(); hand.cancel(); hand.away(); strip.remove(); cover.remove(); }
+}
+function mark(only) {
+  document.body.classList.toggle("pad-on", !!inUse);
+  document.body.classList.toggle("pad-only", !!inUse && only);
+}
+function alone() { if (inUse) kinds = [inUse.kind]; mark(true); }
+function inGame(time) {
+  using.people = onStage().ctx.mine.length;
+  const { hands, pads: whose } = using.shown(time), on = now.filter(p => whose.includes(p.index));
+  if (inUse && !on.length) use(null);
+  if (on.length) kinds = [...new Set(on.map(p => p.kind))];
+  mark(!hands);
+}
+// Another game, or none. With more people here than controllers, somebody will want the keys.
+function changeGame(p, g, time) {
+  game = g; menu = false; at = rect = null;     // the highlight starts afresh, not where Start was
+  feel(g);
+  if (!g) return alone();
+  using.begin(time, [...(p.ctx.mine.length > now.length ? [HANDS] : []), ...(inUse ? [inUse.index] : [])]);
 }
 function turnOver(time) {
   frame = requestAnimationFrame(turnOver);
   const dt = Math.min(.05, (time - last) / 1000 || .016);
   last = time;
-  const had = now.length;
+  const had = now;
   now = pads.read(raws(), time, awake);
-  if (now.length !== had) changed(had);
+  if (now.length !== had.length) changed(had);
   if (!now.length) { cancelAnimationFrame(frame); frame = 0; return; }
   if (assigning()) return;
   if (!now.some(p => awake(p.raw))) { rest(); return; }
   if (anyPhone() && time - faced > 150) { faced = time; showFace(faceNow()); }
   // One the browser doesn't know says nothing until its buttons are assigned: offered when any is pressed.
   const stranger = time > askAgain && now.find(p => !p.known && p.raw.buttons.some(b => b.pressed));
-  if (stranger) { use(stranger); ask(stranger); return; }
-  const busy = now.filter(p => p.any);
+  if (stranger) { if (game) using.touch(stranger.index, time); use(stranger); ask(stranger); return; }
+  const p = onStage(), g = shown("game") && p ? p.game : null, busy = now.filter(p => p.any);
+  if (g !== game) changeGame(p, g, time);
+  if (game) { if (keysDown.size) using.touch(HANDS, time); for (const p of busy) using.touch(p.index, time); }
   // The first press only brings the highlight, unless the game takes the buttons itself.
-  if (busy.length && !busy.includes(inUse)) {
+  if (busy.length && !busy.includes(inUse) && !(inUse && hand.pressing)) {
     const fresh = !inUse;
     use(busy[0]);
     if (fresh) { if (directNow(layerNow()) && !menu) played = true; else pads.quiet(); }
   }
-  const p = onStage(), g = shown("game") && p ? p.game : null;
-  if (g !== game) { game = g; menu = false; at = rect = null; feel(g); }   // the highlight starts afresh, not where Start was
+  if (game) inGame(time);
   if (!inUse) return;
+  const asked = b => now.some(p => p.down(b));
   let play = directNow(layerNow());
-  if (play && inUse.down("select")) { menu = !menu; pads.quiet(); direct.release(); at = rect = null; }
-  if (inUse.down("start") && !(play && !menu && play.spec.own) && !typing() && !document.querySelector("dialog[open]")) { sheetOpen(SHEET) ? closeSheet() : openSheet(SHEET); pads.quiet(); play = null; }
+  if (play && asked("select")) { menu = !menu; pads.quiet(); direct.release(); at = rect = null; }
+  if (asked("start") && !(play && !menu && play.spec.own) && !typing() && !document.querySelector("dialog[open]")) { sheetOpen(SHEET) ? closeSheet() : openSheet(SHEET); pads.quiet(); play = null; }
   // Between the two, what's held counts as let go; and the button being hammered when a game ends or asks
   // something doesn't answer at once.
   if (played !== !!(play && !menu)) { played = !played; pads.quiet(); if (!played) calm = time + (menu ? 0 : BREATH); }
@@ -414,11 +439,15 @@ function turnOver(time) {
 }
 // Nothing stays held when the page isn't looked at.
 function rest() { direct.release(); hand.cancel(); pads.quiet(); }
-function changed(had) {
-  const { phone, owner } = now.length > had ? now[now.length - 1].raw : {}, name = owner && onScreen().nameOf(owner);
+function changed(before) {
+  const had = before.length, { phone, owner } = now.length > had ? now[now.length - 1].raw : {}, name = owner && onScreen().nameOf(owner);
   notice(name ? t("{name} is now a controller", { name }) : phone ? t("Phone {n} is now a controller", { n: phone }) : now.length > had ? t("Controller connected") : t("Controller disconnected"));
   if (now.length > had) shake(.3, .5, 120);
-  if (inUse && !now.includes(inUse)) { rest(); use(null); }
+  for (const p of before) if (!now.includes(p)) using.drop(p.index);
+  if (!inUse || now.includes(inUse)) return;
+  // The others play on, with what they hold.
+  const next = game && now.find(p => using.shown(last).pads.includes(p.index));
+  if (next) { hand.cancel(); use(next); } else { rest(); use(null); }
 }
 
 export function run(steps) {
@@ -430,14 +459,20 @@ export function run(steps) {
   onPref(key => { if (key === "rumble" && sheetOpen(SHEET)) fillSheet(); });
   addEventListener("blur", () => { if (!document.hasFocus() && !(inUse && inUse.raw.phone)) rest(); });
   document.addEventListener("visibilitychange", rest);
-  // Back to the mouse, the keyboard or a finger: the highlight and the hints go until the controller is touched.
+  // Back to the mouse, the keyboard or a finger. In the menus the highlight and the hints go until the controller is
+  // touched; in a game somebody else may be holding it, so `using` decides and nothing it holds is let go.
   let mouse = 0;
   const other = e => {
-    if (!inUse || !e.isTrusted) return;
+    if (!e.isTrusted || !inUse && !game) return;
+    if (e.type === "keydown") keysDown.add(e.code);
     if (e.type === "pointermove" && (e.pointerType !== "mouse" || (mouse += Math.hypot(e.movementX, e.movementY)) < 40)) return;
     mouse = 0;
+    if (game && !using.handsUsed(performance.now(), bare(layerNow()))) return;
     use(null);
   };
+  // A Mac doesn't tell of keys let go while Command is held.
+  addEventListener("keyup", e => { if (e.key === "Meta") keysDown.clear(); else keysDown.delete(e.code); }, true);
+  addEventListener("blur", () => keysDown.clear());
   for (const type of ["pointerdown", "pointermove", "keydown"]) addEventListener(type, other, true);
   const start = () => { if (!frame) frame = requestAnimationFrame(turnOver); };
   addEventListener("gamepadconnected", start);

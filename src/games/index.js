@@ -64,7 +64,7 @@
 //         it's the only place that says which button does what. `do` calls what the keys and the touch buttons call.
 //         `name` is msg("Jump"), or (game, ctx) -> msg or null when it does nothing now. `more: true` keeps a line
 //         out of the hints, `all` names it in the overview when `name` changes, `show` other pictures than `on`.
-//         `steer: true` on the stick of a race gives a phone two keys to steer with instead.
+//         `steer: true` on the stick of a race gives a phone its ways to steer instead (pad/kinds.js).
 //       when(game, ctx) -> whether the buttons play just now; otherwise it's the highlight (a menu before a round)
 //       turns: true when the controller plays whoever's turn it is on this device (hot seat); otherwise each
 //         controller has one of the device's seats, in order. "any": also when it's nobody's turn here
@@ -83,7 +83,8 @@
 //       none: msg with why it can't be played with a controller, for the overview (test/pad-games.test.mjs)
 //       A phone used as a controller shows these same controls as its buttons (src/pad/phone.js), and the plain
 //       ones for choosing when there are none: nothing to add for it.
-//     What the board says about keys or touch gets the class `pad-swap`: hidden while a controller plays.
+//     What the board says about keys or touch gets the class `pad-swap`: hidden while only controllers
+//       play (src/pad/using.js).
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
 //     rules, a setting's label, hint and group, ai level and net names. What functions return (options,

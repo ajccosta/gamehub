@@ -78,7 +78,7 @@ export function padSelf() {
   if (on && !frame) {
     frame = el("iframe", "pad-self");
     frame.title = t("Controller");
-    frame.allow = "fullscreen; screen-wake-lock";
+    frame.allow = "fullscreen; screen-wake-lock; gyroscope; accelerometer";
     frame.src = "controller.html#room";
     document.body.append(frame);
     frame.focus();

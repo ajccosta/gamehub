@@ -8,19 +8,14 @@
 // (swing(ms): fastest in that many ms; serve()), `auto` for one that plays by itself, `file` for a saved recording.
 import { orientation, motion } from "./sensors.js";
 import { readings } from "./simulate.js";
+import { askMotion } from "../../pad/motion.js";
 
 class Phone {
   constructor() { this.on = false; this.real = true; this.hear = e => this.f && this.f(e.type === "devicemotion" ? motion(e) : orientation(e)); }
   to(f) { this.f = f; }
   async start(after) {
-    if (!isSecureContext) return "secure";
-    const kinds = [globalThis.DeviceMotionEvent, globalThis.DeviceOrientationEvent];
-    if (kinds.some(k => !k)) return "none";
-    try {
-      // An iPhone asks its owner, and only from a tap: both in the same breath.
-      const said = await Promise.all(kinds.map(k => k.requestPermission ? k.requestPermission() : "granted"));
-      if (said.some(s => s !== "granted")) return "denied";
-    } catch { return "denied"; }
+    const why = await askMotion();
+    if (why) return why === "tap" ? "denied" : why;
     await after;
     if (!this.on) for (const k of ["deviceorientation", "devicemotion"]) addEventListener(k, this.hear);
     this.on = true;

@@ -12,8 +12,8 @@
   background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: 5px 12px; }
 /* Clear of the hints and the bar at the top when scrolled to. */
 .pad-on :is(button, select, input, textarea, a, summary, label) { scroll-margin: 64px 10px; }
-/* What a game says about its keys and touches gives way to the hints. */
-.pad-on .pad-swap { display: none !important; }
+/* What a game says about its keys and touches gives way to the hints, unless somebody plays with those too (using.js). */
+.pad-only .pad-swap { display: none !important; }
 :root[data-theme="dark"] .pad-glyph { filter: drop-shadow(0 0 .7px #fff) drop-shadow(0 0 .7px #fff); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pad-glyph { filter: drop-shadow(0 0 .7px #fff) drop-shadow(0 0 .7px #fff); } }
 

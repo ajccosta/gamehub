@@ -4,9 +4,10 @@ import { $, el } from "../utils.js";
 import { t, msg, tr, who as called, language, setLanguage, onLanguage } from "../i18n.js";
 import { BUTTONS, glyph } from "./layouts.js";
 import { PARTS, keysOf, steers } from "./keys.js";
-import { OWN_FINGERS, WAYS, WHEEL, makeCross, makeStick, makeWheel } from "./parts.js";
+import { OWN_FINGERS, WAYS, makeCross, makeStick } from "./parts.js";
+import { makeSteering } from "./kinds.js";
+import { DEAD } from "./pads.js";
 import { slideKeys } from "./press.js";
-import { likeStick, likesStick, runSteer } from "./steer.js";
 import { allowBuzz, shakeFor } from "./buzz.js";
 import { codeText, hello, makeHands, newWho, readDeed, readFace, readHand, readHello, readPhoneCode, readShake } from "./wire.js";
 import { seek } from "./link.js";
@@ -54,19 +55,23 @@ setInterval(() => {
 
 // --- the keys -----------------------------------------------------------------------------------------------------
 
-const keys = {};                         // part -> {box, words, letGo, caps: {key: its box}}
+const keys = {};                         // part -> {box, words, letGo, caps(): {key: its box}}
 const STICK = { left: 0, right: 1 };
-const wheel = runSteer(x => { hands.lean(0, x, 0); touched(); });
+// Steering with whatever this phone's owner likes.
+const how = el("button");
+how.id = "how";
+$("menu").prepend(how);
+const steering = makeSteering({ how, over: $("pad"), t, dead: DEAD, busy: () => hands.buttons !== 0, lean(x, y) { hands.lean(0, x, y); touched(); } });
 
 function makeKey(part) {
   const words = el("span", "words");
   let box, letGo, caps;
   if (part in STICK) ({ box, letGo } = makeStick((x, y) => { hands.lean(STICK[part], x, y); touched(); }));
   else if (part === "cross") ({ box, letGo } = makeCross(ways => { for (const w of WAYS) ways.includes(w) ? hands.press(w) : hands.release(w); touched(); }, () => face.kind === "play"));
+  else if (part === "steer") { box = steering.box; caps = steering.keys; letGo = () => { for (const name in caps()) slide.letGo(name); steering.letGo(); }; }
   else {
-    if (part === "steer") ({ box, keys: caps } = makeWheel());
-    else { box = el("div", "button cap"); box.innerHTML = glyph(part, "other"); caps = { [part]: box }; }
-    letGo = () => { for (const name in caps) slide.letGo(name); };
+    box = el("div", "button cap"); box.innerHTML = glyph(part, "other"); caps = () => ({ [part]: box });
+    letGo = () => slide.letGo(part);
   }
   box.classList.add("key", "k-" + part);
   box.hidden = true;
@@ -75,13 +80,13 @@ function makeKey(part) {
   return { box, words, letGo, caps };
 }
 const press = (name, on) => {
-  if (name in WHEEL) { keys.steer.caps[name].classList.toggle("held", on); return on ? wheel.press(WHEEL[name]) : wheel.release(WHEEL[name]); }
+  if (name in steering.keys()) return steering.press(name, on);
   keys[name].box.classList.toggle("held", on);
   on ? hands.press(name) : hands.release(name);
   touched();
 };
 const slide = slideKeys($("pad"), {
-  spots: () => PARTS.flatMap(p => keys[p].caps && !keys[p].box.hidden ? Object.entries(keys[p].caps).map(([name, box]) => { const { left, top, right, bottom } = box.getBoundingClientRect(); return { name, left, top, right, bottom }; }) : []),
+  spots: () => PARTS.flatMap(p => keys[p].caps && !keys[p].box.hidden ? Object.entries(keys[p].caps()).map(([name, box]) => { const { left, top, right, bottom } = box.getBoundingClientRect(); return { name, left, top, right, bottom }; }) : []),
   press: name => press(name, true), release: name => press(name, false),
   skip: `button, ${OWN_FINGERS}`,
 });
@@ -92,14 +97,9 @@ for (const g in GROUPS) {
   $("pad").append(box);
 }
 const longest = text => Math.max(4, ...text.split(/\s+/).map(w => w.length));
-// Steering with the two keys or with the stick, as this phone's owner likes it.
-const how = el("button");
-how.type = "button"; how.id = "how";
-how.addEventListener("click", () => { likeStick(!likesStick()); letGoAll(); draw(); });
-$("menu").prepend(how);
 // In place, never made again: a finger may be on one of them.
 function draw() {
-  const shown = keysOf(face, likesStick());
+  const shown = keysOf(face);
   for (const part of PARTS) {
     const { box, words, letGo } = keys[part], k = shown[part];
     if (!k && !box.hidden) letGo();
@@ -111,7 +111,7 @@ function draw() {
   }
   $("pad").classList.toggle("both", !!((shown.left || shown.steer) && shown.cross));
   how.hidden = !steers(face);
-  how.textContent = likesStick() ? t("Arrows") : t("Stick");
+  steering.draw();
   $("title").textContent = face.title;
   $("note").textContent = face.note;
   $("state").textContent = state ? tr(state) : away ? t("The screen shows something else now.") : called(name) || t("Phone {n}", { n: number });
@@ -121,8 +121,9 @@ function draw() {
   $("swap").textContent = cards ? t("Buttons") : t("My cards");
   $("hand").hidden = !(hand && cards);
   $("pad").classList.toggle("cards", !!(hand && cards));
+  steering.use(!!shown.steer && !(hand && cards) && !$("pad").hidden && !state);
 }
-function letGoAll() { for (const part of PARTS) keys[part].letGo(); wheel.letGo(); hands.letGo(); touched(); }
+function letGoAll() { for (const part of PARTS) keys[part].letGo(); hands.letGo(); touched(); }
 
 // --- the player's own side of a game ------------------------------------------------------------------------------
 
