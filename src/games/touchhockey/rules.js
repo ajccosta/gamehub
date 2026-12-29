@@ -219,7 +219,7 @@ function moveRobot(s, side) {
         if (e < PR + MR + .2) m.back = s.t + 300;
         const f = s.t < m.back ? -38 : 19;
         tx = (f < 0 ? m.x : p.x) + ex / e * f; ty = (f < 0 ? m.y : p.y) + ey / e * f;
-      }
+      } else if (Math.abs(k.x - m.x) + Math.abs(k.y - m.y) < .5) m.go = true; // as lined up as the rim lets it be
     } else { tx = p.x + ux * 19; ty = p.y + uy * 19; }
   } else { tx = m.gx === undefined ? W / 2 : m.gx; ty = m.gy === undefined ? gy + dir * HOME : m.gy; }
   const to = keepIn(side, tx, ty), max = lv.speed * DT;
