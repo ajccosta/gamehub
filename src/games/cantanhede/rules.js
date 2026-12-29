@@ -148,7 +148,7 @@ const ACTIONS = {
   pick(g, seat, a) {
     if (!g.dice) return false;
     const sums = options(g, g.dice)[a.i];
-    if (!sums) return false;
+    if (!Array.isArray(sums)) return false;
     advance(g, sums);
     g.last = { type: "pick", seat, dice: g.dice, sums };
     g.dice = null;

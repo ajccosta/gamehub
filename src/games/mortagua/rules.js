@@ -586,7 +586,7 @@ export function act(g, seat, a, now) {
   if (a.t === "sync") { const to = snap(now, FLOW_MS); return to > g.t ? advance(g, to) : null; }
   if (a.t === "robot") return g.robot[seat] ? null : handOver(g, seat, now);
   if (a.t !== "in" || g.robot[seat] || !Number.isInteger(a.id) || !Number.isFinite(a.at)) return null;
-  if (!(Number.isInteger(a.d) && a.d >= -1 && a.d < 8) || typeof a.f !== "boolean" || (a.w != null && !WEAPONS[a.w])) return null;
+  if (!(Number.isInteger(a.d) && a.d >= -1 && a.d < 8) || typeof a.f !== "boolean" || (a.w != null && !Object.hasOwn(WEAPONS, a.w))) return null;
   if (g.inputs.length >= MAX_INPUTS || (g.last && a.id <= g.last[seat])) return null;
   const mine = g.inputs.filter(b => b.s === seat);
   if (mine.some(b => b.id >= a.id)) return null;

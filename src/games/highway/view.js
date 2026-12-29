@@ -1,8 +1,9 @@
-// The High Way on the hub's stage: the web build in a frame (race.html), in the lobby the first seat's device asks
-// the race server for. Devices without a player (spectators, the home screen's preview) see the
+// The High Way on the hub's stage: the web build in a frame (race.html), in the lobby the speaker's device (see
+// rules.js) asks the race server for. Devices without a player (spectators, the home screen's preview) see the
 // picture and how the race stands instead.
 import { HIGHWAY } from "./config.js";
 import { scene } from "./art.js";
+import { speaker } from "./rules.js";
 import { el } from "../../utils.js";
 import { scope, who } from "../../i18n.js";
 
@@ -17,12 +18,12 @@ async function askRoom(g) {
   try {
     const r = await fetch(`${HIGHWAY.api}/lobbies`, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...race(g), seats: g.players.length, seed: g.seed }), signal: AbortSignal.timeout(10000) });
-    if (!r.ok) return ctx.act({ t: "failed", why: say("The race server said {n}.", { n: r.status }) }, 0);
+    if (!r.ok) return ctx.act({ t: "failed", why: say("The race server said {n}.", { n: r.status }) }, speaker(G || g));
     const { room, a } = await r.json();
-    ctx.act({ t: "room", room, a }, 0);
+    ctx.act({ t: "room", room, a }, speaker(G || g));
   } catch (e) {
     ctx.act({ t: "failed", why: e.name === "TimeoutError" ? say("The race server didn't answer.")
-      : e instanceof TypeError ? say("Couldn't reach the race server. The High Way needs the internet.") : e.message }, 0);
+      : e instanceof TypeError ? say("Couldn't reach the race server. The High Way needs the internet.") : e.message }, speaker(G || g));
   }
 }
 
@@ -32,10 +33,10 @@ function race(g) {
   return track;
 }
 
-// The build posts {highway: "result", places} when the race ends; the first seat's device passes it on.
+// The build posts {highway: "result", places} when the race ends; the speaker's device passes it on.
 function onMessage(e) {
   if (!G || !frame || e.source !== frame.contentWindow || !e.data || e.data.highway !== "result") return;
-  if (ctx.mine.includes(0) && !G.done) ctx.act({ t: "result", places: e.data.places }, 0);
+  if (ctx.mine.includes(speaker(G)) && !G.done) ctx.act({ t: "result", places: e.data.places }, speaker(G));
 }
 
 function picture(text, list) {
@@ -65,7 +66,7 @@ export const view = {
     ctx = c; G = g;
     if (g.done) return picture(g.error ? tr(g.error) : t("The race is over."), g.places);
     if (g.room === null) {
-      if (ctx.mine.includes(0) && asked !== g.id) askRoom(g);
+      if (ctx.mine.includes(speaker(g)) && asked !== g.id) askRoom(g);
       return picture(t("Setting up the race…"));
     }
     const me = ctx.mine.find(i => !g.players[i].out);

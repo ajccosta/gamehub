@@ -101,7 +101,7 @@ const ACTIONS = {
   },
   move(g, seat, a) {
     const i = Number(a.piece), from = g.pieces[seat][i];
-    if (g.roll === null || !(i >= 0 && i < PIECES)) return false;
+    if (g.roll === null || !(Number.isInteger(i) && i >= 0 && i < PIECES)) return false;
     // Pieces at home are all alike: any of them stands for the first.
     const piece = from === HOME ? g.pieces[seat].indexOf(HOME) : i;
     const to = target(g, seat, piece);
@@ -119,7 +119,7 @@ const ACTIONS = {
 };
 
 export function act(g, seat, a, now = 0) {
-  if (!a || g.done || seat !== g.turn || !ACTIONS[a.type]) return null;
+  if (!a || g.done || seat !== g.turn || !Object.hasOwn(ACTIONS, a.type)) return null;
   const next = clone(g);
   if (!ACTIONS[a.type](next, seat, a, now)) return null;
   next.seq = g.seq + 1;
