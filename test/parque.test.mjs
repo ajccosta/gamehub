@@ -1,7 +1,7 @@
 // Parque das Nações' rules, driving and car parks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newGame, act, tick, deck, lotAt, carOf, parked, quickest, removePlayer, winners, ranking, MIXED, GRACE_MS, AWAY_MS, NEXT_MS } from "../src/games/parque/rules.js";
+import { newGame, act, tick, deck, lotAt, carOf, parked, quickest, removePlayer, winners, ranking, MIXED, GRACE_MS, AWAY_MS, NEXT_MS, LIFT_MS } from "../src/games/parque/rules.js";
 import { CARS, CAR_KEYS } from "../src/games/parque/cars.js";
 import { LOTS, lotOf } from "../src/games/parque/lots.js";
 import { drive, spawn, obstacles, hits, inBay, fits, corners, overlap, wheelbase, STALL_S } from "../src/games/parque/physics.js";
@@ -179,4 +179,38 @@ test("one player alone meets a computer, and the state is plain JSON", () => {
   const g = start(1);
   assert.equal(g.p.length, 2); assert.deepEqual(g.robot, [false, true]);
   assert.deepEqual(JSON.parse(JSON.stringify(g)), g);
+});
+
+test("the last car parked on a floor, with no room for those left: three seconds each, then the lift", () => {
+  const g = start(), p = g.p[0], lot = lotAt(g, 0), cars = deck(g, 0);
+  // Every bay but the biggest is taken and the last two cars are to come: the smaller one gets the bay.
+  const L = lot.bays.findIndex(b => b.size === "L"), van = cars.find(c => CARS[c.type].bay === "L"), small = cars.find(c => CARS[c.type].bay === "S");
+  cars.splice(0, cars.length, ...cars.filter(c => c !== van && c !== small), small, van);
+  p.bays = lot.bays.map((b, i) => i === L ? null : { type: small.type, x: b.x, y: b.y, a: b.a });
+  p.i = cars.length - 2;
+  const { x, y, a } = lot.bays[L];
+  parked(g, p, { b: L, x, y, a, at: 50000, bumps: 0 });
+  assert.deepEqual([p.f, p.i, p.n, p.away, p.bays], [1, 0, 1, 1, []]);
+  assert.equal(p.from, 50000 + NEXT_MS + 3000 + LIFT_MS);
+});
+
+test("as many cars at the very same moment: both win", () => {
+  let g = start(3);
+  const a = report(g, 0);
+  g = act(g, 0, a, a.at + 50); g = act(g, 2, a, a.at + 60);
+  g = tick(g, g.end + GRACE_MS);
+  assert.deepEqual(winners(g), [0, 2]);
+  assert.deepEqual(ranking(g), [0, 2, 1]);
+});
+
+test("whoever left parks no more and comes last, however many cars they had", () => {
+  let g = start(3);
+  g = put(put(g, 0), 0); g = put(g, 1);
+  assert.ok(put(g, 0));
+  g = removePlayer(g, 0);
+  assert.equal(put(g, 0), null);
+  g = tick(g, g.end + GRACE_MS);
+  assert.deepEqual(g.p.map(p => p.n), [2, 1, 0]);
+  assert.deepEqual(ranking(g), [1, 2, 0]);
+  assert.deepEqual(game.result(g).winners, [1]);
 });

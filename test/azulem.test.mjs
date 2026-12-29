@@ -126,3 +126,39 @@ test("a three-player game against the computer stays whole", () => {
   }
   assert.ok(g.winners.length >= 1);
 });
+
+test("level on points: the most complete rows wins, and level on those too they share it", () => {
+  // Seat 0 completes a row with the last tile, scoring 5 for its length and 2 for it.
+  const end = (score, rows) => {
+    const g = market(newGame(players(2), {}, 1), [[0, 0, 0, 0, 1], ...Array(4).fill(zeros())], zeros(), false);
+    g.boards[0].wall[0] = [1, 1, 1, 1, 0];
+    g.boards[1].score = score;
+    if (rows) g.boards[1].wall[0] = [1, 1, 1, 1, 1];
+    const s = act(g, 0, { t: "take", from: 0, c: 4, line: 0 }, 0);
+    assert.ok(s.done);
+    assert.deepEqual(s.boards.map(b => b.score), [7, 7]);
+    return s.winners;
+  };
+  assert.deepEqual(end(7, false), [0]);
+  assert.deepEqual(end(5, true), [0, 1]);
+});
+
+test("whoever left with a complete row doesn't end the game, nor start the next round with the marker", () => {
+  const g = market(newGame(players(3), {}, 1), [[0, 0, 0, 0, 1], ...Array(6).fill(zeros())], zeros(), false);
+  g.boards[1].wall[0] = [1, 1, 1, 1, 1];
+  g.boards[1].floor = [FIRST];
+  g.players[1].out = true;
+  const s = act(g, 0, { t: "take", from: 0, c: 4, line: 0 }, 0);
+  assert.ok(!s.done);
+  assert.equal(s.round, 2);
+  assert.equal(s.turn, 2, "the next one still playing starts");
+});
+
+test("the marker finds room on a full floor: the last tile there makes way", () => {
+  const g = market(newGame(players(2), {}, 1), [[4, 0, 0, 0, 0], ...Array(4).fill(zeros())], [0, 0, 2, 1, 0]);
+  g.boards[0].floor = [0, 0, 0, 0, 0, 0, 1];
+  g.lid = zeros();
+  const s = act(g, 0, { t: "take", from: -1, c: 2, line: TO_FLOOR }, 0);
+  assert.deepEqual(s.boards[0].floor, [0, 0, 0, 0, 0, 0, FIRST]);
+  assert.deepEqual(s.lid, [0, 1, 2, 0, 0], "it goes in the lid with the tiles taken");
+});

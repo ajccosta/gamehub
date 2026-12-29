@@ -307,3 +307,48 @@ test("a long run climbs the ranks, and the rank stays through a fall", () => {
   Object.assign(s.p[0], { alive: false, hp: 0, backAt: s.t + 100 });
   assert.equal(stepTo(s, s.t + 200).p[0].rank, 5);
 });
+
+test("first aid heals up to full health and is left lying by whoever has it", () => {
+  const box = (p = {}) => {
+    const g = quiet(1); Object.assign(g.p[0], p);
+    g.drops = [{ k: "health", x: g.p[0].x, y: g.p[0].y, until: 1e12 }];
+    return advance(g, g.t + DT);
+  };
+  const hurt = box({ hp: 90 });
+  assert.equal(hurt.p[0].hp, 100); assert.equal(hurt.drops.length, 0);
+  const well = box();
+  assert.equal(well.p[0].hp, 100); assert.equal(well.drops.length, 1);
+});
+
+test("against each other, a mine waits for someone else, and blowing yourself up is no knockout", () => {
+  const g = quiet(2, { mode: 1 }), [a, b] = g.p;
+  Object.assign(b, { x: a.x + 200 });
+  const tx = Math.floor(a.x / 16), ty = Math.floor(a.y / 16);
+  g.props = [{ k: "mine", tx, ty, hp: 1, o: 0 }];
+  a.hp = b.hp = 1;
+  const own = advance(g, g.t + 5 * DT);
+  assert.equal(own.props.length, 1, "not under the one who laid it"); assert.ok(own.p[0].alive);
+  const other = structuredClone(g); other.props[0].o = 1;
+  const s = advance(other, g.t + 5 * DT);
+  assert.equal(s.props.length, 0); assert.equal(s.p[0].alive, false);
+  assert.deepEqual([s.p[1].frags, s.p[0].frags, s.p[0].deaths], [1, 0, 1]);
+  // Their own mine, set off by somebody else, takes them with it.
+  const both = structuredClone(g); Object.assign(both.p[1], { x: a.x, y: a.y, inv: 1e12 });
+  const boom = advance(both, g.t + 5 * DT);
+  assert.equal(boom.p[0].alive, false);
+  assert.deepEqual([boom.p[0].frags, boom.p[0].score, boom.p[0].deaths], [0, 0, 1]);
+});
+
+test("the multiplier of a run of kills stops at ten", () => {
+  const gain = combo => {
+    const g = quiet(1); g.props = [];
+    Object.assign(g.p[0], { combo, comboAt: g.t, rank: RANKS.length });
+    zombie(g, 1, 20);
+    const s = advance(game.act(g, 0, input(g.t, 1, -1, true), g.t), g.t + 200);
+    assert.equal(s.foes.length, 0);
+    return s.p[0].score;
+  };
+  const one = gain(0);
+  assert.ok(one > 0);
+  assert.deepEqual([gain(1), gain(8), gain(9), gain(10), gain(30)], [2, 9, 10, 10, 10].map(n => n * one));
+});

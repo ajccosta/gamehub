@@ -405,3 +405,50 @@ test("leaving: undoing a visit doesn't bring back who left during it", () => {
   assert.equal(g.doing, null);
   assert.equal(g.turn, s);
 });
+
+test("leaving: a visit not finished is taken back, space, card and all", () => {
+  let g = visit(start(3), "major", { clay: 2 });
+  const s = g.turn;
+  g = must(g, s, { type: "work", verb: "major", id: "fireplace2" });
+  assert.ok(!g.majors.includes("fireplace2"));
+  g = removePlayer(g, s);
+  assert.ok(g.majors.includes("fireplace2"), "others can still build it");
+  assert.equal(g.spaces.major.who, -1);
+  assert.equal(g.doing, null);
+  assert.equal(g.turn, (s + 1) % 3);
+});
+
+test("leaving: the last one everybody waits for at the harvest lets the next round start", () => {
+  const g = start(3);
+  Object.assign(g, { round: 4, phase: "feed" });
+  g.players.forEach((p, i) => { p.fed = i !== 1; });
+  const n = removePlayer(g, 1);
+  assert.equal(n.phase, "work");
+  assert.equal(n.round, 5);
+});
+
+test("the well: a food on each of the next five rounds, fewer near the end", () => {
+  const dig = round => {
+    let g = start(2);
+    g.round = round;
+    g = visit(g, "major", { wood: 1, stone: 3 });
+    const s = g.turn;
+    const f = must(g, s, { type: "work", verb: "major", id: "well" }).players[s].future;
+    return Object.fromEntries(Object.entries(f).filter(([, n]) => n));
+  };
+  assert.deepEqual(dig(4), { 5: 1, 6: 1, 7: 1, 8: 1, 9: 1 });
+  assert.deepEqual(dig(12), { 13: 1, 14: 1 });
+});
+
+test("a child without a room needs its own space, and five in the family is the most", () => {
+  const g = start(2), s = g.turn;
+  for (const id of ["family", "urgent"]) { g.open.push(id); g.spaces[id] = { acc: {}, who: -1, kid: false }; }
+  assert.ok(!canTake(g, s, "family"));
+  assert.ok(canTake(g, s, "urgent"));
+  const p = must(g, s, { type: "take", space: "urgent" }).players[s];
+  assert.equal(p.people, 3);
+  assert.equal(p.farm.filter(c => c.t === "room").length, 2);
+  g.players[s].people = 5;
+  for (const i of [0, 1, 2, 3]) g.players[s].farm[i].t = "room";
+  assert.ok(!canTake(g, s, "family") && !canTake(g, s, "urgent"));
+});

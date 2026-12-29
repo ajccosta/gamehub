@@ -255,3 +255,28 @@ test("every look has every picture, and only its own", () => {
   }
   assert.equal(icon, scene(first, "cr-icon"));    // the card shows what the game will
 });
+
+test("the last two out in the same moment: whoever got further wins the round", () => {
+  for (const far of [0, 1]) {
+    const gone = { y: FLOOR.y + 5000, on: false }, g = on(null, [0, 1].map(i => ({ ...gone, x: i === far ? 280 : 200 })));
+    const s = run(g, DT);
+    assert.deepEqual(running(s), []);
+    assert.equal(s.end.winner, far);
+    assert.deepEqual(s.wins, [0, 1].map(i => i === far ? 1 : 0));
+  }
+});
+
+test("nobody turns over during the count", () => {
+  const g = game.newGame(people(2), {}, NOW), at = NOW + 10 * DT;
+  const s = net.advance(game.act(g, 0, { t: "hit", at }, at) || g, g.startAt + 5 * DT);
+  assert.ok(s.p[0].x > g.p[0].x, "running by now");
+  assert.deepEqual(s.p.map(p => p.g), g.p.map(p => p.g));
+});
+
+test("handing over to the computer happens once, and then one's own flips don't count", () => {
+  const g = on(null, [{}, { x: 280 }]), s = game.act(g, 0, { t: "robot" }, g.t + DT);
+  assert.ok(s.robot[0] && !s.robot[1]);
+  assert.equal(game.act(s, 0, { t: "robot" }, s.t + DT), null);
+  assert.equal(game.act(s, 0, { t: "hit", at: s.t + DT }, s.t + DT), null);
+  assert.ok(game.act(s, 1, { t: "hit", at: s.t + DT }, s.t + DT));
+});

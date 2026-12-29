@@ -232,3 +232,38 @@ test("settings: defaults and validation", () => {
   assert.deepEqual(readSettings(cascais.settings, { cards: 7, turns: 12 }), { cards: 0, turns: 12 });
   assert.ok(HAB.length === 5);
 });
+
+// Everybody's turns had, with a strip of so many forest tiles and so many chestnuts each.
+function allTurns(lens, nature) {
+  const g = start(lens.length);
+  lens.forEach((len, i) => {
+    g.players[i].board = Object.fromEntries(Array.from({ length: len }, (_, q) => [key(q, 5), { t: tileOf("forest"), rot: 0, w: null }]));
+    Object.assign(g.players[i], { nature: nature[i], turns: g.turnsEach });
+  });
+  return g;
+}
+
+test("level on points: the most chestnuts wins, and level on those too they share it", () => {
+  // A third player leaving then ends the game, and the points are counted.
+  const end = (lens, nature) => { const g = removePlayer(allTurns([...lens, 1], [...nature, 0]), 2); assert.ok(g.done); return g; };
+  const g = end([5, 3], [0, 4]);
+  assert.equal(g.final[0], g.final[1]);
+  assert.deepEqual(g.winners, [1]);
+  assert.deepEqual(end([4, 4], [2, 2]).winners, [0, 1]);
+});
+
+test("leaving mid-turn: the token in hand goes back in the bag, and the others' turns being over ends the game", () => {
+  const count = g => g.bag.length + g.market.tokens.filter(Boolean).length + (g.hold ? 1 : 0) + g.players.flatMap(p => Object.values(p.board)).filter(c => c.w).length;
+  let g = start(3);
+  g.players[1].turns = g.players[2].turns = g.turnsEach;
+  g.players[0].turns = g.turnsEach - 1;
+  g.market.tiles[1] = tileOf("forest", g.market.tokens[1]);
+  const all = count(g), [q, r] = spots(g.players[0].board)[0].split(",").map(Number);
+  g = must(g, 0, { type: "take", tile: 1, token: 1, q, r, rot: 0 });
+  assert.ok(g.hold);
+  g = removePlayer(g, 0);
+  assert.equal(g.hold, null);
+  assert.equal(count(g), all);
+  assert.ok(g.done && g.final);
+  assert.ok(g.winners.length && !g.winners.includes(0));
+});

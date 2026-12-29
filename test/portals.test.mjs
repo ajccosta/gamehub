@@ -295,3 +295,25 @@ test("portals: finished chambers are remembered and ticked where one is picked",
     assert.deepEqual(SETTINGS[0].options(2).map(o => o[1].startsWith("✓")).filter(Boolean).length, 1);
   } finally { Object.defineProperty(globalThis, "localStorage", { configurable: true, value: had }); }
 });
+
+test("portals: whoever left does nothing more, and leaves only once", () => {
+  const g = portals.newGame(NAMES.slice(0, 3), {}, START), go = { t: "in", do: "move", m: 1, id: 1, at: START + 200 };
+  assert.ok(portals.act(g, 0, go, START + 200));
+  const s = portals.removePlayer(g, 0, START + 100);
+  assert.equal(portals.act(s, 0, go, START + 200), null);
+  assert.ok(portals.act(s, 1, go, START + 200), "the others still do");
+  assert.equal(portals.removePlayer(s, 0, START + 300), s);
+});
+
+test("portals: when someone leaves, the chamber starts afresh, or the last one of a set that ends sooner", () => {
+  const g = portals.newGame(NAMES, { start: SETS[3].length }, START), last = g.chamber;
+  // As if the chambers for four went on for longer than those for three.
+  g.chambers = [...g.chambers, ...g.chambers.slice(0, SETS[2].length)]; g.chamber = g.chambers.length - 1;
+  enterChamber(g); stepTo(g, g.t + 20 * DT);
+  assert.ok(g.k > 0 && g.chamber > last);
+  g.portals[0][0] = floorAt(150, 148);
+  g.inputs = [{ s: 1, id: 1, at: g.t + 100 * DT, do: "jump" }];
+  const s = portals.removePlayer(g, 0, g.t);
+  assert.equal(CHAMBERS[s.chambers[s.chamber]], SETS[2].at(-1));
+  assert.deepEqual([s.k, s.inputs, s.portals[0][0], s.done], [0, [], null, false]);
+});

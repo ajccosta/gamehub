@@ -185,3 +185,35 @@ test("the computer climbs the ladder, duels the leader and picks its dice", () =
   assert.deepEqual(ai.action(search(ai, p, budget(20000)).move, p), { type: "roll", count: 1 });
   assert.equal(ai.describe(65, p), "roll one die");
 });
+
+test("bouncing back on to a snake's head slides down it", () => {
+  assert.deepEqual(landing(boardOf(at({ jumps: [[98, 40]] })), 97, 5), { land: 98, to: 40, bounced: true });
+});
+
+test("two others on the square: one duel after another until the mover loses; those who left aren't duelled", () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 40; seed++) {
+    const g0 = at({ dice: [3], tokens: [[10], [13], [13]] }); g0.seed = seed;
+    const g = act(g0, 0, { type: "move", token: 0 }), won = g.last.duels.map(({ rolls }) => rolls.at(-1)[0] > rolls.at(-1)[1]);
+    if (!won[0]) assert.deepEqual([won, g.tokens], [[false], [[0], [13], [13]]]);
+    else assert.deepEqual([won.length, g.tokens], [2, won[1] ? [[13], [0], [0]] : [[0], [0], [13]]]);
+    seen.add(won.join());
+  }
+  assert.deepEqual([...seen].sort(), ["false", "true,false", "true,true"]);
+  const g = at({ dice: [3], tokens: [[10], [13], [20]] });
+  g.players[1].out = true;
+  assert.deepEqual(act(g, 0, { type: "move", token: 0 }).last.duels, []);
+});
+
+test("the last counter home wins", () => {
+  const g = act(at({ dice: [2], tokens: [[98, 100], [0, 0]] }), 0, { type: "move", token: 0 });
+  assert.ok(g.done);
+  assert.deepEqual(snakes.result(g).winners, [0]);
+});
+
+test("leaving after the roll: the next player rolls their own", () => {
+  const g = removePlayer(at({ dice: [4], tokens: [[5, 9], [6, 0], [7, 0]] }), 0);
+  assert.equal(g.dice, null);
+  assert.equal(g.turn, 1);
+  assert.equal(act(g, 1, { type: "move", token: 0 }), null, "roll first");
+});

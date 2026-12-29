@@ -283,3 +283,39 @@ test("nobody chats at night, nor the dead by day", () => {
   assert.ok(hushed(game, g, 4));
   assert.equal(hushed({}, g, 4), null, "other games don't hush");
 });
+
+test("the healer attacked may save themself", () => {
+  let g = pick(start(["A", "J", "Q", "K", "2", "4"]), "wolf", 0, 2);
+  g = pick(g, "healer", 2, 2);
+  assert.deepEqual(alive(phase(g, "talk")), [0, 1, 2, 3, 4, 5]);
+});
+
+test("nobody with the most votes, or level with a player, spares everyone", () => {
+  // Votes by seat: a seat to execute, or NOBODY.
+  const day = votes => {
+    let g = phase(start(["A", "J", "Q", "K", "2", "4"]), "vote");
+    votes.forEach((to, i) => { if (g.phase === "vote") g = must(g, i, { t: "vote", to }); });
+    return g.phase === "vote" ? next(g) : g;
+  };
+  const N = NOBODY;
+  for (const votes of [[4, 4, N, N, N, N], [4, 4, 4, N, N, N]]) {
+    const g = day(votes);
+    assert.equal(g.phase, "dusk");
+    assert.deepEqual(alive(g), [0, 1, 2, 3, 4, 5]);
+  }
+  assert.equal(day([4, 4, 4, 4, N, N]).phase, "doomed", "most votes for a player");
+});
+
+test("a blinded healer isn't told who was attacked and can't save them", () => {
+  const night = blind => {
+    let g = start(["A", "3", "Q", "J", "K", "2", "4"]);
+    if (blind) g = pick(g, "blinder", 1, 2);
+    return role(pick(g, "wolf", 0, 5), "healer");
+  };
+  const g = night(true);
+  assert.deepEqual(nightTargets(g, 2), []);
+  assert.equal(redact(g, [2]).night.victim, null);
+  assert.equal(act(g, 2, { t: "pick", to: 5 }, g.until - g.len), null);
+  assert.deepEqual(alive(phase(g, "talk")), [0, 1, 2, 3, 4, 6]);
+  assert.equal(redact(night(false), [2]).night.victim, 5, "one who sees is told");
+});

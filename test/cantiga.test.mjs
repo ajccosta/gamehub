@@ -220,3 +220,63 @@ test("jams saved when they still ended: nobody is locked out, and one being list
   const over = { ...g, phase: "done", done: true };
   assert.equal(R.tick(over, NOW + 1e9), null);
 });
+
+test("the most points wins, level ones share it, and whoever left can't", () => {
+  const g = { ...R.newGame(people(3), { mode: "pass" }, NOW), scores: [5, 7, 7] };
+  assert.deepEqual(R.winners(g), [1, 2]);
+  assert.deepEqual(R.winners({ ...g, players: g.players.map((p, i) => i === 1 ? { ...p, out: true } : p) }), [2]);
+  assert.deepEqual(R.winners({ ...g, jam: true }), []);
+});
+
+// Everybody puts one note in each part they get, but for those `skip(stage, seat)` says; up to the first song.
+function heard(skip = () => false) {
+  let g = R.newGame(people(3), { mode: "pass", time: 90 }, NOW);
+  while (g.phase === "write") {
+    const { stage } = g;
+    for (const s of [0, 1, 2]) {
+      const job = R.jobOf(g, s);
+      if (skip(stage, s)) g.songs[job.song].grid[job.part].forEach(cols => cols.fill(0));
+      else g = R.act(g, s, { t: "cell", ...job, sec: 0, col: 0, row: 0, on: true, turn: g.turn }, NOW) || g;
+    }
+    g = ready(g, [0, 1, 2]);
+  }
+  return g;
+}
+
+test("a clap can move to another part, but not to one's own or an empty one", () => {
+  // Song 0: seat 0 writes its drums, seat 2 its chords (left empty), seat 1 its bass, seat 0 its melody.
+  const g = heard((stage, s) => stage === 1 && s === 2), [drums, chords, bass] = M.STAGES;
+  const clap = (h, seat, part) => R.act(h, seat, { t: "clap", part, turn: h.turn }, NOW);
+  assert.equal(g.song, 0);
+  assert.equal(clap(g, 0, drums), null, "their own");
+  assert.equal(clap(g, 0, chords), null, "nothing in it");
+  const one = clap(g, 2, drums);
+  assert.equal(R.clapsFor(one.songs[0], drums), 1);
+  assert.equal(clap(one, 2, drums), null, "once is enough");
+  const two = clap(one, 2, bass);
+  assert.deepEqual([drums, bass].map(p => R.clapsFor(two.songs[0], p)), [0, 1]);
+});
+
+test("ready can be taken back while others write", () => {
+  const g = R.newGame(people(2), { mode: "pass" }, NOW), say = (h, on) => R.act(h, 0, { t: "ready", on, turn: h.turn }, NOW);
+  const r = say(g, true);
+  assert.deepEqual(r.ready, [true, false]);
+  assert.equal(say(r, true), null);
+  const back = say(r, false);
+  assert.deepEqual(back.ready, [false, false]);
+  assert.ok(R.canWrite(back, 0, R.jobOf(back, 0).song, R.jobOf(back, 0).part));
+});
+
+test("leaving: a part begun stays as it is, an empty one is written for them, and later ones are nobody's", () => {
+  const g = ready(R.newGame(people(3), { mode: "pass", time: 90 }, NOW), [0, 1, 2]), job = R.jobOf(g, 0);
+  assert.equal(g.stage, 1);
+  const begun = R.act(g, 0, { t: "cell", ...job, sec: 0, col: 0, row: 0, on: true, turn: g.turn }, NOW);
+  const part = h => h.songs[job.song].grid[job.part];
+  assert.deepEqual(part(R.removePlayer(begun, 0, NOW)), part(begun));
+  const gone = R.removePlayer(g, 0, NOW);
+  assert.ok(part(gone).flat().some(Boolean));
+  const later = ready(gone, [1, 2]), next = R.jobOf(later, 0);
+  assert.equal(later.stage, 2);
+  assert.deepEqual(later.songs[next.song].by[next.part], []);
+  assert.ok(later.songs[next.song].grid[next.part].flat().some(Boolean));
+});

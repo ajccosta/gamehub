@@ -748,3 +748,24 @@ test("the guide draws every key as a cap, as a Mac names them on a Mac", () => {
   assert.match(guideHtml(at("grenade"), true), /Delete/);
   assert.doesNotMatch(html, /undefined/);
 });
+
+test("shotgun: time running out before the second shot loses it", () => {
+  const one = fire(arena([[500], [560]], { replays: 0 }), "shotgun", { a: 0 });
+  assert.equal(one.left, 1);
+  assert.equal(game.tick(one, one.until + 2499), null);
+  const s = game.tick(one, one.until + 2500);
+  assert.deepEqual([s.turn, s.phase, s.using, s.left], [1, "aim", null, 0]);
+  assert.equal(hp(s, 1), 100 - WEAPONS.shotgun.dmg, "hit once");
+});
+
+test("getting away: no second weapon, only walking and ending the turn", () => {
+  const s = fire(arena([[200], [1200]], { replays: 0 }), "bazooka", { a: 128, p: 60 });
+  assert.deepEqual([s.phase, s.turn, s.done], ["retreat", 0, false]);
+  for (const [w, a] of [["bazooka", { a: 0, p: 60 }], ["shotgun", { a: 0 }], ["dynamite", {}]]) {
+    assert.equal(fire(s, w, a), null, w);
+    assert.ok(fire({ ...s, phase: "aim", using: null }, w, a), `${w} would do on a turn of its own`);
+  }
+  const x = s.worms[0][0].x, e = end(s, [LEFT, 20]);
+  assert.ok(e.worms[0][0].x < x);
+  assert.deepEqual([e.turn, e.phase], [1, "aim"]);
+});

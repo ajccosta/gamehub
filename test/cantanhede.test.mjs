@@ -146,3 +146,25 @@ test("the rules text, settings and heights are sound", () => {
   assert.ok(cantanhede.rules.length >= 3);
   assert.equal(cantanhede.newGame(players(4), {}, 1).target, 3);
 });
+
+test("one stop can claim two columns, and win with them", () => {
+  const g = act(at({ target: 2, runners: { 2: 3, 12: 3 } }), 0, { type: "stop" });
+  assert.deepEqual(g.last.won, [2, 12]);
+  assert.equal(claimsOf(g, 0), 2);
+  assert.ok(g.done);
+  assert.deepEqual(cantanhede.result(g).winners, [0]);
+});
+
+test("a column claimed by someone who left stays claimed", () => {
+  const g = removePlayer(at({ n: 3, claimed: { 7: 1 } }), 1, 0);
+  assert.equal(g.claimed[7], 1);
+  assert.deepEqual(options(g, [3, 4, 3, 4]), [[6, 8]]);
+});
+
+test("leaving out of turn: whoever is climbing goes on with the same roll", () => {
+  const g = removePlayer(at({ n: 3, dice: [1, 2, 3, 4], runners: { 8: 2 } }), 2, 0);
+  assert.equal(g.turn, 0);
+  assert.deepEqual(g.dice, [1, 2, 3, 4]);
+  assert.deepEqual(g.runners, { 8: 2 });
+  assert.ok(act(g, 0, { type: "pick", i: 0 }, 0));
+});

@@ -74,3 +74,42 @@ test("a team whose people all leave goes to the computer", () => {
   assert.equal(game.turnOf(s), -1);
   assert.ok(game.tick(s, 5000));
 });
+
+// Seat 0's side about to knock the ball into its own goal, at the bottom.
+const ownGoal = g => {
+  g.ball = { x: W / 2, y: H - 20 };
+  g.discs[0] = { ...g.discs[0], x: W / 2, y: H - 20 - FR - BR - 4 };
+  return game.act(g, 0, { t: "flick", d: 0, vx: 0, vy: .3 }, 1);
+};
+
+test("an own goal counts for the other team, and the side that let it in kicks off", () => {
+  const s = ownGoal(start(4, 0));
+  assert.deepEqual(s.score, [0, 1]);
+  assert.equal(s.last.own, true);
+  assert.equal(s.done, false);
+  assert.equal(game.turnOf(s), 2, "the next of the team's people");
+});
+
+test("the goal that reaches the target ends it, and the whole team wins, or the computer", () => {
+  let g = start(4, 0); g.score = [0, 2];
+  let s = ownGoal(g);
+  assert.ok(s.done);
+  assert.deepEqual(game.result(s).winners, [1, 3]);
+  assert.equal(game.act(s, 0, { t: "flick", d: 0, vx: .1, vy: 0 }, 99999), null);
+  g = game.removePlayer(start(2, 0), 1, 0); g.score = [0, 2];
+  s = ownGoal(g);
+  assert.deepEqual([game.result(s).winners, game.result(s).title], [[], "The computer wins"]);
+});
+
+test("somebody leaving keeps the turn with whoever has it; on their own turn it goes to a teammate", () => {
+  const g = start(5, 0);
+  g.rot[0] = 2;
+  assert.equal(game.turnOf(g), 4);
+  const s = game.removePlayer(g, 0, 50);
+  assert.equal(game.turnOf(s), 4);
+  assert.equal(game.turnOf(game.removePlayer(s, 4, 60)), 2);
+});
+
+test("a flick without a speed is refused", () => {
+  for (const v of [{ vx: 0, vy: 0 }, { vx: "1", vy: 0 }, { vx: NaN, vy: .1 }, { vx: .1 }]) assert.equal(game.act(start(2, 0), 0, { t: "flick", d: 0, ...v }, 1), null, JSON.stringify(v));
+});

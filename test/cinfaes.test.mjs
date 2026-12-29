@@ -202,3 +202,21 @@ test("the levels get stronger", () => {
   assert.ok(easy < medium - 15 && medium < hard - 10, `${easy} ${medium} ${hard}`);
   assert.ok(hard > 225, `hard averages ${hard}`);
 });
+
+test("somebody leaving out of turn doesn't touch the roller's dice", () => {
+  const g = at({ n: 3, dice: [6, 6, 2, 3, 6], rolls: 2 }), s = removePlayer(g, 1);
+  assert.deepEqual([s.turn, s.dice, s.rolls, s.done], [0, [6, 6, 2, 3, 6], 2, false]);
+  assert.equal(act(s, 0, { type: "score", box: "n6" }).turn, 2, "and is skipped next");
+});
+
+test("a joker in an upper box counts towards the 63", () => {
+  const g = at({ dice: [6, 6, 6, 6, 6], sheets: { 0: { n1: 3, n2: 6, n3: 9, n4: 12, n5: 5, five: 50 } } });
+  assert.equal(total(g, 0), 85);
+  const s = act(g, 0, { type: "score", box: "n6" });
+  assert.equal(s.sheets[0].n6, 30);
+  assert.equal(total(s, 0), 85 + 30 + 35 + 100);
+});
+
+test("a joker without the 100 still goes in its own upper box first", () => {
+  assert.deepEqual(choices(at({ dice: [4, 4, 4, 4, 4], sheets: { 0: { five: 0 } } })), [{ id: "n4", pts: 20, extra: 0 }]);
+});

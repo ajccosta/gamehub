@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import hockey from "../src/games/airhockey/index.js";
-import { W, H, PR, MR, DT, LEVELS, advance, stepTo, keepIn, moveMallet } from "../src/games/airhockey/rules.js";
+import { W, H, PR, MR, DT, LEVELS, MAL_V, advance, stepTo, keepIn, moveMallet } from "../src/games/airhockey/rules.js";
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" }));
 // A game whose puck is live, sitting at (x, y) moving (vx, vy) at time t.
@@ -150,4 +150,30 @@ test("a player who leaves hands their side to the computer", () => {
   assert.equal(s.level[1], LEVELS.find(l => l.def).id);
   assert.ok(s.players[1].out);
   assert.equal(s.t, 500);
+});
+
+test("hits do nothing while the puck waits to be served", () => {
+  const hit = at => {
+    const g = hockey.newGame(players(2), {}, 0);
+    g.serveAt = 1500; g.puck = { x: 50, y: 120, vx: 0, vy: 0 };
+    return advance(hockey.act(g, 0, { t: "hit", at, x: 50, y: 130, vx: 0, vy: -.3 }, at), at + 100).puck;
+  };
+  assert.deepEqual(hit(1000), { x: 50, y: 120, vx: 0, vy: 0 });
+  assert.ok(hit(1600).vy < 0, "and once it's served they count");
+});
+
+test("a mallet said to move faster than one can hits no harder", () => {
+  // Mostly sideways, so that the puck stays well under its own top speed.
+  const after = v => advance(hockey.act(live(50, 120), 0, { t: "hit", at: 100, x: 50, y: 130, vx: v * .96, vy: v * -.28 }, 100), 102).puck;
+  assert.ok(Math.abs(after(3).vy - after(MAL_V).vy) < 1e-3, `${after(3).vy} vs ${after(MAL_V).vy}`);
+  assert.ok(after(MAL_V).vy < after(.2).vy && after(.2).vy < 0, "a slower one hits softer");
+});
+
+test("a side is handed to the computer once, and an unknown target is the usual 7", () => {
+  const g = hockey.act(live(50, 50), 0, { t: "robot" }, 100);
+  assert.deepEqual(g.robot, [true, false]);
+  assert.equal(hockey.act(g, 0, { t: "robot" }, 200), null);
+  assert.equal(hockey.act(g, 0, { t: "hit", at: 200, x: 50, y: 130, vx: 0, vy: -.3 }, 200), null, "their hits no longer count");
+  assert.equal(hockey.newGame(players(2), { target: 99 }, 0).target, 7);
+  assert.equal(hockey.newGame(players(2), { target: 10 }, 0).target, 10);
 });

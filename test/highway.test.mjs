@@ -93,3 +93,28 @@ test("every track and car the lobby can pick has its picture", () => {
     assert.ok(order.every(i => i < corners), car.id);
   }
 });
+
+test("when the first seat leaves, the next one still in speaks for the race", () => {
+  const room = { t: "room", room: 7, a: "wss://x" }, result = { t: "result", places: ["P2", "P1"] };
+  let g = highway.removePlayer(highway.newGame(players(3), {}, 1), 0);
+  assert.equal(highway.act(g, 0, room), null);
+  assert.equal(highway.act(g, 2, room), null);
+  g = highway.act(g, 1, room);
+  assert.equal(g.room, 7);
+  assert.equal(highway.act(g, 0, result), null);
+  assert.deepEqual(highway.result(highway.act(g, 1, result)).winners, [2]);
+  // Leaving once the race is on hands the finish order over just the same.
+  g = highway.removePlayer(highway.act(highway.newGame(players(2), {}, 1), 0, room), 0);
+  assert.deepEqual(highway.result(highway.act(g, 1, { t: "result", places: ["P1"] })).winners, [1]);
+});
+
+test("a race that can't be set up says why, in words that can be translated", () => {
+  const failed = why => highway.status(highway.act(highway.newGame(players(2), {}, 1), 0, { t: "failed", why }));
+  assert.equal(failed(undefined), "The race server didn't answer.");
+  assert.equal(failed({ k: "Error {n} from the server", v: { n: 503 } }), "Error 503 from the server");
+});
+
+test("a race won by somebody who isn't at the table has no winner here", () => {
+  const g = highway.act(highway.newGame(players(2), {}, 1), 0, { t: "room", room: 2, a: "a" });
+  assert.deepEqual(highway.result(highway.act(g, 0, { t: "result", places: ["Stranger", "P1"] })).winners, []);
+});

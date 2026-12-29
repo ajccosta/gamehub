@@ -164,3 +164,35 @@ test("the lobby's choices list every entry of the tables", () => {
   for (const [key, table] of [["weapon", WEAPONS], ["roof", ROOFS]]) assert.deepEqual(SETTINGS.find(s => s.key === key).options().map(o => o[0]), ["any", ...table.map(e => e.id)]);
   assert.ok(TWISTS.length >= 5 && W > H);
 });
+
+test("the other one falling too, after the point, gives no second one", () => {
+  const g = drop(start(), 0);
+  Object.assign(g.bodies[1], { y: DEAD_Y + 5, vy: 10 });
+  const s = advance(g, g.t + 100);
+  assert.deepEqual(s.score, [0, 1]);
+  assert.equal(s.over.to, 1);
+});
+
+test("losing to the computer: nobody at the table wins", () => {
+  let g = start({}, two.slice(0, 1));
+  for (let i = 0; i < 3; i++) { g = drop(g, 0); g = advance(g, g.t + 2000); }
+  assert.deepEqual([g.done, g.winner, g.score], [true, 1, [0, 3]]);
+  assert.deepEqual(telhado.result(g).winners, []);
+  assert.equal(telhado.result(g).title, "The computer wins");
+});
+
+test("round after round: twists never or always as chosen, never the same twice running, and a chosen roof and weapon stay", () => {
+  const rounds = twists => {
+    const seen = [];
+    for (let g = start({ target: 10, twists }), i = 0; i < 9; i++) {
+      seen.push(g.twist);
+      assert.deepEqual([g.roof, g.weapon, g.round], ["terrace", "pistol", seen.length]);
+      g = drop(g, 0); g = advance(g, g.t + 2000);
+    }
+    return seen;
+  };
+  assert.deepEqual(rounds("none"), Array(9).fill(undefined));
+  const all = rounds("all");
+  assert.ok(all.every(id => TWISTS.some(t => t.id === id)), all.join());
+  assert.ok(all.every((id, i) => id !== all[i - 1]), all.join());
+});

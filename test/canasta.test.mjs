@@ -156,3 +156,29 @@ test("the pile: a red 3 under it is laid down, not kept in hand", () => {
   assert.deepEqual(n.red3[0], [C(3, 1)]);
   assert.deepEqual([...n.hands[0]].sort((a, b) => a - b), [C(5, 0), C(6, 0), C(7, 0), C(8, 0)].sort((a, b) => a - b));
 });
+
+const TENS = [C(10, 0), C(10, 1), C(10, 2), C(10, 3), C(10, 0, 1), C(10, 1, 1), C(10, 2, 1)];
+// Seat 0 holds five of these seven cards, draws the last two and melds them all at once: out.
+const allAtOnce = (cards, extra) => act(act(table(cards.slice(0, 5), { stock: [C(5, 0), ...cards.slice(5)], ...extra }), 0, { t: "draw" }), 0, { t: "meld", melds: [{ rank: 10, cards }] });
+
+test("going out all at once is worth 200, but 100 once the team has melded", () => {
+  const { lines, out } = allAtOnce(TENS).hand;
+  assert.equal(out, 0);
+  assert.deepEqual([lines[0].cards, lines[0].natural, lines[0].out, lines[0].total], [70, 1, 200, 70 + 500 + 200]);
+  assert.equal(lines[1].out, 0);
+  const later = allAtOnce(TENS, { meldedBy: [true, false], melds: [[{ rank: 6, cards: [C(6, 0), C(6, 1), C(6, 2)] }], []] }).hand.lines[0];
+  assert.deepEqual([later.cards, later.out, later.total], [85, 100, 85 + 500 + 100]);
+});
+
+test("a canasta with wild cards is worth 300, and jokers count 50 each", () => {
+  const line = allAtOnce([...TENS.slice(0, 4), J(0), J(1), C(2, 0)]).hand.lines[0];
+  assert.deepEqual([line.cards, line.natural, line.mixed, line.total], [40 + 100 + 20, 0, 1, 160 + 300 + 200]);
+});
+
+test("red 3s: 100 each and 800 for all four, against a team that hasn't melded", () => {
+  const four = [C(3, 1), C(3, 2), C(3, 1, 1), C(3, 2, 1)];
+  const red = (a, b) => allAtOnce(TENS, { red3: [a, b] }).hand.lines.map(l => l.red3);
+  assert.deepEqual(red(four.slice(0, 2), four.slice(2)), [200, -200]);
+  assert.equal(red(four, [])[0], 800);
+  assert.equal(red([], four)[1], -800);
+});

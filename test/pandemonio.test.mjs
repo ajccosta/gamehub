@@ -224,3 +224,55 @@ test("the computer: every legal action packs to a move and back, and the search 
   assert.ok(Math.abs(kids.reduce((s, [p]) => s + p, 0) - 1) < 1e-9);
   for (const [, s] of kids) assert.equal(s.turn === 1 || s.phase === "discard" || s.done, true);
 });
+
+test("the engineer builds without a card, and flies from a station anywhere for one card, once a turn", () => {
+  const faro = city("Faro"), porto = city("Porto");
+  let g = blank(["engineer", "medic"]);
+  g.hands[0] = [city("Lugo"), city("Murcia")];
+  g.stations = [START, porto];
+  g = run(g, { t: "fly", to: porto });
+  assert.deepEqual([g.at[0], g.hands[0].length, g.actions], [porto, 1, 3]);
+  assert.equal(act(g, 0, { t: "fly", to: faro }, 0), null, "once a turn");
+  g.at[0] = faro;
+  const b = run(g, { t: "build" });
+  assert.ok(b.stations.includes(faro)); assert.equal(b.hands[0].length, 1);
+  assert.equal(act({ ...g, flew: false }, 0, { t: "fly", to: porto }, 0), null, "only from a station");
+  const other = blank(["warden", "medic"]); other.at[0] = faro;
+  assert.equal(act(other, 0, { t: "build" }, 0), null, "anyone else needs the city's card");
+});
+
+test("the coordinator moves any pawn to a city where another one is", () => {
+  const faro = city("Faro"), porto = city("Porto");
+  const g = blank(["coordinator", "medic", "warden"]); g.at = [START, faro, porto];
+  const s = run(g, { t: "dispatch", who: 1, to: porto });
+  assert.deepEqual([s.at, s.actions, s.turn], [[START, porto, porto], 3, 0]);
+  assert.deepEqual(run(g, { t: "dispatch", who: 0, to: faro }).at, [faro, faro, porto]);
+  assert.equal(act(g, 0, { t: "dispatch", who: 1, to: city("Lugo") }, 0), null, "nobody there");
+  assert.equal(act({ ...g, roles: [role("archivist"), ...g.roles.slice(1)] }, 0, { t: "dispatch", who: 1, to: porto }, 0), null, "nobody else can");
+});
+
+test("once cured, a disease goes wherever the medic does; eradicated, it never comes back", () => {
+  const toledo = city("Toledo"), porto = city("Porto"), lugo = city("Lugo");
+  const visit = (who, cured) => { const g = blank([who, "archivist"], { cured: [0, 0, 0, cured] }); set(g, toledo, 3, 3); set(g, porto, 3, 1); return run(g, { t: "drive", to: toledo }); };
+  const s = visit("medic", 1);
+  assert.deepEqual([cubesAt(s, toledo, 3), cubesAt(s, porto, 3), s.actions], [0, 1, 3]);
+  assert.equal(cubesAt(visit("medic", 0), toledo, 3), 3, "not before the cure");
+  assert.equal(cubesAt(visit("archivist", 1), toledo, 3), 3, "nor for anyone else");
+  for (const [cured, k] of [[1, 1], [2, 0]]) {
+    const g = blank(["archivist", "coordinator"], { cured: [cured, 0, 0, 0] }); g.ideck = [porto, lugo];
+    const t = run(g, { t: "pass" });
+    assert.deepEqual([cubesAt(t, porto, 0), cubesAt(t, lugo, 0)], [k, k]);
+  }
+});
+
+test("an eighth card given to someone else: they discard, then the turn goes on; leaving does as well", () => {
+  const g = blank(["warden", "medic"]);
+  g.hands = [[START], CITIES.map((_, i) => i).filter(i => i !== START).slice(0, HAND)];
+  const full = run(g, { t: "give", card: START, to: 1 });
+  assert.deepEqual([full.phase, game.turnOf(full), full.turn], ["discard", 1, 0]);
+  assert.equal(act(full, 0, { t: "pass" }, 0), null, "it waits");
+  const s = act(full, 1, { t: "discard", card: START }, 0);
+  assert.deepEqual([s.phase, game.turnOf(s), s.actions, s.hands[1].length], ["act", 0, 3, HAND]);
+  const left = game.removePlayer(full, 1, 0);
+  assert.deepEqual([left.phase, game.turnOf(left), left.actions, left.done], ["act", 0, 3, false]);
+});

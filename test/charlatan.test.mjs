@@ -171,3 +171,37 @@ test("art: every resource has a face, drawn the same in the game and on its card
   const card = GAMES.find(g => g.id === "charlatan").icon;
   for (const r of ["grain", "ore", "lumber"]) assert.ok(card.includes(FACES[r]), `card draws ${r} from FACES`);
 });
+
+test("trading gold isn't building: the turn still costs the penalty", () => {
+  let g = act(dice(start(), "ore"), 0, { type: "trade", res: "brick" });
+  g = act(g, 0, { type: "end" });
+  assert.deepEqual(g.players[0].scores, [IDLE_PENALTY]);
+});
+
+test("a knight that stood in once can't again on a later turn", () => {
+  let g = dice(start(), "wool");
+  g.players[0].knights[0] = true;
+  g = act(g, 0, { type: "knight", k: 0 });
+  assert.equal(pool(g.t).ore, 1);
+  g = act(g, 0, { type: "end" });
+  g = act(act(g, 1, { type: "roll" }, zero), 1, { type: "end" });
+  assert.equal(g.turn, 0);
+  assert.equal(act(dice(g, "wool"), 0, { type: "knight", k: 0 }), null);
+});
+
+test("equal totals share the win, whatever somebody who left had", () => {
+  let g = start(4);
+  [[3, 4], [7], [5, 1], [30]].forEach((s, i) => { g.players[i].scores = s; });
+  g = removePlayer(g, 3);
+  assert.deepEqual(winners({ ...g, done: true }), [0, 1]);
+});
+
+test("the last player of the last round leaving on their turn ends the game", () => {
+  let g = start(3, { rounds: 1, penalty: 1 });
+  for (let k = 0; k < 2; k++) g = act(act(g, k, { type: "roll" }, zero), k, { type: "end" });
+  assert.equal(g.turn, 2);
+  assert.ok(!g.done);
+  g = removePlayer(g, 2);
+  assert.ok(g.done);
+  assert.deepEqual(winners(g), [0, 1]);
+});

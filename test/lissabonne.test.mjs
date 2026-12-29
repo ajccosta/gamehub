@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./steady.mjs";
-import { newGame, act, fits, spots, areas, claimable, removePlayer, TILES, FOLLOWERS, key } from "../src/games/lissabonne/rules.js";
+import { newGame, act, fits, spots, areas, claimable, owners, removePlayer, TILES, FOLLOWERS, key } from "../src/games/lissabonne/rules.js";
 import lissabonne from "../src/games/lissabonne/index.js";
 import { readSettings } from "../src/settings.js";
 
@@ -163,4 +163,48 @@ test("random full games stay consistent", () => {
 test("settings: defaults and validation", () => {
   assert.deepEqual(readSettings(lissabonne.settings), { farmers: 1, length: 72 });
   assert.deepEqual(readSettings(lissabonne.settings, { farmers: 0, length: 5 }), { farmers: 0, length: 72 });
+});
+
+test("a road joined by the followers of two players pays them both in full; with more on it, one takes it all", () => {
+  let g = start(2);
+  const road = feat(g.board["0,0"].k, "road");
+  g.board["0,0"].m = { f: road, s: 0 };
+  g.board["1,0"] = { k: "U", r: 1, m: { f: feat("U", "road"), s: 1 } };
+  g.players.forEach(p => { p.left = FOLLOWERS - 1; });
+  const shut = g => play(play(g, "W", 2, 0, 0), "L", -1, 0, 0);
+  const both = shut(g);
+  assert.deepEqual(both.players.map(p => p.score), [4, 4], "a road of four tiles");
+  assert.deepEqual(both.players.map(p => p.left), [FOLLOWERS, FOLLOWERS], "the followers come back");
+  assert.deepEqual(owners({ men: [{ s: 0 }, { s: 1 }, { s: 1 }] }), [1]);
+  assert.deepEqual(owners({ men: [{ s: 2 }, { s: 0 }, { s: 1 }, { s: 0 }, { s: 2 }] }), [0, 2]);
+  assert.deepEqual(owners({ men: [] }), []);
+});
+
+test("an unfinished cloister scores itself and the squares filled around it when the tiles run out", () => {
+  const g = start(); g.deck = [];
+  const s = play(g, "B", 0, 1, 0, feat("B", "cloister"));
+  assert.ok(s.done);
+  assert.deepEqual(s.players.map(p => p.score), [2, 0]);
+  assert.deepEqual(s.winners, [0]);
+});
+
+test("with no followers left, placing the tile ends the turn", () => {
+  const g = start(); g.tile = "U";
+  const a = { type: "place", x: 1, y: 0, r: 1 };
+  assert.deepEqual([must(g, 0, a).phase, must(g, 0, a).turn], ["follow", 0]);
+  g.players[0].left = 0;
+  const s = must(g, 0, a);
+  assert.deepEqual([s.phase, s.turn], ["place", 1]);
+});
+
+test("leaving before choosing a follower: the tile stays and the turn passes on", () => {
+  const g = start(3); g.tile = "U";
+  const placed = must(g, 0, { type: "place", x: 1, y: 0, r: 1 });
+  const s = removePlayer(placed, 0);
+  assert.equal(s.board["1,0"].k, "U"); assert.equal(s.board["1,0"].m, null);
+  assert.deepEqual([s.phase, s.turn, s.done], ["place", 1, placed.done]);
+  assert.ok(s.tile, "the next player has a tile");
+  const last = removePlayer({ ...structuredClone(placed), deck: [] }, 0);
+  assert.ok(last.done);
+  assert.deepEqual(last.winners, [1, 2], "level, without the one who left");
 });

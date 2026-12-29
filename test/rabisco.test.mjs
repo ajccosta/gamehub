@@ -347,3 +347,24 @@ test("a fill stops at a closed line, and lines have no gaps", () => {
   board.show([fillOp(3, -50, 20)]);
   assert.ok(board.px.every(c => c === 0));
 });
+
+test("a guess in the last moment still scores a hundred", () => {
+  const g = drawn(3);
+  assert.equal(guess(g, 1, g.word, g.ends - 1).scores[1], 100);
+  assert.equal(guess(g, 1, g.word, g.ends), null, "too late");
+});
+
+test("once the word is out, the drawer may go on to the next turn, and nobody else", () => {
+  const g = guess(guess(drawn(3), 1), 2), next = seat => play(g, seat, { t: "next" }, T0 + 10);
+  assert.equal(g.phase, "reveal");
+  assert.equal(next(1), null); assert.equal(next(2), null);
+  const s = next(0);
+  assert.deepEqual([s.phase, s.drawer, s.ends], ["pick", 1, T0 + 10 + PICK_MS]);
+});
+
+test("someone who guessed it and then left still counts for the drawer", () => {
+  let g = removePlayer(guess(drawn(4), 1), 1, T0);
+  assert.equal(g.phase, "draw");
+  g = tick(g, g.ends);
+  assert.equal(g.scores[0], 70, "one of three, of 200");
+});

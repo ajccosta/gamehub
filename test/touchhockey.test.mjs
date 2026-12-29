@@ -170,3 +170,24 @@ test("every theme draws a table, and the lobby offers them all", () => {
   assert.deepEqual(hockey.settings.find(s => s.key === "theme").options().map(o => o[1]), THEMES.map(t => tr(t.name)));
   assert.equal(hockey.newGame([{ name: "a" }, { name: "b" }], { target: 7, theme: 4 }, 0).theme, "doodle");
 });
+
+test("a hit while the puck waits to be served does nothing", () => {
+  const g = live(W / 2, 330), waits = { ...g, serveAt: 1000 }, hit = { t: "hit", at: 100, x: W / 2, y: 390, vx: 0, vy: -1 };
+  const after = s => advance(hockey.act(s, 0, hit, 100) || s, 200).puck;
+  assert.notDeepEqual(after(g), advance(g, 200).puck);
+  assert.deepEqual(after(waits), waits.puck);
+});
+
+test("a puck into the bottom goal scores for side 1 and drifts back towards side 0", () => {
+  const s = advance(live(W / 2, H - 60, 0, 1), 200);
+  assert.deepEqual(s.score, [0, 1]);
+  assert.equal(s.last.side, 1);
+  assert.ok(s.puck.y > H / 2 && s.puck.vy > 0, "heads to side 0, who let it in");
+});
+
+test("the computer that takes over from someone who left is easy, and its goal stays the width it was", () => {
+  const g = live(50, 50), s = hockey.removePlayer(g, 1, 500);
+  assert.deepEqual(g.goal, [GOAL, GOAL]);
+  assert.deepEqual(s.goal, [GOAL, GOAL]);
+  assert.equal(s.level[1], "easy");
+});
