@@ -52,9 +52,10 @@ export function makeHand() {
       const at = on || under();
       enter(at);
       down = at;
-      // As a mouse does: a tap away from what's being written ends the writing.
+      // As a mouse does: a tap away from what's being written ends the writing. Anything else keeps the focus: it may
+      // be a board somebody is playing on with the keyboard, who would let go of every key.
       const now = document.activeElement;
-      if (now && now !== document.body && !now.contains(at) && now.blur && now.tagName !== "IFRAME") now.blur();
+      if (now && !now.contains(at) && (now.isContentEditable || now.matches("input, textarea, select"))) now.blur();
       both(at, "down", { detail: 1 });
     },
     // `click`: whether letting go counts as a click (when it's still on what it pressed).
