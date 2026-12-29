@@ -325,7 +325,7 @@ export const ACTIONS = {
     return true;
   } },
   robber: { phases: ["robber"], who: "turn", run(g, seat, a, rng) {
-    if (!Object.hasOwn(HEXES, a.hex) || a.hex === g.robber) return false;
+    if (!Number.isInteger(a.hex) || !HEXES[a.hex] || a.hex === g.robber) return false;
     g.robber = a.hex;
     const can = victims(g, seat);
     if (can.length === 1) steal(g, seat, can[0], rng);

@@ -397,3 +397,9 @@ test("the only player who owes a discard leaves: the robber moves", () => {
   assert.equal(g.phase, "robber");
   assert.equal(turnOf(g), 0);
 });
+
+test("the robber only goes to a real hex", () => {
+  const g = Object.assign(bare(3), { phase: "robber" });
+  for (const hex of ["length", "0", -1, 1.5, HEXES.length, null, undefined, g.robber]) assert.equal(act(g, 0, { type: "robber", hex }, zero), null, `went to ${hex}`);
+  must(g, 0, { type: "robber", hex: (g.robber + 1) % HEXES.length }, zero);
+});
