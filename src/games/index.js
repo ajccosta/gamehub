@@ -83,7 +83,8 @@
 //       none: msg with why it can't be played with a controller, for the overview (test/pad-games.test.mjs)
 //       A phone used as a controller shows these same controls as its buttons (src/pad/phone.js), and the plain
 //       ones for choosing when there are none: nothing to add for it.
-//     What the board says about keys or touch gets the class `pad-swap`: hidden while a controller plays.
+//     What the board says about keys or touch gets the class `pad-swap`: hidden while only controllers
+//       play (src/pad/using.js).
 //   All text in English here and in the code; lang/<language>.js in the game's folder translates it
 //     (i18n.js; how a game uses it: "Languages" in the README). The hub translates the tables: tagline,
 //     rules, a setting's label, hint and group, ai level and net names. What functions return (options,
