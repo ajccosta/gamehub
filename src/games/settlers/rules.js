@@ -290,7 +290,7 @@ export function playable(g, seat, k) {
 // and run(g, seat, a, rng) that changes g and returns true, or false to refuse.
 export const ACTIONS = {
   place: { phases: ["setup"], who: "turn", run(g, seat, a) {
-    if (g.setup.v !== -1 || !VERTS[a.v] || !canSettle(g, seat, a.v)) return false;
+    if (g.setup.v !== -1 || !Object.hasOwn(VERTS, a.v) || !canSettle(g, seat, a.v)) return false;
     g.towns[a.v] = { s: seat, city: false };
     g.setup.v = a.v;
     // The second settlement pays one of each resource around it.
@@ -299,7 +299,7 @@ export const ACTIONS = {
     return true;
   } },
   road: { phases: ["setup"], who: "turn", run(g, seat, a) {
-    if (g.setup.v === -1 || !EDGES[a.e] || !canRoad(g, seat, a.e)) return false;
+    if (g.setup.v === -1 || !Object.hasOwn(EDGES, a.e) || !canRoad(g, seat, a.e)) return false;
     g.roads[a.e] = seat;
     nextSetup(g);
     return true;
@@ -325,7 +325,7 @@ export const ACTIONS = {
     return true;
   } },
   robber: { phases: ["robber"], who: "turn", run(g, seat, a, rng) {
-    if (!HEXES[a.hex] || a.hex === g.robber) return false;
+    if (!Object.hasOwn(HEXES, a.hex) || a.hex === g.robber) return false;
     g.robber = a.hex;
     const can = victims(g, seat);
     if (can.length === 1) steal(g, seat, can[0], rng);
@@ -340,7 +340,7 @@ export const ACTIONS = {
   } },
   build: { phases: ["main", "roads"], who: "turn", run(g, seat, a) {
     const b = BUILD[a.kind], free = g.phase === "roads";
-    if (!PLACE[a.kind] || (free && a.kind !== "road")) return false;
+    if (!Object.hasOwn(PLACE, a.kind) || (free && a.kind !== "road")) return false;
     if (!(a.kind === "road" ? EDGES : VERTS)[a.at] || !canPlace(g, seat, a.kind, a.at)) return false;
     if (count(g, seat, a.kind) >= b.max || (!free && !has(g.players[seat].hand, b.cost))) return false;
     if (!free) pay(g, seat, b.cost);
@@ -357,7 +357,7 @@ export const ACTIONS = {
     return true;
   } },
   dev: { phases: ["roll", "main"], who: "turn", run(g, seat, a) {
-    if (!DEV[a.kind] || !playable(g, seat, a.kind)) return false;
+    if (!Object.hasOwn(DEV, a.kind) || !playable(g, seat, a.kind)) return false;
     const p = g.players[seat], k = p.dev.findIndex(c => c.k === a.kind && c.t < g.turnNo);
     const was = clone(g);
     g.log.push(msg("{name} played {card}", { name: p.name, card: DEV[a.kind].label }));
@@ -492,7 +492,7 @@ export function turnOf(g) {
 }
 
 export function act(g, seat, a, now = 0) {
-  const def = a && ACTIONS[a.type];
+  const def = a && Object.hasOwn(ACTIONS, a.type) && ACTIONS[a.type];
   if (!def || g.winner !== -1 || !def.phases.includes(g.phase) || !g.players[seat] || g.players[seat].out) return null;
   if (def.who === "turn" && seat !== g.turn) return null;
   const next = clone(g);
@@ -515,6 +515,7 @@ export function removePlayer(g, seat) {
     if (n.phase === "setup") { n.setup.v = -1; n.setup.i--; nextSetup(n); }
     else endTurn(n);
   } else if (n.phase === "discard" && !Object.keys(n.discard).length) n.phase = "robber";
+  else if (n.phase === "steal" && !victims(n, n.turn).length) afterRobber(n);
   settle(n);
   return n;
 }

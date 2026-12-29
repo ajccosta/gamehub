@@ -241,8 +241,8 @@ const snooker = {
     for (const id of objects) if (id >= 16 && (foul || g.on === "red" || g.on === "colour" || id !== g.on)) respot(g, id, [SPOTS[id], ...[21, 20, 19, 18, 17, 16].map(c => SPOTS[c])]);
     if (last && (foul || objects.includes(21))) {
       if (g.scores[0] === g.scores[1]) {
-        if (objects.includes(21) && !g.balls.some(b => b.id === 21)) respot(g, 21, [SPOTS[21]]);
-        g.balls = g.balls.filter(b => b.id !== 0);
+        g.balls = g.balls.filter(b => b.id !== 0 && b.id !== 21);
+        respot(g, 21, [SPOTS[21]]);
         g.turn = opp; g.inHand = "D"; g.on = 21;
         return [...text, msg("Level: the black is spotted again.")];
       }

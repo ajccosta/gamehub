@@ -263,9 +263,17 @@ function finish(g) {
 }
 export const total = (g, s) => g.end ? g.end[s].total : g.players[s].points;
 
+// Who still has a last turn, the one on turn first.
+function lastRound(g) {
+  const n = g.players.length, from = g.players.map((_, i) => (g.turn + i) % n).filter(s => !g.players[s].out);
+  return from.slice(0, g.lastTurns);
+}
+
 export function removePlayer(g0, seat) {
   if (g0.done || g0.players[seat].out) return g0;
   const g = clone(g0), p = g.players[seat];
+  // In the last round, one last turn fewer if theirs was still to come.
+  if (g.final >= 0 && g.turn !== seat && lastRound(g).includes(seat)) g.lastTurns--;
   p.out = true;
   if (p.offer) { for (const t of p.offer) if (!TICKETS[t].long) g.tdeck.push(t); p.offer = null; }
   for (const c of CARDS) { for (let k = 0; k < p.hand[c]; k++) g.discard.push(c); p.hand[c] = 0; }

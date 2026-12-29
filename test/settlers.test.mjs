@@ -288,3 +288,19 @@ test("someone leaving: their turn passes on; the last one standing wins", () => 
   assert.equal(h.towns.filter(t => t && t.s === 1).length, 0);
   assert.equal(h.towns.filter(Boolean).length, 4);
 });
+
+test("the robber: when everyone who could be robbed leaves, the turn goes on", () => {
+  let g = setup(start(4));
+  const hex = g.robber ? 0 : 1, [a, , b] = HEXES[hex].v;
+  for (const v of HEXES[hex].v) g.towns[v] = null;
+  g.towns[a] = { s: 1, city: false }; g.towns[b] = { s: 2, city: false };
+  g.players.forEach(p => { p.hand.wood = 1; });
+  Object.assign(g, { phase: "robber", back: "main", turn: 0 });
+  g = must(g, 0, { type: "robber", hex });
+  assert.equal(g.phase, "steal");
+  g = removePlayer(g, 1);
+  assert.equal(g.phase, "steal", "one of them is still there");
+  g = removePlayer(g, 2);
+  assert.equal(g.phase, "main");
+  assert.equal(turnOf(g), 0);
+});

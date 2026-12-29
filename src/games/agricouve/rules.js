@@ -471,7 +471,7 @@ const MOVES = {
   // {type: "work", verb, at?, crop?, n?, id?, swap?}: farm work the space allows.
   work: { when: (g, s) => onTurn(g, s) && g.doing, run(g, s, a) {
     const V = VERBS[a.verb];
-    if (!V || !V.run || !allowed(g).includes(a.verb) || !V.ok(g, s, a)) return false;
+    if (!V || !V.run || !allowed(g).includes(a.verb) || (V.cell && !Object.hasOwn(g.players[s].farm, a.at)) || !V.ok(g, s, a)) return false;
     const said = V.run(g, s, a);
     g.doing.used[a.verb] = (g.doing.used[a.verb] || 0) + 1;
     if (said) g.log.push(said);
@@ -488,7 +488,7 @@ const MOVES = {
   // back the new fences around it that close it off from outside.
   enclose: { when: (g, s) => onTurn(g, s) && g.doing && allowed(g).includes("fence"), run(g, s, a) {
     const p = g.players[s], f = g.doing.fences, sides = SIDES[a.at];
-    if (!sides) return false;
+    if (!Array.isArray(sides)) return false;
     const all = new Set([...p.fences, ...f]), open = sides.filter(x => !all.has(x.e));
     if (open.length) {
       if (p.fences.length + f.length + open.length > MAX_FENCES) return false;
@@ -543,7 +543,7 @@ const MOVES = {
 
 export function act(g, seat, a) {
   if (!a || g.done || !g.players[seat] || g.players[seat].out) return null;
-  const M = MOVES[a.type];
+  const M = Object.hasOwn(MOVES, a.type) && MOVES[a.type];
   if (!M || !M.when(g, seat)) return null;
   const n = clone(g);
   return M.run(n, seat, a) === false ? null : n;
@@ -555,6 +555,7 @@ export function removePlayer(g, seat) {
   if (!g.players[seat] || g.players[seat].out || g.done) return g;
   let n = clone(g);
   if (n.phase === "work" && n.turn === seat && n.before) n = n.before;
+  else if (n.before) n.before = removePlayer(n.before, seat);   // undoing doesn't bring them back
   const p = n.players[seat];
   p.out = true; p.left = 0; p.fed = true;
   n.log.push(msg("{name} left", { name: p.name }));

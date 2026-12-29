@@ -130,3 +130,29 @@ test("the hub sees only the people's turns", () => {
   assert.equal(canasta.turnOf({ ...g, turn: 0 }), 0);
   assert.equal(act(g, computer === g.turn ? 0 : computer, { t: "draw" }), null);
 });
+
+test("the pile: melding the last card with it ends the hand", () => {
+  const tens = [0, 1, 2, 3].flatMap(s => [C(10, s), C(10, s, 1)]).slice(0, 7);
+  const g = table([C(9, 3)], { pile: [C(9, 0, 1)], melds: [[{ rank: 10, cards: tens }, { rank: 9, cards: [C(9, 0), C(9, 1), C(9, 2)] }], []] });
+  const n = act(g, 0, { t: "take", with: [C(9, 3)], melds: [] });
+  assert.equal(n.hands[0].length, 0);
+  assert.equal(n.hand.out, 0);
+});
+
+test("the pile: its last card may be the one that completes the canasta to go out with", () => {
+  const nines = [0, 1, 2].flatMap(s => [C(9, s), C(9, s, 1)]);
+  const g = table([C(5, 0)], { pile: [C(9, 3)], melds: [[{ rank: 9, cards: nines }], []] });
+  const n = act(g, 0, { t: "take", with: [], melds: [] });
+  assert.ok(n, "allowed");
+  assert.equal(n.melds[0][0].cards.length, 7);
+  assert.deepEqual(n.hands[0], [C(5, 0)]);
+  // One short of a canasta, a single card must stay in hand.
+  assert.equal(act(table([C(9, 3)], { pile: [C(9, 3, 1)], melds: [[{ rank: 9, cards: nines.slice(0, 4) }], []] }), 0, { t: "take", with: [C(9, 3)], melds: [] }), null);
+});
+
+test("the pile: a red 3 under it is laid down, not kept in hand", () => {
+  const g = table([C(13, 0), C(13, 1), C(5, 0), C(6, 0), C(7, 0)], { pile: [C(3, 1), C(8, 0), C(13, 2)], melds: [[{ rank: 10, cards: [C(10, 0), C(10, 1), C(10, 2)] }], []] });
+  const n = act(g, 0, { t: "take", with: [C(13, 0), C(13, 1)], melds: [] });
+  assert.deepEqual(n.red3[0], [C(3, 1)]);
+  assert.deepEqual([...n.hands[0]].sort((a, b) => a - b), [C(5, 0), C(6, 0), C(7, 0), C(8, 0)].sort((a, b) => a - b));
+});

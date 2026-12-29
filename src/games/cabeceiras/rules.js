@@ -141,10 +141,13 @@ export function newGame(players, settings, now) {
 export const isLadder = s => s.mode === "cup" && s.solo;
 export const rounds = s => s.mode !== "cup" ? 1 : s.solo ? CUP.length : SERIES;
 
+// The computer's seat when somebody plays alone, even after they left and both seats play themselves.
+const rival = s => s.players.findIndex(p => p.ai || p.computer);
+
 // Sets up the round's match (where, against whom) and clears the pitch; it starts with kickOff.
 function setMatch(s) {
   if (isLadder(s)) {
-    const r = CUP[s.round], c = s.robot.indexOf(true);
+    const r = CUP[s.round], c = rival(s);
     s.pitch = r.pitch; s.level[c] = r.level;
     s.who[c] = HEADS.findIndex(h => h.id === r.head);
     for (const u of UPGRADES) s.ups[c][u.id] = r.ups;
@@ -355,11 +358,11 @@ function feats(s, on, what, seat) {
 // The match is over: so is the game, or the next match of the championship is set up. The ball's last
 // picture stays while the result shows.
 function endMatch(s) {
-  const w = leader(s.score), me = s.robot.indexOf(false), end = winners => { s.done = true; s.phase = "done"; s.winners = winners; };
+  const w = leader(s.score), me = 1 - rival(s), end = winners => { s.done = true; s.phase = "done"; s.winners = winners; };
   if (s.mode !== "cup") return end(w < 0 ? [0, 1] : [w]);
   [0, 1].forEach(i => { s.cash[i] += (w === i ? PAY.win : PAY.loss) + s.score[i] * PAY.goal; });
   // Alone, only a win takes you further (whoever leaves hands their place on, and the computers play it out).
-  if (s.solo && w !== (me < 0 ? 0 : me)) return end([w < 0 ? s.robot.lastIndexOf(true) : w]);
+  if (s.solo && w !== me) return end([w < 0 ? rival(s) : w]);
   if (s.round + 1 >= rounds(s) || (!s.solo && Math.max(...s.wins) > SERIES / 2)) {
     const top = leader(s.wins);
     return end(top < 0 ? [0, 1] : [top]);

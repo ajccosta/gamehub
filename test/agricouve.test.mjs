@@ -395,3 +395,13 @@ test("every space and card is well formed, and the hub module reads", () => {
   assert.equal(agricouve.result(g), null);
   assert.equal(agricouve.score(g, 0), String(scoreSheet(g.players[0]).total));
 });
+
+test("leaving: undoing a visit doesn't bring back who left during it", () => {
+  let g = start(3);
+  const s = g.turn, gone = (s + 1) % 3;
+  g = removePlayer(must(g, s, { type: "take", space: "farmland" }), gone);
+  g = must(g, s, { type: "undo" });
+  assert.ok(g.players[gone].out);
+  assert.equal(g.doing, null);
+  assert.equal(g.turn, s);
+});

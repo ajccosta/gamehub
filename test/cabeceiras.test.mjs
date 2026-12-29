@@ -351,3 +351,13 @@ test("the rules' settings: power-ups can be off, and come faster", () => {
   assert.equal(count(0), 0);
   assert.ok(count(RATES.length - 1) > count(1));
 });
+
+test("championship alone, after leaving: the computer plays on against the same line of opponents", () => {
+  const cup = MODES.findIndex(m => m.id === "cup");
+  let g = live(removePlayer(start({ mode: cup }, 1), 0, NOW));
+  const mine = g.who[0];
+  finish(g, [1, 0]);
+  assert.equal(g.round, 1);
+  assert.equal(HEADS[g.who[1]].id, CUP[1].head);
+  assert.equal(g.who[0], mine, "the head they chose stays theirs");
+});

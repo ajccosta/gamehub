@@ -144,12 +144,13 @@ export function validMeld(r, cards, old = [], out = false) {
 
 // Lays player p's melds ([{rank, cards}], each new or added to the team's meld of that rank) onto
 // g, from cards already out of the hand. `extra` is points to count toward the initial meld (the
-// pile's top card). Returns an error string, or "" when it went down.
-function layMelds(g, p, melds, after, extra = 0, extraMeld = null) {
+// pile's top card with what goes down with it), `extraMeld` the rank they go to and `extraSize` how many
+// cards that meld will have. Returns an error string, or "" when it went down.
+function layMelds(g, p, melds, after, extra = 0, extraMeld = null, extraSize = 0) {
   const t = g.team[p], first = !melded(g, t);
   const ranks = new Set();
   let pts = extra;
-  const willHaveCanasta = () => hasCanasta(g, t) || melds.some(m => ((meldOf(g, t, m.rank) || { cards: [] }).cards.length + m.cards.length) >= CANASTA);
+  const willHaveCanasta = () => hasCanasta(g, t) || extraSize >= CANASTA || melds.some(m => ((meldOf(g, t, m.rank) || { cards: [] }).cards.length + m.cards.length) >= CANASTA);
   const out = after === 0 || (after === 1 && willHaveCanasta());
   for (const m of melds) {
     if (!m || !Array.isArray(m.cards) || !m.cards.length || ranks.has(m.rank)) return "bad meld";
@@ -261,20 +262,23 @@ export function act(g0, p, a, now = 0) {
       if (a.with.length ? frozenFor(g, t) && naturals < 2 : frozenFor(g, t)) return null;
     } else if (frozenFor(g, t) ? naturals < 2 : naturals < 1 || a.with.length < 2) return null;
     if (a.with.length && !validMeld(r, [up, ...a.with], old ? old.cards : [])) return null;
-    const rest = g.pile.slice(0, -1);
-    const err = layMelds(g, p, melds, hand.length + rest.length, old ? 0 : points(up) + a.with.reduce((s, c) => s + points(c), 0), r);
+    // A red 3 in the pile goes face up, and isn't replaced.
+    const under = g.pile.slice(0, -1), rest = under.filter(c => !isRed3(c)), red = under.filter(isRed3);
+    const err = layMelds(g, p, melds, hand.length + rest.length, old ? 0 : points(up) + a.with.reduce((s, c) => s + points(c), 0), r, (old ? old.cards.length : 0) + 1 + a.with.length);
     if (err) return null;
     if (old) old.cards.push(up, ...a.with);
     else { g.melds[t].push({ rank: r, cards: [up, ...a.with] }); g.melds[t].sort((x, y) => sortKey(x.cards.find(isNatural)) - sortKey(y.cards.find(isNatural))); }
     g.meldedBy[p] = true;
     g.concealed = false;
     hand.push(...rest);
+    g.red3[t].push(...red);
     g.drew = rest;
     g.pile = [];
     g.frozen = false;
     sortHand(g, p);
     g.phase = "play";
-    g.last = { t: "take", p, card: up, n: rest.length + 1 };
+    g.last = { t: "take", p, card: up, n: under.length + 1 };
+    if (!hand.length) endHand(g, p);
     return g;
   }
   if (a.t === "meld") {

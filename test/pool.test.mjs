@@ -376,3 +376,15 @@ test("the options are in the lobby, off by default, and only 8-ball calls pocket
   assert.ok(!("call" in newGame(players(2), { variant: "nine", call: "all" }, 1)));
   assert.ok(pool.settings.find(s => s.key === "call").hidden({ variant: "nine" }));
 });
+
+test("snooker: a foul on the last black that levels the score puts it back on its spot", () => {
+  const t = tableOf(at("snooker", [])), spot = [t.L - 32.4, t.W / 2];
+  // Only the black left, 7 behind for the other side: a miss gives away 7.
+  const g = at("snooker", [[0, 60, 20], [21, 200, 60]], { on: 21, scores: [20, 13] }), s = act(g, 0, shot(-1, 0, .1), 0);
+  assert.deepEqual(s.scores, [20, 20]);
+  assert.ok(!s.done);
+  const black = s.balls.find(b => b.id === 21);
+  assert.ok(Math.hypot(black.x - spot[0], black.y - spot[1]) < 1e-9, "on its spot");
+  assert.equal(s.turn, 1);
+  assert.equal(s.inHand, "D");
+});

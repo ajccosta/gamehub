@@ -212,3 +212,11 @@ test("the computer lays the route its ticket needs once it holds the cards", () 
     assert.deepEqual(a, { t: "claim", r, color: ROUTES[r].color });
   } finally { TICKETS.pop(); }
 });
+
+test("the last round: somebody leaving before their last turn doesn't give another player two", () => {
+  const last = () => { const g = started(3); return Object.assign(g, { turn: 1, final: 0, lastTurns: 3 }); };
+  const turns = g => { const seen = []; while (!g.done) { seen.push(g.turn); g.drew = 1; g = act(g, g.turn, { t: "draw", i: -1 }); } return seen; };
+  assert.deepEqual(turns(last()), [1, 2, 0]);
+  assert.deepEqual(turns(removePlayer(last(), 2)), [1, 0]);
+  assert.deepEqual(turns(removePlayer(Object.assign(last(), { turn: 2, lastTurns: 2 }), 1)), [2, 0], "theirs was already played");
+});
