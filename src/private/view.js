@@ -50,7 +50,7 @@ export function roomView(game) {
     if (!url || me() === undefined || controller !== pads()) return draw();
     alone = !others(); only = controller;
     frame = el("iframe", "private-frame");
-    frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock"].join(";");
+    frame.allow = ["fullscreen", "gamepad", "autoplay", "screen-wake-lock", "gyroscope", "accelerometer"].join(";");
     frame.title = game.name;
     const sent = Object.entries(alone ? takeInvitation(game, state.room.startedAt) : {}).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
     const shows = !alone && me() === 0 && roleOf(game, state.room.seats, 0)?.id === SCREEN;

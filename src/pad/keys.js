@@ -4,17 +4,17 @@ import { BUTTONS } from "./layouts.js";
 
 const WAYS = ["up", "down", "left", "right"];
 // A stick as the games name it -> the part that stands for it. `move` can be either: a D-pad is easier to step with.
+// "steer" is wherever this phone's owner steers with (kinds.js).
 const PART = { lstick: "left", aim: "right", dpad: "cross", move: "left" }, STEPS = { ...PART, move: "cross" };
 export const PARTS = ["steer", "left", "right", "cross", ...Object.keys(BUTTONS).filter(n => !WAYS.includes(n))];
 
-// Whether the game steers with its stick (`steer` in its table, direct.js): two keys to hold are then in its place.
+// Whether the game steers with its stick (`steer` in its table, direct.js): the phone's own way to steer is then in its place.
 export const steers = face => face.kind === "play" && face.controls.some(c => c.steer);
-// -> {part: {text, off}}, with only the parts that do something in this game. `off`: not just now. `stick`: this
-// phone's owner would rather steer with the stick.
-export function keysOf(face, stick = false) {
+// -> {part: {text, off}}, with only the parts that do something in this game. `off`: not just now.
+export function keysOf(face) {
   const keys = {}, part = face.kind === "play" ? PART : STEPS;
   for (const c of face.controls) for (const on of c.on) {
-    const name = WAYS.includes(on) ? "cross" : c.steer && !stick && face.kind === "play" ? "steer" : part[on] || on, was = keys[name];
+    const name = WAYS.includes(on) ? "cross" : c.steer && face.kind === "play" ? "steer" : part[on] || on, was = keys[name];
     if (!was || was.off && !c.off) keys[name] = { text: c.text, off: c.off };
   }
   return keys;
