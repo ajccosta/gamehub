@@ -8,6 +8,26 @@
 .wheel .cap { width: calc(var(--key) * 1.12); height: calc(var(--key) * 1.9); display: grid; place-items: center; border-radius: 18px; }
 .wheel .steerL { border-radius: 34px 14px 14px 34px; } .wheel .steerR { border-radius: 14px 34px 34px 14px; }
 .wheel svg { width: 52%; fill: currentColor; pointer-events: none; }
+.steering { position: relative; flex: none; }
+
+/* A wheel to turn (parts.js, makeRim). As a key, tapped, it's the one that turns with the phone. */
+.turn { position: relative; display: grid; place-items: center; width: var(--stick); height: var(--stick); flex: none; border-radius: 50%; touch-action: none; color: var(--soft); }
+.turn svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.turn path { fill: currentColor; } .turn:not(.cap).held { color: var(--lit); }
+.turn.cap { cursor: pointer; } .turn.cap svg { opacity: .55; }
+.says { position: absolute; max-width: 62%; font-size: 14px; font-weight: 800; line-height: 1.1; text-align: center; color: var(--ink); text-shadow: 0 0 4px var(--face), 0 0 4px var(--face), 0 0 6px var(--face); pointer-events: none; }
+.turn.held .says { color: inherit; text-shadow: none; } .turn.asks { border-color: var(--lit); } .turn.asks svg { opacity: .2; }
+
+/* Which way to steer (kinds.js): the button, and its list over the controls. */
+#how { display: flex; align-items: center; justify-content: center; gap: 7px; } #how svg { width: 1.45em; height: 1.45em; flex: none; fill: currentColor; }
+.kinds { position: absolute; z-index: 5; inset: 0; margin: auto; width: min(420px, 100% - 24px); height: fit-content; max-height: calc(100% - 16px); overflow: auto; display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--panel); border: 2px solid var(--rim); font-size: 14px; line-height: 1.3; touch-action: manipulation; }
+.kinds[hidden], .steering > [hidden] { display: none; }
+.kinds p { margin: 0; color: var(--ink); } .kinds b { font-size: 13px; color: var(--soft); }
+.kinds .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.kinds button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 40px; padding: 6px 4px; font-size: 14px; font-weight: 700; border: 2px solid var(--rim); border-radius: 12px; background: var(--face); color: var(--ink); touch-action: manipulation; }
+@media (max-width: 374px) { .kinds button { font-size: 12.5px; padding-inline: 1px; } .kinds .row { gap: 6px; } }
+.kinds svg { width: 34px; height: 34px; fill: currentColor; } .kinds button[aria-pressed=true] { background: var(--lit); border-color: var(--lit); color: var(--lit-ink); }
+@media (orientation: landscape) and (max-height: 420px) { .kinds { width: min(520px, 100% - 24px); gap: 7px; padding: 9px; } .kinds svg { width: 26px; height: 26px; } .kinds button { min-height: 34px; padding: 3px 4px; } }
 
 .stick { position: relative; display: grid; place-items: center; width: var(--stick); height: var(--stick); flex: none; border-radius: 50%; background: var(--edge); border: 2px solid var(--rim); touch-action: none; }
 .knob { width: 46%; height: 46%; border-radius: 50%; background: var(--soft); box-shadow: 0 var(--deep) 0 #55637c; pointer-events: none; }

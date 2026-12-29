@@ -12,7 +12,11 @@ const { makeDirect } = await import("../src/pad/direct.js");
 const { faceOf } = await import("../src/pad/pad.js");
 const { makeLender } = await import("../src/pad/lend.js");
 const { keysOf, waysAt, leanAt } = await import("../src/pad/keys.js");
-const { START, LOCK, BACK, makeSteer } = await import("../src/pad/steer.js");
+const { START, LOCK, BACK, makeSteer, leanOf, past, spinOf } = await import("../src/pad/steer.js");
+const { DEAD: MIDDLE } = await import("../src/pad/pads.js");
+const { FEEL, KINDS, canUse, kindNow, likeKind } = await import("../src/pad/kinds.js");
+const { DEAD, makeTilt, rollOf } = await import("../src/pad/tilt.js");
+const { askMotion, upOf } = await import("../src/pad/motion.js");
 const { keyAt } = await import("../src/pad/press.js");
 const W = await import("../src/pad/wire.js");
 after(() => setTimeout(() => process.exit(), 100).unref());
@@ -105,6 +109,112 @@ test("steering with two keys: a tap is little, holding goes to the lock, the new
   assert.ok(makePads().read([phone.look(1)], 1)[0].stick("move").x > 0);
 });
 
+// --- the ways to steer (kinds.js) ---
+
+test("every way to steer reaches every game that steers, from its first touch to all the way", () => {
+  const games = ALL.filter(g => { const c = (g.view.pad || {}).controls; return Array.isArray(c) && c.some(c => c.steer); });
+  assert.ok(games.length > 1);
+  for (const [name, kind] of Object.entries(KINDS)) {
+    assert.ok(["stick", "turn"].includes(kind.feeds) && kind.picture && kind.name && typeof kind.make === "function", name);
+    // What it says -> what the phone sends -> what a game reads. Its least: a key's first moment, or a hair past the middle.
+    const sent = x => kind.feeds === "turn" ? past(x, MIDDLE) : x, least = kind.feeds === "turn" ? .02 : START;
+    for (const way of [-1, 1]) for (const [x, ok] of [[least, v => v > 0 && v < .2], [1, v => v === 1], [0, v => v === 0]]) {
+      const { hands, phone, say } = pair();
+      hands.lean(0, sent(way * x), 0); say(0);
+      const read = makePads().read([phone.look(1)], 1)[0].stick("move").x * way;
+      assert.ok(ok(Math.abs(read) < 1e-9 ? 0 : read), `${name} ${way * x}: ${read}`);
+    }
+  }
+});
+
+test("the way to steer is remembered, with what a phone kept from before there were more", () => {
+  localStorage.removeItem("gh-phone-steer"); assert.equal(kindNow(), "keys");
+  for (const old of ["stick", "keys"]) { localStorage.setItem("gh-phone-steer", old); assert.equal(kindNow(), old); }
+  for (const odd of ["nonsense", "constructor", ""]) { localStorage.setItem("gh-phone-steer", odd); assert.equal(kindNow(), "keys"); }
+  likeKind("wheel"); assert.equal(kindNow(), "wheel");
+  // Without sensors, or on a page that isn't secure, tilting isn't on the list.
+  likeKind("tilt"); assert.equal(canUse("tilt"), false); assert.equal(kindNow(), "keys");
+  likeKind("keys");
+  assert.equal(FEEL.now(), "normal");
+  FEEL.set("little"); assert.equal(FEEL.now(), "little"); FEEL.set("normal");
+  assert.ok(FEEL.options.much.lock > FEEL.options.normal.lock && FEEL.options.normal.lock > FEEL.options.little.lock);
+});
+
+// Which way is up for a phone facing its player, leaning back by `back`, turned `right` degrees from upright.
+const RAD = Math.PI / 180;
+const held = (right, back = 30) => [-Math.sin(right * RAD) * Math.cos(back * RAD), Math.cos(right * RAD) * Math.cos(back * RAD), Math.sin(back * RAD)];
+const steady = (tilt, up, from, screen, busy) => { let x; for (let t = from; t <= from + 400; t += 16) x = tilt.read(up, t, screen, busy); return x; };
+
+test("turning the phone right steers right, however it's held", () => {
+  assert.deepEqual(upOf(90, 0).map(v => Math.round(v * 1e6) / 1e6 + 0), [0, 1, 0], "upright");
+  assert.deepEqual(upOf(0, 90).map(v => Math.round(v * 1e6) / 1e6 + 0), [-1, 0, 0], "on its right side: turned right a quarter");
+  for (const straight of [0, 90, -90, 180]) for (const back of [0, 30, 60]) {
+    const tilt = makeTilt(() => 34), say = `held at ${straight}, leaning ${back}`;
+    assert.equal(tilt.read(held(straight, back), 0), 0, say);
+    assert.equal(steady(tilt, held(straight + DEAD * .6, back), 16) + 0, 0, say + ": the dead middle");
+    const some = steady(tilt, held(straight + 15, back), 500); assert.ok(some > .15 && some < .6, `${say}: ${some}`);
+    // Leaning far back it's half lying down: a little more turning.
+    const far = back > 45 ? 65 : 45;
+    assert.equal(steady(tilt, held(straight + far, back), 1000), 1, say);
+    assert.equal(steady(tilt, held(straight - far, back), 1500), -1, say);
+    assert.ok(steady(tilt, held(straight + 130, back), 2000) > .9, say + ": past a quarter it's still all the way");
+    assert.equal(Math.abs(steady(tilt, held(straight, back), 2500)) < .01, true, say + ": back in the middle");
+  }
+});
+
+test("a phone lying flat steers by lowering a side, for each way the page is turned", () => {
+  for (const [screen, right] of [[0, [-1, 0]], [90, [0, 1]], [270, [0, -1]]]) {
+    const tilt = makeTilt(() => 34), s = Math.sin(25 * RAD), c = Math.cos(25 * RAD);
+    // The right side goes down: up leans to the left of what the player sees.
+    assert.equal(tilt.read([0, 0, 1], 0, screen), 0);
+    assert.ok(steady(tilt, [right[0] * s, right[1] * s, c], 16, screen) > .7, `turned ${screen}`);
+    assert.ok(steady(tilt, [-right[0] * s, -right[1] * s, c], 500, screen) < -.7, `turned ${screen}`);
+  }
+});
+
+test("tilting: a quick turn is followed at once, a shake isn't, and more or less turning can be chosen", () => {
+  const tilt = makeTilt(() => 34);
+  tilt.read(held(90), 0);
+  assert.ok(tilt.read(held(120), 16) > .7, "in one reading");
+  const calm = makeTilt(() => 34); calm.read(held(90), 0);
+  let most = 0; for (let i = 1; i < 60; i++) most = Math.max(most, Math.abs(calm.read(held(90 + (i % 2 ? 3.2 : -3.2)), i * 16)));
+  assert.ok(most < .01, `a trembling hand: ${most}`);
+  const by = Object.values(FEEL.options).map(o => { const t = makeTilt(() => o.lock); t.read(held(90), 0); return steady(t, held(108), 16); });
+  assert.ok(by[0] < by[1] && by[1] < by[2], by.join());
+});
+
+test("tilting: straight is where it was first held, and can be set again", () => {
+  const tilt = makeTilt(() => 34);
+  tilt.read(held(80), 0);
+  assert.ok(steady(tilt, held(100), 16) > .4);
+  tilt.centre(); assert.equal(tilt.read(held(100), 500), 0);
+  assert.ok(steady(tilt, held(80), 516) < -.4);
+  // Readings that stop and come back: the same middle.
+  tilt.lost(); assert.ok(tilt.read(held(120), 9000) > .4);
+  // Turned the other way round and held there: that's straight now, but not while a key is held in a long bend.
+  const other = makeTilt(() => 34), hold = (busy, from) => { let x; for (let t = from; t < from + 1000; t += 16) x = other.read(held(-90), t, 90, busy); return x; };
+  other.read(held(90), 0, 90);
+  assert.equal(Math.abs(hold(true, 16)), 1); assert.equal(hold(false, 2000), 0);
+});
+
+test("the motion sensors are asked for, and why they can't be used is known", async () => {
+  const kind = said => ({ requestPermission: async () => { if (said === "no tap") throw new Error("NotAllowedError"); return said; } });
+  const phone = (said, more) => ({ isSecureContext: true, DeviceMotionEvent: kind(said), DeviceOrientationEvent: kind(said), ...more });
+  assert.equal(await askMotion(phone("granted")), "");
+  assert.equal(await askMotion({ isSecureContext: true, DeviceMotionEvent: {}, DeviceOrientationEvent: {} }), "", "nobody to ask");
+  assert.equal(await askMotion(phone("denied")), "denied");
+  assert.equal(await askMotion(phone("no tap")), "tap");
+  assert.equal(await askMotion(phone("granted", { isSecureContext: false })), "secure");
+  assert.equal(await askMotion({ isSecureContext: true }), "none");
+});
+
+test("a wheel under a thumb goes round with it", () => {
+  assert.ok(Math.abs(spinOf([0, -1], [.1, -1]) - 5.7) < .1, "along the top, to the right");
+  assert.ok(spinOf([0, 1], [.1, 1]) < 0, "along the bottom it's the other way");
+  assert.ok(Math.abs(spinOf([0, 0], [.1, 0])) < 1 && Math.abs(spinOf([.05, 0], [.05, .1])) < 5, "in the middle it doesn't spin");
+  assert.equal(leanOf(1, 80, 2), 0); assert.equal(leanOf(-80, 80, 2), -1); assert.equal(leanOf(500, 80, 2), 1);
+});
+
 test("a thumb slides from one key to the next, and a near miss counts", () => {
   const spots = [{ name: "a", left: 0, top: 0, right: 60, bottom: 60 }, { name: "b", left: 70, top: 0, right: 130, bottom: 60 }];
   assert.equal(keyAt(spots, 30, 30), "a"); assert.equal(keyAt(spots, 100, 30, "a"), "b");
@@ -113,10 +223,9 @@ test("a thumb slides from one key to the next, and a near miss counts", () => {
   assert.equal(keyAt([], 0, 0), null);
 });
 
-test("two keys to steer with where a game steers, or the stick for whoever likes it; elsewhere the stick", () => {
+test("a part to steer with where a game steers; elsewhere the stick", () => {
   const face = (steer, kind = "play") => W.readFace({ title: "", kind, note: "", controls: [{ on: ["move"], text: "x", steer }] });
   assert.deepEqual(Object.keys(keysOf(face(true))), ["steer"]);
-  assert.deepEqual(Object.keys(keysOf(face(true), true)), ["left"]);
   assert.deepEqual(Object.keys(keysOf(face("yes"))), ["left"]);
   assert.deepEqual(Object.keys(keysOf(face(true, "menu"))), ["cross"]);
   assert.equal(face(true).buzz, true);

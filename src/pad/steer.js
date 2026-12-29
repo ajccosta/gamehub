@@ -41,7 +41,14 @@ export function runSteer(turn) {
   };
 }
 
-// Whoever would rather have the stick says so once on their phone.
-const KEY = "gh-phone-steer";
-export const likesStick = () => { try { return localStorage.getItem(KEY) === "stick"; } catch { return false; } };
-export const likeStick = yes => { try { localStorage.setItem(KEY, yes ? "stick" : "keys"); } catch {} };
+// How far something turned by hand steers: nothing for its first `dead`, all the way from `full`, -1 to 1.
+export const leanOf = (v, full, dead = 0) => Math.sign(v) * Math.min(1, Math.max(0, Math.abs(v) - dead) / (full - dead));
+// The same for a screen that has a dead middle of its own for every stick (pads.js): it starts right after that.
+export const past = (x, dead) => x && Math.sign(x) * (dead + (1 - dead) * Math.abs(x));
+
+// Turning a wheel with a finger: by how much it goes round, in degrees, when the finger moves from one place to another,
+// -1..1 from the middle. Close to the middle it would spin, so there it counts as further out.
+export function spinOf([x, y], [nx, ny]) {
+  const r = Math.max(.45, Math.hypot(x, y));
+  return (x * (ny - y) - y * (nx - x)) / (r * r) * 180 / Math.PI;
+}

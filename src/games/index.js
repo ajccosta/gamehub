@@ -64,7 +64,7 @@
 //         it's the only place that says which button does what. `do` calls what the keys and the touch buttons call.
 //         `name` is msg("Jump"), or (game, ctx) -> msg or null when it does nothing now. `more: true` keeps a line
 //         out of the hints, `all` names it in the overview when `name` changes, `show` other pictures than `on`.
-//         `steer: true` on the stick of a race gives a phone two keys to steer with instead.
+//         `steer: true` on the stick of a race gives a phone its ways to steer instead (pad/kinds.js).
 //       when(game, ctx) -> whether the buttons play just now; otherwise it's the highlight (a menu before a round)
 //       turns: true when the controller plays whoever's turn it is on this device (hot seat); otherwise each
 //         controller has one of the device's seats, in order. "any": also when it's nobody's turn here

@@ -48,7 +48,7 @@ button { border: 0; border-radius: 12px; padding: 10px 14px; min-height: 44px; b
 .stick .words { top: auto; bottom: 8%; left: 10%; right: 10%; margin: 0; }
 .k-right { --stick: calc(var(--key) * 1.7); } .k-right .words { font-size: 10px; z-index: 1; }
 .cross .words { display: none; }
-.k-steer { flex-direction: row; } .k-steer .words { position: absolute; bottom: 6%; font-size: 12px; background: var(--back); padding: 1px 8px; border-radius: 9px; }
+.k-steer > .words { position: absolute; bottom: 6%; font-size: 12px; background: var(--back); padding: 1px 8px; border-radius: 9px; }
 .both .g-left { flex-direction: column; } .both .cross { --stick: calc(var(--key) * 1.7); }
 
 @media (orientation: landscape) {
@@ -58,12 +58,12 @@ button { border: 0; border-radius: 12px; padding: 10px 14px; min-height: 44px; b
   .g-left, .g-right { align-self: end; }
   .g-shouldersL .key, .g-shouldersR .key { height: 48px; }
   .g-left .wheel .cap { width: calc(var(--key) * 1.3); }
-  .both .g-left .stick { --stick: calc(var(--key) * 1.7); } .both .cross { --stick: calc(var(--key) * 1.45); }
+  .both .g-left .stick { --stick: calc(var(--key) * 1.7); } .both .g-left .turn { --stick: calc(var(--key) * 2); } .both .cross { --stick: calc(var(--key) * 1.45); }
   .k-right { --stick: calc(var(--key) * 1.5); }
 }
 @media (orientation: landscape) and (max-height: 420px) { #menu button { min-height: 32px; padding: 4px 12px; } #title { font-size: 17px; } }
-/* The knob covers them then, and a thumb covers both. */
-.stick.held .words { opacity: 0; }
+/* The knob covers them then, and a thumb covers both. The wheel says what a tap on it does. */
+.stick.held .words, .steering:has(.stick:not([hidden]), .turn:not([hidden])) > .words { opacity: 0; }
 
 /* The player's own cards (hand.js), in place of the keys. */
 #hand { grid-area: hand; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 12px; background: var(--panel); touch-action: auto; }

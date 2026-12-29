@@ -1,11 +1,12 @@
-// The parts of a controller on a touch screen that are more than a key: the stick, the D-pad and the two keys to steer
-// with. The phone's page and Kart's both have them; tactile.css is their look, sized by --key and --stick.
+// The parts of a controller on a touch screen that are more than a key: the stick, the D-pad and what a race is
+// steered with (kinds.js). The phone's page and Kart's both have them; tactile.css is their look, sized by --key and --stick.
 import { el } from "../utils.js";
 import { leanAt, waysAt } from "./keys.js";
+import { spinOf } from "./steer.js";
 import { tick } from "./buzz.js";
 
 export const WAYS = ["up", "down", "left", "right"];
-export const OWN_FINGERS = ".stick, .cross";   // what press.js leaves alone
+export const OWN_FINGERS = ".stick, .cross, .turn, .kinds";   // what press.js leaves alone
 
 // One finger on a part: `at(x, y)` with where it is, -1..1 from the middle, and `off()` when it goes. -> let go of it
 function finger(box, at, off) {
@@ -54,4 +55,21 @@ export function makeWheel() {
     box.append(key);
   }
   return { box, keys };
+}
+
+// A steering wheel: its shapes on a 24x24 grid, the same on the picker and under the thumb.
+export const RIM = `<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3"/><path d="M4 11h16v3h-6v6h-4v-6H4z"/>`;
+// That wheel as a part: turned(deg) shows it that far round.
+export function makeRim() {
+  const box = el("div", "turn");
+  box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${RIM}</svg>`;
+  return { box, turned: deg => { box.firstChild.style.transform = `rotate(${deg}deg)`; } };
+}
+// Turned by a finger anywhere on it, from wherever it lands; it goes back to the middle by itself. `lock`: how far
+// round it goes, in degrees. turn(deg)
+export function makeSpin(turn, lock) {
+  const { box, turned } = makeRim();
+  let was = null, deg = 0;
+  const to = d => { deg = Math.max(-lock, Math.min(lock, d)); turned(deg); turn(deg); };
+  return { box, letGo: finger(box, (x, y) => { if (was) to(deg + spinOf(was, [x, y])); was = [x, y]; }, () => { was = null; to(0); }) };
 }
