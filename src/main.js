@@ -138,8 +138,8 @@ else $("name").value = store.get("gh-name") || "";
 // Remembered in this browser as it's typed, so it's there next visit even if you never joined.
 $("name").addEventListener("input", () => store.set("gh-name", $("name").value.trim().slice(0, 16)));
 $("name").addEventListener("change", () => signIn(myName()));
-// An invite link (…/#CODE) fills in the room's code. A game's own invitation (invite.js) picks the game and
-// waits until it's open on this device.
+// An invite link (…/#CODE) fills in the room's code, and joinInvited goes into the room. A game's own invitation
+// (invite.js) picks the game and waits until it's open on this device.
 function openInvite() {
   const sent = invitationIn(location.href), invitation = readInvitation(sent, PRIVATE);
   if (invitation) {
@@ -151,8 +151,18 @@ function openInvite() {
   const code = roomIn(location.hash.slice(1));
   if (!code) return null;
   $("join-code").value = code;
-  $("name").focus();
   return code;
+}
+// Straight into the room an invite link names, with no tap on Join; names can be changed in the lobby. Someone already
+// in a room stays there, with the code filled in for later. The code leaves the address once it's used, so a reload
+// after leaving the room doesn't go back in, and opening the same link again does.
+function joinInvited() {
+  const code = roomIn(location.hash.slice(1));
+  if (!code || state.role) return false;
+  joinGame(code);
+  if (!state.role) return false;
+  history.replaceState(history.state, "", location.pathname + location.search);
+  return true;
 }
 const invited = openInvite();
 // A link can pick the game (…/?try=<id>); a prototype has no card, so that is its only way in.
@@ -166,7 +176,8 @@ if (!(await finishAccount())) signIn(myName()).then(() => { renderAccount(); che
 lookIfOwner();
 openFriendLink();
 onSignInAnswer(finishAccount);
-const resumed = resumeHost() || resumeClient();
+// A link just opened counts for more than the room this tab was in as a guest.
+const resumed = resumeHost() || joinInvited() || resumeClient();
 // Whoever a friend's link brought goes straight into the game once it's open here, unless they are in a room
 // or picked another game.
 async function answerInvitation() {
@@ -185,7 +196,7 @@ async function openShared() {
 }
 onRoom(countGame);
 onRoom(saySeated);
-addEventListener("hashchange", () => { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); });
+addEventListener("hashchange", () => { if (openFriendLink()) return; openInvite(); joinInvited(); answerInvitation(); openShared(); });
 openShared();
 if (!state.role) watchRooms();
 
@@ -228,7 +239,7 @@ const back = [
 startApp({
   back,
   signIn(got) { answerSignIn(got); finishAccount(); },
-  open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); answerInvitation(); openShared(); } else location.hash = hash; },
+  open(hash) { if (location.hash.slice(1) === hash) { if (openFriendLink()) return; openInvite(); joinInvited(); answerInvitation(); openShared(); } else location.hash = hash; },
 });
 offerApp($("app-card"), invited);
 // Game controllers. In a game their back button only takes back a choice: leaving is on the Leave button.
