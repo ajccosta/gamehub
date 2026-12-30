@@ -205,6 +205,14 @@ export const NOT_TEXT = [
   ["games/mortagua/view.js", "Enter"],
   ["games/penacova/view.js", "Enter"],
   ["games/corroios/view.js", /^(Space|Enter)$/],
+  ["games/quiz", /^[a-z]{2}( [a-z]{2})+$/],        // groups of countries, by code
+  ["games/quiz", /^primary qz-\w+$/],              // button classes
+  ["games/quiz/boards.js", /^(Enter|Backspace)$/], // keys
+  ["games/quiz/view.js", "input, textarea, select, dialog"],
+  ["games/quiz/bank/facts.js", "Edvard Munch|Pablo Picasso"],
+  ["games/quiz/bank/facts.js", /^[\p{Ll}, ]+$/u],  // words of other languages, which are the question
+  ["games/quiz/bank/portugal.js", /./],            // names and sayings; test/quiz-facts holds the rest to msg()
+  ["games/quiz/bank/portugal-pt.js", /./],         // the Portuguese of portugal.js
 ];
 
 // The hub's catalogue may also hold words several games share.
