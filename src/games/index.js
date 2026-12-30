@@ -246,6 +246,7 @@ export const LOADERS = {
   avelar: () => import("./avelar/index.js"),
   aldeia: () => import("./aldeia/index.js"),
   rabisco: () => import("./rabisco/index.js"),
+  quiz: () => import("./quiz/index.js"),
   desenrasca: () => import("./desenrasca/index.js"),
   highway: () => import("./highway/index.js"),
   cantiga: () => import("./cantiga/index.js"),

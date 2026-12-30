@@ -50,7 +50,7 @@ test("a hand from the screen is checked", () => {
 });
 
 test("every game with something to hide says so, and none that doesn't", () => {
-  assert.deepEqual(HANDS.map(g => g.id).sort(), ["aldeia", "avelar", "canasta", "desenrasca", "rabisco", "ribatejo", "settlers", "sueca"]);
+  assert.deepEqual(HANDS.map(g => g.id).sort(), ["aldeia", "avelar", "canasta", "desenrasca", "quiz", "rabisco", "ribatejo", "settlers", "sueca"]);
   for (const g of GAMES) if (g.redact) assert.ok(g.hands, `${g.id} hides things from other devices, so phones need them too`);
 });
 
