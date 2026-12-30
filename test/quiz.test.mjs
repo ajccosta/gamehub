@@ -9,6 +9,7 @@ import { SETTINGS, typeKey } from "../src/games/quiz/settings.js";
 import { drawn, pictureKey, picture } from "../src/games/quiz/art.js";
 import { random } from "../src/games/quiz/chance.js";
 import { plan } from "../src/games/quiz/plan.js";
+import { tidy } from "../src/tidy.js";
 
 const T0 = 1e12;
 const READY = TYPES.filter(x => x.items.length);
@@ -226,4 +227,12 @@ test("the most points win, then the most right answers, and equals share it", ()
 
 test("Roman numerals", () => {
   assert.deepEqual([4, 9, 14, 40, 90, 400, 1994, 2026].map(roman), ["IV", "IX", "XIV", "XL", "XC", "CD", "MCMXCIV", "MMXXVI"]);
+});
+
+// A text that changed on the way would lose its translation there: “these quotes”, not "these".
+test("a question reaches another device just as it was made", () => {
+  for (const x of TYPES) x.items.forEach((item, i) => {
+    const q = JSON.parse(JSON.stringify(ask(x, item, random(i))));
+    assert.deepEqual(tidy(structuredClone(q)), q, x.id);
+  });
 });

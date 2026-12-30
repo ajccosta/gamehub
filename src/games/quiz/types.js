@@ -227,6 +227,7 @@ export function ask(type, item, rng) {
   const made = type.make(item, rng);
   const q = { type: type.id, kind: type.kind, ask: type.ask, ...made };
   if (type.steep) q.steep = true;
-  q.key = `${type.id}:${made.key || JSON.stringify([made.ask, made.about, made.ask || made.about ? 0 : made.options])}`;
+  // Without the characters that change on the way to another device (src/tidy.js).
+  q.key = `${type.id}:${made.key || JSON.stringify([made.ask, made.about, made.ask || made.about ? 0 : made.options])}`.replace(/["<>]/g, "");
   return q;
 }
