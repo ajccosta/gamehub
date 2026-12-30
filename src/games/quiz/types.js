@@ -16,7 +16,6 @@ import * as F from "./bank/facts.js";
 import * as PT from "./bank/portugal.js";
 import { FLAGS, lookAlike } from "./flags.js";
 import { SHAPES } from "./bank/shapes.js";
-import { LAND } from "./bank/land.js";
 import { int, one, shuffled, some } from "./chance.js";
 import { scope } from "../../i18n.js";
 
@@ -88,7 +87,6 @@ const TEXT_YEARS = F.EVENTS.map(r => row(r, "name", "year"));
 const FIGURES = ["circle", "square", "triangle", "star"];
 const COUNT_WHAT = { circle: msg("How many circles are there?"), square: msg("How many squares are there?"), triangle: msg("How many triangles are there?"), star: msg("How many stars are there?") };
 
-// A type with no questions is left out. Country from shape and the map wait for outlines in bank/shapes.js and bank/land.js.
 export const TYPES = [
   { id: "flag", name: msg("Country from flag"), subject: "flags", kind: "choice", ask: msg("Which country has this flag?"), items: flagged,
     make(c, rng) { const m = mixed(rng, c, wrongCountries(rng, c, flagFits(c))); return { about: { flag: c.id }, options: m.options.map(o => text(o.name)), right: m.right }; } },
@@ -100,7 +98,7 @@ export const TYPES = [
   { id: "shape", name: msg("Country from shape"), subject: "world", kind: "choice", ask: msg("Which country has this shape?"), items: undisputed.filter(c => SHAPES[c.id]),
     make(c, rng) { const m = mixed(rng, c, wrongCountries(rng, c, o => !!SHAPES[o.id])); return { about: { shape: c.id }, options: m.options.map(o => text(o.name)), right: m.right }; } },
   { id: "map", name: msg("Find it on the map"), subject: "world", kind: "map", ask: msg("Where is this city? The closest pin wins"),
-    items: LAND ? [...CITIES.map(r => row(r, "name", "lat", "lon")), ...COUNTRIES.filter(c => c.capital).map(c => ({ name: c.capital, lat: c.lat, lon: c.lon, level: c.level }))] : [],
+    items: [...CITIES.map(r => row(r, "name", "lat", "lon")), ...COUNTRIES.filter(c => c.capital).map(c => ({ name: c.capital, lat: c.lat, lon: c.lon, level: c.level }))],
     make: p => ({ about: text(p.name), right: [p.lat, p.lon] }) },
   { id: "capital", name: msg("Capital cities"), subject: "world", kind: "choice", ask: msg("What is this country's capital?"), items: capitals,
     make(c, rng) { const m = mixed(rng, c, wrongCountries(rng, c, withCapital)); return { about: text(c.name), options: m.options.map(o => text(o.capital)), right: m.right }; } },
@@ -221,7 +219,7 @@ export const TYPES = [
       if (level === 1) odd[1] = (odd[1] + int(rng, 1, 3)) % 4; else odd[2] = (odd[2] + int(rng, 1, 3)) % 4;
       return { options: Array.from({ length: n }, (_, i) => ({ tile: i === right ? odd : look })), cols: n === 9 ? 3 : 4, right, key: [look, odd, right].join() };
     } },
-].filter(x => x.items.length);
+];
 export const typeById = id => TYPES.find(x => x.id === id);
 
 // The whole question, as the rules keep it.

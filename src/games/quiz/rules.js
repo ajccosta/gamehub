@@ -153,4 +153,3 @@ export function winners(g) {
   const on = active(g), top = on.length ? ranking(g)[0] : -1;
   return on.filter(i => g.scores[i] === g.scores[top] && g.hits[i] === g.hits[top]);
 }
-

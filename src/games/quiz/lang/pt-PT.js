@@ -4,15 +4,15 @@ import PORTUGAL from "../bank/portugal-pt.js";
 export default {
   ...PORTUGAL,
   // the card and the rules
-  "Flags, capitals, animals, sums: everyone answers at once.": "Bandeiras, capitais, animais, contas: toda a gente responde ao mesmo tempo.",
+  "Flags, maps, animals, sums: everyone answers at once.": "Bandeiras, mapas, animais, contas: toda a gente responde ao mesmo tempo.",
   "Everyone gets the <b>same question at the same time</b> and answers on their own screen. Nobody sees your answer until the question closes: when all have answered, or time runs out.":
     "Toda a gente recebe a <b>mesma pergunta ao mesmo tempo</b> e responde no seu próprio ecrã. Ninguém vê a tua resposta até a pergunta fechar: quando todos tiverem respondido ou o tempo acabar.",
   "A right answer scores up to 1000 points: half for being right, the rest for being <b>fast</b>. An answer can't be changed.":
     "Uma resposta certa vale até 1000 pontos: metade por estar certa, o resto pela <b>rapidez</b>. Não se pode mudar uma resposta.",
   "Where you put things in order or pick several, a partly right answer scores part of the points.":
     "Quando é preciso ordenar ou escolher várias coisas, uma resposta certa só em parte dá parte dos pontos.",
-  "For years and other big numbers, speed doesn't matter: the nearer the better, and the <b>closest</b> gets 500 more.":
-    "Nos anos e noutros números grandes, a rapidez não conta: quanto mais perto, melhor, e a resposta <b>mais próxima</b> recebe mais 500.",
+  "For places on the map, years and other big numbers, speed doesn't matter: the nearer the better, and the <b>closest</b> gets 500 more.":
+    "Nos lugares no mapa, nos anos e noutros números grandes, a rapidez não conta: quanto mais perto, melhor, e a resposta <b>mais próxima</b> recebe mais 500.",
   "Some flags are uncovered <b>bit by bit</b>: the sooner you dare, the more it pays.":
     "Algumas bandeiras destapam-se <b>aos poucos</b>: quanto mais cedo arriscares, mais ganhas.",
   "Choose in the lobby which quizzes the questions come from. The most points after the last question wins.":

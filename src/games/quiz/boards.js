@@ -67,7 +67,7 @@ function map(c) {
   const [x0, y0] = zoom > 1 ? (([x, y]) => [clamp(x - w / 2, 0, W - w), clamp(y - h / 2, 0, H - h)])(draft.near) : [0, 0];
   const mark = (v, colour, cls = "") => { const [x, y] = at(v), k = 1 / zoom; return `<g class="${cls}" transform="translate(${x} ${y}) scale(${k})"><path d="M0 0c-4-5-5.500-7-5.500-10a5.500 5.500 0 0 1 11 0c0 3-1.500 5-5.500 10z" fill="${colour}" stroke="#fff" stroke-width=".8"/></g>`; };
   const shown = c.over ? c.pins.map(p => mark(p.v, p.color)).join("") + `<circle cx="${at(c.q.right)[0]}" cy="${at(c.q.right)[1]}" r="3.500" fill="#2f9e62" stroke="#fff" stroke-width="1.200"/>` : pin ? mark(pin, "#e0392f") : "";
-  box.innerHTML = `<svg viewBox="${x0} ${y0} ${w} ${h}" role="img"><rect width="${W}" height="${H}" fill="#a9d3e6"/><path d="${LAND}" fill="#f3ecdc" stroke="#c9bfa6" stroke-width="${.4 / zoom}" fill-rule="evenodd"/>${shown}</svg>`;
+  box.innerHTML = `<svg viewBox="${x0} ${y0} ${w} ${h}" role="img"><rect width="${W}" height="${H}" fill="#a9d3e6"/><path d="${LAND}" transform="scale(.1)" fill="#f3ecdc" stroke="#c9bfa6" stroke-width="${4 / zoom}" fill-rule="evenodd"/>${shown}</svg>`;
   const svg = box.firstChild;
   svg.setAttribute("aria-label", t("Map of the world"));
   if (!open) return [box];

@@ -33,6 +33,23 @@ Guatemala, El Salvador and the Dominican Republic have the civil flag, without t
 to be told apart are left out. `ALIKE` lists the ones too close to be offered together (Chad and Romania, Indonesia and
 Monaco…), and the tests hold the quizzes to it.
 
+## Maps (`bank/shapes.js`, `bank/land.js`)
+
+Simplified from **Natural Earth**, which is in the public domain, as packed in the npm package `world-atlas` 2.0.2 (ISC
+licence; https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/, fetched on 30 December 2026): `countries-50m.json` for the
+country shapes and the small islands, `land-110m.json` for the coast. Only the simplified outlines are kept here.
+
+- Shapes: equal-area projection centred on the country, points thinned out, whole numbers in a box 300 across.
+- Without a shape: the `DISPUTED` countries, and those under 2,500 km² or too coarse at this scale to be told by their
+  outline.
+- Far-off parts are left out of France, Norway, Spain, Portugal, the Netherlands, Ecuador and New Zealand (overseas
+  departments, Svalbard, the Canaries, the Azores and Madeira, the Caribbean Netherlands, the Galápagos, the Chathams),
+  and so is Hawaii.
+- The world map is coast only, with no borders. Islands too small to see are drawn as a dot. Tuvalu isn't in the source
+  and has a dot at its capital.
+- Cross-check: the land borders in this map match the neighbours in `bank/countries.js`, but for three it can't show
+  (Spain–Morocco at Ceuta and Melilla, Botswana–Zambia, Djibouti–Somalia).
+
 ## Other facts (`bank/facts.js`)
 
 - **Read up on Wikipedia:** the years of all events, the element symbols, team sizes, the planets, most of the closest

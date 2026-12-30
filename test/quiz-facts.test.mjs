@@ -58,6 +58,7 @@ test("flags that look alike are never offered together", () => {
 });
 
 test("shapes belong to countries and are small", () => {
+  assert.ok(Object.keys(SHAPES).length > 100);
   for (const [id, s] of Object.entries(SHAPES)) { assert.ok(country(id) && !DISPUTED.includes(id), id); assert.ok(s.d.length < 4000 && s.w > 0 && s.h > 0, id); }
 });
 
