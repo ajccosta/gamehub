@@ -122,6 +122,8 @@
 //     used as a controller then draws the game for its own player, and the shared screen as for somebody
 //     watching (src/hands.js), so the view has to do with any `ctx.mine`, an empty one too. With
 //     onePerDevice, players with a phone each can then share a device.
+//   hidesOwn: true when what a player can't see is their own, and the others can. A screen that players with phones
+//     share then shows nobody's side, and every player on it needs a phone.
 //   redact(game, seats) -> the game as the device playing `seats` may see it ([]: somebody watching), for
 //     a game with secrets worth keeping from a curious player. Without it every device holds the whole
 //     state and only the view hides things. With it the host sends each device just its share, draws its

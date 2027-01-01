@@ -5,7 +5,7 @@ import { GROUPS, groupOf, nameOf } from "../src/games/quemsoueu/characters.js";
 import { SYMBOLS } from "../src/games/quemsoueu/art.js";
 import game from "../src/games/quemsoueu/index.js";
 
-const start = (n = 4, set = {}, now = 1000) => newGame(Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" })), set, now);
+const start = (n = 4, set = {}, seed = 1000) => newGame(Array.from({ length: n }, (_, i) => ({ name: "P" + i, color: "#000" })), set, 1, seed);
 
 test("every group has a picture and enough characters for a full table, and no character comes twice", () => {
   for (const g of GROUPS) assert.ok(SYMBOLS[g.id] && g.list.length >= game.maxPlayers, g.id);
@@ -20,14 +20,20 @@ test("every group has a picture and enough characters for a full table, and no c
 
 test("everyone gets a character of their own, from the groups picked or from all", () => {
   const seen = new Set();
-  for (let now = 1; now < 60; now++) {
-    const all = start(12, {}, now), some = start(12, { games: 1, tales: 1 }, now);
+  for (let seed = 1; seed < 60; seed++) {
+    const all = start(12, {}, seed), some = start(12, { games: 1, tales: 1 }, seed);
     for (const g of [all, some]) assert.equal(new Set(g.chars).size, 12);
     all.chars.forEach(c => seen.add(groupOf(c)));
     assert.ok(some.chars.every(c => ["games", "tales"].includes(groupOf(c))));
   }
   assert.equal(seen.size, GROUPS.length);
   assert.deepEqual(start(4, {}, 7), start(4, {}, 7));
+});
+
+test("the time of the deal doesn't give the characters away", () => {
+  const deals = Array.from({ length: 5 }, () => newGame(start().players, {}, 1000));
+  assert.ok(new Set(deals.map(g => g.chars.join())).size > 1);
+  assert.ok(!("seed" in deals[0]));
 });
 
 test("a device is sent everyone's character but its own, until the end", () => {

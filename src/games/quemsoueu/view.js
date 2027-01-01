@@ -38,7 +38,7 @@ function draw() {
   drawn = key;
   const at = [...ui.heads.children, ...ui.bar.children].indexOf(document.activeElement);
   const seats = active(G);
-  ui.heads.style.setProperty("--n", seats.length);
+  ui.heads.classList.toggle("many", seats.length > 3);
   ui.heads.replaceChildren(...seats.map(tile));
   ui.bar.replaceChildren(...bar());
   if (at >= 0) [...ui.heads.children, ...ui.bar.children][at]?.focus?.();

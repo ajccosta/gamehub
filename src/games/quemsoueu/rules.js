@@ -1,7 +1,7 @@
 // Quem Sou Eu?'s rules: pure functions over a plain-JSON game. Everyone is dealt a character, the questions are asked
 // out loud, and whoever taps first says who won. Nobody is sent their own character (redact) until then.
 import { GROUPS } from "./characters.js";
-import { shuffle, newSeed } from "../rabisco/deck.js";
+import { shuffle } from "../rabisco/deck.js";
 import { readSettings } from "../../settings.js";
 import { scope } from "../../i18n.js";
 
@@ -16,12 +16,15 @@ export const SETTINGS = GROUPS.map((x, i) => ({
   },
 }));
 
-export function newGame(players, settings = {}, now = 0) {
+// Dealt from a seed of its own that the game doesn't keep: the host's clock is known to all, and would give it away.
+const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+export function newGame(players, settings = {}, now = 0, seed = freshSeed()) {
   const set = readSettings(SETTINGS, settings), groups = picked(set);
   const pool = (groups.length ? groups : GROUPS).flatMap(x => x.list);
   return {
     players: players.map(p => ({ name: p.name, color: p.color })), set,
-    chars: shuffle(pool, newSeed(now)).slice(0, players.length), won: [], done: false,
+    chars: shuffle(pool, seed).slice(0, players.length), won: [], done: false,
   };
 }
 

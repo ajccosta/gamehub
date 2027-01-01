@@ -31,11 +31,13 @@ export function seatsShown(game, seats, mine, turn = -1, numbers = phoneNumbers(
   if (!game.hands) return mine;
   const held = [...numbers.map(n => seatOf(n, seats, mine)), ...mine.filter(i => seats[i] && elsewhere(seats[i]))];
   if (!held.length) return mine;
+  if (game.hidesOwn) return [];   // what one player may see here is what another here may not
   const left = mine.filter(i => !held.includes(i));
   return game.onePerDevice && left.length > 1 ? [left.includes(turn) ? turn : left[0]] : left;
 }
-// Whether `n` players fit on this device in a game with a device per player: all but one need a phone.
-export const fitHere = (game, n, numbers = phoneNumbers()) => !game.onePerDevice || n < 2 || !!game.hands && n - numbers.filter(k => k <= n).length < 2;
+// Whether `n` players fit on this device in a game with a device per player: all but one need a phone, and all of them
+// where each sees what the others may not (`hidesOwn`).
+export const fitHere = (game, n, numbers = phoneNumbers()) => !game.onePerDevice || n < 2 || !!game.hands && n - numbers.filter(k => k <= n).length < (game.hidesOwn ? 1 : 2);
 
 export const showHands = () => { if (phones) phones.show(); };
 export const tellHands = (seat, data) => { if (phones) phones.live(seat, data); };

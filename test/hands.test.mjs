@@ -35,6 +35,13 @@ test("a game with a device per player takes several here once all but one have a
   assert.equal(H.fitHere({}, 8, []), true);
 });
 
+test("where each sees what the others may not, a shared screen is nobody's and everyone on it needs a phone", () => {
+  const game = { hands: true, onePerDevice: true, hidesOwn: true };
+  assert.deepEqual(H.seatsShown(game, seats, [0], -1, []), [0]);
+  assert.deepEqual(H.seatsShown(game, seats, [0, 2, 4], -1, [1, 2]), []);
+  assert.deepEqual([[1, []], [2, [1]], [2, [1, 2]], [3, [1, 2]]].map(([n, phones]) => H.fitHere(game, n, phones)), [true, false, true, false]);
+});
+
 test("what a phone does is checked before it reaches the game", () => {
   assert.deepEqual(W.readDeed({ type: "play", card: 3 }, 100), { type: "play", card: 3 });
   for (const bad of [undefined, null, () => 1, "x".repeat(101), 10n]) assert.equal(W.readDeed(bad, 100), undefined);

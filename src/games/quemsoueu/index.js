@@ -5,6 +5,7 @@ import { nameOf } from "./characters.js";
 import { icon } from "./art.js";
 import { view } from "./view.js";
 import { demo } from "./demo.js";
+import { SOUNDS } from "./sounds.js";
 import { scope } from "../../i18n.js";
 
 const { t } = scope("quemsoueu");
@@ -20,6 +21,7 @@ export default {
   minPlayers: 2,
   maxPlayers: 12,
   hands: true,
+  hidesOwn: true,
   onePerDevice: true,
   css: new URL("./style.css", import.meta.url).href,
   rules: [
@@ -43,5 +45,6 @@ export default {
     };
   },
   view,
+  sounds: SOUNDS,
   demo,
 };
