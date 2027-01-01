@@ -1,0 +1,18 @@
+/* Quem Sou Eu? Scoped under .qse; uses the hub's color tokens. The heads fill the stage, the bar is under them. */
+.qse { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.qse-heads { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(100px, min(24cqw, 200px)), 1fr)); gap: 10px; align-content: safe center; justify-items: center; }
+.qse-tile { width: 100%; max-width: 220px; min-width: 0; padding: 6px; display: flex; flex-direction: column; align-items: center; background: none; color: var(--ink); border: 3px solid transparent; border-radius: 16px; font: inherit; }
+button.qse-tile { border-color: var(--line); cursor: pointer; }
+button.qse-tile.on { border-color: var(--accent); background: var(--panel); }
+/* The card sits on the forehead: the head comes up behind it. */
+.qse-card { position: relative; z-index: 1; width: 100%; min-height: 84px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #fff; color: #1d2233; border: 2px solid #1d2233; border-radius: 12px; text-align: center; }
+.qse-card b { font: 800 16px/1.15 var(--display); max-width: 100%; overflow-wrap: break-word; }
+.qse-symbol { width: 28px; height: 28px; flex: none; }
+.qse-card.unknown .qse-symbol { width: 52px; height: 52px; }
+.qse-person { position: relative; width: 72%; max-width: 110px; margin-top: -10px; }
+.qse-head { display: block; width: 100%; }
+.qse-crown { position: absolute; right: -14px; top: 8px; width: 38px; }
+.qse-name { max-width: 100%; margin-top: 4px; font: 700 15px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qse-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
+.qse-bar:empty { display: none; }
+.qse-bar p { margin: 0; color: var(--muted); text-align: center; }

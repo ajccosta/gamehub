@@ -205,6 +205,7 @@ export const NOT_TEXT = [
   ["games/mortagua/view.js", "Enter"],
   ["games/penacova/view.js", "Enter"],
   ["games/corroios/view.js", /^(Space|Enter)$/],
+  ["games/quemsoueu/characters.js", /\n/],         // the characters, each with its Portuguese name beside it
   ["games/quiz", /^[a-z]{2}( [a-z]{2})+$/],        // groups of countries, by code
   ["games/quiz", /^primary qz-\w+$/],              // button classes
   ["games/quiz/boards.js", /^(Enter|Backspace)$/], // keys

@@ -14,7 +14,7 @@ after(() => setTimeout(() => process.exit(), 100).unref());
 
 // Played by choosing among things on the screen, each tried from start to end with a made-up controller.
 const CHOSEN = ["charlatan", "settlers", "lissabonne", "cascais", "agricouve", "ur", "hive", "snakes", "chainpop", "azulem", "cantanhede",
-  "cinfaes", "setubal", "pandemonio", "ribatejo", "canasta", "sueca", "avelar", "aldeia", "rabisco", "desenrasca", "cantiga", "quiz"];
+  "cinfaes", "setubal", "pandemonio", "ribatejo", "canasta", "sueca", "avelar", "aldeia", "rabisco", "desenrasca", "cantiga", "quiz", "quemsoueu"];
 const ALL = [...GAMES, ...PROTOTYPES].map(g => gameById(g.id));
 const padOf = g => g.view.pad || {};
 const kindOf = g => padOf(g).none ? "none" : padOf(g).controls ? "direct" : CHOSEN.includes(g.id) ? "chosen" : null;
