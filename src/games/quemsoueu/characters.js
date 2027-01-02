@@ -232,6 +232,33 @@ Tiger Woods
 Ayrton Senna
 Michael Schumacher
 Lewis Hamilton`) },
+  { id: "brands", name: msg("Brands and mascots"), list: list(`
+The Fairy droplet = Gotinha do Fairy
+Popota
+Leopoldina
+Gervásio the chimp = Chimpanzé Gervásio
+Ambrósio from Ferrero Rocher = Ambrósio do Ferrero Rocher
+The Telecel shepherd = Pastor da Telecel
+The Regisconta man = Homem da Regisconta
+The Sandeman man = Homem da Sandeman
+Vitinho
+Gil from Expo 98 = Gil da Expo 98
+Rik and Rok = Rik e Rok
+Captain Iglo = Capitão Iglo
+The Michelin Man = Boneco da Michelin
+Ronald McDonald
+Colonel Sanders from KFC = Coronel Sanders do KFC
+Tony the Tiger = Tigre Tony
+The Nesquik bunny = Coelho do Nesquik
+The Chocapic dog = Cão do Chocapic
+Chester from Cheetos = Chester dos Cheetos
+The Pringles man = Senhor das Pringles
+An M&M = Um M&M
+The Laughing Cow = A Vaca que Ri
+The Milka cow = Vaca da Milka
+The Green Giant = Gigante Verde
+The Duracell bunny = Coelhinho da Duracell
+The Android robot = Robô do Android`) },
   { id: "portugal", name: msg("Portugal"), list: list(`
 Cristiano Ronaldo
 José Mourinho

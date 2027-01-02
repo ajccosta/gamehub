@@ -12,6 +12,7 @@ export const SYMBOLS = {
   tales: `<path d="M3 21V9h3v2h2V9h2v2h4V9h2v2h2V9h3v12z" fill="${GREY}"/><path d="M9.5 21v-4a2.5 2.5 0 0 1 5 0v4z" fill="${INK}"/><path d="M12 9V2" stroke="${INK}" stroke-width="1.5"/><path d="M12 2l6 2-6 2z" fill="${RED}"/>`,
   history: `<path d="M12 2l10 6H2z" fill="${INK}"/><path d="M4 9.5h3v8H4zM10.5 9.5h3v8h-3zM17 9.5h3v8h-3z" fill="${GREY}"/><path d="M2 18.5h20V22H2z" fill="${INK}"/>`,
   stars: `<path d="M12 2l3 6.6 7.2.8-5.4 4.8L18.4 21 12 17.4 5.6 21l1.6-6.8L1.8 9.4 9 8.6z" fill="${YELLOW}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`,
+  brands: `<path d="M2 3h9l11 11-8 8L2 11z" fill="${RED}"/><circle cx="6.5" cy="7.5" r="1.8" fill="${WHITE}"/><path d="M13.5 10.5l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="${YELLOW}"/>`,
   portugal: `<path d="M2 5h8v14H2z" fill="${GREEN}"/><path d="M10 5h12v14H10z" fill="${RED}"/><circle cx="10" cy="12" r="4" fill="${YELLOW}"/><path d="M8 10h4v2.5a2 2 0 0 1-4 0z" fill="${WHITE}"/>`,
 };
 const svg = (inner, box, cls) => `<svg${cls ? ` class="${cls}"` : ""} viewBox="0 0 ${box}" aria-hidden="true">${inner}</svg>`;

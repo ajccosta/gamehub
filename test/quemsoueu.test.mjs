@@ -1,3 +1,4 @@
+import { dealOf, readNotes, keepNotes, dropNotes } from "../src/games/quemsoueu/notes.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newGame, act, removePlayer, redact, SETTINGS } from "../src/games/quemsoueu/rules.js";
@@ -78,4 +79,17 @@ test("the game goes on without who leaves, and stops with one left", () => {
 test("the settings say what's picked", () => {
   assert.equal(SETTINGS[0].summary(0, 2, {}), "All characters");
   assert.equal(SETTINGS[0].summary(0, 2, { games: 1, portugal: 1 }), "Video games, Portugal");
+});
+
+test("notes are found again after a reload, and never in another deal", () => {
+  const box = new Map(), kept = { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: k => box.delete(k) };
+  const g = start(), deal = dealOf(redact(g, [1]), 1);
+  keepNotes(deal, "real, a singer", kept);
+  assert.equal(readNotes(dealOf(removePlayer(redact(g, [1]), 3), 1), kept), "real, a singer", "somebody leaving changes nothing");
+  assert.equal(readNotes(dealOf(redact(g, [2]), 2), kept), "");
+  assert.equal(readNotes(dealOf(redact({ ...g, chars: [...g.chars].reverse() }, [1]), 1), kept), "");
+  assert.ok(!deal.includes(JSON.stringify(g.chars[1])));
+  dropNotes(kept);
+  assert.equal(readNotes(deal, kept), "");
+  assert.equal(readNotes(deal, null), "", "where the browser keeps nothing");
 });

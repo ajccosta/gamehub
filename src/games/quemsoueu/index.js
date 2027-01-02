@@ -27,6 +27,7 @@ export default {
   rules: [
     "Everyone gets a <b>character</b>. On your screen you see who all the others are, but <b>not who you are</b>.",
     "Take turns to ask the others <b>yes or no questions</b> about your character, out loud: “Am I real?”, “Can I fly?”. When you think you know, say who you are.",
+    "Write down what you find out in <b>your notes</b>, under the players. Only you see them, and they’re gone when the game ends.",
     "When the game is over, anyone taps <b>Who won?</b> and picks the winner, or several. Then everybody sees who they were.",
     "In the lobby you can keep to some kinds of characters. With none picked, they come from all of them.",
   ],
